@@ -1,0 +1,8 @@
+{
+  "foods": [
+    { "id": "cricket", "name": { "ko": "귀뚜라미", "en": "Cricket" }, "kind": "snack", "model": "food-cricket" },
+    { "id": "fruit", "name": { "ko": "과일 퓨레", "en": "Fruit puree" }, "kind": "snack", "model": "food-fruit" },
+    { "id": "greens", "name": { "ko": "채소", "en": "Greens" }, "kind": "snack", "model": "food-greens" },
+    { "id": "water", "name": { "ko": "물", "en": "Water" }, "kind": "drink", "model": "food-water" }
+  ]
+}

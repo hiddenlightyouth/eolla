@@ -1,0 +1,137 @@
+import SwiftUI
+
+// 메뉴 막대, 관리 창, 시트가 같이 쓰는 화면 부품.
+// 원칙(사용자 결정): 담백하고 단순하게. 화면은 무채색이고 색은 펫에게만 있다. 잘 알려진 데스크톱 펫(RunCat, BongoCat 등)처럼 펫이 주인공이다.
+// 글자는 둥근 서체로 부드럽게 하고, 버튼과 무대는 흰색의 옅은 농도 차이로만 구분한다.
+
+extension PetStore {
+    // 무대에서 펫이 차지하는 높이 비율. 단계마다 키워 숫자 없이 크기만으로 자란 게 보인다.
+    static func stageFill(_ stage: PetStage?) -> CGFloat {
+        switch stage {
+        case .baby: 0.47
+        case .child: 0.53
+        case .teen: 0.6
+        case .adult: 0.7
+        default: 0.45
+        }
+    }
+}
+
+// 펫이 서 있는 무대의 바탕. 옅은 카드에 바닥 그림자 빛만 깐다.
+// warm이면(부화를 기다리는 알, 자라는 순간) 바닥 빛이 아주 옅은 크림색이 된다. 화면에서 유일하게 색이 도는 순간이다.
+struct PetStageBackground: View {
+    var warm = false
+    var cornerRadius: CGFloat = 20
+    var glow = CGSize(width: 180, height: 30)
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(.white.opacity(0.04))
+            Ellipse()
+                .fill(RadialGradient(colors: [(warm ? Color(red: 1, green: 0.92, blue: 0.75).opacity(0.22) : .white.opacity(0.09)), .clear],
+                                     center: .center, startRadius: 0, endRadius: glow.width / 2))
+                .frame(width: glow.width, height: glow.height).padding(.bottom, glow.height / 2)
+                .animation(.easeInOut(duration: 0.6), value: warm)
+        }
+    }
+}
+
+// 주요 동작: 밝은 바탕에 진한 글자. 화면에서 가장 눈에 띄는 단 하나의 버튼이다.
+struct PetPrimaryButton: View {
+    let title: LocalizedStringKey
+    // 비우면 글자만 둔다.
+    var symbol = ""
+    var height: CGFloat = 34
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if symbol.isEmpty { Text(title) } else { Label(title, systemImage: symbol) }
+            }
+            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundStyle(Color.black.opacity(0.85))
+                .frame(maxWidth: .infinity).frame(height: height).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .background(HabitatStyle.ink, in: Capsule())
+    }
+}
+
+// 보조 동작: 유리 위에 회색 기호와 밝은 글자.
+struct PetSoftButton: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    var height: CGFloat = 34
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Label(title, systemImage: symbol).labelStyle(CareLabelStyle()).frame(height: height) }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: Capsule())
+    }
+}
+
+// 자란 펫을 돌보는 버튼 줄: 인사, 간식(종족이 먹는 음식 메뉴), 물. 먹는 동안은 셋 대신 먹는 중임을 보여 준다.
+struct PetCareRow: View {
+    @ObservedObject var store: PetStore
+    var height: CGFloat = 34
+
+    var body: some View {
+        if store.meal != nil {
+            Label("먹는 중", systemImage: "fork.knife").labelStyle(CareLabelStyle()).foregroundStyle(HabitatStyle.secondary)
+                .frame(height: height)
+                .background(.white.opacity(0.05), in: Capsule())
+        } else {
+            GlassEffectContainer(spacing: 6) {
+                HStack(spacing: 6) {
+                    PetSoftButton(title: "인사", symbol: "hand.wave", height: height) { store.greet() }
+                    Menu {
+                        ForEach(store.foods(.snack)) { food in
+                            // 좋아하는 음식을 알아낸 뒤로는 그 음식에 하트가 붙는다.
+                            if store.isKnownFavorite(food.id) {
+                                Button { store.feed(food.id) } label: { Label(food.localizedName, systemImage: "heart.fill") }
+                            } else {
+                                Button(food.localizedName) { store.feed(food.id) }
+                            }
+                        }
+                    } label: {
+                        Label("간식", systemImage: "carrot").labelStyle(CareLabelStyle(opensMenu: true)).frame(height: height)
+                    }
+                    .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
+                    .glassEffect(.regular.interactive(), in: Capsule())
+                    .disabled(store.foods(.snack).isEmpty)
+                    .opacity(store.isFull ? 0.55 : 1)
+                    .help(store.isFull ? "배불러요" : "간식")
+                    if let water = store.foods(.drink).first {
+                        PetSoftButton(title: "물", symbol: "drop", height: height) { store.feed(water.id) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 버튼 안쪽. 회색 기호와 둥근 글자를 가운데에 두고 버튼이 같은 폭으로 나뉜다. 메뉴가 열리는 버튼에는 작은 아래 화살표를 붙인다.
+struct CareLabelStyle: LabelStyle {
+    var opensMenu = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon.font(.system(size: 12, weight: .medium)).foregroundStyle(HabitatStyle.secondary)
+            configuration.title.font(.system(size: 13, weight: .medium, design: .rounded))
+            if opensMenu { Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(HabitatStyle.muted) }
+        }
+        .frame(maxWidth: .infinity).contentShape(Capsule())
+    }
+}
+
+#Preview("부품") {
+    let store = PetStore(startTimer: false)
+    VStack(spacing: 12) {
+        PetStageBackground().frame(height: 160)
+        PetPrimaryButton(title: "깨우기", symbol: "hand.tap") {}
+        PetCareRow(store: store)
+    }
+    .padding(20).frame(width: 300).background(HabitatStyle.paper)
+}

@@ -2,7 +2,7 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신: 2026-11-11, 어두운 반투명 창과 네이티브 Liquid Glass 조작부 적용
+> 마지막 갱신: 2026-11-11, 먹이 주기, 날씨 반응, 익숙한 곳, 디스코드 표시, 도감 개편, 메뉴 막대 아이콘
 
 ## 한눈에 보기
 
@@ -28,18 +28,32 @@
 | `eolla/eollaApp.swift` | 앱 진입점, 메인 창, 메뉴 막대, 앱 수명 관리, Debug 펫 작업실 |
 | `eolla/HabitatBackdrop.swift` | 창 뒤 데스크톱 합성, 어두운 반투명 배경과 투명도 줄이기 대응 |
 | `eolla/ContentView.swift` | 첫 만남과 관리 화면, 설정, 만난 친구들, 도움말 |
-| `eolla/PetStore.swift` | ObservableObject 상태, 성장 시간, 입력과 발열 반응, Codable 저장 |
+| `eolla/PetStore.swift` | ObservableObject 상태, 성장 시간, 입력, 발열, 날씨, 장소 반응, 먹이(`feed`, `PetMeal`), Codable 저장 |
 | `eolla/PetScene.swift` | 모델 JSON 해석, SceneKit 렌더링, 부위별 동작과 색, PetSCNView 표면 hit test |
-| `eolla/DesktopPetController.swift` | 투명 NSPanel, 표면 기준 마우스 라우팅, 드래그와 화면 안 위치 보정 |
-| `eolla/Resources/pet-models.json` | 알, 아기, 어린이와 다섯 종의 청소년 및 성체, 총 13개 모델 |
+| `eolla/DebugPanel.swift` | Debug 전용 디버그 패널과 Cmd+D 명령. 상태 보기, 시간 조절, 반응 재생, 경계 보기 |
+| `eolla/PetContent.swift` | 종족 데이터 읽기(`PetFamily`, 식성 `diet`), 음식 데이터(`PetFood`), 성장 단계(`PetStage`), 종 뽑기와 종 이름, 분류 이름 |
+| `eolla/PetWeather.swift` | WeatherKit 현재 날씨 받기(`WeatherWatcher`), 날씨 분류(`PetWeather`), 위치 권한 상태(`LocationAccess`) |
+| `eolla/PetPlaces.swift` | 익숙한 곳 기록(`PlaceBook`, 약 3km 칸별 머문 시간)과 위치 받기(`PlaceWatcher`) |
+| `eolla/PetUI.swift` | 화면 공통 부품: 펫 무대 바탕(`PetStageBackground`), 주요 버튼(`PetPrimaryButton`), 보조 버튼(`PetSoftButton`), 돌보기 줄(`PetCareRow`), 단계별 펫 크기(`stageFill`). 무채색이고 색은 펫에게만 있다 |
+| `eolla/MenuBarIcon.swift` | 메뉴 막대 알 아이콘(보통, 금 간 알)을 18pt 벡터로 그리는 템플릿 이미지와 VoiceOver 설명 |
+| `eolla/DiscordPresence.swift` | 디스코드 로컬 소켓으로 활동(Rich Presence)을 보내는 클라이언트. 애플리케이션 ID가 비어 있으면 꺼져 있다 |
+| `eolla/Resources/foods.json` | 음식 목록(이름, 간식과 마실 것, 모델 이름) |
+| `eolla/Resources/food-models.json` | 음식 블록 모델 넷(귀뚜라미, 과일 퓨레, 채소, 물그릇). `scripts/food-models.mjs`로 만든다 |
+| `eolla/Resources/lizard.family.json` | 도마뱀 종족 데이터: 분류, 이름, 단계별 모델 규칙, 종 다섯 개와 비중, 식성(먹는 음식과 종마다 좋아하는 음식) |
+| `eolla/PetEffects.swift` | 반짝임, 비와 눈 같은 겹침 효과. 모델과 무관하게 재사용하며 클릭 판정에서 제외. 먹이 블록의 클릭 제외 마스크(`foodMask`)도 여기 둔다 |
+| `eolla/DesktopPetController.swift` | 투명 NSPanel, 표면 기준 마우스 라우팅, 드래그와 화면 안 위치 보정, 놓아 둔 자리 둘레 돌아다니기 |
+| `eolla/Resources/pet-models.json` | 알, 아기, 어린이와 다섯 종의 청소년 및 성체의 앉기, 걷기, 잠 자세, 총 37개 모델. 눈꺼풀(감은 눈) 부위 포함 |
 | `scripts/pet-model-definitions.js` | 원본 단계 시안에서 가져온 수정 가능한 모델 정의 |
+| `scripts/pet-poses.js` | 앉은 모델에서 걷기와 C자 잠 자세를 만드는 생성기(머리는 그대로 옮기고 몸통, 다리, 꼬리를 새로 쌓음) |
 | `scripts/import-pet-models.mjs` | 모델 정의를 앱용 JSON으로 재생성 |
-| `scripts/check-pet-hit-testing.swift` | 13개 모델의 표면 판정, 투명 여백과 숨긴 모델 검증 |
-| `scripts/check-pet-state.swift` | 별도 임시 저장소를 쓰는 성장과 저장 검증 프로그램 |
+| `scripts/food-models.mjs` | 음식 블록 모델 생성기 |
+| `scripts/check-pet-hit-testing.swift` | 37개 모델의 표면 판정, 투명 여백, 숨긴 모델, 효과와 먹이의 클릭 제외 검증 |
+| `scripts/fixtures/test-turtle.family.json` | 데이터만으로 새 종족이 들어오는지 확인하는 시험용 종족(앱에는 넣지 않음) |
+| `scripts/check-pet-state.swift` | 별도 임시 저장소를 쓰는 성장, 저장, 먹이, 날씨 분류, 익숙한 곳 검증 프로그램 |
 | `references/pet/` | 후속 행동 이식을 위한 원본 TypeScript 참고 코드 |
 | `eolla/Assets.xcassets/` | 알 모델로 만든 AppIcon, AccentColor 자리 |
 | `eolla/Localizable.xcstrings` | 화면 문구의 한국어와 영어 번역 (String Catalog) |
-| `eolla/InfoPlist.xcstrings` | 앱 이름 번역. 한국어 "얼라", 영어 "eolla" |
+| `eolla/InfoPlist.xcstrings` | 앱 이름과 위치 사용 이유 번역. 한국어 "얼라", 영어 "eolla" |
 
 1. 동기화 폴더 아래 Swift와 JSON은 프로젝트 파일을 직접 수정하지 않고 타깃에 포함한다.
 2. 앱은 SwiftUI, AppKit, SceneKit과 Foundation을 사용한다. 외부 패키지와 웹뷰는 없다.
@@ -51,22 +65,23 @@
 
 | 화면 | 구현 | 설명 |
 | --- | --- | --- |
-| 온보딩 | `PetOnboardingView` | 펫이 없을 때의 첫 화면. 알 도착, 다 자란 모습 미리 보기, iCloud 보관 동의, 이름 짓기를 아래의 "다음"으로 넘긴다. 단계마다 펫, 제목, 본문, 버튼이 차례로 나타났다가 사라진다. 로고와 상단 버튼은 없다 |
-| 관리 | `ContentView` | 분양 후 이름, 표시와 숨김. 성체이면 새 알 선택 |
-| 설정 | `PetSettingsView` | 색, 크기, 움직임 줄이기, iCloud에 보관, 위치 초기화, 파양하기 |
-| 만난 친구들 | `PetCollectionView` | 새 알로 교체한 성체를 보관한 목록 |
-| 도움말 | `PetHelpView` | 성장, 인사, 드래그, 숨기기, 이름, 위치 찾기, 저장 안내 |
-| 바탕화면 펫 | `DesktopPetView`, `DesktopPetController` | 실제 펫 표면에서 클릭 인사, 드래그와 우클릭 숨김. 투명 여백은 뒤 앱으로 통과 |
-| 메뉴 막대 | `PetMenuView` | 현재 모습, 표시 토글, 메인 창 열기와 종료 |
+| 온보딩 | `PetOnboardingView` | 펫이 없을 때의 첫 화면. 알 도착, iCloud 보관 동의, 이름 짓기(캡슐 입력란과 주사위). 주요 버튼은 밝은 캡슐(다음, iCloud에 보관, 함께 지내기), 아래에 단계 점 셋. 단계마다 펫, 제목, 본문, 버튼이 차례로 나타났다가 사라진다 |
+| 관리 | `ContentView` | 왼쪽은 펫 무대(옅은 카드와 바닥 빛, 단계마다 펫 크기가 커짐), 오른쪽은 이름, 지금 모습 한 줄, 함께한 시간(작게), 상태에 맞는 동작(쓰다듬기, 알 깨워 주기, 인사와 간식과 물, 성체면 새로운 알 맞이하기), 쉬게 하기와 부르기. 펫 우클릭 메뉴도 같다 |
+| 설정 | `PetSettingsView` | 무채색 카드 셋(모습: 크기와 움직임 줄이기, 바깥 세상: 날씨와 익숙한 곳과 디스코드, 보관: iCloud와 펫 불러오기). 토글은 오른쪽 끝. 처음부터 다시 시작하기는 맨 아래 빨간 글자로 따로 둔다. 색은 분양 때 정해져 바꿀 수 없다 |
+| 만난 친구들 | `PetCollectionView` | 도감. 종족 섹션마다 모든 종의 칸을 두고, 만난 종은 최근 친구의 모습, 이름, 종 이름, 만난 날, 만난 횟수를, 못 만난 종은 그림자와 물음표를 보여 준다. 지금 친구는 청소년부터 "함께하는 중"으로 나온다. 전체 진행도 표시 |
+| 도움말 | `PetHelpView` | 성장, 인사, 간식과 물, 자리 옮기기와 돌아다니기, 쉬게 하기와 부르기, 이름, 펫 불러오기, 저장. 기호는 옅은 둥근 사각 칸에 둔다 |
+| 바탕화면 펫 | `DesktopPetView`, `DesktopPetController` | 실제 펫 표면에서 클릭 인사, 드래그와 우클릭 숨김. 투명 여백은 뒤 앱으로 통과. 우클릭 메뉴에 간식 주기(종족이 먹는 음식의 하위 메뉴)와 물 주기가 있고, 음식이 떨어지면 걸어가 먹고 반응한다. 부화를 기다리는 알은 `EggCallBubble` 느낌표를 띄우고 클릭하면 부화. 클릭하면 흰 말풍선(`SpeechBubble`)에 단계와 시간대에 맞는 한마디가 겹치지 않게 바뀌어 나온다(`PetStore.greetingLines`). 사용자가 컴퓨터를 쓰는 동안 놓아 둔 자리 양옆 110pt 안에서 걷기 자세로 돌아다닌다 |
+| 메뉴 막대 | `PetMenuView`, `MenuBarIcon` | 폭 264pt. 위에서부터 이름과 더보기(⋯: 쉬게 하기와 부르기, eolla 열기, 종료), 펫 무대(단계마다 펫이 차지하는 높이를 키움, 바닥 빛), 지금 모습을 말로 전하는 한 줄(`PetStore.statusLine`, 숫자 없음), 상태마다 하나뿐인 주요 동작(알 맞이하러 가기, 쓰다듬기, 알 깨워 주기, 인사와 간식과 물, 새 알 맞이하기, 바탕화면으로 부르기). 아이콘은 늘 알이다(벡터 템플릿, 부화를 기다리면 금 간 알) |
+| 디버그 패널 | `DebugPanelView` | Debug 전용. Cmd+D로 여닫는 떠 있는 창. 실제 친구의 상태를 보고 시간을 돌린다. 기분 아홉 가지, 낯선 곳, 날씨 바꾸기, 음식 주기와 배부름 비우기 |
 | 펫 작업실 | `PetLabView` | Debug 전용. 13개 모델, 5가지 반응, 색과 특별 무늬를 실제 저장과 독립적으로 확인 |
 
-메인 창은 850 x 610 포인트 고정 크기이며 크기를 조절할 수 없다. 메인 창을 닫아도 앱은 종료하지 않는다. 메뉴 막대의 종료 또는 앱 종료 명령으로 끝낸다. 메인 화면에는 이름 아래에 함께한 시간(앱을 켜 둔 누적 시간)을 시간과 분으로 크게 표시한다. 성장 단계 이름과 남은 시간은 표시하지 않는다. 관리 화면, 설정, 만난 친구들, 메뉴 막대와 작업실은 흑연색 다크 팔레트를 사용한다. `HabitatSurface`의 `NSVisualEffectView`는 behindWindow 모드로 실제 창 뒤 내용을 흐리게 합성하고 검정 틴트를 겹친다. 창을 투명하게 설정하고 시스템 투명도 줄이기가 켜지면 불투명 흑연색으로 전환한다.
+메인 창은 850 x 610 포인트 고정 크기이며 크기를 조절할 수 없다. 메인 창을 닫아도 앱은 종료하지 않는다. 메뉴 막대의 종료 또는 앱 종료 명령으로 끝낸다. 메인 화면의 함께한 시간은 작은 보조 줄로만 둔다(주인공은 펫과 이름). 성장 단계 이름과 남은 시간은 표시하지 않는다. 화면 원칙은 담백함이다: 무채색 바탕과 버튼, 둥근 서체, 색은 펫에게만 있다(사용자 결정, 2026-11-11). 관리 화면, 설정, 만난 친구들, 메뉴 막대와 작업실은 흑연색 다크 팔레트를 사용한다. `HabitatSurface`의 `NSVisualEffectView`는 behindWindow 모드로 실제 창 뒤 내용을 흐리게 합성하고 검정 틴트를 겹친다. 창을 투명하게 설정하고 시스템 투명도 줄이기가 켜지면 불투명 흑연색으로 전환한다.
 
 상단 설정 및 보관 버튼과 주요 동작 버튼에는 SwiftUI의 실제 `glassEffect`를 사용한다. 메뉴 막대 화면은 펫 이름, 아이콘 세 개(보이기와 숨기기, 앱 열기, 종료)의 유리 묶음과 펫만 보여 준다. 글자 버튼과 토글은 없고 각 아이콘에 도움말과 접근성 이름을 붙였다. 숨긴 동안에는 펫을 흐리게 표시한다. 배경 블러와 Liquid Glass 조작부는 서로 다른 역할이다. 원형 장식, 색 그림자와 장식용 배지는 제거했다. 글자는 세 단계의 중성색으로 구분하며 펫의 색을 시선의 중심으로 둔다. 메인 화면의 알은 closeUp 카메라로 조금 크게 보여 주며, 바탕화면 펫의 크기와 클릭 판정에는 영향을 주지 않는다.
 
 ## 상태와 저장
 
-1. 온보딩의 분양 받기 버튼으로 무작위 종의 알을 입양한다. 성장 중에 다른 친구로 바꾸려면 설정의 파양하기로 현재 친구를 지우고 온보딩부터 다시 시작한다. 파양한 친구는 만난 친구들에 남지 않는다. 이름도 무작위로 정해지며 메인 화면에서 사용자가 바꿀 수 있다. 알, 아기, 어린이, 청소년, 성체를 실행 누적 시간으로 선택한다.
+1. 온보딩의 분양 받기 버튼으로 무작위 종의 알을 입양한다. 성장 중에 다른 친구로 바꾸려면 설정의 다시 시작하기로 현재 친구를 지우고 온보딩부터 다시 시작한다. 처음부터 다시 시작해 지운 친구는 만난 친구들에 남지 않는다. 이름도 무작위로 정해지며 메인 화면에서 사용자가 바꿀 수 있다. 알, 아기, 어린이, 청소년, 성체를 실행 누적 시간으로 선택한다. 알은 30분에서 멈춰 느낌표를 띄우고, 사용자가 누르면 부화한다(`PetRecord.hatched`).
 2. 앱이 켜져 있으면 숨겨도 자란다. 시스템 잠자기와 앱 종료 시간은 제외한다.
 3. `SavedHabitat` 버전 1을 `UserDefaults`의 `eolla.habitat.v1`에 JSON Data로 저장한다. 같은 데이터를 iCloud 키 값 저장소(`NSUbiquitousKeyValueStore`)에도 올린다. 사용자가 온보딩이나 설정에서 iCloud 보관에 동의한 경우에만 동작한다(`PetPreferences.cloudSync`). 동의하지 않았거나 Mac에 iCloud 계정이 없으면 이 Mac에만 저장한다. 앱 안의 로그인 화면은 없다.
 4. 15초 간격과 입양, 설정 변경, 잠자기, 정상 종료 시 저장한다. 손상 데이터를 읽으면 덮어쓰지 않고 안내한다.
@@ -81,6 +96,9 @@
 | --- | --- | --- |
 | `ENABLE_APP_SANDBOX` | YES | 앱 샌드박스 사용 |
 | `ENABLE_USER_SELECTED_FILES` | readonly | 사용자가 고른 파일만 읽기 허용 |
+| `ENABLE_OUTGOING_NETWORK_CONNECTIONS` | YES | 바깥 네트워크 연결(WeatherKit) |
+| `ENABLE_RESOURCE_ACCESS_LOCATION` | YES | 위치 권한(날씨, 익숙한 곳). 대략적인 위치만 요청한다 |
+| `INFOPLIST_KEY_NSLocationUsageDescription` | 위치 사용 이유 문구 | 번역은 `InfoPlist.xcstrings` |
 | `ENABLE_HARDENED_RUNTIME` | YES | 공증 배포 전제 |
 | `REGISTER_APP_GROUPS` | YES | App Group 등록 |
 | `CODE_SIGN_ENTITLEMENTS` | eolla/eolla.entitlements | iCloud 키 값 저장소 권한 (`com.apple.developer.ubiquity-kvstore-identifier`) |
@@ -117,7 +135,7 @@
 | 항목 | 현재 상태 | 영향 |
 | --- | --- | --- |
 | 테스트 타깃 없음 | 독립 상태 검증 프로그램과 빌드로 확인 | 자동 UI 및 장시간 성장 테스트는 없음 |
-| 세부 행동 | 앉은 모델 기반 기본 반응 구현 | 걷기, 감은 눈, 매달림 전용 자세, 부화 연출과 다수 종 고유 동작은 후속 이식 |
+| 세부 행동 | 앉기, 걷기, 잠 자세와 깜빡임, 알 부화, 돌아다니기 구현 | 자세 사이 부드러운 전환, 매달림 자세와 종 고유 동작은 후속 작업 |
 | 화면 공유 | 바탕화면 펫이 스크린샷, 녹화와 화면 공유에 그대로 보임 | 공유 중에 숨기려면 공유 감지와 자동 숨김 필요 |
 | 전체 화면과 화면 구성 | fullScreenNone 및 위치 보정 구현 | 전체 화면, Stage Manager, 다중 모니터 실기 검증 필요 |
 | 투명 영역 입력 | 현재 3D 표면 hit test와 창 입력 통과 전환 구현 | 최대 한 번의 60 Hz 갱신 간격만큼 전환 지연 가능. 빠른 경계 클릭과 앱 간 드래그는 실기 추가 확인 필요 |
@@ -125,6 +143,8 @@
 | 저장 복구 | 손상 원본 보존과 안내 | 복구 및 내보내기 UI와 향후 migration 필요 |
 | 원본 재현 차이 | 시안 형태를 이식 | 종별 tone 보정과 원본의 전체 동작은 미이식 |
 | iCloud 보관 | 코드와 권한 추가, 서명 빌드에 iCloud 권한 포함 확인 | 실제 기기 간 동기화는 미검증. 새 환경에서는 iCloud 권한이 든 프로비저닝 프로파일이 필요하므로 Xcode에서 한 번 Run하거나 `xcodebuild -allowProvisioningUpdates`를 쓴다 |
-| 계정과 부가 기능 | Apple 로그인, 날씨, CPU 표시와 자동 실행 없음 | 계정 보관은 iCloud로 대신한다 |
+| 계정과 부가 기능 | Apple 로그인, CPU 표시와 자동 실행 없음 | 계정 보관은 iCloud로 대신한다 |
+| WeatherKit | 코드, 설정, 출처 표시, 위치 권한 완료. WeatherKit entitlement는 넣지 않음 | App ID에 WeatherKit을 켜고 `com.apple.developer.weatherkit`을 더해야 실제 날씨를 받는다(계정 작업). 그 전에는 설정에 "날씨를 받지 못하고 있어요"가 나온다. `feature-weather.md` |
+| 디스코드 표시 | 클라이언트 코드 완료, 애플리케이션 ID 비어 있음 | Discord 애플리케이션 ID와 샌드박스 임시 예외가 필요하다. App Store 심사 위험이 있다. `feature-discord.md` |
 | 배포와 접근성 | 알 모델로 만든 앱 아이콘 등록, 주요 버튼 접근성 이름 설정 | VoiceOver 실기 검증과 배포 점검 필요 |
 | 공유 스킴 없음 | 사용자별 스킴은 git 제외 | 다른 환경과 CI는 스킴 자동 생성에 의존 |

@@ -48,6 +48,24 @@
           }
         }
       }
+    },
+    "NSLocationUsageDescription" : {
+      "comment" : "Privacy - Location Usage Description",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eolla uses your approximate location so your friend can react to the weather. Your location is never stored."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 날씨에 맞춰 친구가 반응하도록 대략적인 위치를 사용해요. 위치는 저장하지 않아요."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

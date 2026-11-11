@@ -13,6 +13,12 @@ final class DesktopPetController {
     private var pressMouse: NSPoint?
     private var isDragging = false
     private var isTrackingMenu = false
+    // 돌아다니기. 사용자가 놓아 둔 자리(앵커)에서 옆으로 얼마나 비켜 있는지와 지금 향하는 목표.
+    private var wanderTimer: Timer?
+    private var wanderOffset: CGFloat = 0
+    private var wanderTarget: CGFloat?
+    private var restUntil = Date().addingTimeInterval(4)
+    private var lastWander = ProcessInfo.processInfo.systemUptime
 
     func attach(_ view: PetSCNView) { sceneView = view }
 
@@ -46,6 +52,86 @@ final class DesktopPetController {
         }
     }
 
+    // 사용자가 컴퓨터를 쓰는 동안(기분이 평소일 때) 놓아 둔 자리 양옆으로 조금씩 걷는다.
+    // 한 번에 40에서 110pt를 걷고 6에서 15초 쉰다. 거리는 펫 크기에 비례하고, 자리에서 110pt 넘게 벗어나지 않는다.
+    private func startWandering() {
+        guard wanderTimer == nil else { return }
+        lastWander = ProcessInfo.processInfo.systemUptime
+        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.wander() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        wanderTimer = timer
+    }
+
+    private func stopWandering() {
+        wanderTimer?.invalidate()
+        wanderTimer = nil
+        wanderTarget = nil
+        if store.walking != 0 { store.walking = 0 }
+    }
+
+    private func wander() {
+        let now = ProcessInfo.processInfo.systemUptime
+        let elapsed = CGFloat(min(now - lastWander, 0.1))
+        lastWander = now
+        guard let panel else { return }
+        let free = store.mood == .idle && store.meal == nil && !store.reducedMotion && !store.hatching && pressOrigin == nil && !isTrackingMenu
+            && PetSceneController.hasModel(store.modelID + "-walk")
+        guard free else {
+            // 멈춘 자리에서 그대로 쉰다. 다시 걸을 수 있게 되면 잠깐 숨을 고른 뒤 걷는다.
+            wanderTarget = nil
+            if store.walking != 0 { store.walking = 0 }
+            restUntil = max(restUntil, Date().addingTimeInterval(3))
+            return
+        }
+        let scale = store.habitat.preferences.size
+        if let target = wanderTarget {
+            let step = 45 * scale * elapsed
+            let distance = target - wanderOffset
+            if abs(distance) <= step {
+                wanderOffset = target
+                wanderTarget = nil
+                store.walking = 0
+                restUntil = Date().addingTimeInterval(.random(in: 6...15))
+            } else {
+                wanderOffset += distance > 0 ? step : -step
+                let direction = distance > 0 ? 1 : -1
+                if store.walking != direction { store.walking = direction }
+            }
+            panel.setFrameOrigin(placed(size: panel.frame.size))
+        } else if Date() >= restUntil {
+            // 화면 가장자리와 앵커 둘레 안에서 갈 수 있는 쪽으로 걷는다. 갈 곳이 좁으면 이번에는 쉰다.
+            let (low, high) = wanderLimits(size: panel.frame.size)
+            let length = CGFloat.random(in: 40...110) * scale
+            var direction: CGFloat = Bool.random() ? 1 : -1
+            if wanderOffset + direction * length > high || wanderOffset + direction * length < low { direction = -direction }
+            let target = min(high, max(low, wanderOffset + direction * length))
+            if abs(target - wanderOffset) >= 20 * scale { wanderTarget = target } else { restUntil = Date().addingTimeInterval(.random(in: 6...15)) }
+        }
+    }
+
+    // 사용자가 놓아 둔 자리. 옮긴 적이 없으면 화면 오른쪽 아래다.
+    private func anchor(size: NSSize) -> NSPoint {
+        let frame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
+        return clamped(NSPoint(x: store.habitat.preferences.positionX ?? frame.maxX - size.width - 32,
+                               y: store.habitat.preferences.positionY ?? frame.minY + 24), size: size)
+    }
+
+    private func wanderLimits(size: NSSize) -> (CGFloat, CGFloat) {
+        let range = 110 * store.habitat.preferences.size
+        let point = anchor(size: size)
+        let screen = NSScreen.screens.first { $0.visibleFrame.contains(point) }?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
+        return (max(-range, screen.minX - point.x), max(0, min(range, screen.maxX - size.width - point.x)))
+    }
+
+    private func placed(size: NSSize) -> NSPoint {
+        let (low, high) = wanderLimits(size: size)
+        wanderOffset = min(high, max(low, wanderOffset))
+        let point = anchor(size: size)
+        return NSPoint(x: point.x + wanderOffset, y: point.y)
+    }
+
     private func stopMouseRouting() {
         routingTimer?.invalidate()
         routingTimer = nil
@@ -60,6 +146,7 @@ final class DesktopPetController {
 
     func stop() {
         stopMouseRouting()
+        stopWandering()
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
         screenObserver = nil
         panel?.orderOut(nil)
@@ -100,6 +187,28 @@ final class DesktopPetController {
     }
 
     func greet() { store.greet() }
+    var isEggWaiting: Bool { store.isEggWaiting }
+    var isEating: Bool { store.meal != nil }
+    func foods(_ kind: PetFood.Kind) -> [PetFood] { store.foods(kind) }
+    func feed(_ id: String) { store.feed(id, side: feedingSide) }
+
+    // 음식은 앵커 둘레와 화면 안에서 더 넓게 남은 쪽에 떨어진다. 걸어가도 범위를 벗어나지 않게 한다.
+    var feedingSide: Int {
+        guard let panel else { return 1 }
+        let (low, high) = wanderLimits(size: panel.frame.size)
+        return high - wanderOffset >= wanderOffset - low ? 1 : -1
+    }
+
+    // 장면에서 먹이를 향해 걸어간 거리(장면 단위)만큼 창을 옮기고, 장면 안의 펫은 제자리로 돌아온다.
+    // 화면 높이 180pt(크기 배율 곱)가 장면 36단위(카메라 orthographicScale 18의 두 배)다.
+    func mealEnded(_ id: Int, shift: CGFloat) {
+        if let panel, shift != 0 {
+            wanderOffset += shift * panel.frame.height / 36
+            panel.setFrameOrigin(placed(size: panel.frame.size))
+        }
+        restUntil = Date().addingTimeInterval(.random(in: 6...15))
+        store.finishMeal(id)
+    }
     func hide() { store.updatePreferences { $0.visible = false } }
 
     init(store: PetStore) {
@@ -112,6 +221,7 @@ final class DesktopPetController {
     func sync() {
         guard store.current != nil, store.isVisible else {
             stopMouseRouting()
+            stopWandering()
             panel?.orderOut(nil)
             return
         }
@@ -132,12 +242,10 @@ final class DesktopPetController {
             panel = window
         }
         guard let panel else { return }
-        let frame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
-        let origin = NSPoint(x: store.habitat.preferences.positionX ?? frame.maxX - size.width - 32,
-                             y: store.habitat.preferences.positionY ?? frame.minY + 24)
-        panel.setFrame(NSRect(origin: clamped(origin, size: size), size: size), display: true)
+        panel.setFrame(NSRect(origin: placed(size: size), size: size), display: true)
         panel.orderFrontRegardless()
         startMouseRouting()
+        startWandering()
         refreshMouseRouting()
     }
 
@@ -153,6 +261,8 @@ final class DesktopPetController {
         let point = clamped(origin, size: panel.frame.size)
         panel.setFrameOrigin(point)
         if finish {
+            // 내려놓은 곳이 새 앵커가 된다.
+            wanderOffset = 0
             store.updatePreferences { $0.positionX = point.x; $0.positionY = point.y }
         }
     }
@@ -160,6 +270,7 @@ final class DesktopPetController {
     var origin: NSPoint { panel?.frame.origin ?? .zero }
 
     func resetPosition() {
+        wanderOffset = 0
         store.updatePreferences { $0.positionX = nil; $0.positionY = nil }
     }
 }
@@ -168,25 +279,90 @@ struct DesktopPetView: View {
     @ObservedObject var store: PetStore
     let controller: DesktopPetController
 
+    private var showBounds: Bool {
+        #if DEBUG
+        store.debugBounds
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
-        PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller)
+        PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: store.walking, meal: store.meal)
+            // 디버그: 투명 창의 테두리. 이 사각형 안이라도 펫 표면이 아니면 클릭은 뒤 앱으로 지나간다.
+            .overlay { if showBounds { Rectangle().stroke(.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])).allowsHitTesting(false) } }
             .overlay {
                 GeometryReader { geometry in
-                    if store.greeting {
-                        // 말풍선(높이 약 28)을 머리 바로 위에 둔다. 인사할 때 뛰는 높이만큼 틈을 남긴다.
-                        Text(store.modelID == "egg" ? "안에 누가 있을까요?" : "여기, 함께 있어요.")
-                            .font(.system(size: 11, weight: .medium)).padding(.horizontal, 12).padding(.vertical, 7)
-                            .background(.regularMaterial, in: Capsule())
+                    if store.isEggWaiting {
+                        EggCallBubble(reducedMotion: store.reducedMotion)
                             .frame(maxWidth: .infinity)
-                            .offset(y: max(0, geometry.size.height * PetSceneController.headroom(modelID: store.modelID) - 38))
+                            .offset(y: max(0, geometry.size.height * PetSceneController.headroom(modelID: "egg") - 40))
+                            .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
+                    } else if store.greeting {
+                        // 말풍선(높이 약 32)을 머리 바로 위에 둔다. 인사할 때 뛰는 높이만큼 틈을 남긴다.
+                        SpeechBubble(text: store.greetingLine)
+                            .frame(maxWidth: .infinity)
+                            .offset(y: max(0, geometry.size.height * PetSceneController.headroom(modelID: store.modelID) - 42))
+                            .transition(.scale(scale: 0.7, anchor: .bottom).combined(with: .opacity))
                     }
                 }
                 .allowsHitTesting(false)
+                .animation(store.reducedMotion ? nil : .spring(duration: 0.35, bounce: 0.4), value: store.isEggWaiting)
+                .animation(store.reducedMotion ? nil : .spring(duration: 0.3, bounce: 0.45), value: store.greeting)
             }
-            .accessibilityLabel("바탕화면의 작은 친구")
-            .accessibilityAction(named: "인사하기") { store.greet() }
+            .accessibilityLabel(store.isEggWaiting ? Text("알이 깨어나려고 해요") : Text("바탕화면의 작은 친구"))
+            .accessibilityAction(named: store.isEggWaiting ? Text("깨우기") : Text("인사")) { store.greet() }
     }
 }
+
+// 펫의 말풍선. 바탕화면 위에서 어떤 배경에도 읽히도록 흰 바탕에 진한 둥근 글자, 아래로 꼬리가 달린다.
+// 담백하게: 색은 쓰지 않는다. 그림자는 바탕화면에서 떠 보일 만큼만 아주 옅게.
+struct SpeechBubble: View {
+    let text: String
+
+    var body: some View {
+        VStack(spacing: -1) {
+            Text(text)
+                .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                .foregroundStyle(Color.black.opacity(0.82))
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            BubbleTail().fill(Color.white).frame(width: 10, height: 6)
+        }
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.18), radius: 4, y: 1)
+        .accessibilityHidden(true)
+    }
+}
+
+// 다 자란 알이 머리 위에 띄우는 느낌표. 누르면 깨어난다는 신호다. 입력은 받지 않는다.
+struct EggCallBubble: View {
+    var reducedMotion = false
+    @State private var bob = false
+
+    var body: some View {
+        SpeechBubble(text: "!")
+        .offset(y: bob ? -2 : 1)
+        .onAppear {
+            guard !reducedMotion else { return }
+            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { bob = true }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct BubbleTail: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+            path.closeSubpath()
+        }
+    }
+}
+
+#Preview("느낌표") { EggCallBubble().padding(30) }
 
 #Preview {
     let store = PetStore(startTimer: false)

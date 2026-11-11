@@ -1,0 +1,114 @@
+// 앉은 모델에서 다른 자세를 만든다. import-pet-models.mjs가 pet-model-definitions.js와 함께 평가한다.
+// 원칙(인수인계): 자세가 바뀌어도 크기와 비율은 그대로다. 그래서 머리와 머리 장식은 앉은 모델의 블록을 그대로 옮기고,
+// 몸통, 다리, 꼬리만 머리 크기에 비례해 새로 쌓는다. 종족과 종에 상관없이 같은 함수를 쓴다.
+
+const HEAD_PARTS = new Set(['head', 'frill', 'dewlap', 'beard', 'mouth'])
+
+function partBounds(cells, part) {
+  const list = cells.filter((c) => (c.part ?? 'body') === part)
+  const lo = (k) => Math.min(...list.map((c) => [c.x, c.y, c.z][k] - c.s[k] / 2))
+  const hi = (k) => Math.max(...list.map((c) => [c.x, c.y, c.z][k] + c.s[k] / 2))
+  return { x0: lo(0), x1: hi(0), y0: lo(1), y1: hi(1), z0: lo(2), z1: hi(2) }
+}
+
+// 네 발로 걷는 자세. 원본 볏도마뱀붙이 걷기 모델의 비율(머리 높이 10에 몸통 높이 5, 길이 11, 다리 3)을 따른다.
+// 머리는 앞(+z)을 보고, 몸통은 머리 뒤로 눕고, 다리 넷(legFL, legFR, legBL, legBR)은 엉덩이와 어깨를 축으로 흔든다.
+function walkPose(sp, sit) {
+  const o = sp.o
+  const sitCells = [...sit.b.cells.values(), ...sit.b.extras]
+  // 머리 크기는 가운데 한 줄(x = 0)에 솟은 볏을 빼고 잰다. 이구아나처럼 등 볏이 머리 부위에 붙은 종에서 머리가 떠 보이지 않게 한다.
+  const H = partBounds(sitCells.filter((c) => Math.abs(c.x) > 0.5), 'head')
+  const headH = H.y1 - H.y0, headW = H.x1 - H.x0
+  const legH = Math.max(2, Math.round(headH * 0.3))
+  const bodyH = Math.max(3, Math.round(headH * 0.5))
+  // 길이는 머리 높이 기준이다. 머리 깊이로 재면 주둥이가 긴 성체(이구아나, 코모도)의 몸통이 지나치게 길어진다.
+  const bodyLen = Math.max(6, Math.round(headH * 1.1))
+  const half = Math.max(2, Math.round(headW * 0.32))
+  const y0 = legH, y1 = legH + bodyH - 1
+  const z1 = 1, z0 = z1 - bodyLen + 1
+  const b = builder()
+
+  // 머리와 장식: 몸통 앞 끝 위로 올린다(원본처럼 머리 아래가 등보다 조금 낮다). 머리 뒤쪽이 몸통 앞부분과 겹쳐 목이 끊겨 보이지 않는다.
+  const dy = Math.round(y1 - 1 - H.y0)
+  const dz = Math.round(z1 - 1 - H.z0)
+  for (const c of sitCells) {
+    if (!HEAD_PARTS.has(c.part ?? 'body')) continue
+    b.extras.push({ ...c, x: c.x, y: c.y + dy, z: c.z + dz, s: [...c.s] })
+  }
+
+  // 몸통: 배는 밝게, 등 가운데에 줄무늬.
+  b.box([-half, half], [y0, y1], [z0, z1], (x, y) => (y === y0 ? 'belly' : x === 0 && y === y1 ? 'stripe' : 'body'), 'body')
+
+  // 다리 넷과 발. 앞다리는 몸통 앞쪽, 뒷다리는 뒤쪽 모서리에 둔다.
+  const legs = { legFL: [-1, z1 - 1], legFR: [1, z1 - 1], legBL: [-1, z0 + 1], legBR: [1, z0 + 1] }
+  for (const [part, [s, lz]] of Object.entries(legs)) {
+    for (let y = 0; y < y0 + 1; y++) for (let dx = 0; dx < 2; dx++) for (let dzz = 0; dzz < 2; dzz++) b.put(s * (half - 1 + dx), y, lz - 1 + dzz, 'body', part)
+    feet(b, s * (half - 0.5), lz + 0.5, s, o.pads, part)
+  }
+
+  // 꼬리: 몸통 뒤로 길게 뻗다가 끝이 완만하게 들린다. 끝을 앞으로 꺾으면 전갈 꼬리처럼 보여서 꺾지 않는다.
+  const L = bodyLen * 0.9
+  const w = o.tailW ?? [2, 1]
+  tailLine(b, [[0, y0 + 1, z0], [0, y0 + 0.5, z0 - L * 0.5], [0, y0 + 1.5, z0 - L * 0.85], [0, y0 + 3, z0 - L]], w[0], w[1], o.tailLinePaint)
+
+  const legPivots = Object.fromEntries(Object.entries(legs).map(([part, [s, lz]]) => [part, [s * (half - 0.5), y0, lz]]))
+  const shift = (p) => [p[0], p[1] + dy, p[2] + dz]
+  return { b, legPivots, shift, tailPivot: [0, y0 + 1, z0] }
+}
+
+// 푹 잘 때의 자세. 원본 볏도마뱀붙이 잠 모델(references/pet/geckoScene.ts)의 구성을 머리 크기에 비례해 따른다.
+// 머리는 왼쪽에 바닥에 내려놓고, 오른쪽 뒤에 둥글게 만 몸 언덕, 턱 옆에 접은 앞발 둘,
+// 꼬리는 몸 뒤에서 나와 오른쪽을 돌아 몸 앞을 낮게 감싸고 코끝에서 살짝 말려 올라가 C자로 닫힌다.
+// 머리와 머리 장식은 앉은 모델의 블록을 그대로 옮긴다(크기 그대로). 몸 언덕에는 등 가운데 줄무늬만 둔다(무늬가 많으면 얼룩덜룩해 보임).
+function sleepPose(sp, sit) {
+  const o = sp.o
+  const sitCells = [...sit.b.cells.values(), ...sit.b.extras]
+  const H = partBounds(sitCells.filter((c) => Math.abs(c.x) > 0.5), 'head')
+  // 원본 머리는 높이 9칸이다. 그 비율로 몸 언덕, 앞발, 꼬리를 키우고 줄인다.
+  const k = (H.y1 - H.y0) / 9
+  const r = (v) => Math.round(v * k)
+  const b = builder()
+
+  // 머리: 오른쪽 끝이 x = -1, 바닥 y = 0, 뒤통수가 z = 1에 오게 내려놓는다. 바닥 아래로 내려가는 장식(턱 주름 끝 등)은 뺀다.
+  const dx = Math.round(-1 - H.x1), dy = Math.round(-H.y0), dz = Math.round(1 - H.z0)
+  for (const c of sitCells) {
+    if (!HEAD_PARTS.has(c.part ?? 'body')) continue
+    if (c.y + dy - c.s[1] / 2 < -0.01) continue
+    b.extras.push({ ...c, x: c.x + dx, y: c.y + dy, z: c.z + dz, s: [...c.s] })
+  }
+
+  // 몸 언덕: 가운데가 볼록한 타원 언덕. 옆 칸보다 낮은 곳에는 반 칸 블록을 얹어 계단이 둥글게 이어진다.
+  const cx = r(2), cz = r(-3), rx = 7 * k, rz = 6 * k, peak = 5.5 * k
+  const top = (x, z) => {
+    const d = Math.hypot((x - cx) / rx, (z - cz) / rz)
+    return d > 1 ? -1 : Math.round(peak * Math.sqrt(1 - d * d))
+  }
+  for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++)
+    for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {
+      const t = top(x, z)
+      if (t < 0) continue
+      for (let y = 0; y <= t; y++) b.put(x, y, z, x === cx && y === t ? 'stripe' : 'body', 'body')
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ax, az]) => top(x + ax, z + az) > t)) b.half(x, t + 0.75, z, [1, 0.5, 1], 'body', 'body')
+    }
+
+  // 턱 옆에 접어 넣은 앞발 둘.
+  const headLeft = H.x0 + dx, chin = Math.round(H.z1 + dz - r(2.5))
+  // 왼발은 머리 왼쪽 면에 바로 붙인다(떨어지면 따로 떠 보인다).
+  for (const x0 of [Math.round(headLeft - 1.5), 0]) for (let x = x0; x <= x0 + 1; x++) for (const z of [chin, chin + 1]) b.put(x, 0, z, 'body', 'body')
+
+  // 꼬리: 원본 경로를 비율대로 옮겨 끊김 없는 선으로 잇는다. 오른쪽과 뒤는 머리 높이 비율, 왼쪽(머리 쪽)은 머리 너비 비율,
+  // 앞쪽은 머리 깊이 비율로 옮겨 꼬리가 늘 머리 앞을 지난다. 뿌리 3칸에서 끝 1칸까지 가늘어진다.
+  const front = H.z1 + dz
+  const sx = (x) => x < 0 ? x * ((H.x1 - H.x0) / 10) : x * k
+  const sz = (z) => z <= 0 ? z * k : z * ((front - 1) / 7)
+  const path = [[6, -10], [9, -7], [10, -3], [9, 1], [7, 5], [3, 7.5], [-1, 9], [-5, 10], [-9, 10], [-12, 9.5]]
+  const width = Math.max(2, Math.round(3 * k))
+  const tailPaint = o.tailLinePaint ?? ((t, top) => (top && Math.floor(t * 8) % 2 ? 'stripe' : 'body'))
+  tailLine(b, path.map(([x, z], i) => [sx(x), (width - 1) / 2 * (1 - i / (path.length - 1)), sz(z)]), width, 1, tailPaint, 'tail')
+  // 꼬리 끝: 코 앞에서 위로 말려 올라간다.
+  const [tipX, tipZ] = [Math.round(sx(-12)), Math.round(sz(9.5))]
+  for (const [x, y, z] of [[tipX, 1, tipZ], [tipX, 2, tipZ], [tipX, 3, tipZ - 1]]) b.put(x, y, z, 'body', 'tail')
+
+  const shift = (p) => [p[0] + dx, p[1] + dy, p[2] + dz]
+  return { b, shift, tailPivot: [sx(6), 0, sz(-10)] }
+}
