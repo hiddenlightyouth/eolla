@@ -67,6 +67,22 @@
         }
       }
     },
+    "거기까지, 천천히 함께 가요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We'll get there together, slowly."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "거기까지, 천천히 함께 가요."
+          }
+        }
+      }
+    },
     "그린 이구아나": {
       "localizations": {
         "en": {
@@ -159,6 +175,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "다른 친구로 시작하기"
+          }
+        }
+      }
+    },
+    "다음으로": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음으로"
           }
         }
       }
@@ -384,22 +416,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "볏도마뱀붙이"
-          }
-        }
-      }
-    },
-    "분양 받기": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adopt"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "분양 받기"
           }
         }
       }
