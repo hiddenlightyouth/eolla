@@ -1,0 +1,57 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Xcode 사용자별 데이터
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+
+# 빌드 산출물
+build/
+DerivedData/
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.xcarchive
+*.dmg
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Packages/
+Package.pins
+Package.resolved.orig
+
+# CocoaPods, Carthage
+Pods/
+Carthage/Build/
+Carthage/Checkouts/
+
+# fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/**/*.png
+fastlane/test_output
+
+# 시크릿, 로컬 설정
+.env
+.env.*
+!.env.example
+*.p12
+*.mobileprovision
+*.cer
+*.certSigningRequest
+Secrets.xcconfig
+*.local.xcconfig
+
+# 에디터, 에이전트 로컬 파일
+.vscode/
+.idea/
+.claude/settings.local.json
+*.agent-docs

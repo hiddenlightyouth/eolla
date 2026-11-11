@@ -1,0 +1,64 @@
+# 개발 가이드
+
+새 기능을 추가하거나 코드를 바꿀 때 따르는 규칙. 현재 구조는 [architecture.md](architecture.md)를 본다.
+
+## 문서 갱신 규칙
+
+기능을 추가하거나 동작을 바꾸면 **같은 작업 안에서** 문서도 갱신한다. 코드만 바꾸고 끝내지 않는다.
+
+| 이런 변경을 했으면 | 이 문서를 갱신 |
+| --- | --- |
+| 화면(뷰, 창, 메뉴) 추가, 변경, 삭제 | `architecture.md`의 화면 |
+| 파일이나 폴더 구조 추가, 삭제 | `architecture.md`의 구조 |
+| 빌드 설정, entitlement, 서명, 최소 OS 변경 | `architecture.md`의 빌드 설정, 한눈에 보기 |
+| 의존성(Swift Package 등) 추가 | `architecture.md`의 한눈에 보기 |
+| 타깃(테스트 등) 추가 | `architecture.md`의 한눈에 보기, `AGENTS.md`의 스택 명령 |
+| 알려진 이슈 해결 또는 새로 발견 | `architecture.md`의 알려진 이슈 표 |
+| 코드 규칙, 작업 방식 변경 | 이 문서 또는 `AGENTS.md` |
+
+1. 갱신할 때 `architecture.md` 상단의 **마지막 갱신** 줄도 날짜와 한 줄 요약으로 바꾼다.
+2. 새 문서를 `docs/`에 추가하면 `AGENTS.md`의 문서 목록에도 추가한다.
+3. `CLAUDE.md`는 `@AGENTS.md`만 담고 있다. 에이전트 지시는 항상 `AGENTS.md`에 쓴다.
+
+## 새 기능 추가 체크리스트
+
+1. `eolla/` 아래에 Swift 파일을 만든다 (동기화 폴더라서 프로젝트 파일 수정은 필요 없다)
+2. 뷰라면 파일 끝에 `#Preview`를 둔다
+3. 새 시스템 권한(네트워크, 파일 쓰기 등)이 필요하면 빌드 설정을 바꾼다
+4. `xcodebuild -project eolla.xcodeproj -scheme eolla -configuration Debug build`로 컴파일 확인
+5. 문서 갱신 ([위 표](#문서-갱신-규칙))
+
+## 구조 규칙
+
+1. 앱 소스는 모두 `eolla/` 폴더에 둔다. 폴더가 `"kind": "folder"`로 타깃에 연결되어 있어서 파일을 넣기만 하면 빌드에 포함된다.
+2. `project.xcproj`는 Xcode가 관리한다. 설정 변경은 가능하면 Xcode에서 하고, 직접 고쳤다면 Xcode로 열어 깨지지 않았는지 확인한다.
+
+## 뷰 작성
+
+기존 템플릿의 형태를 따른다.
+
+```swift
+struct ContentView: View {
+    var body: some View {
+        VStack { ... }
+            .padding()
+    }
+}
+
+#Preview {
+    ContentView()
+}
+```
+
+1. 뷰는 `struct`와 `View` 프로토콜로 만든다.
+2. 미리보기는 `PreviewProvider` 대신 `#Preview` 매크로를 쓴다.
+
+## 동시성
+
+1. `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`라서 따로 표시하지 않은 타입과 함수는 MainActor에서 돈다.
+2. 무거운 작업(파일 처리, 네트워크 디코딩 등)은 `nonisolated`나 `@concurrent`로 명시해 메인 스레드를 막지 않는다.
+
+## 주의할 점
+
+1. 앱 샌드박스가 켜져 있어 기본적으로 네트워크와 임의 파일 접근이 막혀 있다. 기능이 조용히 실패하면 entitlement부터 확인한다.
+2. `xcuserdata/`는 `.gitignore`로 제외된다. 팀이 같은 스킴을 써야 하면 스킴을 Shared로 바꿔 `xcshareddata/`에 커밋한다.

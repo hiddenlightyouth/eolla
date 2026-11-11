@@ -1,0 +1,55 @@
+# eolla
+
+SwiftUI로 만드는 macOS 앱. 현재는 Xcode 기본 템플릿(창 하나에 "Hello, world!")만 있는 초기 상태다.
+
+## 문서
+
+작업 전에 관련 문서를 먼저 읽을 것.
+
+1. [docs/architecture.md](docs/architecture.md): 현재 구조 (한눈에 보기, 구조, 화면, 빌드 설정, 로컬 실행, 알려진 이슈)
+2. [docs/development-guide.md](docs/development-guide.md): 개발 규칙, 새 기능 추가 체크리스트, 문서 갱신 규칙
+3. [docs/commit-convention.md](docs/commit-convention.md): 커밋 메시지 컨벤션 (태그, 형식, 작성 규칙)
+4. [docs/github-convention.md](docs/github-convention.md): 브랜치 전략, Issue 및 PR 작성 가이드 (템플릿은 `.github/`)
+
+## 문서 갱신 (필수)
+
+1. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 `docs/architecture.md`를 갱신한다. 무엇을 어디에 고칠지는 [development-guide.md의 문서 갱신 규칙](docs/development-guide.md#문서-갱신-규칙)을 따른다.
+2. 작업 방식이나 규칙이 바뀌면 이 파일(`AGENTS.md`)이나 `docs/development-guide.md`를 갱신한다.
+3. 새 문서를 `docs/`에 추가하면 위 문서 목록에도 추가한다.
+4. `CLAUDE.md`는 `@AGENTS.md`만 담는다. Claude와 Codex가 같은 지시를 읽도록 에이전트 지시는 항상 이 파일에 쓴다.
+
+## 스택
+
+Swift 5 언어 모드, SwiftUI, Xcode 27.2, macOS 27.2 이상 (외부 패키지 없음)
+
+1. `xcodebuild -project eolla.xcodeproj -scheme eolla -configuration Debug build`: 컴파일 확인
+2. 테스트 타깃이 아직 없다. `xcodebuild test`는 쓸 수 없다
+3. 실행은 Xcode에서 `eolla` 스킴을 선택하고 Run (Cmd+R)
+
+## 코드 규칙
+
+자세한 내용은 [docs/development-guide.md](docs/development-guide.md)를 본다.
+
+1. 앱 코드는 `eolla/` 폴더에 둔다. 이 폴더는 Xcode 폴더 참조(동기화 폴더)라서 파일을 추가하면 타깃에 자동 포함된다. 프로젝트 파일을 직접 고치지 않는다
+2. 기본 액터 격리가 `MainActor`다 (`SWIFT_DEFAULT_ACTOR_ISOLATION`). 백그라운드 작업은 `nonisolated`나 `@concurrent`로 명시한다
+3. 앱 샌드박스와 Hardened Runtime이 켜져 있다. 네트워크, 파일 접근 등 새 권한이 필요하면 빌드 설정의 entitlement를 같이 바꾸고 문서에 적는다
+4. 뷰마다 `#Preview`를 둔다
+
+## Git
+
+1. 기본 브랜치는 `develop`이다. 작업은 `develop`에 계속 병합하고, 마지막에 `develop`에서 `main`으로 PR을 올려 반영한다. 기능 PR의 base는 항상 `develop` (자세한 내용은 [docs/github-convention.md](docs/github-convention.md))
+2. 커밋과 푸시는 사용자가 직접 한다. 에이전트는 git add, commit, push를 하지 않는다
+3. 커밋 메시지를 쓰거나 제안할 때는 반드시 [docs/commit-convention.md](docs/commit-convention.md)를 따른다
+4. Issue나 PR을 작성하거나 초안을 제안할 때는 [docs/github-convention.md](docs/github-convention.md)를 따른다
+5. 커밋 메시지와 PR 본문에 `Co-Authored-By`나 "Generated with ..." 같은 AI 표기를 절대 넣지 않는다. 에이전트 기본 템플릿에 있어도 제거한다
+
+## 작성 규칙 (모든 출력)
+
+채팅 답변, 설명, 요약, 문서, 표, 제목, 목록, 주석 등 직접 작성하는 모든 텍스트에 항상 적용한다.
+
+1. 가운데점(U+00B7, U+318D)을 쓰지 않는다. 쉼표, '및', '와', '과'로 바꾼다.
+2. 긴 대시(U+2014, U+2013)를 쓰지 않는다. 마침표, 쉼표, 괄호로 바꾸거나 문장을 나눈다.
+3. 화살표 기호(U+2192, U+2794) 등의 특수 문자를 쓰지 않는다.
+4. 목록은 번호 목록을 우선 사용한다.
+5. 문단은 내용이 바뀌는 지점에서 명확하게 나누고 문단 사이에 빈 줄을 넣는다.
+6. 출력 전에 금지한 기호가 있는지 확인하고, 있으면 고친다. 이 규칙을 지켰다는 설명은 덧붙이지 않는다.
