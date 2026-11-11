@@ -243,22 +243,6 @@
         }
       }
     },
-    "바탕화면에서 숨김": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hidden from desktop"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "바탕화면에서 숨김"
-          }
-        }
-      }
-    },
     "바탕화면의 알이나 펫을 잡고 드래그하세요.": {
       "localizations": {
         "en": {
@@ -674,22 +658,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "움직임 줄이기"
-          }
-        }
-      }
-    },
-    "이 Mac에 자동 저장": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved automatically on this Mac"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 Mac에 자동 저장"
           }
         }
       }

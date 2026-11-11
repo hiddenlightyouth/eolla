@@ -52,14 +52,6 @@ struct ContentView: View {
                     introduction.frame(width: 256).padding(.leading, 24).padding(.trailing, 40)
                 }
                 .frame(maxHeight: .infinity)
-                HStack {
-                    Spacer()
-                    Image(systemName: "internaldrive").font(.system(size: 12))
-                    Text("성장 기록 저장됨")
-                }
-                .font(.system(size: 12))
-                .foregroundStyle(HabitatStyle.muted)
-                .padding(.horizontal, 32).padding(.bottom, 24)
             }
         }
         .foregroundStyle(HabitatStyle.ink)
@@ -77,10 +69,7 @@ struct ContentView: View {
 
     private var habitat: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(store.isVisible ? "" : "바탕화면에서 숨김")
-                .font(.system(size: 12)).foregroundStyle(HabitatStyle.secondary).frame(height: 16)
-                .padding(.leading, 24).padding(.top, 24)
-            Spacer(minLength: 0)
+            Spacer(minLength: 40)
             PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, closeUp: true)
                 .frame(maxWidth: .infinity).frame(height: 344)
                 .onTapGesture { store.greet() }
@@ -232,7 +221,7 @@ struct PetSettingsView: View {
                 Button("파양하기", role: .destructive) { confirmingAbandon = true }.disabled(store.current == nil)
             }
             Divider()
-            Label("이 Mac에 자동 저장", systemImage: "internaldrive")
+            Label("성장 기록 저장됨", systemImage: "internaldrive")
                 .font(.system(size: 12)).foregroundStyle(HabitatStyle.muted)
         }
         .padding(32).frame(width: 460).foregroundStyle(HabitatStyle.ink).background { HabitatSurface() }.preferredColorScheme(.dark).tint(HabitatStyle.green)
