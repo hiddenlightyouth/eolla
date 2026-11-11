@@ -26,7 +26,7 @@
 ```
 eolla/
 ├── .github/                    # Issue, PR 템플릿
-├── docs/                       # 에이전트와 팀 공용 문서
+├── docs/                       # 에이전트와 팀 공용 문서 (기획안은 planning.md, 그림은 images/)
 ├── AGENTS.md                   # 에이전트 지시 (CLAUDE.md가 import)
 ├── CLAUDE.md                   # @AGENTS.md
 ├── eolla.xcodeproj/
@@ -82,4 +82,4 @@ eolla/
 | 테스트 타깃 없음 | 단위, UI 테스트 타깃이 없다 | 자동 검증 수단이 빌드뿐 |
 | 템플릿 자리표시자 | `ContentView`가 기본 "Hello, world!" | 실제 기능 없음 |
 | 공유 스킴 없음 | 스킴이 사용자별(`xcuserdata`)로만 있고 git에서 제외됨 | 다른 환경이나 CI에서 `-scheme eolla`가 자동 생성에 의존. 필요하면 Xcode에서 스킴을 Shared로 바꿔 커밋 |
-| 앱 목적 미기재 | 기획안이 아직 없다 | 기능 방향은 사용자가 정한다 |
+| 기획 대비 미구현 | 기획안(`planning.md`)의 투명 창, 메뉴 막대, 펫 그리기가 아직 코드에 없다 | 현재 앱은 일반 창 하나만 띄운다 |

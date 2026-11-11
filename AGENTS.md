@@ -1,6 +1,6 @@
 # eolla
 
-SwiftUI로 만드는 macOS 앱. 현재는 Xcode 기본 템플릿(창 하나에 "Hello, world!")만 있는 초기 상태다.
+바탕화면 구석에 사는 블록 3D 펫을 알에서 성체까지 키우는 macOS 데스크톱 펫 앱. 하루 종일 컴퓨터를 켜 두는 사람을 위한 것으로, 앱을 켜 둔 시간만큼 펫이 자라고 컴퓨터 상태에 반응한다. 현재 코드는 Xcode 기본 템플릿(창 하나에 "Hello, world!")만 있는 초기 상태다.
 
 ## 문서
 
@@ -8,8 +8,9 @@ SwiftUI로 만드는 macOS 앱. 현재는 Xcode 기본 템플릿(창 하나에 "
 
 1. [docs/architecture.md](docs/architecture.md): 현재 구조 (한눈에 보기, 구조, 화면, 빌드 설정, 로컬 실행, 알려진 이슈)
 2. [docs/development-guide.md](docs/development-guide.md): 개발 규칙, 새 기능 추가 체크리스트, 문서 갱신 규칙
-3. [docs/commit-convention.md](docs/commit-convention.md): 커밋 메시지 컨벤션 (태그, 형식, 작성 규칙)
-4. [docs/github-convention.md](docs/github-convention.md): 브랜치 전략, Issue 및 PR 작성 가이드 (템플릿은 `.github/`)
+3. [docs/planning.md](docs/planning.md): 기획안 (핵심 경험, 성장 구조, 반응 구조, 메뉴 막대, 저장과 로그인, 앱 구조, 콘텐츠를 더하는 방식, 첫 출시 범위, 정해야 할 것)
+4. [docs/commit-convention.md](docs/commit-convention.md): 커밋 메시지 컨벤션 (태그, 형식, 작성 규칙)
+5. [docs/github-convention.md](docs/github-convention.md): 브랜치 전략, Issue 및 PR 작성 가이드 (템플릿은 `.github/`)
 
 ## 문서 갱신 (필수)
 
