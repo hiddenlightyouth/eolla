@@ -45,19 +45,41 @@ struct PetMenuView: View {
     @EnvironmentObject private var store: PetStore
     @Environment(\.openWindow) private var openWindow
     var body: some View {
-        VStack(spacing: 16) {
-            HStack { Text(verbatim: "eolla").font(.system(size: 24, weight: .medium, design: .serif)); Spacer() }
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                if store.current == nil {
+                    Text(verbatim: "eolla").font(.system(size: 20, weight: .medium, design: .serif))
+                } else {
+                    Text(store.name).font(.system(size: 16, weight: .medium)).lineLimit(1)
+                }
+                Spacer()
+                HStack(spacing: 4) {
+                    if store.current != nil {
+                        icon(store.isVisible ? "eye" : "eye.slash", store.isVisible ? "잠시 숨기기" : "바탕화면에 보이기") {
+                            store.updatePreferences { $0.visible.toggle() }
+                        }
+                    }
+                    icon("macwindow", "eolla 열기") { openWindow(id: "home"); NSApp.activate() }
+                    icon("power", "eolla 종료") { NSApp.terminate(nil) }
+                }
+                .font(.system(size: 14))
+                .foregroundStyle(HabitatStyle.secondary)
+                .buttonStyle(.plain)
+                .padding(4)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+            }
             PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false).frame(height: 150)
                 .onTapGesture { store.greet() }
-            if store.current == nil { Text("바탕화면에 알을 놓아 보세요").font(.system(size: 12)) }
-            if store.current != nil {
-                Toggle("바탕화면에 보이기", isOn: Binding(get: { store.isVisible }, set: { value in store.updatePreferences { $0.visible = value } })).toggleStyle(.switch)
+                .opacity(store.current != nil && !store.isVisible ? 0.45 : 1)
+            if store.current == nil {
+                Text("바탕화면에 알을 놓아 보세요").font(.system(size: 12)).foregroundStyle(HabitatStyle.muted).padding(.bottom, 8)
             }
-            Divider()
-            Button(store.current == nil ? "시작하기" : "eolla 열기") { openWindow(id: "home"); NSApp.activate() }
-                .buttonStyle(.glass).frame(maxWidth: .infinity)
-            Button("eolla 종료") { NSApp.terminate(nil) }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.secondary)
-        }.padding(24).frame(width: 280).background { HabitatSurface() }.foregroundStyle(HabitatStyle.ink).preferredColorScheme(.dark)
+        }.padding(16).frame(width: 248).background { HabitatSurface() }.foregroundStyle(HabitatStyle.ink).preferredColorScheme(.dark)
+    }
+
+    private func icon(_ symbol: String, _ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).frame(width: 32, height: 32).contentShape(Rectangle()) }
+            .help(label).accessibilityLabel(label)
     }
 }
 

@@ -1,6 +1,8 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "": {},
+    "%lld%%": {},
     "eolla": {
       "localizations": {
         "en": {
@@ -274,6 +276,7 @@
       }
     },
     "반응": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -353,6 +356,23 @@
         }
       }
     },
+    "색": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "색"
+          }
+        }
+      }
+    },
     "새로운 알": {
       "localizations": {
         "en": {
@@ -397,22 +417,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "새로운 알을 맞이할까요?"
-          }
-        }
-      }
-    },
-    "색": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Color"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "색"
           }
         }
       }
@@ -497,23 +501,8 @@
         }
       }
     },
-    "시작하기": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Get started"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "시작하기"
-          }
-        }
-      }
-    },
     "실제 친구의 성장과 저장 데이터에는 영향을 주지 않아요.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1042,6 +1031,7 @@
       }
     },
     "특별 무늬": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1074,6 +1064,7 @@
       }
     },
     "펫 작업실": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
