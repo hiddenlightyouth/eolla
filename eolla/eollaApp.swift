@@ -47,10 +47,10 @@ struct PetMenuView: View {
     @Environment(\.openWindow) private var openWindow
     var body: some View {
         VStack(spacing: 16) {
-            HStack { Text("eolla").font(.system(size: 24, weight: .medium, design: .serif)); Spacer(); Text("바탕화면 친구").font(.system(size: 12)).foregroundStyle(.secondary) }
+            HStack { Text("eolla").font(.system(size: 24, weight: .medium, design: .serif)); Spacer() }
             PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false).frame(height: 150)
                 .onTapGesture { store.greet() }
-            Text(store.current == nil ? "바탕화면에 알을 놓아 보세요" : "앱을 켜 두면 함께 자라요").font(.system(size: 12))
+            if store.current == nil { Text("바탕화면에 알을 놓아 보세요").font(.system(size: 12)) }
             if store.current != nil {
                 Toggle("바탕화면에 보이기", isOn: Binding(get: { store.isVisible }, set: { value in store.updatePreferences { $0.visible = value } })).toggleStyle(.switch)
             }

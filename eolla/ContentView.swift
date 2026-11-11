@@ -18,7 +18,6 @@ struct ContentView: View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text("eolla").font(.system(size: 24, weight: .medium, design: .serif))
-                Text("바탕화면 친구").font(.system(size: 12)).foregroundStyle(HabitatStyle.muted).padding(.leading, 12)
                 Spacer()
                 HStack(spacing: 4) {
                     Button { showingCollection = true } label: {
@@ -42,10 +41,9 @@ struct ContentView: View {
             }
             .frame(maxHeight: .infinity)
             HStack {
-                Text("앱을 켜 두면, 함께 자라요")
                 Spacer()
                 Image(systemName: "internaldrive").font(.system(size: 12))
-                Text(store.current == nil ? "이 Mac에 자동 저장" : "이 Mac에 저장됨")
+                Text(store.current == nil ? "이 Mac에 자동 저장" : "성장 기록 저장됨")
             }
             .font(.system(size: 12))
             .foregroundStyle(HabitatStyle.muted)
@@ -65,8 +63,8 @@ struct ContentView: View {
 
     private var habitat: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(store.current == nil ? "새로운 알" : store.isVisible ? "바탕화면에 표시 중" : "바탕화면에서 숨김")
-                .font(.system(size: 12)).foregroundStyle(HabitatStyle.secondary)
+            Text(store.current == nil ? "새로운 알" : store.isVisible ? "" : "바탕화면에서 숨김")
+                .font(.system(size: 12)).foregroundStyle(HabitatStyle.secondary).frame(height: 16)
                 .padding(.leading, 24).padding(.top, 24)
             Spacer(minLength: 0)
             PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, closeUp: true)
@@ -74,9 +72,9 @@ struct ContentView: View {
                 .onTapGesture { store.greet() }
                 .accessibilityLabel(store.modelID == "egg" ? "작은 점무늬 알" : "함께 자라는 블록 도마뱀")
             Spacer(minLength: 0)
-            Text(store.greeting ? (store.modelID == "egg" ? "안에서 작은 기척이 느껴져요" : "인사를 건넸어요") : "클릭해서 인사하기")
+            Text(store.greeting ? (store.modelID == "egg" ? "안에서 작은 기척이 느껴져요" : "인사를 건넸어요") : "")
                 .font(.system(size: 12)).foregroundStyle(HabitatStyle.muted)
-                .frame(maxWidth: .infinity).padding(.bottom, 32)
+                .frame(maxWidth: .infinity).frame(height: 16).padding(.bottom, 32)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -85,12 +83,11 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(store.current == nil ? "바탕화면에\n작은 친구 하나" : "오늘의 친구")
                 .font(.system(size: 28, weight: .medium)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
-            Text(store.current == nil ? "알을 놓아 두세요.\n함께하는 동안 천천히 깨어나요." : "따로 돌보지 않아도 괜찮아요.\nMac을 쓰는 동안 조금씩 자라요.")
-                .font(.system(size: 14)).lineSpacing(6).foregroundStyle(HabitatStyle.secondary).padding(.top, 16)
-            VStack(alignment: .leading, spacing: 16) {
-                note("cursorarrow.motionlines", "드래그해서 자리 옮기기", "알이나 펫을 직접 잡아 주세요")
-                note("menubar.rectangle", "메뉴 막대에서 숨기기", "필요할 때 다시 꺼낼 수 있어요")
-            }.padding(.vertical, 32)
+            if store.current == nil {
+                Text("알을 놓아 두세요.\n함께하는 동안 천천히 깨어나요.")
+                    .font(.system(size: 14)).lineSpacing(6).foregroundStyle(HabitatStyle.secondary).padding(.top, 16)
+            }
+            Spacer().frame(height: 32)
             Button {
                 if store.current == nil { store.adopt() }
                 else { store.updatePreferences { $0.visible.toggle() } }
@@ -108,17 +105,8 @@ struct ContentView: View {
             if store.current?.isAdult == true {
                 Button("새로운 알 맞이하기") { confirmingEgg = true }.buttonStyle(.plain).font(.system(size: 12)).padding(.top, 16)
             }
-            Text(store.storageMessage ?? "로그인 없이 사용할 수 있어요")
-                .font(.system(size: 12)).foregroundStyle(HabitatStyle.muted).lineSpacing(4).padding(.top, 12)
-        }
-    }
-
-    private func note(_ icon: String, _ title: String, _ detail: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon).font(.system(size: 16, weight: .regular)).foregroundStyle(HabitatStyle.secondary).frame(width: 24).padding(.top, 2)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 13, weight: .medium))
-                Text(detail).font(.system(size: 12)).foregroundStyle(HabitatStyle.muted)
+            if let message = store.storageMessage {
+                Text(message).font(.system(size: 12)).foregroundStyle(HabitatStyle.muted).lineSpacing(4).padding(.top, 12)
             }
         }
     }
@@ -131,10 +119,7 @@ struct PetSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("설정").font(.system(size: 24, weight: .medium))
-                    Text("모습과 움직임").font(.system(size: 12)).foregroundStyle(HabitatStyle.muted)
-                }
+                Text("설정").font(.system(size: 24, weight: .medium))
                 Spacer()
                 Button("완료") { dismiss() }.keyboardShortcut(.defaultAction)
             }
@@ -154,7 +139,7 @@ struct PetSettingsView: View {
                 }.disabled(store.current == nil)
             }
             VStack(alignment: .leading, spacing: 12) {
-                HStack { Text("바탕화면에서의 크기"); Spacer(); Text("\(Int(store.habitat.preferences.size * 100))%").monospacedDigit().foregroundStyle(HabitatStyle.muted) }
+                HStack { Text("크기"); Spacer(); Text("\(Int(store.habitat.preferences.size * 100))%").monospacedDigit().foregroundStyle(HabitatStyle.muted) }
                 Slider(value: Binding(get: { store.habitat.preferences.size }, set: { value in store.updatePreferences { $0.size = value } }), in: 0.7...1.5, step: 0.1)
                     .accessibilityLabel("펫 크기")
             }.font(.system(size: 13))
@@ -162,11 +147,11 @@ struct PetSettingsView: View {
                 .toggleStyle(.switch).font(.system(size: 13))
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("바탕화면 위치").font(.system(size: 13))
+                    Text("펫을 잃어버렸어요").font(.system(size: 13))
                     Text("현재 화면의 오른쪽 아래로 이동").font(.system(size: 12)).foregroundStyle(HabitatStyle.muted)
                 }
                 Spacer()
-                Button("자리 되돌리기") { store.desktop?.resetPosition() }.disabled(store.current == nil)
+                Button("찾아주세요") { store.desktop?.resetPosition() }.disabled(store.current == nil)
             }
             Divider()
             Label("이 Mac에 자동 저장", systemImage: "internaldrive")
