@@ -128,7 +128,6 @@ final class DesktopPetController {
             window.hidesOnDeactivate = false
             window.isReleasedWhenClosed = false
             window.isMovableByWindowBackground = false
-            window.sharingType = .none
             window.contentView = NSHostingView(rootView: DesktopPetView(store: store, controller: self))
             panel = window
         }
