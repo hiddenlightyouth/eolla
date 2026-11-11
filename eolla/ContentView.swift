@@ -85,6 +85,9 @@ struct ContentView: View {
     private var introduction: some View {
         VStack(alignment: .leading, spacing: 0) {
             nameField
+            Text("함께한 지").font(.system(size: 12)).foregroundStyle(HabitatStyle.muted).padding(.top, 24)
+            Text("\(store.togetherMinutes / 60)시간 \(store.togetherMinutes % 60)분")
+                .font(.system(size: 34, weight: .medium)).monospacedDigit().padding(.top, 4)
             Spacer().frame(height: 32)
             Button {
                 store.updatePreferences { $0.visible.toggle() }

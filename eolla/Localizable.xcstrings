@@ -3,6 +3,22 @@
   "strings": {
     "": {},
     "%lld%%": {},
+    "%lld시간 %lld분": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldh %lldm"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld시간 %lld분"
+          }
+        }
+      }
+    },
     "eolla": {
       "localizations": {
         "en": {
@@ -1188,6 +1204,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "함께 자라는 블록 도마뱀"
+          }
+        }
+      }
+    },
+    "함께한 지": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Together for"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "함께한 지"
           }
         }
       }

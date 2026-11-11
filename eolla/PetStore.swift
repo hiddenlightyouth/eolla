@@ -101,6 +101,8 @@ final class PetStore: ObservableObject {
     var modelID: String { current?.modelID ?? "egg" }
     var color: String { current?.color ?? "grove" }
     var name: String { current?.name ?? "" }
+    // 앱을 켜 둔 누적 시간(분). 성장 기준과 같은 값이다.
+    var togetherMinutes: Int { Int((current?.activeSeconds ?? 0) / 60) }
     var isVisible: Bool { habitat.preferences.visible }
     var reducedMotion: Bool { habitat.preferences.reducedMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
