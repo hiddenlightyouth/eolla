@@ -117,6 +117,13 @@ struct PetStateChecks {
         precondition(store.meal == nil, "종족이 먹지 않는 음식은 주지 못함")
         precondition(store.current?.meals == ["fruit": 1, "cricket": 1, "greens": 1, "water": 2], "거절한 간식은 세지 않고 먹은 횟수 저장: \(store.current?.meals ?? [:])")
         precondition(PetStore(defaults: defaults, startTimer: false).current?.meals?["water"] == 2, "먹은 횟수 저장")
+        // 성장 시간은 매초 기록에 쓰지 않고 모았다가, 저장할 때 옮긴다(화면을 매초 다시 그리지 않게).
+        let grown = store.current!.activeSeconds
+        try await Task.sleep(for: .milliseconds(200))
+        store.tick()
+        precondition(store.current!.activeSeconds == grown, "경계를 넘지 않으면 기록을 바로 바꾸지 않음")
+        store.save()
+        precondition(store.current!.activeSeconds > grown, "저장할 때 모아 둔 성장 시간을 옮김")
         // 날씨: 비와 눈이 기온보다 먼저, 5도 이하 추움, 30도 이상 더움. 더우면 발열과 같은 모습.
         precondition(PetWeather.classify(condition: "heavyRain", celsius: 2) == .rain && PetWeather.classify(condition: "flurries", celsius: 10) == .snow, "비와 눈")
         precondition(PetWeather.classify(condition: "clear", celsius: 5) == .cold && PetWeather.classify(condition: "mostlyClear", celsius: 31) == .hot && PetWeather.classify(condition: "cloudy", celsius: 18) == nil, "기온")
@@ -142,6 +149,6 @@ struct PetStateChecks {
         recovery.save()
         precondition(recovery.storageMessage != nil && recovery.current == nil)
         precondition(defaults.data(forKey: "eolla.habitat.v1") == corrupt, "손상 원본 보존")
-        print("Passed: family data, feeding, weather, places, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, chosen adoption, cloud consent, corrupt data preservation")
+        print("Passed: family data, deferred growth, feeding, weather, places, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, chosen adoption, cloud consent, corrupt data preservation")
     }
 }

@@ -160,11 +160,16 @@ final class PetSceneController {
               let models = try? JSONDecoder().decode([VoxelModel].self, from: data) else { return [] }
         return models
     }()
-    static func hasModel(_ id: String) -> Bool { models.contains { $0.id == id } }
+    // 이름으로 바로 찾는다. 돌아다니기(초당 30번)와 장면 갱신이 자주 묻는다.
+    private static let modelIndex: [String: VoxelModel] = Dictionary(models.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    static func model(_ id: String) -> VoxelModel? { modelIndex[id] }
+    static func hasModel(_ id: String) -> Bool { modelIndex[id] != nil }
+    private static var headrooms: [String: CGFloat] = [:]
 
     // 기본 구도에서 화면 위쪽 끝과 펫 머리 사이의 여백을 화면 높이에 대한 비율로 돌려준다. 말풍선을 머리 가까이에 놓는 데 쓴다.
     static func headroom(modelID: String) -> CGFloat {
-        guard let model = models.first(where: { $0.id == modelID }) else { return 0 }
+        if let known = headrooms[modelID] { return known }
+        guard let model = model(modelID) else { return 0 }
         let hidden: Set<String> = ["crack", "crack2", "peek", "mouth", "eyesClosed"]
         let cells = model.cells.filter { !hidden.contains($0.part) }
         let xs = cells.flatMap { [$0.p[0] - $0.s[0] / 2, $0.p[0] + $0.s[0] / 2] }
@@ -184,7 +189,9 @@ final class PetSceneController {
         }
         let scale: Float = modelID == "egg" ? 15 : 18
         let cameraY: Float = modelID == "egg" ? 7 : 10
-        return CGFloat(min(1, max(0, (cameraY + scale - top) / (2 * scale))))
+        let room = CGFloat(min(1, max(0, (cameraY + scale - top) / (2 * scale))))
+        headrooms[modelID] = room
+        return room
     }
 
     let scene = SCNScene()
@@ -283,7 +290,6 @@ final class PetSceneController {
     private var walkSide: CGFloat = 1
     private var running = false
     private var modelYaw: CGFloat = 0
-    private var modelTop: CGFloat = 0
     // 모델의 앞뒤 끝과 폭(장면 단위). 세워서 매달 때의 높이와 그림자 크기를 정한다.
     private var modelBack: CGFloat = 0
     private var modelFront: CGFloat = 0
@@ -333,6 +339,23 @@ final class PetSceneController {
     private var lastShake: CGFloat = 0
 
     private var driving: Bool { driver != nil || link != nil }
+    private static let legs = ["legFL", "legFR", "legBL", "legBR"]
+    // 푹 자는 동안은 느린 숨쉬기뿐이라 초당 30장으로 그려 전력을 아낀다. 그 밖에는 60장이다.
+    private var frameRate = 60
+
+    private func applyFrameRate() {
+        view?.preferredFramesPerSecond = frameRate
+        let rate = Float(frameRate)
+        link?.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, rate), maximum: rate, preferred: rate)
+    }
+
+    // 다른 화면에 가려진 동안(관리 창에서 설정, 만난 친구들, 도움말을 펼쳤을 때)은 장면의 동작과 프레임 구동을 멈춘다.
+    func pause(_ paused: Bool) {
+        guard scene.isPaused != paused else { return }
+        scene.isPaused = paused
+        link?.isPaused = paused
+        if !paused { lastTick = CACurrentMediaTime() }
+    }
 
     isolated deinit { link?.invalidate() }
 
@@ -342,9 +365,10 @@ final class PetSceneController {
             if let view {
                 linkTarget.onFrame = { [weak self] in self?.tick() }
                 let link = view.displayLink(target: linkTarget, selector: #selector(FrameLink.step(_:)))
-                link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
                 link.add(to: .main, forMode: .common)
+                link.isPaused = scene.isPaused
                 self.link = link
+                applyFrameRate()
                 return
             }
             // 화면에 붙지 않은 장면(검증 프로그램)은 타이머로 돈다.
@@ -366,7 +390,7 @@ final class PetSceneController {
             raise = 0
             sway.position = SCNVector3Zero
             sway.scale = SCNVector3(1, 1, 1)
-            if let model = Self.models.first(where: { $0.id == key }) {
+            if let model = Self.model(key) {
                 yaw = CGFloat(key.hasSuffix("-walk") ? Float(walkSide) * model.yaw : model.yaw)
                 turn.eulerAngles.y = yaw
             }
@@ -522,7 +546,7 @@ final class PetSceneController {
 
         var wantYaw = modelYaw
         var height = raise + lift
-        let legs = ["legFL", "legFR", "legBL", "legBR"]
+        let legs = Self.legs
         // 대각선 짝(앞 왼발과 뒤 오른발, 앞 오른발과 뒤 왼발)이 함께 움직인다.
         func pair(_ index: Int) -> CGFloat { index == 0 || index == 3 ? 0 : .pi }
         func outward(_ index: Int) -> CGFloat { index % 2 == 1 ? 1 : -1 }
@@ -667,6 +691,11 @@ final class PetSceneController {
         // walking이 2나 -2면 달린다.
         running = abs(walking) > 1
         drive(!reduced)
+        let rate = mood == .asleep && meal == nil ? 30 : 60
+        if frameRate != rate {
+            frameRate = rate
+            applyFrameRate()
+        }
         if meal?.id != mealID {
             if let meal { startMeal(meal, modelID: modelID, reduced: reduced) } else { endMeal() }
         }
@@ -691,7 +720,7 @@ final class PetSceneController {
             placeShadow(height: 0, hidden: false, faint: false)
         }
         // 걷기 모델은 오른쪽을 보고 만들어져 있다. 왼쪽으로 걸을 때는 반대로 돌린다.
-        if shown.hasSuffix("-walk"), let model = Self.models.first(where: { $0.id == shown }) {
+        if shown.hasSuffix("-walk"), let model = Self.model(shown) {
             if !driving { turn.eulerAngles.y = CGFloat(walking < 0 ? -model.yaw : model.yaw) }
         }
         let eggPhase = modelID == "egg" ? (egg ?? .calm) : nil
@@ -718,7 +747,7 @@ final class PetSceneController {
             return
         }
         if palette != color + String(rare) {
-            let tint = PetTint(color, tone: Self.models.first { $0.id == key }?.tone)
+            let tint = PetTint(color, tone: Self.model(key)?.tone)
             let stripe = rare ? NSColor(srgbRed: 0.93, green: 0.76, blue: 0.39, alpha: 1) : tint.stripe
             for (slot, material) in materials {
                 let diffuse: NSColor
@@ -767,9 +796,8 @@ final class PetSceneController {
         body = SCNNode()
         turn.addChildNode(body)
         parts.removeAll()
-        guard let model = Self.models.first(where: { $0.id == id }) else { return }
+        guard let model = Self.model(id) else { return }
         modelYaw = CGFloat(model.yaw)
-        modelTop = CGFloat(model.cells.map { $0.p[1] + $0.s[1] / 2 }.max() ?? 0)
         modelBack = CGFloat(model.cells.map { $0.p[2] - $0.s[2] / 2 }.min() ?? 0)
         modelFront = CGFloat(model.cells.map { $0.p[2] + $0.s[2] / 2 }.max() ?? 0)
         let across = CGFloat(model.cells.map { abs($0.p[0]) + $0.s[0] / 2 }.max() ?? 0) * 2
@@ -822,7 +850,7 @@ final class PetSceneController {
                 guard let self else { return }
                 var fresh: [SCNNode] = []
                 for other in [base, base + "-walk", base + "-sleep"] where self.built[other] == nil {
-                    if let model = Self.models.first(where: { $0.id == other }) { fresh += self.templates(for: model).values }
+                    if let model = Self.model(other) { fresh += self.templates(for: model).values }
                 }
                 if !fresh.isEmpty { self.view?.prepare(fresh, completionHandler: nil) }
             }
@@ -1034,7 +1062,7 @@ final class PetSceneController {
         let sitting = worldBounds()
         let k = 1.35 * min(1, max(0.55, (sitting.maxY - sitting.minY) / 20))
         let walkID = modelID + "-walk"
-        let walkYaw = Self.models.first { $0.id == walkID }.map { CGFloat(Float(side) * $0.yaw) }
+        let walkYaw = Self.model(walkID).map { CGFloat(Float(side) * $0.yaw) }
         let walks = roams && !reduced && walkYaw != nil
         // 음식은 펫에게서 떨어진 곳에 놓인다. 펫은 앉은 채로 그것을 알아본 뒤에 걸어간다.
         // 놓을 자리는 걷기 자세의 앞 끝에서 재야 하므로, 걷기 모델로 잠깐 바꿔 재고 앉은 모습으로 되돌린다.
@@ -1314,6 +1342,8 @@ struct PetSceneView: NSViewRepresentable {
     var silhouette = false
     // 화면에 펫을 맞춘다(메뉴 막대 무대). 화면의 가로 대 세로 비율과, 펫이 차지할 높이 비율이다.
     var fit: (aspect: CGFloat, fill: CGFloat)? = nil
+    // 가려져 보이지 않는 동안 그리기를 멈춘다.
+    var paused = false
 
     func makeCoordinator() -> PetSceneController { PetSceneController() }
     func makeNSView(context: Context) -> SCNView {
@@ -1342,7 +1372,8 @@ struct PetSceneView: NSViewRepresentable {
         // 디버그: 부위별 경계 상자. 클릭 판정이 이 상자가 아니라 실제 블록 표면 기준인지 눈으로 비교한다.
         view.debugOptions = showBounds ? [.showBoundingBoxes] : []
         if let fit { context.coordinator.fit(aspect: fit.aspect, fill: fit.fill) } else { context.coordinator.frame(scale: modelID == "egg" ? (closeUp ? 11 : 15) : 18) }
-        view.isPlaying = !reducedMotion
+        view.isPlaying = !reducedMotion && !paused
+        context.coordinator.pause(paused)
         interaction?.refreshMouseRouting()
     }
 }
