@@ -23,12 +23,15 @@ struct ContentView: View {
                 Text(verbatim: "eolla").font(.system(size: 24, weight: .medium, design: .serif))
                 Spacer()
                 HStack(spacing: 4) {
-                    Button { showingCollection = true } label: {
-                        Image(systemName: "square.grid.2x2").frame(width: 36, height: 36)
-                    }.help("만난 친구들").accessibilityLabel("만난 친구들")
-                    Button { showingSettings = true } label: {
-                        Image(systemName: "slider.horizontal.3").frame(width: 36, height: 36)
-                    }.help("설정").accessibilityLabel("설정")
+                    // 분양 전에는 도움말만 둔다.
+                    if store.current != nil {
+                        Button { showingCollection = true } label: {
+                            Image(systemName: "square.grid.2x2").frame(width: 36, height: 36)
+                        }.help("만난 친구들").accessibilityLabel("만난 친구들")
+                        Button { showingSettings = true } label: {
+                            Image(systemName: "slider.horizontal.3").frame(width: 36, height: 36)
+                        }.help("설정").accessibilityLabel("설정")
+                    }
                     Button { showingHelp = true } label: {
                         Image(systemName: "questionmark.circle").frame(width: 36, height: 36)
                     }.help("도움말").accessibilityLabel("도움말")
@@ -40,20 +43,24 @@ struct ContentView: View {
                 .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
             }
             .padding(.horizontal, 32).padding(.top, 16).padding(.bottom, 16)
-            Rectangle().fill(HabitatStyle.ink.opacity(0.08)).frame(height: 1).padding(.horizontal, 32)
-            HStack(spacing: 0) {
-                habitat.padding(.leading, 16)
-                introduction.frame(width: 256).padding(.leading, 24).padding(.trailing, 40)
+            if store.current == nil {
+                PetOnboardingView()
+            } else {
+                Rectangle().fill(HabitatStyle.ink.opacity(0.08)).frame(height: 1).padding(.horizontal, 32)
+                HStack(spacing: 0) {
+                    habitat.padding(.leading, 16)
+                    introduction.frame(width: 256).padding(.leading, 24).padding(.trailing, 40)
+                }
+                .frame(maxHeight: .infinity)
+                HStack {
+                    Spacer()
+                    Image(systemName: "internaldrive").font(.system(size: 12))
+                    Text("성장 기록 저장됨")
+                }
+                .font(.system(size: 12))
+                .foregroundStyle(HabitatStyle.muted)
+                .padding(.horizontal, 32).padding(.bottom, 24)
             }
-            .frame(maxHeight: .infinity)
-            HStack {
-                Spacer()
-                Image(systemName: "internaldrive").font(.system(size: 12))
-                Text(store.current == nil ? "이 Mac에 자동 저장" : "성장 기록 저장됨")
-            }
-            .font(.system(size: 12))
-            .foregroundStyle(HabitatStyle.muted)
-            .padding(.horizontal, 32).padding(.bottom, 24)
         }
         .foregroundStyle(HabitatStyle.ink)
         .background { HabitatSurface() }
@@ -70,7 +77,7 @@ struct ContentView: View {
 
     private var habitat: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(store.current == nil ? "새로운 알" : store.isVisible ? "" : "바탕화면에서 숨김")
+            Text(store.isVisible ? "" : "바탕화면에서 숨김")
                 .font(.system(size: 12)).foregroundStyle(HabitatStyle.secondary).frame(height: 16)
                 .padding(.leading, 24).padding(.top, 24)
             Spacer(minLength: 0)
@@ -88,23 +95,15 @@ struct ContentView: View {
 
     private var introduction: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if store.current == nil {
-                Text("바탕화면에\n작은 친구 하나")
-                    .font(.system(size: 28, weight: .medium)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
-                Text("알을 놓아 두세요.\n함께하는 동안 천천히 깨어나요.")
-                    .font(.system(size: 14)).lineSpacing(6).foregroundStyle(HabitatStyle.secondary).padding(.top, 16)
-            } else {
-                nameField
-            }
+            nameField
             Spacer().frame(height: 32)
             Button {
-                if store.current == nil { store.adopt() }
-                else { store.updatePreferences { $0.visible.toggle() } }
+                store.updatePreferences { $0.visible.toggle() }
             } label: {
                 HStack {
-                    Text(store.current == nil ? "알 놓아 두기" : store.isVisible ? "잠시 숨기기" : "바탕화면에 보이기")
+                    Text(store.isVisible ? "잠시 숨기기" : "바탕화면에 보이기")
                     Spacer()
-                    Image(systemName: store.current == nil ? "plus" : store.isVisible ? "moon" : "sun.max")
+                    Image(systemName: store.isVisible ? "moon" : "sun.max")
                 }
                 .font(.system(size: 13, weight: .medium)).padding(.horizontal, 16).frame(height: 44)
                 .foregroundStyle(HabitatStyle.ink)
@@ -118,6 +117,37 @@ struct ContentView: View {
                 Text(message).font(.system(size: 12)).foregroundStyle(HabitatStyle.muted).lineSpacing(4).padding(.top, 12)
             }
         }
+    }
+}
+
+// 펫이 없을 때의 첫 화면. 분양을 받아야 관리 화면으로 넘어간다.
+struct PetOnboardingView: View {
+    @EnvironmentObject private var store: PetStore
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            PetSceneView(modelID: "egg", mood: store.mood, reducedMotion: store.reducedMotion, closeUp: true)
+                .frame(width: 320, height: 264)
+                .accessibilityLabel("작은 점무늬 알")
+            Text("바탕화면에\n작은 친구 하나")
+                .font(.system(size: 28, weight: .medium)).lineSpacing(4).multilineTextAlignment(.center)
+            Text("알을 놓아 두세요.\n함께하는 동안 천천히 깨어나요.")
+                .font(.system(size: 14)).lineSpacing(6).multilineTextAlignment(.center)
+                .foregroundStyle(HabitatStyle.secondary).padding(.top, 16)
+            Button { store.adopt() } label: {
+                Text("분양 받기")
+                    .font(.system(size: 13, weight: .medium)).frame(width: 200, height: 44)
+                    .foregroundStyle(HabitatStyle.ink)
+                    .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 10))
+            }
+            .buttonStyle(.plain).disabled(store.storageMessage != nil).padding(.top, 32)
+            if let message = store.storageMessage {
+                Text(message).font(.system(size: 12)).foregroundStyle(HabitatStyle.muted).padding(.top, 12)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.bottom, 40)
     }
 }
 
@@ -154,6 +184,7 @@ extension ContentView {
 struct PetSettingsView: View {
     @EnvironmentObject private var store: PetStore
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmingAbandon = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -192,11 +223,22 @@ struct PetSettingsView: View {
                 Spacer()
                 Button("찾아주세요") { store.desktop?.resetPosition() }.disabled(store.current == nil)
             }
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("다른 친구로 시작하기").font(.system(size: 13))
+                    Text("지금 친구를 보내고 처음부터 다시 시작해요").font(.system(size: 12)).foregroundStyle(HabitatStyle.muted)
+                }
+                Spacer()
+                Button("파양하기", role: .destructive) { confirmingAbandon = true }.disabled(store.current == nil)
+            }
             Divider()
             Label("이 Mac에 자동 저장", systemImage: "internaldrive")
                 .font(.system(size: 12)).foregroundStyle(HabitatStyle.muted)
         }
         .padding(32).frame(width: 460).foregroundStyle(HabitatStyle.ink).background { HabitatSurface() }.preferredColorScheme(.dark).tint(HabitatStyle.green)
+        .confirmationDialog("친구를 파양할까요?", isPresented: $confirmingAbandon, titleVisibility: .visible) {
+            Button("파양하기", role: .destructive) { store.abandon(); dismiss() }
+        } message: { Text("지금 친구와 성장 기록이 사라져요. 만난 친구들에도 남지 않고 되돌릴 수 없어요.") }
     }
 }
 
@@ -231,6 +273,7 @@ struct PetCollectionView: View {
 }
 
 #Preview { ContentView().environmentObject(PetStore(startTimer: false)) }
+#Preview("온보딩") { PetOnboardingView().environmentObject(PetStore(startTimer: false)).frame(width: 850, height: 540).background { HabitatSurface() } }
 #Preview("설정") { PetSettingsView().environmentObject(PetStore(startTimer: false)) }
 struct PetHelpView: View {
     @Environment(\.dismiss) private var dismiss

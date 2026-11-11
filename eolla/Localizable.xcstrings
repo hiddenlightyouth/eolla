@@ -83,6 +83,22 @@
         }
       }
     },
+    "다른 친구로 시작하기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start over with another friend"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 친구로 시작하기"
+          }
+        }
+      }
+    },
     "도움말": {
       "localizations": {
         "en": {
@@ -324,6 +340,22 @@
         }
       }
     },
+    "분양 받기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adopt"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "분양 받기"
+          }
+        }
+      }
+    },
     "살구": {
       "localizations": {
         "en": {
@@ -356,39 +388,6 @@
         }
       }
     },
-    "색": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Color"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "색"
-          }
-        }
-      }
-    },
-    "새로운 알": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New egg"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "새로운 알"
-          }
-        }
-      }
-    },
     "새로운 알 맞이하기": {
       "localizations": {
         "en": {
@@ -417,6 +416,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "새로운 알을 맞이할까요?"
+          }
+        }
+      }
+    },
+    "색": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "색"
           }
         }
       }
@@ -562,22 +578,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "안에서 작은 기척이 느껴져요"
-          }
-        }
-      }
-    },
-    "알 놓아 두기": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Place the egg"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "알 놓아 두기"
           }
         }
       }
@@ -934,6 +934,38 @@
         }
       }
     },
+    "지금 친구를 보내고 처음부터 다시 시작해요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let your current friend go and start from the beginning"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 친구를 보내고 처음부터 다시 시작해요"
+          }
+        }
+      }
+    },
+    "지금 친구와 성장 기록이 사라져요. 만난 친구들에도 남지 않고 되돌릴 수 없어요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your current friend and its growth will be gone. It won't be kept in Friends you met, and this can't be undone."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 친구와 성장 기록이 사라져요. 만난 친구들에도 남지 않고 되돌릴 수 없어요."
+          }
+        }
+      }
+    },
     "찾아주세요": {
       "localizations": {
         "en": {
@@ -962,6 +994,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "친구가 다 자란 뒤 새 알을 맞이하면\n이곳에서 다시 볼 수 있어요"
+          }
+        }
+      }
+    },
+    "친구를 파양할까요?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give up your friend?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "친구를 파양할까요?"
           }
         }
       }
@@ -1043,6 +1091,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "특별 무늬"
+          }
+        }
+      }
+    },
+    "파양하기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give up"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파양하기"
           }
         }
       }

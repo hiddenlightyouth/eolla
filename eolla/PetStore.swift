@@ -115,6 +115,16 @@ final class PetStore: ObservableObject {
         desktop?.sync()
     }
 
+    // 현재 친구를 보관하지 않고 지운다. 첫 화면으로 돌아가 다시 분양받는다.
+    func abandon() {
+        guard canPersist, current != nil else { return }
+        habitat.current = nil
+        habitat.preferences.positionX = nil
+        habitat.preferences.positionY = nil
+        save()
+        desktop?.sync()
+    }
+
     func updatePreferences(_ change: (inout PetPreferences) -> Void) {
         change(&habitat.preferences)
         save()
