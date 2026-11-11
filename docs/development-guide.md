@@ -13,6 +13,7 @@
 | 빌드 설정, entitlement, 서명, 최소 OS 변경 | `architecture.md`의 빌드 설정, 한눈에 보기 |
 | 의존성(Swift Package 등) 추가 | `architecture.md`의 한눈에 보기 |
 | 타깃(테스트 등) 추가 | `architecture.md`의 한눈에 보기, `AGENTS.md`의 스택 명령 |
+| 펫 모델, 동작, 성장, 저장 및 작업실 변경 | `pet-development.md`의 해당 절과 작업 기록도 갱신 |
 | 알려진 이슈 해결 또는 새로 발견 | `architecture.md`의 알려진 이슈 표 |
 | 코드 규칙, 작업 방식 변경 | 이 문서 또는 `AGENTS.md` |
 

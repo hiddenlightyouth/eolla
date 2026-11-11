@@ -2,7 +2,7 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신: 2026-11-11, 프로젝트 초기 세팅 (Xcode 기본 템플릿 상태)
+> 마지막 갱신: 2026-11-11, 어두운 반투명 창과 네이티브 Liquid Glass 조작부 적용
 
 ## 한눈에 보기
 
@@ -23,29 +23,51 @@
 
 ## 구조
 
-```
-eolla/
-├── .github/                    # Issue, PR 템플릿
-├── docs/                       # 에이전트와 팀 공용 문서 (기획안은 planning.md, 그림은 images/)
-├── AGENTS.md                   # 에이전트 지시 (CLAUDE.md가 import)
-├── CLAUDE.md                   # @AGENTS.md
-├── eolla.xcodeproj/
-│   ├── project.xcproj          # 프로젝트 정의 (JSON 형식, 타깃과 빌드 설정)
-│   └── project.xcworkspace/    # 워크스페이스 메타데이터
-└── eolla/                      # 앱 소스 (동기화 폴더, 타깃 eolla에 자동 포함)
-    ├── eollaApp.swift          # 앱 진입점, WindowGroup에 ContentView 표시
-    ├── ContentView.swift       # 기본 화면 (지구본 아이콘과 "Hello, world!")
-    └── Assets.xcassets/        # AppIcon, AccentColor
-```
+| 위치 | 역할 |
+| --- | --- |
+| `eolla/eollaApp.swift` | 앱 진입점, 메인 창, 메뉴 막대, 앱 수명 관리, Debug 펫 작업실 |
+| `eolla/HabitatBackdrop.swift` | 창 뒤 데스크톱 합성, 어두운 반투명 배경과 투명도 줄이기 대응 |
+| `eolla/ContentView.swift` | 첫 만남과 관리 화면, 설정, 만난 친구들 |
+| `eolla/PetStore.swift` | ObservableObject 상태, 성장 시간, 입력과 발열 반응, Codable 저장 |
+| `eolla/PetScene.swift` | 모델 JSON 해석, SceneKit 렌더링, 부위별 동작과 색, PetSCNView 표면 hit test |
+| `eolla/DesktopPetController.swift` | 투명 NSPanel, 표면 기준 마우스 라우팅, 드래그와 화면 안 위치 보정 |
+| `eolla/Resources/pet-models.json` | 알, 아기, 어린이와 다섯 종의 청소년 및 성체, 총 13개 모델 |
+| `scripts/pet-model-definitions.js` | 원본 단계 시안에서 가져온 수정 가능한 모델 정의 |
+| `scripts/import-pet-models.mjs` | 모델 정의를 앱용 JSON으로 재생성 |
+| `scripts/check-pet-hit-testing.swift` | 13개 모델의 표면 판정, 투명 여백과 숨긴 모델 검증 |
+| `scripts/check-pet-state.swift` | 별도 임시 저장소를 쓰는 성장과 저장 검증 프로그램 |
+| `references/pet/` | 후속 행동 이식을 위한 원본 TypeScript 참고 코드 |
+| `eolla/Assets.xcassets/` | 기존 AppIcon, AccentColor 자리 |
 
-1. `project.xcproj`의 `files`에서 `eolla` 폴더가 `"kind": "folder"`로 등록되어 있어, 폴더 안 파일은 별도 등록 없이 타깃에 포함된다.
-2. 아직 모듈 분리나 레이어 구분은 없다.
+1. 동기화 폴더 아래 Swift와 JSON은 프로젝트 파일을 직접 수정하지 않고 타깃에 포함한다.
+2. 앱은 SwiftUI, AppKit, SceneKit과 Foundation을 사용한다. 외부 패키지와 웹뷰는 없다.
+3. `PetStore`는 시간과 시스템 입력을 기분으로 바꾼다. `PetSceneController`는 모델 ID, 색, 기분과 움직임 설정만 받는다.
+4. 모든 관리 화면과 바탕화면은 같은 store를 관찰한다. 각 SceneKit 장면은 독립적이다.
+5. 모델의 원본과 확장 방법은 [펫 개발 문서](pet-development.md)를 읽는다.
 
 ## 화면
 
-| 화면 | 파일 | 설명 |
+| 화면 | 구현 | 설명 |
 | --- | --- | --- |
-| 메인 창 | `ContentView.swift` | `WindowGroup`의 루트 뷰. 템플릿 자리표시자 |
+| 첫 만남과 관리 | `ContentView` | 알을 보여 주는 첫 화면. 입양 후 표시와 숨김. 성체이면 새 알 선택 |
+| 설정 | `PetSettingsView` | 색, 크기, 움직임 줄이기, 위치 초기화 |
+| 만난 친구들 | `PetCollectionView` | 새 알로 교체한 성체를 보관한 목록 |
+| 바탕화면 펫 | `DesktopPetView`, `DesktopPetController` | 실제 펫 표면에서 클릭 인사, 드래그와 우클릭 숨김. 투명 여백은 뒤 앱으로 통과 |
+| 메뉴 막대 | `PetMenuView` | 현재 모습, 표시 토글, 메인 창 열기와 종료 |
+| 펫 작업실 | `PetLabView` | Debug 전용. 13개 모델, 5가지 반응, 색과 특별 무늬를 실제 저장과 독립적으로 확인 |
+
+메인 창을 닫아도 앱은 종료하지 않는다. 메뉴 막대의 종료 또는 앱 종료 명령으로 끝낸다. 성장 단계와 시간 수치는 제품 화면에 표시하지 않는다. 관리 화면, 설정, 만난 친구들, 메뉴 막대와 작업실은 흑연색 다크 팔레트를 사용한다. `HabitatSurface`의 `NSVisualEffectView`는 behindWindow 모드로 실제 창 뒤 내용을 흐리게 합성하고 검정 틴트를 겹친다. 창을 투명하게 설정하고 시스템 투명도 줄이기가 켜지면 불투명 흑연색으로 전환한다.
+
+상단 설정 및 보관 버튼과 주요 동작 버튼에는 SwiftUI의 실제 `glassEffect`를 사용한다. 메뉴 막대의 열기 버튼은 `.glass` 스타일이다. 배경 블러와 Liquid Glass 조작부는 서로 다른 역할이다. 원형 장식, 색 그림자와 장식용 배지는 제거했다. 글자는 세 단계의 중성색으로 구분하며 펫의 색을 시선의 중심으로 둔다. 메인 화면의 알은 closeUp 카메라로 조금 크게 보여 주며, 바탕화면 펫의 크기와 클릭 판정에는 영향을 주지 않는다.
+
+## 상태와 저장
+
+1. 첫 시작 버튼으로 무작위 종의 알을 입양한다. 알, 아기, 어린이, 청소년, 성체를 실행 누적 시간으로 선택한다.
+2. 앱이 켜져 있으면 숨겨도 자란다. 시스템 잠자기와 앱 종료 시간은 제외한다.
+3. `SavedHabitat` 버전 1을 `UserDefaults`의 `eolla.habitat.v1`에 JSON Data로 저장한다. 계정 및 네트워크 저장은 없다.
+4. 15초 간격과 입양, 설정 변경, 잠자기, 정상 종료 시 저장한다. 손상 데이터를 읽으면 덮어쓰지 않고 안내한다.
+5. 성체에서 새 알을 선택하면 현재 개체를 보관하고 미보유 종을 우선 배정한다. 전체 다섯 종을 모은 뒤에는 다시 무작위다.
+6. 저장 포맷, 성장 경계, 색 슬롯, 관절과 검증 명령은 [펫 개발 문서](pet-development.md)에 상세히 기록한다.
 
 ## 빌드 설정
 
@@ -79,7 +101,14 @@ eolla/
 
 | 항목 | 현재 상태 | 영향 |
 | --- | --- | --- |
-| 테스트 타깃 없음 | 단위, UI 테스트 타깃이 없다 | 자동 검증 수단이 빌드뿐 |
-| 템플릿 자리표시자 | `ContentView`가 기본 "Hello, world!" | 실제 기능 없음 |
-| 공유 스킴 없음 | 스킴이 사용자별(`xcuserdata`)로만 있고 git에서 제외됨 | 다른 환경이나 CI에서 `-scheme eolla`가 자동 생성에 의존. 필요하면 Xcode에서 스킴을 Shared로 바꿔 커밋 |
-| 기획 대비 미구현 | 기획안(`planning.md`)의 투명 창, 메뉴 막대, 펫 그리기가 아직 코드에 없다 | 현재 앱은 일반 창 하나만 띄운다 |
+| 테스트 타깃 없음 | 독립 상태 검증 프로그램과 빌드로 확인 | 자동 UI 및 장시간 성장 테스트는 없음 |
+| 세부 행동 | 앉은 모델 기반 기본 반응 구현 | 걷기, 감은 눈, 매달림 전용 자세, 부화 연출과 다수 종 고유 동작은 후속 이식 |
+| 화면 공유 | NSWindow 공유 제한 설정만 적용 | 최신 캡처 API에서 숨김 보장 불가. 공유 감지와 자동 숨김 필요 |
+| 전체 화면과 화면 구성 | fullScreenNone 및 위치 보정 구현 | 전체 화면, Stage Manager, 다중 모니터 실기 검증 필요 |
+| 투명 영역 입력 | 현재 3D 표면 hit test와 창 입력 통과 전환 구현 | 최대 한 번의 60 Hz 갱신 간격만큼 전환 지연 가능. 빠른 경계 클릭과 앱 간 드래그는 실기 추가 확인 필요 |
+| 콘텐츠 확장 | JSON 외형 데이터 분리 완료 | 새 종 등록과 동작은 아직 Swift 수정 필요. 외부 콘텐츠 로딩 없음 |
+| 저장 복구 | 손상 원본 보존과 안내 | 복구 및 내보내기 UI와 향후 migration 필요 |
+| 원본 재현 차이 | 시안 형태를 이식 | 종별 tone 보정과 원본의 전체 동작은 미이식 |
+| 계정과 부가 기능 | 로그인, 날씨, CPU 표시와 자동 실행 없음 | 첫 구현은 기기 내 사용만 지원 |
+| 배포와 접근성 | 앱 아이콘 자리 유지, 주요 버튼 접근성 이름 설정 | 정식 아이콘, VoiceOver 실기 검증과 배포 점검 필요 |
+| 공유 스킴 없음 | 사용자별 스킴은 git 제외 | 다른 환경과 CI는 스킴 자동 생성에 의존 |

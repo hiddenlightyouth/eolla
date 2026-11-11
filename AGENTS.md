@@ -1,6 +1,6 @@
 # eolla
 
-바탕화면 구석에 사는 블록 3D 펫을 알에서 성체까지 키우는 macOS 데스크톱 펫 앱. 하루 종일 컴퓨터를 켜 두는 사람을 위한 것으로, 앱을 켜 둔 시간만큼 펫이 자라고 컴퓨터 상태에 반응한다. 현재 코드는 Xcode 기본 템플릿(창 하나에 "Hello, world!")만 있는 초기 상태다.
+바탕화면 구석에 사는 블록 3D 펫을 알에서 성체까지 키우는 macOS 데스크톱 펫 앱. 하루 종일 컴퓨터를 켜 두는 사람을 위한 것으로, 앱을 켜 둔 시간만큼 펫이 자라고 컴퓨터 상태에 반응한다. 현재 코드는 SwiftUI 관리 화면, SceneKit 펫, 투명 바탕화면 패널, 메뉴 막대, 성장과 로컬 저장을 갖춘 첫 구현이다. 세부 행동과 출시 준비 항목은 계속 개발한다.
 
 ## 문서
 
@@ -12,12 +12,15 @@
 4. [docs/commit-convention.md](docs/commit-convention.md): 커밋 메시지 컨벤션 (태그, 형식, 작성 규칙)
 5. [docs/github-convention.md](docs/github-convention.md): 브랜치 전략, Issue 및 PR 작성 가이드 (템플릿은 `.github/`)
 
+6. [docs/pet-development.md](docs/pet-development.md): 펫 개발 인계 (원본, 모델 생성, 부위와 재질, 성장과 저장, 반응, 작업실, 검증과 다음 작업)
+
 ## 문서 갱신 (필수)
 
 1. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 `docs/architecture.md`를 갱신한다. 무엇을 어디에 고칠지는 [development-guide.md의 문서 갱신 규칙](docs/development-guide.md#문서-갱신-규칙)을 따른다.
 2. 작업 방식이나 규칙이 바뀌면 이 파일(`AGENTS.md`)이나 `docs/development-guide.md`를 갱신한다.
 3. 새 문서를 `docs/`에 추가하면 위 문서 목록에도 추가한다.
-4. `CLAUDE.md`는 `@AGENTS.md`만 담는다. Claude와 Codex가 같은 지시를 읽도록 에이전트 지시는 항상 이 파일에 쓴다.
+4. 펫의 형태, 부위, 동작, 성장, 저장이나 개발 도구를 바꾸면 `docs/pet-development.md`의 해당 설명과 작업 기록도 갱신한다. 새 채팅에서 구현 상태와 남은 작업을 바로 파악할 수 있어야 한다.
+5. `CLAUDE.md`는 `@AGENTS.md`만 담는다. Claude와 Codex가 같은 지시를 읽도록 에이전트 지시는 항상 이 파일에 쓴다.
 
 ## 스택
 
