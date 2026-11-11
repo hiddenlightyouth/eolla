@@ -68,7 +68,7 @@
 
 1. 온보딩의 분양 받기 버튼으로 무작위 종의 알을 입양한다. 성장 중에 다른 친구로 바꾸려면 설정의 파양하기로 현재 친구를 지우고 온보딩부터 다시 시작한다. 파양한 친구는 만난 친구들에 남지 않는다. 이름도 무작위로 정해지며 메인 화면에서 사용자가 바꿀 수 있다. 알, 아기, 어린이, 청소년, 성체를 실행 누적 시간으로 선택한다.
 2. 앱이 켜져 있으면 숨겨도 자란다. 시스템 잠자기와 앱 종료 시간은 제외한다.
-3. `SavedHabitat` 버전 1을 `UserDefaults`의 `eolla.habitat.v1`에 JSON Data로 저장한다. 계정 및 네트워크 저장은 없다.
+3. `SavedHabitat` 버전 1을 `UserDefaults`의 `eolla.habitat.v1`에 JSON Data로 저장한다. 같은 데이터를 iCloud 키 값 저장소(`NSUbiquitousKeyValueStore`)에도 올린다. Mac에 iCloud 계정이 로그인되어 있으면 자동으로 동작하고 앱 안의 로그인 화면은 없다. 로그인되어 있지 않으면 이 Mac에만 저장한다.
 4. 15초 간격과 입양, 설정 변경, 잠자기, 정상 종료 시 저장한다. 손상 데이터를 읽으면 덮어쓰지 않고 안내한다.
 5. 성체에서 새 알을 선택하면 현재 개체를 보관하고 미보유 종을 우선 배정한다. 전체 다섯 종을 모은 뒤에는 다시 무작위다.
 6. 저장 포맷, 성장 경계, 색 슬롯, 관절과 검증 명령은 [펫 개발 문서](pet-development.md)에 상세히 기록한다.
@@ -83,6 +83,7 @@
 | `ENABLE_USER_SELECTED_FILES` | readonly | 사용자가 고른 파일만 읽기 허용 |
 | `ENABLE_HARDENED_RUNTIME` | YES | 공증 배포 전제 |
 | `REGISTER_APP_GROUPS` | YES | App Group 등록 |
+| `CODE_SIGN_ENTITLEMENTS` | eolla/eolla.entitlements | iCloud 키 값 저장소 권한 (`com.apple.developer.ubiquity-kvstore-identifier`) |
 | `CODE_SIGN_STYLE` | Automatic | 자동 서명 |
 | `DEVELOPMENT_TEAM` | P8M6R4LTDG | 서명 팀 |
 | `GENERATE_INFOPLIST_FILE` | YES | Info.plist를 빌드 설정에서 생성 (별도 파일 없음) |
@@ -114,6 +115,7 @@
 | 콘텐츠 확장 | JSON 외형 데이터 분리 완료 | 새 종 등록과 동작은 아직 Swift 수정 필요. 외부 콘텐츠 로딩 없음 |
 | 저장 복구 | 손상 원본 보존과 안내 | 복구 및 내보내기 UI와 향후 migration 필요 |
 | 원본 재현 차이 | 시안 형태를 이식 | 종별 tone 보정과 원본의 전체 동작은 미이식 |
-| 계정과 부가 기능 | 로그인, 날씨, CPU 표시와 자동 실행 없음 | 첫 구현은 기기 내 사용만 지원 |
+| iCloud 보관 | 코드와 권한 추가, 서명 없이 컴파일만 확인 | iCloud 권한이 든 프로비저닝 프로파일이 필요하다. Xcode에서 한 번 Run하거나 `xcodebuild -allowProvisioningUpdates`로 만들기 전에는 명령줄 서명 빌드가 실패한다. 실제 기기 간 동기화는 미검증 |
+| 계정과 부가 기능 | Apple 로그인, 날씨, CPU 표시와 자동 실행 없음 | 계정 보관은 iCloud로 대신한다 |
 | 배포와 접근성 | 알 모델로 만든 앱 아이콘 등록, 주요 버튼 접근성 이름 설정 | VoiceOver 실기 검증과 배포 점검 필요 |
 | 공유 스킴 없음 | 사용자별 스킴은 git 제외 | 다른 환경과 CI는 스킴 자동 생성에 의존 |

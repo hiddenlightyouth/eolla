@@ -4,7 +4,7 @@ import AppKit
 @main
 struct eollaApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @StateObject private var store = PetStore()
+    @StateObject private var store = PetStore(cloud: .default)
 
     var body: some Scene {
         Window("eolla", id: "home") {

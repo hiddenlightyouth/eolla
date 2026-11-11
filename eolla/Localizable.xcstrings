@@ -485,18 +485,18 @@
         }
       }
     },
-    "성장 기록은 이 Mac에만 저장돼요. 로그인은 필요 없어요.": {
+    "성장 기록은 이 Mac에 저장돼요. iCloud에 로그인되어 있으면 iCloud에도 보관해서 다른 Mac에서 이어서 키울 수 있어요.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Growth is saved only on this Mac. No sign-in needed."
+            "value": "Growth is saved on this Mac. When you're signed in to iCloud, it's kept there too, so you can keep raising your friend on another Mac."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "성장 기록은 이 Mac에만 저장돼요. 로그인은 필요 없어요."
+            "value": "성장 기록은 이 Mac에 저장돼요. iCloud에 로그인되어 있으면 iCloud에도 보관해서 다른 Mac에서 이어서 키울 수 있어요."
           }
         }
       }
@@ -674,6 +674,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "움직임 줄이기"
+          }
+        }
+      }
+    },
+    "이 Mac에 저장하고, iCloud에 로그인되어 있으면 iCloud에도 보관해요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved on this Mac, and kept in iCloud too when you're signed in"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac에 저장하고, iCloud에 로그인되어 있으면 iCloud에도 보관해요"
           }
         }
       }

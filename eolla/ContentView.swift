@@ -168,7 +168,7 @@ extension ContentView {
     private func finishNaming() {
         let trimmed = store.name.trimmingCharacters(in: .whitespacesAndNewlines)
         // 비워 두면 새 이름을 다시 뽑는다.
-        store.setName(trimmed.isEmpty ? PetStore.randomNames.randomElement()! : trimmed)
+        store.setName(trimmed.isEmpty ? PetStore.randomNames.randomElement()! : trimmed, finished: true)
         editingName = false
     }
 }
@@ -224,8 +224,11 @@ struct PetSettingsView: View {
                 Button("파양하기", role: .destructive) { confirmingAbandon = true }.disabled(store.current == nil)
             }
             Divider()
-            Label("성장 기록 저장됨", systemImage: "internaldrive")
-                .font(.system(size: 12)).foregroundStyle(HabitatStyle.muted)
+            VStack(alignment: .leading, spacing: 4) {
+                Label("성장 기록 저장됨", systemImage: "icloud")
+                Text("이 Mac에 저장하고, iCloud에 로그인되어 있으면 iCloud에도 보관해요").fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.system(size: 12)).foregroundStyle(HabitatStyle.muted)
         }
         .padding(32).frame(width: 460).foregroundStyle(HabitatStyle.ink).background { HabitatSurface() }.preferredColorScheme(.dark).tint(HabitatStyle.green)
         .confirmationDialog("친구를 파양할까요?", isPresented: $confirmingAbandon, titleVisibility: .visible) {
@@ -276,7 +279,7 @@ struct PetHelpView: View {
         ("menubar.rectangle", "숨기기와 다시 보기", "메뉴 막대의 잎 아이콘에서 켜고 끌 수 있어요."),
         ("pencil", "이름 바꾸기", "이름 옆의 연필을 눌러 새 이름을 적어요."),
         ("scope", "펫이 안 보일 때", "설정의 찾아주세요를 누르면 화면 오른쪽 아래로 돌아와요."),
-        ("internaldrive", "저장", "성장 기록은 이 Mac에만 저장돼요. 로그인은 필요 없어요.")
+        ("icloud", "저장", "성장 기록은 이 Mac에 저장돼요. iCloud에 로그인되어 있으면 iCloud에도 보관해서 다른 Mac에서 이어서 키울 수 있어요.")
     ]
 
     var body: some View {

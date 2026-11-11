@@ -37,6 +37,8 @@ struct SavedHabitat: Codable {
     var current: PetRecord?
     var collection: [PetRecord] = []
     var preferences = PetPreferences()
+    // 친구가 바뀌거나 이름, 색을 고친 시각. iCloud와 맞출 때 어느 쪽이 최신인지 가린다.
+    var updatedAt: Date?
 }
 
 enum PetMood: String, CaseIterable {
@@ -62,10 +64,15 @@ final class PetStore: ObservableObject {
     private var sleeping = false
     private var observers: [NSObjectProtocol] = []
     private var canPersist = true
+    private static let key = "eolla.habitat.v1"
+    private let cloud: NSUbiquitousKeyValueStore?
+    private var cloudObserver: NSObjectProtocol?
+    private var lastCloudSave = ProcessInfo.processInfo.systemUptime
     var desktop: DesktopPetController?
 
-    init(defaults: UserDefaults = .standard, startTimer: Bool = true) {
+    init(defaults: UserDefaults = .standard, cloud: NSUbiquitousKeyValueStore? = nil, startTimer: Bool = true) {
         self.defaults = defaults
+        self.cloud = cloud
         if let data = defaults.data(forKey: "eolla.habitat.v1") {
             do {
                 let saved = try JSONDecoder().decode(SavedHabitat.self, from: data)
@@ -81,6 +88,17 @@ final class PetStore: ObservableObject {
             }
         } else { habitat = SavedHabitat() }
         if habitat.current != nil, (habitat.current?.name ?? "").isEmpty { habitat.current?.name = Self.randomNames.randomElement() }
+        if let cloud, canPersist {
+            cloudObserver = NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: cloud, queue: .main) { [weak self] note in
+                let reason = note.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int
+                Task { @MainActor [weak self] in
+                    // 처음 내려받거나 계정이 바뀌면 iCloud의 기록을 따른다.
+                    self?.mergeCloud(preferCloud: reason == NSUbiquitousKeyValueStoreInitialSyncChange || reason == NSUbiquitousKeyValueStoreAccountChange)
+                }
+            }
+            cloud.synchronize()
+            mergeCloud(preferCloud: false)
+        }
         guard startTimer else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in self?.tick() }
@@ -113,6 +131,7 @@ final class PetStore: ObservableObject {
         let available = Self.species.filter { !discovered.contains($0) }
         habitat.current = PetRecord(species: (available.isEmpty ? Self.species : available).randomElement()!, name: Self.randomNames.randomElement())
         habitat.preferences.visible = true
+        habitat.updatedAt = Date()
         save()
         desktop?.sync()
     }
@@ -123,26 +142,30 @@ final class PetStore: ObservableObject {
         habitat.current = nil
         habitat.preferences.positionX = nil
         habitat.preferences.positionY = nil
+        habitat.updatedAt = Date()
         save()
         desktop?.sync()
     }
 
     func updatePreferences(_ change: (inout PetPreferences) -> Void) {
         change(&habitat.preferences)
-        save()
+        save(toCloud: false)
         desktop?.sync()
     }
 
     func setColor(_ color: String) {
         guard PetPalette.colors.contains(where: { $0.id == color }) else { return }
         habitat.current?.color = color
+        habitat.updatedAt = Date()
         save()
     }
 
-    func setName(_ name: String) {
+    // 입력 중에는 이 Mac에만 저장하고, 입력을 마치면 iCloud에도 올린다.
+    func setName(_ name: String, finished: Bool = false) {
         guard current != nil else { return }
         habitat.current?.name = String(name.prefix(Self.nameLimit))
-        save()
+        habitat.updatedAt = Date()
+        save(toCloud: finished)
     }
 
     func greet() {
@@ -156,11 +179,40 @@ final class PetStore: ObservableObject {
         mood = held ? .held : .happy
     }
 
-    func save() {
+    func save(toCloud: Bool = true) {
         guard canPersist else { return }
         do {
-            defaults.set(try JSONEncoder().encode(habitat), forKey: "eolla.habitat.v1")
+            let data = try JSONEncoder().encode(habitat)
+            defaults.set(data, forKey: Self.key)
+            if toCloud, let cloud {
+                cloud.set(data, forKey: Self.key)
+                lastCloudSave = ProcessInfo.processInfo.systemUptime
+            }
         } catch { storageMessage = String(localized: "변경 사항을 저장하지 못했어요. 앱을 종료하기 전에 다시 확인해 주세요.") }
+    }
+
+    // iCloud의 기록을 이 Mac의 기록과 합친다. 크기와 위치 같은 설정은 기기마다 따로 둔다.
+    func mergeCloud(preferCloud: Bool) {
+        guard canPersist, let cloud, let data = cloud.data(forKey: Self.key),
+              let remote = try? JSONDecoder().decode(SavedHabitat.self, from: data), remote.version == 1,
+              remote.current.map({ Self.species.contains($0.species) && $0.activeSeconds.isFinite && $0.activeSeconds >= 0 }) ?? true
+        else { return }
+        let known = Set(habitat.collection.map(\.id))
+        habitat.collection.append(contentsOf: remote.collection.filter { !known.contains($0.id) && Self.species.contains($0.species) })
+        habitat.collection.sort { $0.adoptedAt < $1.adoptedAt }
+        let untouched = habitat.current == nil && habitat.updatedAt == nil
+        let remoteNewer = preferCloud || untouched || (remote.updatedAt ?? .distantPast) > (habitat.updatedAt ?? .distantPast)
+        if let theirs = remote.current, let mine = habitat.current, theirs.id == mine.id {
+            // 같은 친구라면 더 많이 자란 쪽의 시간을 남긴다.
+            var merged = remoteNewer ? theirs : mine
+            merged.activeSeconds = max(theirs.activeSeconds, mine.activeSeconds)
+            habitat.current = merged
+        } else if remoteNewer {
+            habitat.current = remote.current
+        }
+        if remoteNewer { habitat.updatedAt = remote.updatedAt }
+        save(toCloud: false)
+        desktop?.sync()
     }
 
     func tick() {
@@ -176,7 +228,8 @@ final class PetStore: ObservableObject {
             let next: PetMood = (thermal == .serious || thermal == .critical) ? .warm : (idle > 180 || hour >= 23 || hour < 6) ? .sleepy : .idle
             if mood != next { mood = next }
         }
-        if now - lastSave >= 15 { save(); lastSave = now }
+        // iCloud는 잦은 쓰기를 제한하므로 5분 간격으로만 올린다.
+        if now - lastSave >= 15 { save(toCloud: now - lastCloudSave >= 300); lastSave = now }
     }
 
     func stop() {
@@ -185,6 +238,8 @@ final class PetStore: ObservableObject {
         timer = nil
         for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
         observers.removeAll()
+        if let cloudObserver { NotificationCenter.default.removeObserver(cloudObserver) }
+        cloudObserver = nil
         save()
     }
 }
