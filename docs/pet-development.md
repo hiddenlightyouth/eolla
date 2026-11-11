@@ -349,3 +349,10 @@ for px in 16 32 64 128 256 512 1024; do
   sips -z $px $px /tmp/eolla-icon-1024.png --out eolla/Assets.xcassets/AppIcon.appiconset/icon-$px.png
 done
 ```
+
+### 2026-11-11 다국어와 앱 이름
+
+1. 한국어와 영어를 지원한다. 화면 문구는 `Localizable.xcstrings`, 앱 이름은 `InfoPlist.xcstrings`에 있다. 앱 이름은 한국어 "얼라", 영어 "eolla"다.
+2. 색 이름과 종 이름은 `LocalizedStringResource`, 저장 오류 안내와 우클릭 메뉴는 `String(localized:)`로 바꿨다.
+3. 무작위 이름 목록은 쉼표로 구분한 한 문자열을 번역해 언어별로 다르게 쓴다. 이미 정해진 이름은 언어를 바꿔도 그대로다.
+4. Debug 빌드 결과물에 `en.lproj`와 `ko.lproj`가 생성되는 것을 확인했다. 영어 환경의 실제 화면 배치는 실기 확인이 필요하다.

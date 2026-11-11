@@ -46,8 +46,9 @@ enum PetMood: String, CaseIterable {
 @MainActor
 final class PetStore: ObservableObject {
     static let species = ["gecko", "iguana", "bearded", "komodo", "frilled"]
-    static let names = ["gecko": "볏도마뱀붙이", "iguana": "그린 이구아나", "bearded": "턱수염도마뱀", "komodo": "코모도왕도마뱀", "frilled": "목도리도마뱀"]
-    static let randomNames = ["모찌", "콩이", "보리", "두부", "호두", "밤이", "초코", "구름", "감자", "토리", "라임", "쑥이", "단추", "몽이", "후추", "자두"]
+    static let names: [String: LocalizedStringResource] = ["gecko": "볏도마뱀붙이", "iguana": "그린 이구아나", "bearded": "턱수염도마뱀", "komodo": "코모도왕도마뱀", "frilled": "목도리도마뱀"]
+    // 언어마다 다른 이름 목록을 쓴다. 쉼표로 구분한 한 문자열로 번역한다.
+    static var randomNames: [String] { String(localized: "모찌,콩이,보리,두부,호두,밤이,초코,구름,감자,토리,라임,쑥이,단추,몽이,후추,자두").split(separator: ",").map(String.init) }
     static let nameLimit = 12
     @Published var habitat: SavedHabitat
     @Published var mood: PetMood = .idle
@@ -75,7 +76,7 @@ final class PetStore: ObservableObject {
                 habitat.preferences.size = min(1.5, max(0.7, habitat.preferences.size))
             } catch {
                 habitat = SavedHabitat()
-                storageMessage = "저장된 친구를 읽지 못했어요. 원본 데이터는 그대로 보관하고 있어요."
+                storageMessage = String(localized: "저장된 친구를 읽지 못했어요. 원본 데이터는 그대로 보관하고 있어요.")
                 canPersist = false
             }
         } else { habitat = SavedHabitat() }
@@ -147,7 +148,7 @@ final class PetStore: ObservableObject {
         guard canPersist else { return }
         do {
             defaults.set(try JSONEncoder().encode(habitat), forKey: "eolla.habitat.v1")
-        } catch { storageMessage = "변경 사항을 저장하지 못했어요. 앱을 종료하기 전에 다시 확인해 주세요." }
+        } catch { storageMessage = String(localized: "변경 사항을 저장하지 못했어요. 앱을 종료하기 전에 다시 확인해 주세요.") }
     }
 
     func tick() {

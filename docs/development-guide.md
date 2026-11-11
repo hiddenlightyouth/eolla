@@ -54,6 +54,13 @@ struct ContentView: View {
 1. 뷰는 `struct`와 `View` 프로토콜로 만든다.
 2. 미리보기는 `PreviewProvider` 대신 `#Preview` 매크로를 쓴다.
 
+## 다국어
+
+1. 사용자에게 보이는 문구를 추가하거나 바꾸면 `eolla/Localizable.xcstrings`에 같은 키로 `en`과 `ko` 값을 함께 넣는다. 키는 코드에 적은 한국어 문구다.
+2. `Text`, `Button`, `.help` 등에 문자열 리터럴을 직접 쓰면 자동으로 번역된다. `String` 변수로 넘기면 번역되지 않으므로 `String(localized:)`, `LocalizedStringKey`나 `LocalizedStringResource`를 쓴다.
+3. 번역하면 안 되는 글자(로고 등)는 `Text(verbatim:)`을 쓴다.
+4. 빌드한 뒤 DerivedData의 `*.stringsdata`에서 추출된 키를 확인할 수 있다. 카탈로그에 없는 키는 영어 환경에서도 한국어로 보인다.
+
 ## 동시성
 
 1. `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`라서 따로 표시하지 않은 타입과 함수는 MainActor에서 돈다.

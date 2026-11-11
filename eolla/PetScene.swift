@@ -2,7 +2,7 @@ import SwiftUI
 import SceneKit
 
 struct PetPalette {
-    static let colors: [(id: String, name: String, color: NSColor)] = [
+    static let colors: [(id: String, name: LocalizedStringResource, color: NSColor)] = [
         ("grove", "이끼", NSColor(srgbRed: 0.37, green: 0.55, blue: 0.41, alpha: 1)),
         ("blue", "하늘", NSColor(srgbRed: 0.35, green: 0.57, blue: 0.78, alpha: 1)),
         ("clay", "살구", NSColor(srgbRed: 0.75, green: 0.48, blue: 0.35, alpha: 1)),
@@ -249,9 +249,9 @@ final class PetSCNView: SCNView {
         guard containsPet(at: convert(event.locationInWindow, from: nil)) else { return }
         interaction.trackContextMenu {
             let menu = NSMenu()
-            let greet = menu.addItem(withTitle: "인사하기", action: #selector(greetPet), keyEquivalent: "")
+            let greet = menu.addItem(withTitle: String(localized: "인사하기"), action: #selector(greetPet), keyEquivalent: "")
             greet.target = self
-            let hide = menu.addItem(withTitle: "잠시 숨기기", action: #selector(hidePet), keyEquivalent: "")
+            let hide = menu.addItem(withTitle: String(localized: "잠시 숨기기"), action: #selector(hidePet), keyEquivalent: "")
             hide.target = self
             NSMenu.popUpContextMenu(menu, with: event, for: self)
         }

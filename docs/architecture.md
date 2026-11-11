@@ -37,7 +37,9 @@
 | `scripts/check-pet-hit-testing.swift` | 13개 모델의 표면 판정, 투명 여백과 숨긴 모델 검증 |
 | `scripts/check-pet-state.swift` | 별도 임시 저장소를 쓰는 성장과 저장 검증 프로그램 |
 | `references/pet/` | 후속 행동 이식을 위한 원본 TypeScript 참고 코드 |
-| `eolla/Assets.xcassets/` | 기존 AppIcon, AccentColor 자리 |
+| `eolla/Assets.xcassets/` | 알 모델로 만든 AppIcon, AccentColor 자리 |
+| `eolla/Localizable.xcstrings` | 화면 문구의 한국어와 영어 번역 (String Catalog) |
+| `eolla/InfoPlist.xcstrings` | 앱 이름 번역. 한국어 "얼라", 영어 "eolla" |
 
 1. 동기화 폴더 아래 Swift와 JSON은 프로젝트 파일을 직접 수정하지 않고 타깃에 포함한다.
 2. 앱은 SwiftUI, AppKit, SceneKit과 Foundation을 사용한다. 외부 패키지와 웹뷰는 없다.
@@ -90,7 +92,8 @@
 | `ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS` | YES | 에셋 심볼 생성 (`Color.accent` 등) |
 
 1. 네트워크 클라이언트, 파일 쓰기 등 샌드박스 권한이 더 필요해지면 이 표와 빌드 설정을 같이 바꾼다.
-2. 로컬라이제이션은 개발 언어 `en`, 지원 `Base`만 있다.
+2. 로컬라이제이션은 String Catalog를 쓰고 한국어와 영어를 지원한다. 개발 언어는 `en`이고 코드의 문구(키)는 한국어다. `Localizable.xcstrings`에 키마다 `en`과 `ko` 값을 모두 적는다. 시스템 언어가 한국어면 한국어, 그 밖에는 영어로 표시한다.
+3. 앱 이름은 `InfoPlist.xcstrings`의 `CFBundleDisplayName`과 `CFBundleName`으로 정한다. 한국어는 "얼라", 영어는 "eolla"다. 화면 왼쪽 위 로고는 번역하지 않고 항상 "eolla"다. 무작위 펫 이름 목록도 언어별로 다르다.
 
 ## 로컬 실행
 

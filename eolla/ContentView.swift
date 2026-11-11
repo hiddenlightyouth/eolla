@@ -20,7 +20,7 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text("eolla").font(.system(size: 24, weight: .medium, design: .serif))
+                Text(verbatim: "eolla").font(.system(size: 24, weight: .medium, design: .serif))
                 Spacer()
                 HStack(spacing: 4) {
                     Button { showingCollection = true } label: {
@@ -172,7 +172,7 @@ struct PetSettingsView: View {
                                 .overlay { if store.color == palette.id { Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white) } }
                                 .padding(4).overlay(Circle().stroke(store.color == palette.id ? HabitatStyle.green : .clear, lineWidth: 1))
                         }
-                        .buttonStyle(.plain).help(palette.name).accessibilityLabel(palette.name)
+                        .buttonStyle(.plain).help(Text(palette.name)).accessibilityLabel(Text(palette.name))
                         .accessibilityAddTraits(store.color == palette.id ? .isSelected : [])
                     }
                 }.disabled(store.current == nil)
@@ -219,7 +219,7 @@ struct PetCollectionView: View {
                         ForEach(store.habitat.collection) { pet in
                             VStack(spacing: 8) {
                                 PetSceneView(modelID: pet.species, color: pet.color, reducedMotion: true, rare: pet.isRare).frame(height: 140)
-                                Text(pet.name ?? PetStore.names[pet.species] ?? "작은 친구").font(.system(size: 12, weight: .medium))
+                                Text(pet.name ?? String(localized: PetStore.names[pet.species] ?? "작은 친구")).font(.system(size: 12, weight: .medium))
                                 Text(pet.adoptedAt, format: .dateTime.year().month().day()).font(.system(size: 12)).foregroundStyle(HabitatStyle.muted)
                             }.padding(12).background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 16))
                         }
@@ -234,7 +234,7 @@ struct PetCollectionView: View {
 #Preview("설정") { PetSettingsView().environmentObject(PetStore(startTimer: false)) }
 struct PetHelpView: View {
     @Environment(\.dismiss) private var dismiss
-    private let items: [(icon: String, title: String, detail: String)] = [
+    private let items: [(icon: String, title: LocalizedStringKey, detail: LocalizedStringKey)] = [
         ("clock", "자라는 방법", "앱을 켜 둔 시간만큼 자라요. 숨겨 두어도 자라고, Mac이 잠자는 동안은 멈춰요."),
         ("hand.tap", "인사하기", "알이나 펫을 클릭하면 반응해요."),
         ("cursorarrow.motionlines", "자리 옮기기", "바탕화면의 알이나 펫을 잡고 드래그하세요."),
@@ -253,7 +253,7 @@ struct PetHelpView: View {
             }
             Divider()
             VStack(alignment: .leading, spacing: 16) {
-                ForEach(items, id: \.title) { item in
+                ForEach(items, id: \.icon) { item in
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: item.icon).font(.system(size: 16)).foregroundStyle(HabitatStyle.secondary).frame(width: 24).padding(.top, 2)
                         VStack(alignment: .leading, spacing: 4) {

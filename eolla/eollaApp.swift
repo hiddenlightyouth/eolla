@@ -46,7 +46,7 @@ struct PetMenuView: View {
     @Environment(\.openWindow) private var openWindow
     var body: some View {
         VStack(spacing: 16) {
-            HStack { Text("eolla").font(.system(size: 24, weight: .medium, design: .serif)); Spacer() }
+            HStack { Text(verbatim: "eolla").font(.system(size: 24, weight: .medium, design: .serif)); Spacer() }
             PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false).frame(height: 150)
                 .onTapGesture { store.greet() }
             if store.current == nil { Text("바탕화면에 알을 놓아 보세요").font(.system(size: 12)) }
