@@ -88,7 +88,7 @@ struct ContentView: View {
             PetStageBackground(warm: store.isEggWaiting || store.hatching || store.growthMoment != nil, cornerRadius: 28, glow: CGSize(width: 340, height: 60), card: false)
             PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false,
                          egg: store.eggPhase, celebration: store.celebration, walking: store.walking, meal: store.meal, onMealEnd: store.finishMealOffDesktop,
-                         fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.stage) * 0.92))
+                         fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.stage) * 0.92), paused: page != nil)
                 .onTapGesture { store.greet() }
                 .petCareMenu(store)
                 .accessibilityLabel(Text("\(store.name), \(store.statusLine)"))
@@ -406,10 +406,25 @@ struct PetSettingsView: View {
 
     private var line: some View { Rectangle().fill(.white.opacity(0.06)).frame(height: 1).padding(.leading, 22) }
 
-    private var openLocationSettings: some View {
-        Button("시스템 설정 열기") {
-            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")!)
-        }.buttonStyle(.link).petFont(12)
+    // 위치 권한 안내. 어디서 권한을 주는지 찾지 않아도 되도록 버튼 하나로 데려다준다.
+    // 거절한 상태면 시스템 설정의 위치 서비스를 열고, 아직 답하지 않았으면 허용 창을 다시 띄운다(PetStore.requestLocation).
+    private func locationNotice(denied: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: denied ? "location.slash" : "location").font(.system(size: 14, weight: .medium)).foregroundStyle(HabitatStyle.secondary)
+                .frame(width: 36, height: 36)
+                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(denied ? "위치 권한이 꺼져 있어요" : "위치 권한을 기다리고 있어요").petFont(13.5, .medium).foregroundStyle(HabitatStyle.ink)
+                Text(denied ? "시스템 설정의 개인정보 보호 및 보안, 위치 서비스에서 이 앱을 켜 주세요." : "허용 창이 보이지 않으면 버튼을 눌러 다시 불러 주세요.")
+                    .petFont(12).foregroundStyle(HabitatStyle.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            PetPrimaryButton(title: denied ? "위치 설정 열기" : "권한 허용하기", height: 32) { store.requestLocation() }
+                .frame(width: 128)
+        }
+        .padding(12)
+        .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 22).padding(.top, -6).padding(.bottom, 20)
     }
 
     // 날씨 반응: 토글, 지금 상태, Apple 날씨 출처 표시(WeatherKit 필수).
@@ -419,14 +434,17 @@ struct PetSettingsView: View {
                 toggle(Binding(get: { store.habitat.preferences.weather == true }, set: { store.setWeather($0) }))
             }
             if store.habitat.preferences.weather == true {
+                if store.weatherAccess == .denied || store.weatherAccess == .asking {
+                    locationNotice(denied: store.weatherAccess == .denied)
+                }
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
-                        switch store.weatherAccess {
-                        case .denied: Text("위치 권한이 꺼져 있어요"); openLocationSettings
-                        case .failed: Text("지금은 날씨를 받지 못하고 있어요")
-                        case .asking: Text("위치 권한을 기다리고 있어요")
-                        case .ready, .off: Text(weatherLabel)
+                    if store.weatherAccess == .failed {
+                        HStack(spacing: 8) {
+                            Text("지금은 날씨를 받지 못하고 있어요")
+                            Button("다시 시도") { store.requestLocation() }.buttonStyle(.link)
                         }
+                    } else if store.weatherAccess == .ready || store.weatherAccess == .off {
+                        Text(weatherLabel)
                     }
                     HStack(spacing: 6) {
                         if let weatherMark {
@@ -455,13 +473,17 @@ struct PetSettingsView: View {
             row("익숙한 곳 알아보기", detail: "낯선 곳에서는 잠시 낯을 가려요") {
                 toggle(Binding(get: { store.habitat.preferences.places == true }, set: { store.setPlaces($0) }))
             }
-            if store.habitat.preferences.places == true, store.placeAccess == .denied || !store.places.seconds.isEmpty {
-                HStack(spacing: 10) {
-                    if store.placeAccess == .denied { Text("위치 권한이 꺼져 있어요"); openLocationSettings }
-                    if !store.places.seconds.isEmpty { Button("기억한 장소 지우기") { store.forgetPlaces() }.buttonStyle(.link) }
+            if store.habitat.preferences.places == true {
+                // 날씨가 같은 안내를 이미 보여 주고 있으면 되풀이하지 않는다.
+                let shownAbove = store.habitat.preferences.weather == true && store.weatherAccess == store.placeAccess
+                if store.placeAccess == .denied || store.placeAccess == .asking, !shownAbove {
+                    locationNotice(denied: store.placeAccess == .denied)
                 }
-                .petFont(13).foregroundStyle(HabitatStyle.muted)
-                .padding(.horizontal, 22).padding(.top, -8).padding(.bottom, 20)
+                if !store.places.seconds.isEmpty {
+                    Button("기억한 장소 지우기") { store.forgetPlaces() }.buttonStyle(.link)
+                        .petFont(13).foregroundStyle(HabitatStyle.muted)
+                        .padding(.horizontal, 22).padding(.top, -8).padding(.bottom, 20)
+                }
             }
         }
     }
@@ -532,6 +554,7 @@ struct PetSettingsView: View {
 // 만난 친구들(도감). 분류와 종족 단위로 나누고, 종족마다 모든 종의 칸을 보여 준다.
 // 만난 종은 가장 최근 친구의 모습, 이름, 만난 날, 몇 번 만났는지를, 아직 만나지 못한 종은 그림자와 물음표를 보여 준다.
 // 지금 친구는 청소년이 되어 종이 드러난 뒤부터 "함께하는 중"으로 나온다. 새 종족은 종족 파일만 더하면 여기에 섹션이 생긴다.
+// 이 화면만은 신비로운 밤하늘 분위기로 꾸민다(사용자 결정, 2026-11-12): 옅은 별과 푸른 기운, 친구의 색으로 번지는 빛, 숨 쉬듯 밝아지는 그림자.
 struct PetCollectionView: View {
     @EnvironmentObject private var store: PetStore
     var onClose: () -> Void = {}
@@ -556,76 +579,132 @@ struct PetCollectionView: View {
         }
     }
 
-    private var metCount: Int { PetContent.families.reduce(0) { $0 + entries($1).filter(\.met).count } }
-    private var speciesCount: Int { PetContent.families.reduce(0) { $0 + $1.species.count } }
-
     var body: some View {
-        PetPage(title: "만난 친구들", width: 770, onClose: onClose) {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Text("다 자란 친구들은 여기에 남아요").petFont(14).foregroundStyle(HabitatStyle.muted)
-                Spacer()
-                Text("\(metCount) / \(speciesCount)종").petFont(14, .medium).monospacedDigit().foregroundStyle(HabitatStyle.secondary)
-                ProgressView(value: Double(metCount), total: Double(max(speciesCount, 1))).frame(width: 96).tint(HabitatStyle.ink)
+        // 종마다 만났는지를 한 번만 모아 진행도와 별 표시에 같이 쓴다.
+        let marks = PetContent.families.flatMap { entries($0).map(\.met) }
+        return PetPage(title: "만난 친구들", width: 770, onClose: onClose) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 12) {
+                    Text("다 자란 친구들은 여기에 남아요").petFont(14).foregroundStyle(HabitatStyle.muted)
+                    Spacer()
+                    // 진행도: 종마다 별 하나. 만난 종의 별만 밝게 켜진다.
+                    HStack(spacing: 5) {
+                        ForEach(Array(marks.enumerated()), id: \.offset) { _, met in
+                            Image(systemName: "sparkle").font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(HabitatStyle.ink.opacity(met ? 1 : 0.18))
+                        }
+                    }
+                    .accessibilityHidden(true)
+                    Text("\(marks.filter { $0 }.count) / \(marks.count)종").petFont(14, .medium).monospacedDigit().foregroundStyle(HabitatStyle.secondary)
+                }
+                VStack(alignment: .leading, spacing: 44) {
+                    ForEach(PetContent.families, id: \.id) { family in section(family) }
+                }
+                .padding(.top, 36)
             }
-            VStack(alignment: .leading, spacing: 44) {
-                ForEach(PetContent.families, id: \.id) { family in section(family) }
-            }
-            .padding(.top, 36)
         }
-        }
+        .background { CollectionSky(calm: store.reducedMotion) }
     }
 
     private func section(_ family: PetFamily) -> some View {
         let list = entries(family)
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
                 Text(PetContent.localized(family.name)).petFont(15, .semibold)
                 Text(PetContent.className(family.class)).petFont(11, .medium).foregroundStyle(HabitatStyle.muted)
                     .padding(.horizontal, 7).padding(.vertical, 2).background(.white.opacity(0.06), in: Capsule())
-                Spacer()
+                // 이름 옆에서 오른쪽으로 사라지는 가는 선.
+                Rectangle().fill(LinearGradient(colors: [.white.opacity(0.14), .clear], startPoint: .leading, endPoint: .trailing)).frame(height: 1)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 4), spacing: 16) {
-                ForEach(list) { entry in card(entry, family: family) }
+                ForEach(Array(list.enumerated()), id: \.element.id) { index, entry in
+                    SpeciesCard(number: index + 1, speciesName: PetContent.localized(entry.species.name), pet: entry.shown,
+                                hiddenModel: family.modelID(stage: .adult, species: entry.species.id),
+                                together: entry.current != nil, meetings: entry.pets.count, calm: store.reducedMotion)
+                }
             }
         }
     }
+}
 
-    private func card(_ entry: Entry, family: PetFamily) -> some View {
+// 도감의 칸 하나. 만난 친구는 제 색의 빛을 등지고 서 있고, 못 만난 친구는 그림자와 물음표가 숨 쉬듯 밝아졌다 어두워진다.
+// 포인터를 올리면 살짝 떠오르며 빛이 짙어진다. 움직임 줄이기(calm)에서는 멈춰 있다.
+private struct SpeciesCard: View {
+    let number: Int
+    let speciesName: String
+    let pet: PetRecord?
+    let hiddenModel: String
+    let together: Bool
+    let meetings: Int
+    let calm: Bool
+    @State private var hovering = false
+    @State private var pulse = false
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 18, style: .continuous) }
+
+    var body: some View {
         VStack(spacing: 0) {
-            ZStack(alignment: .topTrailing) {
-                if let pet = entry.shown {
+            ZStack {
+                if let pet {
+                    Circle().fill(RadialGradient(colors: [Color(nsColor: PetPalette.color(pet.color)).opacity(0.42), .clear], center: .center, startRadius: 0, endRadius: 62))
+                        .frame(width: 124, height: 124).offset(y: 6)
+                        .opacity(hovering ? 1 : 0.62)
                     PetSceneView(modelID: pet.modelID, color: pet.color, reducedMotion: true, rare: pet.isRare)
                 } else {
-                    PetSceneView(modelID: family.modelID(stage: .adult, species: entry.species.id), reducedMotion: true, silhouette: true)
-                        .overlay { Text(verbatim: "?").petFont(26, .semibold).foregroundStyle(.white.opacity(0.35)).offset(y: -6) }
-                }
-                if entry.current != nil {
-                    badge("함께하는 중", color: HabitatStyle.ink)
-                } else if entry.pets.count > 1 {
-                    badge("\(entry.pets.count)번 만남", color: HabitatStyle.secondary)
+                    Circle().fill(RadialGradient(colors: [.white.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 62))
+                        .frame(width: 124, height: 124).offset(y: 6)
+                        .opacity(pulse || hovering ? 1 : 0.35)
+                    PetSceneView(modelID: hiddenModel, reducedMotion: true, silhouette: true)
+                    Text(verbatim: "?").petFont(28, .semibold).foregroundStyle(.white.opacity(pulse ? 0.7 : 0.32)).offset(y: -6)
                 }
             }
             .frame(height: 128)
+            .overlay(alignment: .topLeading) {
+                Text(verbatim: String(format: "No. %02d", number)).petFont(10, .medium).monospacedDigit()
+                    .foregroundStyle(HabitatStyle.muted.opacity(pet == nil ? 0.55 : 0.9)).padding(10)
+            }
+            .overlay(alignment: .topTrailing) {
+                if together {
+                    badge("함께하는 중", color: HabitatStyle.ink)
+                } else if meetings > 1 {
+                    badge("\(meetings)번 만남", color: HabitatStyle.secondary)
+                }
+            }
             VStack(spacing: 6) {
-                if let pet = entry.shown {
+                if let pet {
                     HStack(spacing: 4) {
-                        Text(pet.name ?? PetContent.localized(entry.species.name)).petFont(15, .semibold).lineLimit(1)
+                        Text(pet.name ?? speciesName).petFont(15, .semibold).lineLimit(1)
                         if pet.isRare { Image(systemName: "sparkle").font(.system(size: 10, weight: .semibold)).foregroundStyle(HabitatStyle.gold).help("특별 무늬") }
                     }
-                    Text(PetContent.localized(entry.species.name)).petFont(12.5).foregroundStyle(HabitatStyle.secondary).lineLimit(1)
+                    Text(speciesName).petFont(12.5).foregroundStyle(HabitatStyle.secondary).lineLimit(1)
                     Text(pet.adoptedAt, format: .dateTime.year().month().day()).petFont(12.5).monospacedDigit().foregroundStyle(HabitatStyle.muted)
                 } else {
-                    Text("어떤 친구일까요?").petFont(14, .medium).foregroundStyle(HabitatStyle.muted)
-                    Text(verbatim: " ").petFont(12.5)
+                    Text(verbatim: "???").petFont(15, .semibold).foregroundStyle(HabitatStyle.muted)
+                    Text("어떤 친구일까요?").petFont(12.5).foregroundStyle(HabitatStyle.muted.opacity(0.8))
                     Text(verbatim: " ").petFont(12.5)
                 }
             }
             .padding(.top, 10).padding(.bottom, 20)
         }
         .frame(maxWidth: .infinity)
-        .background(.white.opacity(entry.met ? 0.05 : 0.025), in: RoundedRectangle(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(entry.current != nil ? 0.16 : 0.06)) }
+        .background { shape.fill(LinearGradient(colors: [.white.opacity(pet == nil ? 0.035 : 0.08), .white.opacity(pet == nil ? 0.01 : 0.02)], startPoint: .top, endPoint: .bottom)) }
+        .overlay {
+            if let pet {
+                // 테두리는 위에서 빛을 받은 것처럼 위쪽만 밝다. 특별 무늬 친구는 금빛이다.
+                let edge = pet.isRare ? HabitatStyle.gold : Color.white
+                shape.strokeBorder(LinearGradient(colors: [edge.opacity(pet.isRare ? 0.7 : together ? 0.36 : 0.22), edge.opacity(pet.isRare ? 0.14 : 0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            } else {
+                shape.strokeBorder(.white.opacity(0.13), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+            }
+        }
+        .scaleEffect(hovering && !calm ? 1.025 : 1)
+        .animation(.easeOut(duration: 0.2), value: hovering)
+        .onHover { hovering = $0 }
+        .onAppear {
+            guard pet == nil, !calm else { return }
+            // 칸마다 박자를 조금씩 어긋나게 해서 한꺼번에 깜빡이지 않는다.
+            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true).delay(Double(number % 4) * 0.4)) { pulse = true }
+        }
         .accessibilityElement(children: .combine)
     }
 
@@ -633,6 +712,48 @@ struct PetCollectionView: View {
         Text(title).petFont(10, .semibold).foregroundStyle(color)
             .padding(.horizontal, 7).padding(.vertical, 3).background(.black.opacity(0.35), in: Capsule())
             .padding(8)
+    }
+}
+
+// 도감의 밤하늘. 자리가 정해진 작은 별을 한 번만 그리고, 그중 일부만 아주 천천히 밝아졌다 어두워진다.
+// 매 프레임 다시 그리지 않고 투명도만 바꾼다. 움직임 줄이기(calm)에서는 멈춰 있다.
+private struct CollectionSky: View {
+    let calm: Bool
+    @State private var lit = false
+
+    private static let stars: [(x: CGFloat, y: CGFloat, size: CGFloat, alpha: Double)] = {
+        // 켤 때마다 같은 하늘이 나오도록 정해진 씨앗으로 뽑는다.
+        var seed: UInt64 = 0x9E3779B97F4A7C15
+        func next() -> CGFloat {
+            seed ^= seed << 13
+            seed ^= seed >> 7
+            seed ^= seed << 17
+            return CGFloat(seed % 10_000) / 10_000
+        }
+        return (0..<90).map { _ in (next(), next(), 0.8 + next() * 1.4, 0.1 + Double(next()) * 0.35) }
+    }()
+
+    private func layer(_ range: Range<Int>) -> some View {
+        let stars = Array(Self.stars[range])
+        return Canvas { context, size in
+            for star in stars {
+                context.fill(Path(ellipseIn: CGRect(x: star.x * size.width, y: star.y * size.height, width: star.size, height: star.size)), with: .color(.white.opacity(star.alpha)))
+            }
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            // 위에서 내려오는 옅은 푸른 기운.
+            RadialGradient(colors: [Color(red: 0.42, green: 0.45, blue: 0.85).opacity(0.13), .clear], center: UnitPoint(x: 0.5, y: 0), startRadius: 0, endRadius: 520)
+            layer(0..<60)
+            layer(60..<90).opacity(lit ? 1 : 0.25)
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
+        .onAppear {
+            guard !calm else { return }
+            withAnimation(.easeInOut(duration: 2.8).repeatForever(autoreverses: true)) { lit = true }
+        }
     }
 }
 

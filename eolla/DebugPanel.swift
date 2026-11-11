@@ -85,8 +85,8 @@ struct DebugPanelView: View {
         .foregroundStyle(HabitatStyle.ink)
         .background { HabitatSurface() }
         .preferredColorScheme(.dark)
-        .onAppear { DebugPanelState.shared.isOpen = true }
-        .onDisappear { DebugPanelState.shared.isOpen = false; store.debugBounds = false }
+        .onAppear { DebugPanelState.shared.isOpen = true; store.debugLive = true }
+        .onDisappear { DebugPanelState.shared.isOpen = false; store.debugBounds = false; store.debugLive = false }
     }
 
     // 머리: 작은 실시간 미리보기, 이름, 종과 특별 무늬, 실행 중 표시.
@@ -238,6 +238,13 @@ struct DebugPanelView: View {
                     pill(["rain": "비", "snow": "눈", "cold": "추움", "hot": "더움"][weather.rawValue] ?? weather.rawValue,
                          tint: store.weather == weather ? DebugStyle.accent : HabitatStyle.ink) { store.debugWeather(weather) }
                 }
+            }
+            // 위치 권한: 설정 화면의 권한 안내(대기, 거절, 받기 실패)를 실제 권한을 바꾸지 않고 본다. 날씨와 익숙한 곳을 켠 뒤에 쓴다.
+            HStack(spacing: 6) {
+                pill("권한 대기") { store.debugLocation(.asking) }
+                pill("권한 거절") { store.debugLocation(.denied) }
+                pill("받기 실패") { store.debugLocation(.failed) }
+                pill("권한 허용") { store.debugLocation(.ready) }
             }
             // 먹이: 이 펫의 종족이 먹는 음식을 바로 준다. 배부름은 10분 안 간식 횟수이고 비우면 바로 다시 먹는다.
             HStack(spacing: 6) {

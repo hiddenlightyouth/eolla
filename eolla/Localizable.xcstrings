@@ -98,23 +98,6 @@
         }
       }
     },
-    "%lld / %lld" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld / %lld"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld / %lld"
-          }
-        }
-      }
-    },
     "%lld / %lld종" : {
       "localizations" : {
         "en" : {
@@ -321,6 +304,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "구경하는 중"
+          }
+        }
+      }
+    },
+    "권한 허용하기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Access"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "권한 허용하기"
           }
         }
       }
@@ -609,6 +608,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다시 보이기"
+          }
+        }
+      }
+    },
+    "다시 시도" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 시도"
           }
         }
       }
@@ -1192,18 +1207,18 @@
         }
       }
     },
-    "시스템 설정 열기" : {
+    "시스템 설정의 개인정보 보호 및 보안, 위치 서비스에서 이 앱을 켜 주세요." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open System Settings"
+            "value" : "Turn this app on in System Settings, under Privacy & Security, Location Services."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "시스템 설정 열기"
+            "value" : "시스템 설정의 개인정보 보호 및 보안, 위치 서비스에서 이 앱을 켜 주세요."
           }
         }
       }
@@ -1401,23 +1416,6 @@
         }
       }
     },
-    "알이나 펫을 클릭하면 반응해요." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Click the egg or pet and it reacts."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "알이나 펫을 클릭하면 반응해요."
-          }
-        }
-      }
-    },
     "앱이 켜져 있는 동안 자라요." : {
       "localizations" : {
         "en" : {
@@ -1562,23 +1560,6 @@
         }
       }
     },
-    "완료" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Done"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "완료"
-          }
-        }
-      }
-    },
     "왔어요?" : {
       "localizations" : {
         "en" : {
@@ -1655,6 +1636,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "위치 권한이 꺼져 있어요"
+          }
+        }
+      }
+    },
+    "위치 설정 열기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Location Settings"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위치 설정 열기"
           }
         }
       }
@@ -1927,23 +1924,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "잠시 숨기기"
-          }
-        }
-      }
-    },
-    "저장" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saving"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "저장"
           }
         }
       }
@@ -2553,6 +2533,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "햇볕 쬐는 중"
+          }
+        }
+      }
+    },
+    "허용 창이 보이지 않으면 버튼을 눌러 다시 불러 주세요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you don't see the prompt, press the button to bring it back."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "허용 창이 보이지 않으면 버튼을 눌러 다시 불러 주세요."
           }
         }
       }

@@ -138,6 +138,11 @@ final class PetStore: ObservableObject {
     private let defaults: UserDefaults
     private var timer: Timer?
     private var lastTick = ProcessInfo.processInfo.systemUptime
+    // 성장 시간과 머문 시간은 매초 늘지만 화면은 단계가 바뀔 때만 달라진다. @Published 값에 매초 쓰면 모든 화면이 매초 다시 그려지므로,
+    // 여기에 모았다가 화면에 보이는 것이 달라질 때(milestones)와 저장할 때만 옮긴다(flushGrowth).
+    private var pendingGrowth = 0.0
+    private var pendingPlace = 0.0
+    private static let milestones: [Double] = [900, 1500] + PetStage.allCases.map(\.start) + [PetStage.teen.start + 1800, PetStage.adult.start + 1800]
     private var lastSave = ProcessInfo.processInfo.systemUptime
     private var reactionUntil = Date.distantPast
     // 낮잠: 사용자가 컴퓨터를 쓰는 동안에도 25분에서 45분마다 3분에서 6분 잔다. 인사하거나 들거나 먹이를 주면 깬다.
@@ -282,8 +287,6 @@ final class PetStore: ObservableObject {
     // 메뉴 막대 아이콘(MenuBarIcon.swift). 늘 알이고, 부화를 기다릴 때만 금이 간다.
     var menuBarIcon: MenuBarIcon { isEggWaiting ? .eggReady : .egg }
     var name: String { current?.name ?? "" }
-    // 앱을 켜 둔 누적 시간(분). 성장 기준과 같은 값이다.
-    var togetherMinutes: Int { Int((current?.activeSeconds ?? 0) / 60) }
     // 분양받은 날부터 달력으로 며칠째인지(첫날이 1). 관리 창에 시간 대신 담백하게 보여 준다.
     var togetherDay: Int {
         guard let adopted = current?.adoptedAt else { return 1 }
@@ -304,6 +307,7 @@ final class PetStore: ObservableObject {
     // 온보딩은 미리 뽑은 종과 사용자가 지은 이름을 넘긴다. 비우면 무작위로 정한다.
     // 색은 종처럼 분양 순간에 무작위로 정해지고, 그 뒤에는 바꿀 수 없다(피드백 11번). 온보딩은 미리 뽑은 색을 넘긴다.
     func adopt(species: String? = nil, color: String? = nil, name: String? = nil) {
+        flushGrowth()
         guard canPersist, current == nil || current?.isAdult == true else { return }
         let chosen = species.flatMap { PetContent.family(nil)?.contains($0) == true ? $0 : nil } ?? drawSpecies()
         if let pet = current { habitat.collection.append(pet) }
@@ -317,6 +321,7 @@ final class PetStore: ObservableObject {
     // 현재 친구를 보관하지 않고 지운다. 첫 화면으로 돌아가 다시 분양받는다.
     func abandon() {
         guard canPersist, current != nil else { return }
+        pendingGrowth = 0
         habitat.current = nil
         habitat.preferences.positionX = nil
         habitat.preferences.positionY = nil
@@ -378,7 +383,19 @@ final class PetStore: ObservableObject {
                      startedAt: launchedAt)
     }
 
+    // 설정의 위치 권한 버튼. 거절했으면 시스템 설정의 위치 서비스를 열고, 아직 답하지 않았으면 허용 창을 다시 띄운다.
+    // 날씨 받기에 실패했을 때의 다시 시도도 같은 길이다.
+    func requestLocation() {
+        if weatherAccess == .denied || placeAccess == .denied {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")!)
+            return
+        }
+        weatherWatcher?.start()
+        placeWatcher?.start()
+    }
+
     func forgetPlaces() {
+        pendingPlace = 0
         places = PlaceBook()
         defaults.removeObject(forKey: Self.placesKey)
         shyUntil = .distantPast
@@ -396,6 +413,7 @@ final class PetStore: ObservableObject {
 
     // 칸이 바뀌었을 때(앱을 켠 직후 포함). 낯선 곳이면 15분 동안 낯가리고, 다른 곳에 있다가 익숙한 곳으로 돌아오면 반긴다.
     func arrive(at cell: String) {
+        if place != cell { flushGrowth() }
         let previous = place
         place = cell
         guard previous != cell, places.hasHome else { return }
@@ -545,7 +563,21 @@ final class PetStore: ObservableObject {
         mood = held ? .held : .happy
     }
 
+    // 모아 둔 성장 시간과 머문 시간을 기록에 옮긴다. 친구가 바뀌기 전과 저장하기 전에 부른다.
+    private func flushGrowth() {
+        if pendingGrowth > 0, let pet = current {
+            var seconds = pet.activeSeconds + pendingGrowth
+            // 아직 깨지 않은 알은 30분에서 멈춰 기다린다.
+            if pet.hatched == false { seconds = min(seconds, PetRecord.hatchSeconds) }
+            habitat.current?.activeSeconds = seconds
+        }
+        pendingGrowth = 0
+        if pendingPlace > 0, let place { places.add(pendingPlace, at: place) }
+        pendingPlace = 0
+    }
+
     func save(toCloud: Bool = true) {
+        flushGrowth()
         guard canPersist else { return }
         do {
             let data = try JSONEncoder().encode(habitat)
@@ -559,6 +591,7 @@ final class PetStore: ObservableObject {
 
     // iCloud의 기록을 이 Mac의 기록과 합친다. 크기와 위치 같은 설정은 기기마다 따로 둔다.
     func mergeCloud(preferCloud: Bool) {
+        flushGrowth()
         guard canPersist, cloudSync, let cloud, let data = cloud.data(forKey: Self.key),
               let remote = try? JSONDecoder().decode(SavedHabitat.self, from: data), remote.version == 1,
               remote.current.map({ $0.isKnownSpecies && $0.activeSeconds.isFinite && $0.activeSeconds >= 0 }) ?? true
@@ -591,14 +624,20 @@ final class PetStore: ObservableObject {
         let elapsed = max(0, min(now - lastTick, 5))
         lastTick = now
         if !sleeping, let pet = current, !pet.isEggWaiting {
-            var seconds = pet.activeSeconds + elapsed
-            // 아직 깨지 않은 알은 30분에서 멈춰 기다린다.
+            pendingGrowth += elapsed
+            if place != nil { pendingPlace += elapsed }
+            var seconds = pet.activeSeconds + pendingGrowth
             if pet.hatched == false { seconds = min(seconds, PetRecord.hatchSeconds) }
-            habitat.current?.activeSeconds = seconds
-            if let place { places.add(elapsed, at: place) }
+            // 알의 금, 부화 대기, 단계, 자라는 순간처럼 화면이 달라지는 경계를 넘을 때만 바로 옮긴다.
+            let passed = { (value: Double) in Self.milestones.filter { value >= $0 }.count }
+            var live = passed(seconds) != passed(pet.activeSeconds)
+            #if DEBUG
+            live = live || debugLive
+            #endif
+            if live { flushGrowth() }
         }
         if Date() > reactionUntil {
-            greeting = false
+            if greeting { greeting = false }
             let idle = Self.idleSeconds
             let hour = Calendar.current.component(.hour, from: Date())
             let thermal = ProcessInfo.processInfo.thermalState
@@ -671,6 +710,8 @@ final class PetStore: ObservableObject {
     #if DEBUG
     // 디버그 패널(Cmd+D) 전용. Release 빌드에는 들어가지 않는다.
     @Published var debugBounds = false
+    // 디버그 패널이 열려 있는 동안은 성장 시간을 매초 기록에 옮겨 시계가 흐르는 것을 보여 준다.
+    var debugLive = false
     static let stageStarts: [(name: String, seconds: Double)] = PetStage.allCases.map { stage in
         (["egg": "알", "baby": "아기", "child": "어린이", "teen": "청소년", "adult": "성체"][stage.rawValue] ?? stage.rawValue, stage.start)
     }
@@ -680,6 +721,7 @@ final class PetStore: ObservableObject {
 
     func debugRestore() {
         guard let backup = debugBackup else { return }
+        pendingGrowth = 0
         debugBackup = nil
         hatching = false
         habitat.current?.activeSeconds = backup.seconds
@@ -701,6 +743,7 @@ final class PetStore: ObservableObject {
 
     // 실제 성장 기록을 바꾼다. 깨지 않은 알은 30분을 넘기지 않는다.
     func debugAdvance(_ seconds: Double) {
+        flushGrowth()
         guard let pet = current else { return }
         var next = pet.activeSeconds + seconds
         if pet.hatched == false { next = min(next, PetRecord.hatchSeconds) }
@@ -709,6 +752,7 @@ final class PetStore: ObservableObject {
 
     // 단계의 시작 시각으로 옮긴다. 알 단계와 "알 30분"은 깨지 않은 알, 그 밖은 깬 것으로 둔다.
     func debugSetAge(_ seconds: Double, hatched: Bool? = nil) {
+        flushGrowth()
         guard let pet = current else { return }
         if debugBackup == nil { debugBackup = (pet.activeSeconds, pet.hatched) }
         hatching = false
@@ -750,6 +794,12 @@ final class PetStore: ObservableObject {
         weather = next
         reactionUntil = .distantPast
         tick()
+    }
+
+    // 설정 화면의 위치 권한 안내를 실제 권한과 상관없이 바꿔 본다. 다음 위치 받기가 오면 실제 상태로 돌아간다.
+    func debugLocation(_ access: LocationAccess) {
+        weatherAccess = access
+        placeAccess = access
     }
 
     // 배부름을 비워 바로 다시 먹게 한다.
