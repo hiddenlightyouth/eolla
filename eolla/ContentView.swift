@@ -12,6 +12,7 @@ struct ContentView: View {
     @EnvironmentObject private var store: PetStore
     @State private var showingSettings = false
     @State private var showingCollection = false
+    @State private var showingHelp = false
     @State private var confirmingEgg = false
     @State private var editingName = false
     @FocusState private var nameFocused: Bool
@@ -28,6 +29,9 @@ struct ContentView: View {
                     Button { showingSettings = true } label: {
                         Image(systemName: "slider.horizontal.3").frame(width: 36, height: 36)
                     }.help("설정").accessibilityLabel("설정")
+                    Button { showingHelp = true } label: {
+                        Image(systemName: "questionmark.circle").frame(width: 36, height: 36)
+                    }.help("도움말").accessibilityLabel("도움말")
                 }
                 .font(.system(size: 16, weight: .regular))
                 .foregroundStyle(HabitatStyle.secondary)
@@ -58,6 +62,7 @@ struct ContentView: View {
         .frame(minWidth: 800, minHeight: 560)
         .sheet(isPresented: $showingSettings) { PetSettingsView().environmentObject(store) }
         .sheet(isPresented: $showingCollection) { PetCollectionView().environmentObject(store) }
+        .sheet(isPresented: $showingHelp) { PetHelpView() }
         .confirmationDialog("새로운 알을 맞이할까요?", isPresented: $confirmingEgg, titleVisibility: .visible) {
             Button("새 알 맞이하기") { store.adopt() }
         } message: { Text("지금 친구는 만난 친구들에 남아요. 바탕화면에는 새로운 알이 놓여요.") }
@@ -227,4 +232,41 @@ struct PetCollectionView: View {
 
 #Preview { ContentView().environmentObject(PetStore(startTimer: false)) }
 #Preview("설정") { PetSettingsView().environmentObject(PetStore(startTimer: false)) }
+struct PetHelpView: View {
+    @Environment(\.dismiss) private var dismiss
+    private let items: [(icon: String, title: String, detail: String)] = [
+        ("clock", "자라는 방법", "앱을 켜 둔 시간만큼 자라요. 숨겨 두어도 자라고, Mac이 잠자는 동안은 멈춰요."),
+        ("hand.tap", "인사하기", "알이나 펫을 클릭하면 반응해요."),
+        ("cursorarrow.motionlines", "자리 옮기기", "바탕화면의 알이나 펫을 잡고 드래그하세요."),
+        ("menubar.rectangle", "숨기기와 다시 보기", "메뉴 막대의 잎 아이콘에서 켜고 끌 수 있어요."),
+        ("pencil", "이름 바꾸기", "이름 옆의 연필을 눌러 새 이름을 적어요."),
+        ("scope", "펫이 안 보일 때", "설정의 찾아주세요를 누르면 화면 오른쪽 아래로 돌아와요."),
+        ("internaldrive", "저장", "성장 기록은 이 Mac에만 저장돼요. 로그인은 필요 없어요.")
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            HStack {
+                Text("도움말").font(.system(size: 24, weight: .medium))
+                Spacer()
+                Button("완료") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 16) {
+                ForEach(items, id: \.title) { item in
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: item.icon).font(.system(size: 16)).foregroundStyle(HabitatStyle.secondary).frame(width: 24).padding(.top, 2)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.title).font(.system(size: 13, weight: .medium))
+                            Text(item.detail).font(.system(size: 12)).foregroundStyle(HabitatStyle.muted).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(32).frame(width: 460).foregroundStyle(HabitatStyle.ink).background { HabitatSurface() }.preferredColorScheme(.dark)
+    }
+}
+
+#Preview("도움말") { PetHelpView() }
 #Preview("만난 친구들") { PetCollectionView().environmentObject(PetStore(startTimer: false)) }

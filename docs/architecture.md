@@ -27,7 +27,7 @@
 | --- | --- |
 | `eolla/eollaApp.swift` | 앱 진입점, 메인 창, 메뉴 막대, 앱 수명 관리, Debug 펫 작업실 |
 | `eolla/HabitatBackdrop.swift` | 창 뒤 데스크톱 합성, 어두운 반투명 배경과 투명도 줄이기 대응 |
-| `eolla/ContentView.swift` | 첫 만남과 관리 화면, 설정, 만난 친구들 |
+| `eolla/ContentView.swift` | 첫 만남과 관리 화면, 설정, 만난 친구들, 도움말 |
 | `eolla/PetStore.swift` | ObservableObject 상태, 성장 시간, 입력과 발열 반응, Codable 저장 |
 | `eolla/PetScene.swift` | 모델 JSON 해석, SceneKit 렌더링, 부위별 동작과 색, PetSCNView 표면 hit test |
 | `eolla/DesktopPetController.swift` | 투명 NSPanel, 표면 기준 마우스 라우팅, 드래그와 화면 안 위치 보정 |
@@ -52,6 +52,7 @@
 | 첫 만남과 관리 | `ContentView` | 알을 보여 주는 첫 화면. 입양 후 표시와 숨김. 성체이면 새 알 선택 |
 | 설정 | `PetSettingsView` | 색, 크기, 움직임 줄이기, 위치 초기화 |
 | 만난 친구들 | `PetCollectionView` | 새 알로 교체한 성체를 보관한 목록 |
+| 도움말 | `PetHelpView` | 성장, 인사, 드래그, 숨기기, 이름, 위치 찾기, 저장 안내 |
 | 바탕화면 펫 | `DesktopPetView`, `DesktopPetController` | 실제 펫 표면에서 클릭 인사, 드래그와 우클릭 숨김. 투명 여백은 뒤 앱으로 통과 |
 | 메뉴 막대 | `PetMenuView` | 현재 모습, 표시 토글, 메인 창 열기와 종료 |
 | 펫 작업실 | `PetLabView` | Debug 전용. 13개 모델, 5가지 반응, 색과 특별 무늬를 실제 저장과 독립적으로 확인 |
