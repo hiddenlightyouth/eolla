@@ -239,7 +239,7 @@ xcrun swiftc -parse-as-library -swift-version 5 -default-isolation MainActor \
 /tmp/eolla-state-checks
 ```
 
-독립 검증 프로그램은 임시 UserDefaults suite를 만들고 끝나면 해당 suite만 제거한다. 실제 사용자 저장소에는 접근하지 않는다. 성장 경계, 성장 중 교체 차단, 색과 위치 및 숨김 저장 복원, 다섯 종 중복 방지, 성체 보관과 다음 알, 손상 데이터 보존을 확인한다.
+독립 검증 프로그램은 임시 UserDefaults suite를 만들고 끝나면 해당 suite만 제거한다. 실제 사용자 저장소에는 접근하지 않는다. 성장 경계, 성장 중 교체 차단, 색과 위치 및 숨김 저장 복원, 다섯 종 중복 방지, 성체 보관과 다음 알, 파양(보관 없음, 위치 초기화, 저장, 재분양), 손상 데이터 보존을 확인한다.
 
 테스트 타깃은 여전히 없다. `xcodebuild test`를 사용하지 않는다. 위 검증은 UI 테스트나 72시간 연속 실행 테스트를 대체하지 않는다.
 

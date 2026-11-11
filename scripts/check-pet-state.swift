@@ -32,13 +32,24 @@ struct PetStateChecks {
         store.habitat.current?.activeSeconds = 259200
         store.adopt()
         precondition(store.habitat.collection.count == 5 && store.current?.modelID == "egg")
+        // 파양: 보관함에 넣지 않고 지우며, 다시 분양받을 수 있고 재실행 후에도 유지된다.
+        let kept = store.habitat.collection.count
+        store.updatePreferences { $0.positionX = 42 }
+        store.abandon()
+        precondition(store.current == nil && store.habitat.collection.count == kept, "파양한 친구는 보관하지 않음")
+        precondition(store.habitat.preferences.positionX == nil, "파양 시 위치 초기화")
+        precondition(PetStore(defaults: defaults, startTimer: false).current == nil, "파양 상태 저장")
+        store.abandon()
+        store.adopt()
+        precondition(store.current?.modelID == "egg" && store.current?.name?.isEmpty == false, "파양 후 새 분양")
         let corrupt = Data("broken".utf8)
         defaults.set(corrupt, forKey: "eolla.habitat.v1")
         let recovery = PetStore(defaults: defaults, startTimer: false)
         recovery.adopt()
+        recovery.abandon()
         recovery.save()
         precondition(recovery.storageMessage != nil && recovery.current == nil)
         precondition(defaults.data(forKey: "eolla.habitat.v1") == corrupt, "손상 원본 보존")
-        print("Passed: growth boundaries, adoption guard, persistence, unique species, next egg, corrupt data preservation")
+        print("Passed: growth boundaries, adoption guard, persistence, unique species, next egg, abandon, corrupt data preservation")
     }
 }
