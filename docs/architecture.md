@@ -87,6 +87,7 @@
 | `CODE_SIGN_STYLE` | Automatic | 자동 서명 |
 | `DEVELOPMENT_TEAM` | P8M6R4LTDG | 서명 팀 |
 | `GENERATE_INFOPLIST_FILE` | YES | Info.plist를 빌드 설정에서 생성 (별도 파일 없음) |
+| `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption` | NO | 면제 대상이 아닌 암호화를 쓰지 않음. App Store Connect의 수출 규정 질문을 건너뜀. 자체 암호화를 넣으면 다시 검토 |
 | `INFOPLIST_KEY_LSApplicationCategoryType` | public.app-category.entertainment | 앱 카테고리 (엔터테인먼트). App Store 업로드에 필수 |
 | `SWIFT_DEFAULT_ACTOR_ISOLATION` | MainActor | 선언의 기본 격리가 MainActor |
 | `SWIFT_APPROACHABLE_CONCURRENCY` | YES | Approachable Concurrency 기능 사용 |
