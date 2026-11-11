@@ -13,6 +13,7 @@
 | 빌드 설정, entitlement, 서명, 최소 OS 변경 | `architecture.md`의 빌드 설정, 한눈에 보기 |
 | 의존성(Swift Package 등) 추가 | `architecture.md`의 한눈에 보기 |
 | 타깃(테스트 등) 추가 | `architecture.md`의 한눈에 보기, `AGENTS.md`의 스택 명령 |
+| 펫 모델, 동작, 성장, 저장 및 작업실 변경 | `pet-development.md`의 해당 절과 작업 기록도 갱신 |
 | 알려진 이슈 해결 또는 새로 발견 | `architecture.md`의 알려진 이슈 표 |
 | 코드 규칙, 작업 방식 변경 | 이 문서 또는 `AGENTS.md` |
 
@@ -52,6 +53,13 @@ struct ContentView: View {
 
 1. 뷰는 `struct`와 `View` 프로토콜로 만든다.
 2. 미리보기는 `PreviewProvider` 대신 `#Preview` 매크로를 쓴다.
+
+## 다국어
+
+1. 사용자에게 보이는 문구를 추가하거나 바꾸면 `eolla/Localizable.xcstrings`에 같은 키로 `en`과 `ko` 값을 함께 넣는다. 키는 코드에 적은 한국어 문구다.
+2. `Text`, `Button`, `.help` 등에 문자열 리터럴을 직접 쓰면 자동으로 번역된다. `String` 변수로 넘기면 번역되지 않으므로 `String(localized:)`, `LocalizedStringKey`나 `LocalizedStringResource`를 쓴다.
+3. 번역하면 안 되는 글자(로고 등)는 `Text(verbatim:)`을 쓴다.
+4. 빌드한 뒤 DerivedData의 `*.stringsdata`에서 추출된 키를 확인할 수 있다. 카탈로그에 없는 키는 영어 환경에서도 한국어로 보인다.
 
 ## 동시성
 
