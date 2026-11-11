@@ -87,6 +87,7 @@
 | `CODE_SIGN_STYLE` | Automatic | 자동 서명 |
 | `DEVELOPMENT_TEAM` | P8M6R4LTDG | 서명 팀 |
 | `GENERATE_INFOPLIST_FILE` | YES | Info.plist를 빌드 설정에서 생성 (별도 파일 없음) |
+| `INFOPLIST_KEY_LSApplicationCategoryType` | public.app-category.entertainment | 앱 카테고리 (엔터테인먼트). App Store 업로드에 필수 |
 | `SWIFT_DEFAULT_ACTOR_ISOLATION` | MainActor | 선언의 기본 격리가 MainActor |
 | `SWIFT_APPROACHABLE_CONCURRENCY` | YES | Approachable Concurrency 기능 사용 |
 | `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY` | YES | import한 모듈의 멤버만 보임 |
@@ -102,6 +103,13 @@
 1. Xcode 27.2에서 `eolla.xcodeproj`를 열고 `eolla` 스킴으로 Run.
 2. 명령줄 빌드: `xcodebuild -project eolla.xcodeproj -scheme eolla -configuration Debug build`
 3. 서명 팀이 `P8M6R4LTDG`로 고정되어 있어, 다른 계정에서 빌드하면 서명 단계에서 실패할 수 있다.
+
+## 배포 (Xcode Cloud)
+
+1. `main`에 푸시되면 Xcode Cloud가 `eolla` 스킴을 Release로 아카이브하고 App Store Connect에 올린다. 워크플로 설정은 저장소가 아니라 App Store Connect에 저장되며, Xcode의 Report navigator 또는 App Store Connect의 Xcode Cloud 탭에서 고친다.
+2. Xcode Cloud는 공유 스킴만 인식한다. 스킴은 `eolla.xcodeproj/xcshareddata/xcschemes/eolla.xcscheme`에 있으며 커밋해야 한다.
+3. 빌드 번호(`CFBundleVersion`)는 Xcode Cloud가 빌드마다 자동으로 올린다. 저장소의 `CURRENT_PROJECT_VERSION`은 로컬 아카이브용이다. 버전(`MARKETING_VERSION`)은 직접 올린다.
+4. 서명은 Xcode Cloud의 클라우드 서명을 쓴다. iCloud 권한이 있는 App ID가 개발자 계정에 등록되어 있어야 한다.
 
 ## 알려진 이슈 / 결정 대기
 
