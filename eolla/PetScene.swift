@@ -35,6 +35,31 @@ final class PetSceneController {
               let models = try? JSONDecoder().decode([VoxelModel].self, from: data) else { return [] }
         return models
     }()
+    // 기본 구도에서 화면 위쪽 끝과 펫 머리 사이의 여백을 화면 높이에 대한 비율로 돌려준다. 말풍선을 머리 가까이에 놓는 데 쓴다.
+    static func headroom(modelID: String) -> CGFloat {
+        guard let model = models.first(where: { $0.id == modelID }) else { return 0 }
+        let hidden: Set<String> = ["crack", "crack2", "peek", "mouth"]
+        let cells = model.cells.filter { !hidden.contains($0.part) }
+        let xs = cells.flatMap { [$0.p[0] - $0.s[0] / 2, $0.p[0] + $0.s[0] / 2] }
+        let center = ((xs.min() ?? 0) + (xs.max() ?? 0)) / 2
+        var top = -Float.infinity
+        for cell in cells {
+            for dx in [-0.5, 0.5] as [Float] {
+                for dz in [-0.5, 0.5] as [Float] {
+                    let x = cell.p[0] + dx * cell.s[0] - center
+                    let y = cell.p[1] + cell.s[1] / 2
+                    let z = cell.p[2] + dz * cell.s[2]
+                    // 장면과 같은 순서로 yaw를 돌린 뒤 앞으로 0.22 기울인다.
+                    let depth = -x * sin(model.yaw) + z * cos(model.yaw)
+                    top = max(top, y * cos(0.22) - depth * sin(0.22))
+                }
+            }
+        }
+        let scale: Float = modelID == "egg" ? 15 : 18
+        let cameraY: Float = modelID == "egg" ? 7 : 10
+        return CGFloat(min(1, max(0, (cameraY + scale - top) / (2 * scale))))
+    }
+
     let scene = SCNScene()
     let camera = SCNNode()
     private let turn = SCNNode()

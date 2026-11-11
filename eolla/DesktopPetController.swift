@@ -170,12 +170,18 @@ struct DesktopPetView: View {
 
     var body: some View {
         PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller)
-            .overlay(alignment: .top) {
-                if store.greeting {
-                    Text(store.modelID == "egg" ? "안에 누가 있을까요?" : "여기, 함께 있어요.")
-                        .font(.system(size: 11, weight: .medium)).padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(.regularMaterial, in: Capsule()).allowsHitTesting(false)
+            .overlay {
+                GeometryReader { geometry in
+                    if store.greeting {
+                        // 말풍선(높이 약 28)을 머리 바로 위에 둔다. 인사할 때 뛰는 높이만큼 틈을 남긴다.
+                        Text(store.modelID == "egg" ? "안에 누가 있을까요?" : "여기, 함께 있어요.")
+                            .font(.system(size: 11, weight: .medium)).padding(.horizontal, 12).padding(.vertical, 7)
+                            .background(.regularMaterial, in: Capsule())
+                            .frame(maxWidth: .infinity)
+                            .offset(y: max(0, geometry.size.height * PetSceneController.headroom(modelID: store.modelID) - 38))
+                    }
                 }
+                .allowsHitTesting(false)
             }
             .accessibilityLabel("바탕화면의 작은 친구")
             .accessibilityAction(named: "인사하기") { store.greet() }
