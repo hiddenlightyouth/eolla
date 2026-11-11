@@ -42,7 +42,7 @@ Swift 5 언어 모드, SwiftUI, Xcode 27.2, macOS 27.2 이상 (외부 패키지 
 ## Git
 
 1. 기본 브랜치는 `develop`이다. 작업은 `develop`에 계속 병합하고, 마지막에 `develop`에서 `main`으로 PR을 올려 반영한다. 기능 PR의 base는 항상 `develop` (자세한 내용은 [docs/github-convention.md](docs/github-convention.md))
-2. 커밋과 푸시는 사용자가 직접 한다. 에이전트는 git add, commit, push를 하지 않는다
+2. 커밋, 푸시, PR 생성과 머지는 에이전트가 직접 한다. 작업을 마치면 커밋 컨벤션에 맞춰 커밋하고 푸시한다. `develop`에서 `main`으로 가는 PR은 `gh`로 만들고 merge commit 방식으로 머지한다. `main`에 머지하면 Xcode Cloud가 App Store Connect로 업로드하므로, 사용자가 요청할 때만 `main`에 올린다
 3. 커밋 메시지를 쓰거나 제안할 때는 반드시 [docs/commit-convention.md](docs/commit-convention.md)를 따른다
 4. Issue나 PR을 작성하거나 초안을 제안할 때는 [docs/github-convention.md](docs/github-convention.md)를 따른다
 5. 커밋 메시지와 PR 본문에 `Co-Authored-By`나 "Generated with ..." 같은 AI 표기를 절대 넣지 않는다. 에이전트 기본 템플릿에 있어도 제거한다
