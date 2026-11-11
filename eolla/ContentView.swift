@@ -13,6 +13,8 @@ struct ContentView: View {
     @State private var showingSettings = false
     @State private var showingCollection = false
     @State private var confirmingEgg = false
+    @State private var editingName = false
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -81,11 +83,13 @@ struct ContentView: View {
 
     private var introduction: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(store.current == nil ? "바탕화면에\n작은 친구 하나" : "오늘의 친구")
-                .font(.system(size: 28, weight: .medium)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
             if store.current == nil {
+                Text("바탕화면에\n작은 친구 하나")
+                    .font(.system(size: 28, weight: .medium)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 Text("알을 놓아 두세요.\n함께하는 동안 천천히 깨어나요.")
                     .font(.system(size: 14)).lineSpacing(6).foregroundStyle(HabitatStyle.secondary).padding(.top, 16)
+            } else {
+                nameField
             }
             Spacer().frame(height: 32)
             Button {
@@ -109,6 +113,36 @@ struct ContentView: View {
                 Text(message).font(.system(size: 12)).foregroundStyle(HabitatStyle.muted).lineSpacing(4).padding(.top, 12)
             }
         }
+    }
+}
+
+extension ContentView {
+    // 평소에는 글자로 보이고 연필을 누를 때만 입력란이 된다. 창을 열자마자 커서가 잡히지 않게 한다.
+    private var nameField: some View {
+        HStack(spacing: 8) {
+            if editingName {
+                TextField("이름", text: Binding(get: { store.name }, set: { store.setName($0) }))
+                    .textFieldStyle(.plain).focused($nameFocused)
+                    .onSubmit { finishNaming() }
+                    .onChange(of: nameFocused) { _, focused in if !focused { finishNaming() } }
+                    .onAppear { nameFocused = true }
+                    .accessibilityLabel("펫 이름")
+            } else {
+                Text(store.name).lineLimit(1)
+                Button { editingName = true } label: {
+                    Image(systemName: "pencil").font(.system(size: 14)).foregroundStyle(HabitatStyle.muted).frame(width: 28, height: 28)
+                }
+                .buttonStyle(.plain).help("이름 바꾸기").accessibilityLabel("이름 바꾸기")
+            }
+        }
+        .font(.system(size: 28, weight: .medium)).frame(height: 36)
+    }
+
+    private func finishNaming() {
+        let trimmed = store.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 비워 두면 새 이름을 다시 뽑는다.
+        store.setName(trimmed.isEmpty ? PetStore.randomNames.randomElement()! : trimmed)
+        editingName = false
     }
 }
 
@@ -180,7 +214,7 @@ struct PetCollectionView: View {
                         ForEach(store.habitat.collection) { pet in
                             VStack(spacing: 8) {
                                 PetSceneView(modelID: pet.species, color: pet.color, reducedMotion: true, rare: pet.isRare).frame(height: 140)
-                                Text(PetStore.names[pet.species] ?? "작은 친구").font(.system(size: 12, weight: .medium))
+                                Text(pet.name ?? PetStore.names[pet.species] ?? "작은 친구").font(.system(size: 12, weight: .medium))
                                 Text(pet.adoptedAt, format: .dateTime.year().month().day()).font(.system(size: 12)).foregroundStyle(HabitatStyle.muted)
                             }.padding(12).background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 16))
                         }

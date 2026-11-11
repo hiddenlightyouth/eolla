@@ -9,6 +9,8 @@ struct PetRecord: Codable, Identifiable {
     var activeSeconds: Double = 0
     var adoptedAt = Date()
     var isRare = Int.random(in: 0..<20) == 0
+    // 이름이 없던 이전 저장 데이터도 읽을 수 있게 옵셔널로 둔다.
+    var name: String?
 
     var modelID: String {
         switch activeSeconds {
@@ -45,6 +47,8 @@ enum PetMood: String, CaseIterable {
 final class PetStore: ObservableObject {
     static let species = ["gecko", "iguana", "bearded", "komodo", "frilled"]
     static let names = ["gecko": "볏도마뱀붙이", "iguana": "그린 이구아나", "bearded": "턱수염도마뱀", "komodo": "코모도왕도마뱀", "frilled": "목도리도마뱀"]
+    static let randomNames = ["모찌", "콩이", "보리", "두부", "호두", "밤이", "초코", "구름", "감자", "토리", "라임", "쑥이", "단추", "몽이", "후추", "자두"]
+    static let nameLimit = 12
     @Published var habitat: SavedHabitat
     @Published var mood: PetMood = .idle
     @Published var greeting = false
@@ -75,6 +79,7 @@ final class PetStore: ObservableObject {
                 canPersist = false
             }
         } else { habitat = SavedHabitat() }
+        if habitat.current != nil, (habitat.current?.name ?? "").isEmpty { habitat.current?.name = Self.randomNames.randomElement() }
         guard startTimer else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in self?.tick() }
@@ -94,6 +99,7 @@ final class PetStore: ObservableObject {
     var current: PetRecord? { habitat.current }
     var modelID: String { current?.modelID ?? "egg" }
     var color: String { current?.color ?? "grove" }
+    var name: String { current?.name ?? "" }
     var isVisible: Bool { habitat.preferences.visible }
     var reducedMotion: Bool { habitat.preferences.reducedMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
@@ -102,7 +108,7 @@ final class PetStore: ObservableObject {
         if let pet = current { habitat.collection.append(pet) }
         let discovered = Set(habitat.collection.map(\.species))
         let available = Self.species.filter { !discovered.contains($0) }
-        habitat.current = PetRecord(species: (available.isEmpty ? Self.species : available).randomElement()!)
+        habitat.current = PetRecord(species: (available.isEmpty ? Self.species : available).randomElement()!, name: Self.randomNames.randomElement())
         habitat.preferences.visible = true
         save()
         desktop?.sync()
@@ -117,6 +123,12 @@ final class PetStore: ObservableObject {
     func setColor(_ color: String) {
         guard PetPalette.colors.contains(where: { $0.id == color }) else { return }
         habitat.current?.color = color
+        save()
+    }
+
+    func setName(_ name: String) {
+        guard current != nil else { return }
+        habitat.current?.name = String(name.prefix(Self.nameLimit))
         save()
     }
 
