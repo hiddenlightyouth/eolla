@@ -42,6 +42,11 @@ struct PetStateChecks {
         store.abandon()
         store.adopt()
         precondition(store.current?.modelID == "egg" && store.current?.name?.isEmpty == false, "파양 후 새 분양")
+        // 온보딩: 미리 뽑은 종과 지은 이름으로 분양한다.
+        store.abandon()
+        let drawn = store.drawSpecies()
+        store.adopt(species: drawn, name: "아주아주아주아주아주 긴 이름입니다")
+        precondition(store.current?.species == drawn && store.current?.name?.count == PetStore.nameLimit, "지정한 종과 이름으로 분양")
         let corrupt = Data("broken".utf8)
         defaults.set(corrupt, forKey: "eolla.habitat.v1")
         let recovery = PetStore(defaults: defaults, startTimer: false)
@@ -50,6 +55,6 @@ struct PetStateChecks {
         recovery.save()
         precondition(recovery.storageMessage != nil && recovery.current == nil)
         precondition(defaults.data(forKey: "eolla.habitat.v1") == corrupt, "손상 원본 보존")
-        print("Passed: growth boundaries, adoption guard, persistence, unique species, next egg, abandon, corrupt data preservation")
+        print("Passed: growth boundaries, adoption guard, persistence, unique species, next egg, abandon, chosen adoption, corrupt data preservation")
     }
 }

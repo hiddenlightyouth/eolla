@@ -83,6 +83,38 @@
         }
       }
     },
+    "다 자라면 이런 모습이에요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is who it grows into"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다 자라면 이런 모습이에요"
+          }
+        }
+      }
+    },
+    "다 자란 모습": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fully grown form"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다 자란 모습"
+          }
+        }
+      }
+    },
     "다 자란 친구들을 여기에 보관해요": {
       "localizations": {
         "en": {
@@ -95,6 +127,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "다 자란 친구들을 여기에 보관해요"
+          }
+        }
+      }
+    },
+    "다른 이름": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another name"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 이름"
           }
         }
       }
@@ -598,6 +646,22 @@
         }
       }
     },
+    "알이 도착했어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your egg has arrived"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "알이 도착했어요"
+          }
+        }
+      }
+    },
     "알이나 펫을 클릭하면 반응해요.": {
       "localizations": {
         "en": {
@@ -754,6 +818,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "이름 옆의 연필을 눌러 새 이름을 적어요."
+          }
+        }
+      }
+    },
+    "이름을 지어 주세요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give it a name"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이름을 지어 주세요"
           }
         }
       }
@@ -1204,6 +1284,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "하늘"
+          }
+        }
+      }
+    },
+    "함께 시작하기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start together"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "함께 시작하기"
           }
         }
       }

@@ -112,34 +112,113 @@ struct ContentView: View {
     }
 }
 
-// 펫이 없을 때의 첫 화면. 분양을 받아야 관리 화면으로 넘어간다.
+// 펫이 없을 때의 첫 화면. 분양, 알 도착, 다 자란 모습 미리 보기, 이름 짓기 순서로 진행한다.
 struct PetOnboardingView: View {
+    private enum Step { case intro, arrived, glimpse, naming }
     @EnvironmentObject private var store: PetStore
+    @State private var step = Step.intro
+    @State private var species = PetStore.species[0]
+    @State private var name = ""
+    @State private var sequence: Task<Void, Never>?
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            PetSceneView(modelID: "egg", mood: store.mood, reducedMotion: store.reducedMotion, closeUp: true)
-                .frame(width: 320, height: 264)
-                .accessibilityLabel("작은 점무늬 알")
-            Text("바탕화면에\n작은 친구 하나")
+            ZStack {
+                if step == .glimpse {
+                    // 다 자란 모습은 옅게, 잠깐만 보여 준다.
+                    PetSceneView(modelID: species, reducedMotion: store.reducedMotion)
+                        .opacity(0.55).transition(.opacity)
+                        .accessibilityLabel("다 자란 모습")
+                } else {
+                    PetSceneView(modelID: "egg", mood: step == .arrived ? .happy : .idle, reducedMotion: store.reducedMotion, closeUp: true)
+                        .transition(.opacity)
+                        .accessibilityLabel("작은 점무늬 알")
+                }
+            }
+            .frame(width: 320, height: 264)
+            Text(title)
                 .font(.system(size: 28, weight: .medium)).lineSpacing(4).multilineTextAlignment(.center)
-            Text("알을 놓아 두세요.\n함께하는 동안 천천히 깨어나요.")
-                .font(.system(size: 14)).lineSpacing(6).multilineTextAlignment(.center)
-                .foregroundStyle(HabitatStyle.secondary).padding(.top, 16)
-            Button { store.adopt() } label: {
-                Text("분양 받기")
-                    .font(.system(size: 13, weight: .medium)).frame(width: 200, height: 44)
-                    .foregroundStyle(HabitatStyle.ink)
-                    .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 10))
+                .frame(height: 80)
+                .contentTransition(.opacity)
+            VStack(spacing: 0) {
+                switch step {
+                case .intro:
+                    Text("알을 놓아 두세요.\n함께하는 동안 천천히 깨어나요.")
+                        .font(.system(size: 14)).lineSpacing(6).multilineTextAlignment(.center)
+                        .foregroundStyle(HabitatStyle.secondary)
+                    primaryButton("분양 받기") { begin() }.disabled(store.storageMessage != nil).padding(.top, 24)
+                    if let message = store.storageMessage {
+                        Text(message).font(.system(size: 12)).foregroundStyle(HabitatStyle.muted).padding(.top, 12)
+                    }
+                case .arrived, .glimpse:
+                    EmptyView()
+                case .naming:
+                    HStack(spacing: 8) {
+                        TextField("이름", text: $name)
+                            .textFieldStyle(.plain).multilineTextAlignment(.center)
+                            .font(.system(size: 20, weight: .medium)).frame(width: 160, height: 36)
+                            .focused($nameFocused)
+                            .onChange(of: name) { _, value in name = String(value.prefix(PetStore.nameLimit)) }
+                            .onSubmit { finish() }
+                            .overlay(alignment: .bottom) { Rectangle().fill(HabitatStyle.ink.opacity(0.2)).frame(height: 1) }
+                            .accessibilityLabel("펫 이름")
+                        Button { name = PetStore.randomNames.randomElement()! } label: {
+                            Image(systemName: "dice").font(.system(size: 16)).foregroundStyle(HabitatStyle.secondary).frame(width: 36, height: 36)
+                        }
+                        .buttonStyle(.plain).help("다른 이름").accessibilityLabel("다른 이름")
+                    }
+                    .padding(.leading, 44)
+                    primaryButton("함께 시작하기") { finish() }.padding(.top, 24)
+                }
             }
-            .buttonStyle(.plain).disabled(store.storageMessage != nil).padding(.top, 32)
-            if let message = store.storageMessage {
-                Text(message).font(.system(size: 12)).foregroundStyle(HabitatStyle.muted).padding(.top, 12)
-            }
+            .frame(height: 132, alignment: .top)
             Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.bottom, 40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.bottom, 24)
+        .onDisappear { sequence?.cancel() }
+    }
+
+    private var title: LocalizedStringKey {
+        switch step {
+        case .intro: "바탕화면에\n작은 친구 하나"
+        case .arrived: "알이 도착했어요"
+        case .glimpse: "다 자라면 이런 모습이에요"
+        case .naming: "이름을 지어 주세요"
+        }
+    }
+
+    private func primaryButton(_ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label)
+                .font(.system(size: 13, weight: .medium)).frame(width: 200, height: 44)
+                .foregroundStyle(HabitatStyle.ink)
+                .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // 종은 여기서 미리 정해 미리 보기와 실제 분양이 같은 친구가 되게 한다.
+    private func begin() {
+        species = store.drawSpecies()
+        name = PetStore.randomNames.randomElement()!
+        let fade = Animation.easeInOut(duration: store.reducedMotion ? 0.01 : 0.5)
+        sequence = Task {
+            withAnimation(fade) { step = .arrived }
+            try? await Task.sleep(for: .seconds(1.8))
+            guard !Task.isCancelled else { return }
+            withAnimation(fade) { step = .glimpse }
+            try? await Task.sleep(for: .seconds(2.6))
+            guard !Task.isCancelled else { return }
+            withAnimation(fade) { step = .naming }
+            nameFocused = true
+        }
+    }
+
+    private func finish() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        store.adopt(species: species, name: trimmed.isEmpty ? nil : trimmed)
     }
 }
 

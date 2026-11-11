@@ -124,12 +124,20 @@ final class PetStore: ObservableObject {
     var isVisible: Bool { habitat.preferences.visible }
     var reducedMotion: Bool { habitat.preferences.reducedMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    func adopt() {
-        guard canPersist, current == nil || current?.isAdult == true else { return }
-        if let pet = current { habitat.collection.append(pet) }
-        let discovered = Set(habitat.collection.map(\.species))
+    // 아직 만나지 못한 종을 먼저 뽑는다. 지금 친구가 성체라면 곧 보관될 것이므로 만난 종으로 센다.
+    func drawSpecies() -> String {
+        var discovered = Set(habitat.collection.map(\.species))
+        if let pet = current { discovered.insert(pet.species) }
         let available = Self.species.filter { !discovered.contains($0) }
-        habitat.current = PetRecord(species: (available.isEmpty ? Self.species : available).randomElement()!, name: Self.randomNames.randomElement())
+        return (available.isEmpty ? Self.species : available).randomElement()!
+    }
+
+    // 온보딩은 미리 뽑은 종과 사용자가 지은 이름을 넘긴다. 비우면 무작위로 정한다.
+    func adopt(species: String? = nil, name: String? = nil) {
+        guard canPersist, current == nil || current?.isAdult == true else { return }
+        let chosen = species.flatMap { Self.species.contains($0) ? $0 : nil } ?? drawSpecies()
+        if let pet = current { habitat.collection.append(pet) }
+        habitat.current = PetRecord(species: chosen, name: name.map { String($0.prefix(Self.nameLimit)) } ?? Self.randomNames.randomElement())
         habitat.preferences.visible = true
         habitat.updatedAt = Date()
         save()
