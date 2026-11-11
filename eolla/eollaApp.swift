@@ -12,8 +12,7 @@ struct eollaApp: App {
                 .onAppear { delegate.connect(store) }
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 850, height: 610)
-        .windowResizability(.contentMinSize)
+        .windowResizability(.contentSize)
         MenuBarExtra("eolla", systemImage: "leaf") {
             PetMenuView().environmentObject(store)
                 .onAppear { delegate.connect(store) }

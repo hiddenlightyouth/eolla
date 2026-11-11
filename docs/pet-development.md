@@ -332,3 +332,4 @@ xcrun swiftc -parse-as-library -swift-version 5 -default-isolation MainActor \
 3. 이름: "오늘의 친구" 제목 자리에 펫 이름을 표시한다. 무작위로 정해지고 사용자가 바꿀 수 있다. 저장 버전은 1을 유지했다.
 4. 도움말: 메인 화면 오른쪽 위 조작 묶음에 도움말 버튼을 추가했다. `PetHelpView` 시트가 화면에서 삭제한 사용법(성장, 인사, 드래그, 숨기기, 이름, 위치 찾기, 저장)을 한곳에 모아 보여 준다.
 5. 캡처: 바탕화면 패널의 `sharingType = .none`을 제거해 펫이 스크린샷과 녹화에 찍히게 했다.
+6. 창: 메인 창을 850 x 610 포인트로 고정하고 크기 조절을 막았다. `ContentView`의 고정 frame과 `windowResizability(.contentSize)`를 함께 쓴다.

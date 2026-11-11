@@ -59,7 +59,7 @@ struct ContentView: View {
         .background { HabitatSurface() }
         .containerBackground(.clear, for: .window)
         .preferredColorScheme(.dark)
-        .frame(minWidth: 800, minHeight: 560)
+        .frame(width: 850, height: 610)
         .sheet(isPresented: $showingSettings) { PetSettingsView().environmentObject(store) }
         .sheet(isPresented: $showingCollection) { PetCollectionView().environmentObject(store) }
         .sheet(isPresented: $showingHelp) { PetHelpView() }
