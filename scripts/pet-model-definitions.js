@@ -108,7 +108,7 @@ function adultSit(o) {
     feet(b, s * (o.hip.x1 - 0.5), o.hip.z1 + 1, s, o.pads, 'body')
   }
   
-  if (o.tailPts) tailLine(b, o.tailPts, o.tailW[0], o.tailW[1], o.tailLinePaint)
+  if (o.tailPts) tailLine(b, sideTail(o.tailPts, o.tailSide ?? 1), o.tailW[0], o.tailW[1], o.tailLinePaint)
   else o.tail.forEach(([x, y, z, w], i) => {
     for (let dx = 0; dx < w; dx++)
       for (let dy = 0; dy < w; dy++)
@@ -129,6 +129,21 @@ function adultSit(o) {
 }
 function leanZ(o, y) { return o.lean ? Math.max(0, y - 2) * o.lean : 0 }
 const key3 = (x, y, z) => `${x},${y},${z}`
+
+// 앉은 모델의 꼬리 길(잡아따 도마뱀의 꼬리를 따름): 엉덩이에서 나와 바닥을 따라 옆으로 길게 깔렸다가 끝이 말려 올라간다.
+// 예전에는 몸 옆을 돌아 앞까지 바닥으로 감쌌는데, 몸에 가려 짧아 보이고 흔들릴 때 몸과 겹쳐 깨져 보였다.
+// 종마다 적어 둔 길(tailPts)의 뿌리와 길이만 가져와 길이에 비례해 새로 그린다. 긴 꼬리 종은 덜 늘려 화면 밖으로 나가지 않게 한다.
+// side가 -1이면 왼쪽으로 뻗는다. 옆모습에 가깝게 돌려 세운 종(이구아나)은 오른쪽 꼬리가 몸에 가려서 왼쪽으로 낸다.
+function sideTail(pts, side = 1) {
+  let total = 0
+  for (let i = 1; i < pts.length; i++) total += Math.hypot(...[0, 1, 2].map((k) => pts[i][k] - pts[i - 1][k]))
+  const L = Math.min(24, 5 + total * 0.8)
+  const [x0, y, z] = pts[0]
+  const x = side * x0, L1 = L
+  // 바닥으로 절반쯤 가서 벌린 뒷발 밖으로 나온 뒤에 솟는다. 끝은 안쪽으로 살짝 말린다.
+  const at = (along, up, back) => [x + side * L1 * along, y + L1 * up, z - back]
+  return [[x, y, z], at(0.25, 0, 1.2), at(0.5, 0, 2), at(0.6, 0.07, 2), at(0.67, 0.2, 1.6), at(0.68, 0.32, 1.2), at(0.63, 0.38, 1)]
+}
 
 function tailLine(b, pts, w0, w1, paintAt, part = 'tail') {
   const seg = []
@@ -388,7 +403,7 @@ const SPECIES = [
       eye: { x: 2, y: 17, w: 2, h: 4 }, smile: true, snoutBelly: false, tone: { s: 1.08, l: 0.01 }, lean: 0.25,
       torso: [[1, 4, 5, -4, 3, 4], [5, 8, 5, -4, 3, 3], [9, 11, 4, -3, 3, 3], [12, 13, 4, -3, 3, 2]],
       arm: { x: 3, w: 2, z: 3, top: 10 }, hip: { x0: 3, x1: 7, z0: -2, z1: 2 },
-      tailPts: [[1, 1, -5], [8, 1, -7], [11, 1, -3], [11, 1, 3], [8, 1, 7], [3, 1, 8.5], [-2, 1, 8.5]], tailW: [3, 1],
+      tailPts: [[1, 1, -5], [8, 1, -7], [11, 1, -3], [11, 1, 3], [8, 1, 7], [3, 1, 8.5], [-2, 1, 8.5]], tailW: [3, 1], tailSide: -1,
       tailLinePaint: (t) => (Math.floor(t * 10) % 2 ? 'stripe' : 'body'),
       parts: (b) => {
         

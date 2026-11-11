@@ -65,7 +65,7 @@ struct PetMenuView: View {
             stage
             // 자라는 순간의 문장만 밝고 굵게 한다. 몇 주에 한 번 오는 순간이 평소 문장에 묻히지 않게.
             Text(store.statusLine)
-                .font(.system(size: 13, weight: store.growthMoment == nil ? .regular : .semibold, design: .rounded))
+                .petFont(13, store.growthMoment == nil ? .regular : .semibold)
                 .foregroundStyle(store.growthMoment == nil ? HabitatStyle.secondary : HabitatStyle.ink)
                 .multilineTextAlignment(.center).lineLimit(2)
                 .frame(maxWidth: .infinity).frame(height: 36)
@@ -83,7 +83,7 @@ struct PetMenuView: View {
     private var header: some View {
         HStack(spacing: 6) {
             Text(store.current == nil ? "eolla" : store.name)
-                .font(.system(size: 16, weight: .semibold, design: .rounded)).lineLimit(1).truncationMode(.tail)
+                .petFont(16, .semibold).lineLimit(1).truncationMode(.tail)
                 .help(store.name)
             if store.current?.isRare == true {
                 Image(systemName: "sparkle").font(.system(size: 11, weight: .bold)).foregroundStyle(HabitatStyle.gold).help("특별 무늬")
@@ -114,7 +114,7 @@ struct PetMenuView: View {
         ZStack {
             PetStageBackground(warm: warmStage)
             PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false,
-                         egg: store.eggPhase, celebration: store.celebration, meal: store.meal, onMealEnd: store.finishMealOffDesktop,
+                         egg: store.eggPhase, celebration: store.celebration, walking: store.walking, meal: store.meal, onMealEnd: store.finishMealOffDesktop,
                          fit: ((Self.width - 28) / Self.stageHeight, PetStore.stageFill(store.current?.stage)))
                 .onTapGesture { store.greet() }
                 .petCareMenu(store)

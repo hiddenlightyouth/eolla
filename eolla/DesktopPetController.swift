@@ -17,6 +17,7 @@ final class DesktopPetController {
     private var wanderTimer: Timer?
     private var wanderOffset: CGFloat = 0
     private var wanderTarget: CGFloat?
+    private var wanderRuns = false
     private var restUntil = Date().addingTimeInterval(4)
     private var lastWander = ProcessInfo.processInfo.systemUptime
 
@@ -87,7 +88,8 @@ final class DesktopPetController {
         }
         let scale = store.habitat.preferences.size
         if let target = wanderTarget {
-            let step = 45 * scale * elapsed
+            // 걷기는 초당 45pt, 달리기는 110pt(크기 배율 곱)다.
+            let step = (wanderRuns ? 110 : 45) * scale * elapsed
             let distance = target - wanderOffset
             if abs(distance) <= step {
                 wanderOffset = target
@@ -96,18 +98,23 @@ final class DesktopPetController {
                 restUntil = Date().addingTimeInterval(.random(in: 6...15))
             } else {
                 wanderOffset += distance > 0 ? step : -step
-                let direction = distance > 0 ? 1 : -1
+                let direction = (distance > 0 ? 1 : -1) * (wanderRuns ? 2 : 1)
                 if store.walking != direction { store.walking = direction }
             }
             panel.setFrameOrigin(placed(size: panel.frame.size))
         } else if Date() >= restUntil {
-            // 화면 가장자리와 앵커 둘레 안에서 갈 수 있는 쪽으로 걷는다. 갈 곳이 좁으면 이번에는 쉰다.
+            // 화면 가장자리와 앵커 둘레 안에서 갈 수 있는 쪽으로 걷는다. 갈 곳이 좁으면 이번에는 쉰다. 네 번에 한 번은 달린다.
             let (low, high) = wanderLimits(size: panel.frame.size)
             let length = CGFloat.random(in: 40...110) * scale
             var direction: CGFloat = Bool.random() ? 1 : -1
             if wanderOffset + direction * length > high || wanderOffset + direction * length < low { direction = -direction }
             let target = min(high, max(low, wanderOffset + direction * length))
-            if abs(target - wanderOffset) >= 20 * scale { wanderTarget = target } else { restUntil = Date().addingTimeInterval(.random(in: 6...15)) }
+            if abs(target - wanderOffset) >= 20 * scale {
+                wanderRuns = Double.random(in: 0..<1) < 0.25
+                wanderTarget = target
+            } else {
+                restUntil = Date().addingTimeInterval(.random(in: 6...15))
+            }
         }
     }
 
@@ -323,7 +330,7 @@ struct SpeechBubble: View {
     var body: some View {
         VStack(spacing: -1) {
             Text(text)
-                .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                .petFont(12.5, .semibold)
                 .foregroundStyle(Color.black.opacity(0.82))
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
