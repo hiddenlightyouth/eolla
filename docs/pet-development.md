@@ -333,3 +333,19 @@ xcrun swiftc -parse-as-library -swift-version 5 -default-isolation MainActor \
 4. 도움말: 메인 화면 오른쪽 위 조작 묶음에 도움말 버튼을 추가했다. `PetHelpView` 시트가 화면에서 삭제한 사용법(성장, 인사, 드래그, 숨기기, 이름, 위치 찾기, 저장)을 한곳에 모아 보여 준다.
 5. 캡처: 바탕화면 패널의 `sharingType = .none`을 제거해 펫이 스크린샷과 녹화에 찍히게 했다.
 6. 창: 메인 창을 850 x 610 포인트로 고정하고 크기 조절을 막았다. `ContentView`의 고정 frame과 `windowResizability(.contentSize)`를 함께 쓴다.
+
+### 2026-11-11 앱 아이콘
+
+알 모델(grove 색)을 렌더링해 앱 아이콘을 만들고 `Assets.xcassets`의 `AppIcon`에 등록했다. 흑연색 둥근 사각형 위에 알을 올린 구성이다. 모델이나 구도를 바꾸면 아래 명령으로 다시 만든다.
+
+```sh
+mkdir -p /tmp/eolla-icon.app/Contents/MacOS /tmp/eolla-icon.app/Contents/Resources
+cp eolla/Resources/pet-models.json /tmp/eolla-icon.app/Contents/Resources/
+xcrun swiftc -parse-as-library -swift-version 5 -default-isolation MainActor \
+  eolla/PetStore.swift eolla/PetScene.swift eolla/DesktopPetController.swift \
+  scripts/make-app-icon.swift -o /tmp/eolla-icon.app/Contents/MacOS/icon
+/tmp/eolla-icon.app/Contents/MacOS/icon /tmp/eolla-icon-1024.png
+for px in 16 32 64 128 256 512 1024; do
+  sips -z $px $px /tmp/eolla-icon-1024.png --out eolla/Assets.xcassets/AppIcon.appiconset/icon-$px.png
+done
+```
