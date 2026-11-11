@@ -20,10 +20,19 @@ function walkPose(sp, sit) {
   const H = partBounds(sitCells.filter((c) => Math.abs(c.x) > 0.5), 'head')
   const headH = H.y1 - H.y0, headW = H.x1 - H.x0
   const legH = Math.max(2, Math.round(headH * 0.3))
-  const bodyH = Math.max(3, Math.round(headH * 0.5))
+  let bodyH = Math.max(3, Math.round(headH * 0.5))
   // 길이는 머리 높이 기준이다. 머리 깊이로 재면 주둥이가 긴 성체(이구아나, 코모도)의 몸통이 지나치게 길어진다.
-  const bodyLen = Math.max(6, Math.round(headH * 1.1))
-  const half = Math.max(2, Math.round(headW * 0.32))
+  let bodyLen = Math.max(6, Math.round(headH * 1.1))
+  let half = Math.max(2, Math.round(headW * 0.32))
+  // 앉은 모델의 몸통(엉덩이와 발 위)이 더 크면 그 크기를 따른다. 성체는 앉은 몸통이 훨씬 커서,
+  // 머리 비율로만 만들면 걸을 때 몸이 홀쭉해져 다른 동물처럼 보였다(사용자 의견, 2026-11-12).
+  const torso = sitCells.filter((c) => (c.part ?? 'body') === 'body' && c.y > 2.6)
+  if (torso.length) {
+    const T = partBounds(torso, 'body')
+    half = Math.max(half, Math.floor((T.x1 - T.x0 - 1) / 2))
+    bodyH = Math.max(bodyH, Math.round((T.z1 - T.z0) * 0.65))
+    bodyLen = Math.max(bodyLen, Math.round(T.y1 * 0.9))
+  }
   const y0 = legH, y1 = legH + bodyH - 1
   const z1 = 1, z0 = z1 - bodyLen + 1
   const b = builder()
@@ -46,10 +55,11 @@ function walkPose(sp, sit) {
     feet(b, s * (half - 0.5), lz + 0.5, s, o.pads, part)
   }
 
-  // 꼬리: 몸통 뒤로 길게 뻗다가 끝이 완만하게 들린다. 끝을 앞으로 꺾으면 전갈 꼬리처럼 보여서 꺾지 않는다.
-  const L = bodyLen * 0.9
+  // 꼬리(잡아따 도마뱀의 꼬리를 따름): 몸통 뒤로 뻗었다가 솟아올라 끝이 앞으로 살짝 말린다.
+  // 예전에는 전갈 꼬리처럼 보일까 봐 끝을 꺾지 않았는데, 짧고 밋밋하다는 사용자 의견으로 2026-11-12에 바꿨다. 끝을 등 높이보다 조금만 앞으로 말아 전갈처럼 머리 위로 넘어오지 않게 한다.
+  const back = Math.min(bodyLen * 0.75, headH), top = y1 + Math.min(bodyH * 1.3, headH * 0.75)
   const w = o.tailW ?? [2, 1]
-  tailLine(b, [[0, y0 + 1, z0], [0, y0 + 0.5, z0 - L * 0.5], [0, y0 + 1.5, z0 - L * 0.85], [0, y0 + 3, z0 - L]], w[0], w[1], o.tailLinePaint)
+  tailLine(b, [[0, y0 + 1, z0], [0, y0 + 0.5, z0 - back * 0.45], [0, y0 + 1.5, z0 - back * 0.82], [0, (y0 + 1.5 + top) / 2, z0 - back], [0, top, z0 - back * 0.96], [0, top + 0.8, z0 - back * 0.78], [0, top, z0 - back * 0.62]], w[0], w[1], o.tailLinePaint)
 
   const legPivots = Object.fromEntries(Object.entries(legs).map(([part, [s, lz]]) => [part, [s * (half - 0.5), y0, lz]]))
   const shift = (p) => [p[0], p[1] + dy, p[2] + dz]

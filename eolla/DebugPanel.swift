@@ -208,6 +208,15 @@ struct DebugPanelView: View {
             HStack(spacing: 6) {
                 pill(store.isEggWaiting ? "부화" : "인사") { store.greet() }
                 pill("반짝임") { store.debugCelebrate() }
+                pill(store.isNapping ? "낮잠 깨우기" : "낮잠 재우기") { store.debugNap() }
+            }
+            // 꼬리: 세게 흔들지 않아도 떨어뜨리고, 1분을 기다리지 않고 바로 다시 자라게 한다.
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                HStack(spacing: 6) {
+                    pill("꼬리 떨어뜨리기", disabled: PetSceneController.tailIsGone) { PetSceneController.debugDropTail(); refreshSoon() }
+                    pill("꼬리 다시 자라기", disabled: !PetSceneController.tailIsGone) { PetSceneController.debugRegrowTail(); refreshSoon() }
+                    Text(verbatim: PetSceneController.tailIsGone ? "꼬리 없음" : "꼬리 있음").font(.system(size: 10, design: .monospaced)).foregroundStyle(PetSceneController.tailIsGone ? DebugStyle.warn : HabitatStyle.muted)
+                }
             }
             // 기분이 아홉 가지라 한 줄에 다 들어가지 않아 다섯 칸씩 나눈다.
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), alignment: .leading, spacing: 6) {
@@ -325,6 +334,13 @@ struct DebugPanelView: View {
     private func chip(_ text: String, color: Color) -> some View {
         Text(verbatim: text).font(.system(size: 10, weight: .medium, design: .monospaced)).foregroundStyle(color)
             .padding(.horizontal, 6).frame(height: 18).background(color.opacity(0.14), in: Capsule())
+    }
+
+    // 꼬리 상태는 저장소 밖(장면)에 있어서, 바꾼 뒤 화면들이 다시 그리도록 알린다.
+    private func refreshSoon() {
+        for delay in [0.05, 0.5, 2.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { store.objectWillChange.send() }
+        }
     }
 
     private func pill(_ title: String, tint: Color = HabitatStyle.ink, disabled: Bool = false, action: @escaping () -> Void) -> some View {

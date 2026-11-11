@@ -2,7 +2,37 @@ import SwiftUI
 
 // 메뉴 막대, 관리 창, 시트가 같이 쓰는 화면 부품.
 // 원칙(사용자 결정): 담백하고 단순하게. 화면은 무채색이고 색은 펫에게만 있다. 잘 알려진 데스크톱 펫(RunCat, BongoCat 등)처럼 펫이 주인공이다.
-// 글자는 둥근 서체로 부드럽게 하고, 버튼과 무대는 흰색의 옅은 농도 차이로만 구분한다.
+// 글자는 Pretendard로 쓰고(PetFont), 버튼과 무대는 흰색의 옅은 농도 차이로만 구분한다.
+
+// 화면 글꼴은 Pretendard다(사용자 결정, 2026-11-12). 자간 -2%, 줄 높이 150%를 함께 준다.
+// 글꼴 파일(Resources/Fonts)은 앱에 담아 실행할 때 이 앱 안에서만 쓰도록 등록한다. SF Symbols 기호는 시스템 글꼴 크기를 그대로 쓴다.
+enum PetFont {
+    private static let registered: Bool = {
+        for url in Bundle.main.urls(forResourcesWithExtension: "otf", subdirectory: nil) ?? [] {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        return true
+    }()
+
+    static func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        _ = registered
+        let name: String
+        switch weight {
+        case .medium: name = "Pretendard-Medium"
+        case .semibold: name = "Pretendard-SemiBold"
+        case .bold, .heavy, .black: name = "Pretendard-Bold"
+        default: name = "Pretendard-Regular"
+        }
+        return .custom(name, fixedSize: size)
+    }
+}
+
+extension View {
+    // Pretendard의 기본 줄 높이는 글자 크기의 1.19배쯤이라, 0.31배를 더해 150%를 맞춘다.
+    func petFont(_ size: CGFloat, _ weight: Font.Weight = .regular) -> some View {
+        font(PetFont.font(size, weight)).tracking(-size * 0.02).lineSpacing(size * 0.31)
+    }
+}
 
 extension PetStore {
     // 무대에서 펫이 차지하는 높이 비율. 단계마다 키워 숫자 없이 크기만으로 자란 게 보인다.
@@ -23,10 +53,12 @@ struct PetStageBackground: View {
     var warm = false
     var cornerRadius: CGFloat = 20
     var glow = CGSize(width: 180, height: 30)
+    // 관리 창은 카드 없이 창 전체를 무대로 쓰고 바닥 빛만 깐다.
+    var card = true
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(.white.opacity(0.04))
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(.white.opacity(card ? 0.04 : 0))
             Ellipse()
                 .fill(RadialGradient(colors: [(warm ? Color(red: 1, green: 0.92, blue: 0.75).opacity(0.22) : .white.opacity(0.09)), .clear],
                                      center: .center, startRadius: 0, endRadius: glow.width / 2))
@@ -49,7 +81,7 @@ struct PetPrimaryButton: View {
             Group {
                 if symbol.isEmpty { Text(title) } else { Label(title, systemImage: symbol) }
             }
-            .font(.system(size: 13, weight: .semibold, design: .rounded))
+            .petFont(13, .semibold)
                 .foregroundStyle(Color.black.opacity(0.85))
                 .frame(maxWidth: .infinity).frame(height: height).contentShape(Capsule())
         }
@@ -72,14 +104,14 @@ struct PetSoftButton: View {
     }
 }
 
-// 자란 펫을 돌보는 버튼 줄: 인사, 간식(종족이 먹는 음식 메뉴), 물. 먹는 동안은 셋 대신 먹는 중임을 보여 준다.
+// 자란 펫을 돌보는 버튼 줄: 인사, 간식(종족이 먹는 음식 메뉴), 물. 먹는 동안은 셋 대신 먹는 중(물은 마시는 중)임을 보여 준다.
 struct PetCareRow: View {
     @ObservedObject var store: PetStore
     var height: CGFloat = 34
 
     var body: some View {
         if store.meal != nil {
-            Label("먹는 중", systemImage: "fork.knife").labelStyle(CareLabelStyle()).foregroundStyle(HabitatStyle.secondary)
+            Label(store.isDrinking ? LocalizedStringKey("마시는 중") : LocalizedStringKey("먹는 중"), systemImage: store.isDrinking ? "drop" : "fork.knife").labelStyle(CareLabelStyle()).foregroundStyle(HabitatStyle.secondary)
                 .frame(height: height)
                 .background(.white.opacity(0.05), in: Capsule())
         } else {
@@ -119,7 +151,7 @@ struct CareLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 5) {
             configuration.icon.font(.system(size: 12, weight: .medium)).foregroundStyle(HabitatStyle.secondary)
-            configuration.title.font(.system(size: 13, weight: .medium, design: .rounded))
+            configuration.title.petFont(13, .medium)
             if opensMenu { Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(HabitatStyle.muted) }
         }
         .frame(maxWidth: .infinity).contentShape(Capsule())

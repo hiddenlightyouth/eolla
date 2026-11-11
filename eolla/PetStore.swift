@@ -108,7 +108,7 @@ final class PetStore: ObservableObject {
     @Published var hatching = false
     // 값이 바뀔 때마다 펫 둘레에 반짝임이 한 번 퍼진다. 단계가 오를 때 같은 축하 연출에 쓴다.
     @Published var celebration = 0
-    // 바탕화면에서 걷는 방향. 0이면 서 있고, -1은 왼쪽, 1은 오른쪽으로 걷는다. DesktopPetController가 정한다.
+    // 바탕화면에서 걷는 방향. 0이면 서 있고, 1과 -1은 걷기, 2와 -2는 달리기다(오른쪽이 +). DesktopPetController가 정한다.
     @Published var walking = 0
     // 지금 먹고 있는 먹이. 먹는 동안은 돌아다니기, 잠, 인사가 끼어들지 않는다.
     @Published private(set) var meal: PetMeal?
@@ -140,6 +140,10 @@ final class PetStore: ObservableObject {
     private var lastTick = ProcessInfo.processInfo.systemUptime
     private var lastSave = ProcessInfo.processInfo.systemUptime
     private var reactionUntil = Date.distantPast
+    // 낮잠: 사용자가 컴퓨터를 쓰는 동안에도 25분에서 45분마다 3분에서 6분 잔다. 인사하거나 들거나 먹이를 주면 깬다.
+    private var napFrom = Date.distantPast
+    private var napUntil = Date.distantPast
+    private var nextNap = Date().addingTimeInterval(.random(in: 1500...2700))
     private var sleeping = false
     private var observers: [NSObjectProtocol] = []
     private var canPersist = true
@@ -222,7 +226,7 @@ final class PetStore: ObservableObject {
             default: return String(localized: "품는 중")
             }
         }
-        if meal != nil { return String(localized: "먹는 중") }
+        if meal != nil { return isDrinking ? String(localized: "마시는 중") : String(localized: "먹는 중") }
         // 자라는 순간: 청소년과 성체가 된 뒤 30분 동안 한 번 받아 준다.
         if let pet = current, let moment = growthMoment, mood == .idle || mood == .happy {
             if moment == .teen, let species = PetContent.family(pet.family)?.speciesName(pet.species) {
@@ -469,10 +473,13 @@ final class PetStore: ObservableObject {
         meal = next
         // 장면이 끝을 알리지 못하는 경우(창을 숨김 등)에도 먹기 상태가 남지 않게 한다.
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(8))
+            try? await Task.sleep(for: .seconds(10))
             self?.finishMeal(next.id)
         }
     }
+
+    // 지금 먹는 것이 물인지. 물은 "먹는 중"이 아니라 "마시는 중"으로 적는다.
+    var isDrinking: Bool { meal.flatMap { PetFood.find($0.food) }?.kind == .drink }
 
     func finishMeal(_ id: Int) {
         guard meal?.id == id else { return }
@@ -599,10 +606,24 @@ final class PetStore: ObservableObject {
             // 밤(23시부터 6시)에는 더 빨리 잠든다: 1분이면 졸고 3분이면 푹 잔다.
             // 순서: 컴퓨터 발열, 잠, 낯선 곳, 바깥 날씨. 날씨 반응은 깨어 있을 때만 보인다.
             let night = hour >= 23 || hour < 6
-            let next: PetMood = (thermal == .serious || thermal == .critical) ? .warm
+            var next: PetMood = (thermal == .serious || thermal == .critical) ? .warm
                 : idle > (night ? 180 : 600) ? .asleep
                 : idle > (night ? 60 : 180) ? .sleepy : Date() < shyUntil ? .shy : Self.mood(for: weather)
+            // 낮잠. 깨어 있을 차례이고 알이 아닐 때만 든다. 처음 20초는 꾸벅 졸다가 웅크려 푹 잔다.
+            let date = Date()
+            let awake = next != .warm && next != .asleep && next != .sleepy
+            if awake, let pet = current, pet.stage != .egg {
+                if date >= nextNap {
+                    napFrom = date
+                    napUntil = date.addingTimeInterval(.random(in: 180...360))
+                    nextNap = napUntil.addingTimeInterval(.random(in: 1500...2700))
+                }
+                if date < napUntil { next = date.timeIntervalSince(napFrom) < 20 ? .sleepy : .asleep }
+            }
             if mood != next { mood = next }
+        } else if napUntil > Date() {
+            // 인사, 들기, 먹이 같은 반응이 시작되면 낮잠에서 깬다.
+            napUntil = .distantPast
         }
         // iCloud는 잦은 쓰기를 제한하므로 5분 간격으로만 올린다.
         // 디스코드는 1분마다 활동을 맞춘다(같으면 보내지 않음).
@@ -704,6 +725,18 @@ final class PetStore: ObservableObject {
     }
 
     func debugCelebrate() { celebration += 1 }
+
+    // 낮잠을 바로 재우거나 깨운다.
+    var isNapping: Bool { Date() < napUntil }
+    func debugNap() {
+        reactionUntil = .distantPast
+        if isNapping {
+            napUntil = .distantPast
+        } else {
+            napFrom = Date()
+            napUntil = Date().addingTimeInterval(240)
+        }
+    }
 
     // 낯선 곳에 막 온 것처럼 낯가린다. 다시 누르면 끝낸다.
     func debugShy() {
