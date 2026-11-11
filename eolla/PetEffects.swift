@@ -1,0 +1,160 @@
+import AppKit
+import SceneKit
+
+// 펫 위에 겹쳐 보이는 효과(반짝임). 모델이나 종족과 무관하게 위치와 크기만 받아서 동작한다.
+// 지금은 부화에 쓰고, 앞으로 단계가 오를 때, 종이 드러날 때, 특별 무늬를 보여 줄 때도 같은 함수를 쓴다.
+// 효과 노드는 categoryBitMask를 따로 두어 클릭 판정(PetSCNView.containsPet)에서 빠진다.
+// 효과는 늘 펫 앞에 그려지고(깊이 무시), 조명 없이 제 색 그대로 밝게 보인다.
+@MainActor
+final class PetEffects {
+    static let petMask = 1
+    static let effectMask = 2
+    // 먹이 블록. 조명은 받지만 클릭 판정에서는 빠진다.
+    static let foodMask = 4
+
+    let root = SCNNode()
+    private let palette: [SCNMaterial]
+
+    init() {
+        root.categoryBitMask = Self.effectMask
+        // 따뜻한 흰색, 연한 금색, 연한 분홍. 펫 색과 상관없이 어울리는 파스텔 반짝이다.
+        palette = [
+            NSColor(srgbRed: 1, green: 0.99, blue: 0.94, alpha: 1),
+            NSColor(srgbRed: 1, green: 0.87, blue: 0.52, alpha: 1),
+            NSColor(srgbRed: 1, green: 0.80, blue: 0.87, alpha: 1)
+        ].map { color in
+            let material = SCNMaterial()
+            material.lightingModel = .constant
+            material.diffuse.contents = color
+            material.readsFromDepthBuffer = false
+            material.writesToDepthBuffer = false
+            return material
+        }
+    }
+
+    func clear() {
+        for node in root.childNodes { node.removeFromParentNode() }
+    }
+
+    // 중심에서 사방으로 반짝이가 퍼졌다가 돌며 작아져 사라진다. 분수처럼 위쪽으로 더 퍼진다.
+    // inset을 주면 중심에서 그만큼 떨어진 둘레에서 시작해 얼굴을 가리지 않는다.
+    func burst(at center: SCNVector3, count: Int, distance: ClosedRange<Float> = 6...11, size: CGFloat = 1, delay: TimeInterval = 0, inset: Float = 0) {
+        for index in 0..<count {
+            let star = sparkle(size: size * CGFloat.random(in: 0.6...1.1), material: palette[index % palette.count])
+            let angle = Float(index) / Float(count) * 2 * .pi + Float.random(in: -0.3...0.3)
+            star.position = SCNVector3(center.x + CGFloat(cos(angle) * inset), center.y + CGFloat(sin(angle) * inset), center.z)
+            star.scale = SCNVector3(0.01, 0.01, 0.01)
+            root.addChildNode(star)
+            let reach = Float.random(in: distance)
+            let dx = CGFloat(cos(angle) * reach)
+            let dy = CGFloat(sin(angle) * reach * 0.7 + reach * 0.4)
+            let duration = Double.random(in: 0.6...0.95)
+            let move = SCNAction.moveBy(x: dx, y: dy, z: 0, duration: duration)
+            move.timingMode = .easeOut
+            let grow = SCNAction.scale(to: 1, duration: 0.14)
+            grow.timingMode = .easeOut
+            let shrink = SCNAction.scale(to: 0.01, duration: duration * 0.45)
+            shrink.timingMode = .easeIn
+            let spin = SCNAction.rotateBy(x: 0, y: 0, z: CGFloat.random(in: -2.2...2.2), duration: duration)
+            let start = delay + Double(index) * 0.012 + Double.random(in: 0...0.08)
+            star.runAction(.sequence([.wait(duration: start), .group([move, spin, .sequence([grow, .wait(duration: duration * 0.4), shrink])]), .removeFromParentNode()]))
+        }
+    }
+
+    // 주변 몇 군데에서 작은 반짝임이 번갈아 깜빡인다. 다른 효과를 부르거나 stopTwinkle 전까지 계속된다.
+    func twinkle(around center: SCNVector3, radius: Float, count: Int = 4, size: CGFloat = 0.7) {
+        stopTwinkle()
+        let holder = SCNNode()
+        holder.name = "twinkle"
+        holder.categoryBitMask = Self.effectMask
+        root.addChildNode(holder)
+        for index in 0..<count {
+            let angle = Float(index) / Float(count) * 2 * .pi + Float.random(in: -0.4...0.4)
+            let star = sparkle(size: size * CGFloat.random(in: 0.8...1.2), material: palette[index % 2])
+            star.position = SCNVector3(center.x + CGFloat(cos(angle) * radius), center.y + CGFloat(sin(angle) * radius * 0.9), center.z)
+            star.scale = SCNVector3(0.01, 0.01, 0.01)
+            holder.addChildNode(star)
+            let pop = SCNAction.sequence([.scale(to: 1, duration: 0.18), .scale(to: 0.01, duration: 0.32)])
+            star.runAction(.sequence([.wait(duration: Double(index) * 0.45), .repeatForever(.sequence([pop, .wait(duration: 1.4, withRange: 1.2)]))]))
+        }
+    }
+
+    func stopTwinkle() {
+        root.childNode(withName: "twinkle", recursively: false)?.removeFromParentNode()
+    }
+
+    enum Weather { case rain, snow }
+
+    // 펫 둘레에 비나 눈이 계속 내린다. 다른 날씨를 부르거나 stopWeather 전까지 이어진다.
+    // 방울마다 위치와 빠르기가 달라서 같은 모양이 반복돼 보이지 않는다. 바닥(floor)에 닿으면 사라지고 다시 위에서 떨어진다.
+    func weather(_ kind: Weather, centerX: CGFloat, floor: CGFloat, top: CGFloat, halfWidth: CGFloat, z: CGFloat) {
+        stopWeather()
+        let holder = SCNNode()
+        holder.name = "weather"
+        holder.categoryBitMask = Self.effectMask
+        root.addChildNode(holder)
+        // 밝은 바탕화면과 어두운 바탕화면 모두에서 보이도록 빗방울은 진한 하늘색, 눈송이는 흰 칸에 연한 파란 테두리를 둔다.
+        func flat(_ color: NSColor) -> SCNMaterial {
+            let material = SCNMaterial()
+            material.lightingModel = .constant
+            material.diffuse.contents = color
+            material.readsFromDepthBuffer = false
+            material.writesToDepthBuffer = false
+            return material
+        }
+        let pieces: [(CGFloat, CGFloat, SCNMaterial)] = kind == .rain
+            ? [(0.3, 1.5, flat(NSColor(srgbRed: 0.36, green: 0.63, blue: 0.96, alpha: 1)))]
+            : [(1.1, 1.1, flat(NSColor(srgbRed: 0.68, green: 0.79, blue: 0.95, alpha: 1))), (0.72, 0.72, flat(NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)))]
+        let count = kind == .rain ? 18 : 12
+        for index in 0..<count {
+            let drop = SCNNode()
+            drop.categoryBitMask = Self.effectMask
+            for (order, (width, height, material)) in pieces.enumerated() {
+                let box = SCNBox(width: width, height: height, length: 0.1, chamferRadius: 0)
+                box.materials = [material]
+                let piece = SCNNode(geometry: box)
+                piece.categoryBitMask = Self.effectMask
+                piece.renderingOrder = 90 + order
+                drop.addChildNode(piece)
+            }
+            // 칸을 고르게 나눈 뒤 조금씩 흔들어 한쪽에 몰리지 않게 한다.
+            let x = centerX - halfWidth + (2 * halfWidth) * (CGFloat(index) + CGFloat.random(in: 0.2...0.8)) / CGFloat(count)
+            let height = top - floor
+            let fall: SCNAction
+            if kind == .rain {
+                let duration = Double.random(in: 0.45...0.7)
+                fall = .sequence([.move(to: SCNVector3(x, top, z), duration: 0), .unhide(), .moveBy(x: -height * 0.12, y: -height, z: 0, duration: duration), .hide(), .wait(duration: 0.2, withRange: 0.3)])
+                drop.eulerAngles.z = 0.12
+            } else {
+                let duration = Double.random(in: 2.6...3.6)
+                let sway = SCNAction.sequence([.moveBy(x: 0.6, y: 0, z: 0, duration: duration / 4), .moveBy(x: -0.6, y: 0, z: 0, duration: duration / 4)])
+                sway.timingMode = .easeInEaseOut
+                fall = .sequence([.move(to: SCNVector3(x, top, z), duration: 0), .unhide(),
+                                  .group([.moveBy(x: 0, y: -height, z: 0, duration: duration), .repeat(sway, count: 2), .rotateBy(x: 0, y: 0, z: 1.6, duration: duration)]),
+                                  .hide(), .wait(duration: 0.3, withRange: 0.4)])
+            }
+            drop.isHidden = true
+            holder.addChildNode(drop)
+            drop.runAction(.sequence([.wait(duration: Double(index) / Double(count) * (kind == .rain ? 0.6 : 3)), .repeatForever(fall)]))
+        }
+    }
+
+    func stopWeather() {
+        root.childNode(withName: "weather", recursively: false)?.removeFromParentNode()
+    }
+
+    // 블록 펫과 어울리게 가는 막대 둘을 십자로 겹치고 가운데에 작은 정사각형을 둔 반짝이.
+    private func sparkle(size: CGFloat, material: SCNMaterial) -> SCNNode {
+        let node = SCNNode()
+        node.categoryBitMask = Self.effectMask
+        for (width, height) in [(0.34 * size, 1.6 * size), (1.6 * size, 0.34 * size), (0.62 * size, 0.62 * size)] {
+            let box = SCNBox(width: width, height: height, length: 0.1, chamferRadius: 0)
+            box.materials = [material]
+            let piece = SCNNode(geometry: box)
+            piece.categoryBitMask = Self.effectMask
+            piece.renderingOrder = 100
+            node.addChildNode(piece)
+        }
+        return node
+    }
+}

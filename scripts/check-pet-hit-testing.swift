@@ -5,7 +5,8 @@ import SceneKit
 struct PetHitChecks {
     @MainActor static func main() {
         _ = NSApplication.shared
-        precondition(PetSceneController.models.count == 13, "검증 번들에 모델 JSON이 필요합니다")
+        // 알 하나와, 아기부터 성체까지 12개 모델의 앉기, 걷기, 잠 자세.
+        precondition(PetSceneController.models.count == 37, "검증 번들에 모델 JSON이 필요합니다")
         let controller = PetSceneController()
         let view = PetSCNView(frame: NSRect(x: 0, y: 0, width: 220, height: 180))
         view.scene = controller.scene
@@ -32,6 +33,21 @@ struct PetHitChecks {
             print("Passed: \(model.id), \(hits) surface samples")
         }
         precondition(rejectedBoundingBoxPoints > 0, "사각 경계와 실제 표면의 차이를 확인해야 합니다")
+        // 효과 노드(반짝임, 사라지는 알 껍질)는 화면을 가득 덮어도 누를 수 없다.
+        let cover = SCNNode(geometry: SCNBox(width: 200, height: 200, length: 1, chamferRadius: 0))
+        cover.categoryBitMask = PetEffects.effectMask
+        controller.effects.root.addChildNode(cover)
+        controller.update(modelID: "egg", color: "grove", mood: .idle, reduced: true)
+        _ = view.snapshot()
+        precondition(!view.containsPet(at: NSPoint(x: 2, y: 2)), "효과가 클릭을 가로챔")
+        cover.removeFromParentNode()
+        // 먹이 블록도 누를 수 없다(PetEffects.foodMask).
+        let plate = FoodModel.all.first { $0.id == "food-water" }!.node()
+        plate.scale = SCNVector3(60, 60, 1)
+        controller.scene.rootNode.addChildNode(plate)
+        _ = view.snapshot()
+        precondition(!view.containsPet(at: NSPoint(x: 2, y: 2)), "먹이가 클릭을 가로챔")
+        plate.removeFromParentNode()
         for child in controller.scene.rootNode.childNodes where child.camera == nil && child.light == nil { child.isHidden = true }
         _ = view.snapshot()
         for x in stride(from: 0, to: 220, by: 10) {
@@ -39,6 +55,6 @@ struct PetHitChecks {
                 precondition(!view.containsPet(at: NSPoint(x: x, y: y)), "숨긴 모델이 선택됨")
             }
         }
-        print("Passed: transparent margins, hidden geometry, \(rejectedBoundingBoxPoints) bounding-box false positives rejected")
+        print("Passed: transparent margins, hidden geometry, effects and food excluded, \(rejectedBoundingBoxPoints) bounding-box false positives rejected")
     }
 }

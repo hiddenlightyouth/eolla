@@ -13,6 +13,12 @@
 5. [docs/github-convention.md](docs/github-convention.md): 브랜치 전략, Issue 및 PR 작성 가이드 (템플릿은 `.github/`)
 
 6. [docs/pet-development.md](docs/pet-development.md): 펫 개발 인계 (원본, 모델 생성, 부위와 재질, 성장과 저장, 반응, 작업실, 검증과 다음 작업)
+7. [docs/roadmap.md](docs/roadmap.md): 로드맵 (분류 체계, 기반 시스템, 피드백함과 기반 연결, 순서 제안). 새 기능을 시작하기 전에 읽는다
+8. [docs/feature-species-and-poses.md](docs/feature-species-and-poses.md): 종족 콘텐츠와 자세 기획 (분류 체계, 데이터, 부위 계약, 앉기와 걷기와 잠, 작업 흐름)
+9. [docs/feature-feeding.md](docs/feature-feeding.md): 먹이 주기 기획 (원칙, 결정한 것, 사용 흐름, 범위, 종족 공통 설계, 검증)
+10. [docs/feature-weather.md](docs/feature-weather.md): 날씨 반응 기획 (구현 상태, WeatherKit, 대략적인 위치, 출처 표시, 계정 준비)
+11. [docs/feature-places.md](docs/feature-places.md): 익숙한 곳과 낯선 곳 (개인정보 원칙, 칸과 머문 시간 규칙, 낯가림 모습)
+12. [docs/feature-discord.md](docs/feature-discord.md): 디스코드에 함께 표시하기 (Rich Presence 동작, 켜기 전 준비, 심사 위험)
 
 ## 문서 갱신 (필수)
 
