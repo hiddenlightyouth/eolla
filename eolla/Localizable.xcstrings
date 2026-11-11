@@ -67,18 +67,18 @@
         }
       }
     },
-    "거기까지, 천천히 함께 가요.": {
+    "iCloud에 보관": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We'll get there together, slowly."
+            "value": "Keep in iCloud"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "거기까지, 천천히 함께 가요."
+            "value": "iCloud에 보관"
           }
         }
       }
@@ -95,22 +95,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "그린 이구아나"
-          }
-        }
-      }
-    },
-    "다 자라면 이런 모습이에요": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This is who it grows into"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다 자라면 이런 모습이에요"
           }
         }
       }
@@ -147,6 +131,22 @@
         }
       }
     },
+    "다른 Mac에서도 이어서 키울 수 있어요.\n설정에서 언제든 바꿀 수 있어요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can keep raising me on another Mac.\nYou can change this anytime in Settings."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 Mac에서도 이어서 키울 수 있어요.\n설정에서 언제든 바꿀 수 있어요."
+          }
+        }
+      }
+    },
     "다른 이름": {
       "localizations": {
         "en": {
@@ -179,7 +179,7 @@
         }
       }
     },
-    "다음으로": {
+    "다음": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -190,7 +190,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "다음으로"
+            "value": "다음"
           }
         }
       }
@@ -287,22 +287,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "바다"
-          }
-        }
-      }
-    },
-    "바탕화면에\n작은 친구 하나": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A little friend\non your desktop"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "바탕화면에\n작은 친구 하나"
           }
         }
       }
@@ -549,18 +533,18 @@
         }
       }
     },
-    "성장 기록은 이 Mac에 저장돼요. iCloud에 로그인되어 있으면 iCloud에도 보관해서 다른 Mac에서 이어서 키울 수 있어요.": {
+    "성장 기록은 이 Mac에 저장돼요. 설정에서 iCloud에 보관을 켜면 다른 Mac에서 이어서 키울 수 있어요.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Growth is saved on this Mac. When you're signed in to iCloud, it's kept there too, so you can keep raising your friend on another Mac."
+            "value": "Growth is saved on this Mac. Turn on Keep in iCloud in Settings to keep raising your friend on another Mac."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "성장 기록은 이 Mac에 저장돼요. iCloud에 로그인되어 있으면 iCloud에도 보관해서 다른 Mac에서 이어서 키울 수 있어요."
+            "value": "성장 기록은 이 Mac에 저장돼요. 설정에서 iCloud에 보관을 켜면 다른 Mac에서 이어서 키울 수 있어요."
           }
         }
       }
@@ -646,22 +630,6 @@
         }
       }
     },
-    "알을 놓아 두세요.\n함께하는 동안 천천히 깨어나요.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set the egg down.\nIt slowly wakes while you work."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "알을 놓아 두세요.\n함께하는 동안 천천히 깨어나요."
-          }
-        }
-      }
-    },
     "알이 도착했어요": {
       "localizations": {
         "en": {
@@ -726,6 +694,22 @@
         }
       }
     },
+    "오랫동안 저를 책임져주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please take care of me for a long time."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오랫동안 저를 책임져주세요."
+          }
+        }
+      }
+    },
     "완료": {
       "localizations": {
         "en": {
@@ -758,18 +742,50 @@
         }
       }
     },
-    "이 Mac에 저장하고, iCloud에 로그인되어 있으면 iCloud에도 보관해요": {
+    "이 Mac과 iCloud에 보관해요": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved on this Mac, and kept in iCloud too when you're signed in"
+            "value": "Kept on this Mac and in iCloud"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 Mac에 저장하고, iCloud에 로그인되어 있으면 iCloud에도 보관해요"
+            "value": "이 Mac과 iCloud에 보관해요"
+          }
+        }
+      }
+    },
+    "이 Mac에만": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac only"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac에만"
+          }
+        }
+      }
+    },
+    "이 Mac에만 저장해요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved on this Mac only"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac에만 저장해요"
           }
         }
       }
@@ -834,22 +850,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "이름 옆의 연필을 눌러 새 이름을 적어요."
-          }
-        }
-      }
-    },
-    "이름을 지어 주세요": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Give it a name"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이름을 지어 주세요"
           }
         }
       }
@@ -982,6 +982,22 @@
         }
       }
     },
+    "저는 다 자라면 이렇게 생겼어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is what I'll look like when I grow up"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저는 다 자라면 이렇게 생겼어요"
+          }
+        }
+      }
+    },
     "저장": {
       "localizations": {
         "en": {
@@ -1010,6 +1026,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "저장된 친구를 읽지 못했어요. 원본 데이터는 그대로 보관하고 있어요."
+          }
+        }
+      }
+    },
+    "제 성장 기록을 iCloud에 보관할까요?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep my growth in iCloud?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제 성장 기록을 iCloud에 보관할까요?"
+          }
+        }
+      }
+    },
+    "제 이름은 무엇인가요?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What's my name?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제 이름은 무엇인가요?"
           }
         }
       }
@@ -1300,22 +1348,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "하늘"
-          }
-        }
-      }
-    },
-    "함께 시작하기": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start together"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "함께 시작하기"
           }
         }
       }

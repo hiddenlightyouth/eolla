@@ -19,30 +19,31 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: "eolla").font(.system(size: 24, weight: .medium, design: .serif))
-                Spacer()
-                HStack(spacing: 4) {
-                    // 분양 전에는 도움말만 둔다.
-                    if store.current != nil {
+            // 온보딩에는 로고와 조작 버튼을 두지 않는다.
+            if store.current != nil {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(verbatim: "eolla").font(.system(size: 24, weight: .medium, design: .serif))
+                    Spacer()
+                    HStack(spacing: 4) {
                         Button { showingCollection = true } label: {
                             Image(systemName: "square.grid.2x2").frame(width: 36, height: 36)
                         }.help("만난 친구들").accessibilityLabel("만난 친구들")
                         Button { showingSettings = true } label: {
                             Image(systemName: "slider.horizontal.3").frame(width: 36, height: 36)
                         }.help("설정").accessibilityLabel("설정")
+                        Button { showingHelp = true } label: {
+                            Image(systemName: "questionmark.circle").frame(width: 36, height: 36)
+                        }.help("도움말").accessibilityLabel("도움말")
                     }
-                    Button { showingHelp = true } label: {
-                        Image(systemName: "questionmark.circle").frame(width: 36, height: 36)
-                    }.help("도움말").accessibilityLabel("도움말")
+                    .font(.system(size: 16, weight: .regular))
+                    .foregroundStyle(HabitatStyle.secondary)
+                    .buttonStyle(.plain)
+                    .padding(4)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
                 }
-                .font(.system(size: 16, weight: .regular))
-                .foregroundStyle(HabitatStyle.secondary)
-                .buttonStyle(.plain)
-                .padding(4)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal, 32).padding(.top, 16).padding(.bottom, 16)
+                .transition(.opacity)
             }
-            .padding(.horizontal, 32).padding(.top, 16).padding(.bottom, 16)
             if store.current == nil {
                 PetOnboardingView().transition(.opacity)
             } else {
@@ -117,7 +118,7 @@ struct ContentView: View {
     }
 }
 
-// 펫이 없을 때의 첫 화면. 소개, 알 도착, 다 자란 모습 미리 보기, 이름 짓기를 "다음으로"로 넘긴다.
+// 펫이 없을 때의 첫 화면. 알 도착, 다 자란 모습 미리 보기, iCloud 보관 동의, 이름 짓기를 "다음"으로 넘긴다.
 struct PetOnboardingView: View {
     @EnvironmentObject private var store: PetStore
     @State private var step = 0
@@ -126,6 +127,7 @@ struct PetOnboardingView: View {
     @State private var floating = false
     @State private var species = PetStore.species[0]
     @State private var name = ""
+    @State private var keepInCloud = false
     @State private var sequence: Task<Void, Never>?
     @FocusState private var nameFocused: Bool
 
@@ -134,14 +136,14 @@ struct PetOnboardingView: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            PetSceneView(modelID: step == 2 ? species : "egg", mood: step == 1 && reveal >= 2 ? .happy : .idle, reducedMotion: calm, closeUp: true)
+            PetSceneView(modelID: step == 1 ? species : "egg", mood: step == 0 && reveal >= 3 ? .happy : .idle, reducedMotion: calm, closeUp: true)
                 .frame(width: 320, height: 264)
-                .opacity(reveal >= 1 ? (step == 2 ? 0.55 : 1) : 0)
-                .scaleEffect(reveal >= 1 || calm ? 1 : (step == 2 ? 0.9 : 0.96))
+                .opacity(reveal >= 1 ? (step == 1 ? 0.55 : 1) : 0)
+                .scaleEffect(reveal >= 1 || calm ? 1 : (step == 1 ? 0.9 : 0.96))
                 // 알은 위에서 내려앉고, 나머지는 살짝 떠오른다.
-                .offset(y: reveal >= 1 || calm ? 0 : (step == 1 ? -72 : 12))
+                .offset(y: reveal >= 1 || calm ? 0 : (step == 0 ? -72 : 12))
                 .offset(y: calm ? 0 : (floating ? -5 : 5))
-                .accessibilityLabel(step == 2 ? "다 자란 모습" : "작은 점무늬 알")
+                .accessibilityLabel(step == 1 ? "다 자란 모습" : "작은 점무늬 알")
             Text(title)
                 .font(.system(size: 28, weight: .medium)).lineSpacing(4).multilineTextAlignment(.center)
                 .frame(height: 80)
@@ -173,10 +175,23 @@ struct PetOnboardingView: View {
             Group {
                 if let message = store.storageMessage {
                     Text(message).font(.system(size: 12)).foregroundStyle(HabitatStyle.muted)
+                } else if step == 2 {
+                    HStack(spacing: 12) {
+                        Button { keepInCloud = false; go(to: 3) } label: {
+                            Text("이 Mac에만").font(.system(size: 13, weight: .medium)).foregroundStyle(HabitatStyle.secondary)
+                                .frame(width: 140, height: 44).contentShape(Rectangle())
+                        }
+                        Button { keepInCloud = true; go(to: 3) } label: {
+                            Text("iCloud에 보관").font(.system(size: 13, weight: .medium)).foregroundStyle(HabitatStyle.ink)
+                                .frame(width: 140, height: 44)
+                                .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 10))
+                        }
+                    }
+                    .buttonStyle(.plain).disabled(reveal < 4)
                 } else {
                     Button { step == 3 ? finish() : go(to: step + 1) } label: {
                         HStack(spacing: 6) {
-                            Text(step == 3 ? "함께 시작하기" : "다음으로")
+                            Text(step == 3 ? "완료" : "다음")
                             Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                         }
                         .font(.system(size: 13, weight: .medium)).foregroundStyle(HabitatStyle.ink)
@@ -202,18 +217,18 @@ struct PetOnboardingView: View {
 
     private var title: LocalizedStringKey {
         switch step {
-        case 0: "바탕화면에\n작은 친구 하나"
-        case 1: "알이 도착했어요"
-        case 2: "다 자라면 이런 모습이에요"
-        default: "이름을 지어 주세요"
+        case 0: "알이 도착했어요"
+        case 1: "저는 다 자라면 이렇게 생겼어요"
+        case 2: "제 성장 기록을 iCloud에 보관할까요?"
+        default: "제 이름은 무엇인가요?"
         }
     }
 
     private var detail: LocalizedStringKey {
         switch step {
-        case 0: "알을 놓아 두세요.\n함께하는 동안 천천히 깨어나요."
-        case 1: "안에서 작은 기척이 느껴져요"
-        default: "거기까지, 천천히 함께 가요."
+        case 0: "안에서 작은 기척이 느껴져요"
+        case 1: "오랫동안 저를 책임져주세요."
+        default: "다른 Mac에서도 이어서 키울 수 있어요.\n설정에서 언제든 바꿀 수 있어요."
         }
     }
 
@@ -221,9 +236,11 @@ struct PetOnboardingView: View {
     private func appear() async {
         for stage in 1...4 {
             guard !Task.isCancelled else { return }
-            let arriving = step == 1 && stage == 1 && !calm
+            let arriving = step == 0 && stage == 1 && !calm
             withAnimation(arriving ? .spring(response: 0.7, dampingFraction: 0.55) : .easeOut(duration: stage == 1 ? 1.1 : 0.8)) { reveal = stage }
-            try? await Task.sleep(for: .seconds(stage == 1 ? 0.7 : 0.4))
+            // 알 도착에서는 제목을 읽을 틈을 둔 뒤 기척 문구와 알의 움직임이 함께 나온다.
+            let pause = stage == 1 ? 0.7 : step == 0 && stage == 2 ? 1.4 : step == 0 && stage == 3 ? 1.0 : 0.4
+            try? await Task.sleep(for: .seconds(pause))
         }
         if step == 3 { nameFocused = true }
     }
@@ -248,6 +265,8 @@ struct PetOnboardingView: View {
             nameFocused = false
             withAnimation(.easeIn(duration: 0.6)) { reveal = 0 }
             try? await Task.sleep(for: .seconds(0.65))
+            // iCloud에 이미 친구가 있으면 그 친구를 받고, 없으면 새로 분양한다.
+            store.setCloudSync(keepInCloud)
             store.adopt(species: species, name: trimmed.isEmpty ? nil : trimmed)
         }
     }
@@ -329,6 +348,8 @@ struct PetSettingsView: View {
             }.font(.system(size: 13))
             Toggle("움직임 줄이기", isOn: Binding(get: { store.habitat.preferences.reducedMotion }, set: { value in store.updatePreferences { $0.reducedMotion = value } }))
                 .toggleStyle(.switch).font(.system(size: 13))
+            Toggle("iCloud에 보관", isOn: Binding(get: { store.cloudSync }, set: { store.setCloudSync($0) }))
+                .toggleStyle(.switch).font(.system(size: 13))
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("펫을 잃어버렸어요").font(.system(size: 13))
@@ -347,8 +368,8 @@ struct PetSettingsView: View {
             }
             Divider()
             VStack(alignment: .leading, spacing: 4) {
-                Label("성장 기록 저장됨", systemImage: "icloud")
-                Text("이 Mac에 저장하고, iCloud에 로그인되어 있으면 iCloud에도 보관해요").fixedSize(horizontal: false, vertical: true)
+                Label("성장 기록 저장됨", systemImage: store.cloudSync ? "icloud" : "internaldrive")
+                Text(store.cloudSync ? "이 Mac과 iCloud에 보관해요" : "이 Mac에만 저장해요")
             }
             .font(.system(size: 12)).foregroundStyle(HabitatStyle.muted)
         }
@@ -401,7 +422,7 @@ struct PetHelpView: View {
         ("menubar.rectangle", "숨기기와 다시 보기", "메뉴 막대의 잎 아이콘에서 켜고 끌 수 있어요."),
         ("pencil", "이름 바꾸기", "이름 옆의 연필을 눌러 새 이름을 적어요."),
         ("scope", "펫이 안 보일 때", "설정의 찾아주세요를 누르면 화면 오른쪽 아래로 돌아와요."),
-        ("icloud", "저장", "성장 기록은 이 Mac에 저장돼요. iCloud에 로그인되어 있으면 iCloud에도 보관해서 다른 Mac에서 이어서 키울 수 있어요.")
+        ("icloud", "저장", "성장 기록은 이 Mac에 저장돼요. 설정에서 iCloud에 보관을 켜면 다른 Mac에서 이어서 키울 수 있어요.")
     ]
 
     var body: some View {

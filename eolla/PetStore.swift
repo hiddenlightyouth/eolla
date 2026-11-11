@@ -30,6 +30,8 @@ struct PetPreferences: Codable {
     var reducedMotion = false
     var positionX: Double?
     var positionY: Double?
+    // iCloud 보관 동의. 이전 저장 데이터에는 없으므로 옵셔널이며 nil은 꺼짐이다.
+    var cloudSync: Bool?
 }
 
 struct SavedHabitat: Codable {
@@ -121,6 +123,7 @@ final class PetStore: ObservableObject {
     var name: String { current?.name ?? "" }
     // 앱을 켜 둔 누적 시간(분). 성장 기준과 같은 값이다.
     var togetherMinutes: Int { Int((current?.activeSeconds ?? 0) / 60) }
+    var cloudSync: Bool { habitat.preferences.cloudSync == true }
     var isVisible: Bool { habitat.preferences.visible }
     var reducedMotion: Bool { habitat.preferences.reducedMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
@@ -153,6 +156,17 @@ final class PetStore: ObservableObject {
         habitat.updatedAt = Date()
         save()
         desktop?.sync()
+    }
+
+    // 켜면 iCloud의 기록과 합친 뒤 올린다. 꺼도 iCloud에 이미 올라간 기록은 지우지 않는다.
+    func setCloudSync(_ on: Bool) {
+        guard canPersist else { return }
+        habitat.preferences.cloudSync = on
+        if on {
+            cloud?.synchronize()
+            mergeCloud(preferCloud: false)
+        }
+        save()
     }
 
     func updatePreferences(_ change: (inout PetPreferences) -> Void) {
@@ -192,7 +206,7 @@ final class PetStore: ObservableObject {
         do {
             let data = try JSONEncoder().encode(habitat)
             defaults.set(data, forKey: Self.key)
-            if toCloud, let cloud {
+            if toCloud, cloudSync, let cloud {
                 cloud.set(data, forKey: Self.key)
                 lastCloudSave = ProcessInfo.processInfo.systemUptime
             }
@@ -201,7 +215,7 @@ final class PetStore: ObservableObject {
 
     // iCloud의 기록을 이 Mac의 기록과 합친다. 크기와 위치 같은 설정은 기기마다 따로 둔다.
     func mergeCloud(preferCloud: Bool) {
-        guard canPersist, let cloud, let data = cloud.data(forKey: Self.key),
+        guard canPersist, cloudSync, let cloud, let data = cloud.data(forKey: Self.key),
               let remote = try? JSONDecoder().decode(SavedHabitat.self, from: data), remote.version == 1,
               remote.current.map({ Self.species.contains($0.species) && $0.activeSeconds.isFinite && $0.activeSeconds >= 0 }) ?? true
         else { return }
