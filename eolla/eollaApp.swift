@@ -39,7 +39,8 @@ struct eollaApp: App {
         Window(Text(verbatim: "디버그"), id: "debug") { DebugPanelView().environmentObject(delegate.store) }
             .windowResizability(.contentSize)
             .windowLevel(.floating)
-            .defaultPosition(.topTrailing)
+            // 메뉴 막대 창이 오른쪽 위에 열리므로 겹치지 않게 오른쪽 아래에 연다.
+            .defaultPosition(.bottomTrailing)
             .defaultLaunchBehavior(.suppressed)
             .restorationBehavior(.disabled)
         #endif
@@ -48,22 +49,88 @@ struct eollaApp: App {
 
 // 메뉴 막대 아이콘. 앱이 켜져 있는 동안 늘 살아 있는 화면이라, 창을 여는 동작을 여기서 AppDelegate에 넘겨 둔다.
 // store를 직접 관찰하지 않는다. 관찰하면 기분이 바뀔 때마다(들기, 놓기, 인사) 메뉴 막대 아이콘을 다시 그려서 그 순간 펫의 움직임이 끊긴다.
-// 아이콘 종류가 달라질 때만 다시 그린다.
+// 아이콘 종류가 달라질 때와 가끔 움직일 때(MenuBarMotion)만 다시 그린다.
 private struct MenuBarLabel: View {
     let store: PetStore
     let delegate: AppDelegate
     @Environment(\.openWindow) private var openWindow
     @State private var icon: MenuBarIcon?
+    @State private var tilt: CGFloat = 0
+    @State private var lift: CGFloat = 0
+    @State private var cap: CGFloat = 1
+    // 숨기기와 보이기 전환 동안 그릴 아이콘. 전환이 끝나면 nil로 돌아간다.
+    @State private var transition: MenuBarIcon?
+    @State private var hops = 0
+    @State private var player: Task<Void, Never>?
 
     var body: some View {
         let shown = icon ?? store.menuBarIcon
-        Image(nsImage: shown.image).accessibilityLabel(Text(shown.accessibilityLabel))
-            .onAppear { delegate.openHome = { openWindow(id: "home") } }
+        Image(nsImage: (transition ?? shown).image(tilt: tilt, lift: lift, cap: cap)).accessibilityLabel(Text(shown.accessibilityLabel))
+            .onAppear {
+                delegate.openHome = { openWindow(id: "home") }
+                hops = store.menuBarHops
+            }
             // objectWillChange는 값이 바뀌기 전에 오므로 다음 차례에 읽는다.
             .onReceive(store.objectWillChange.receive(on: RunLoop.main)) { _ in
                 let next = store.menuBarIcon
-                if next != shown { icon = next }
+                if next != shown {
+                    // 숨길 때는 알이 열려 빈 껍데기가 되고, 다시 보이면 뚜껑이 닫힌 뒤 폴짝 뛴다.
+                    if next == .away, shown != .away { change(to: next, through: .leave) } else if shown == .away, next != .away { change(to: next, through: .comeBack) } else { icon = next }
+                }
+                if store.menuBarHops != hops {
+                    hops = store.menuBarHops
+                    // 바탕화면 펫이 폴짝 뛰는 동안은 아이콘을 다시 그리지 않는다(그리는 순간 펫 움직임이 끊길 수 있다). 끝난 뒤에 뛴다.
+                    play(.hop, on: next, after: 0.9)
+                }
             }
+            // 아이콘 종류가 바뀌면 기다림을 새로 시작한다(부화 대기는 더 자주 움찔한다).
+            .task(id: shown) {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(MenuBarMotion.pause(for: shown)))
+                    guard !Task.isCancelled else { return }
+                    play(shown == .eggReady ? .shiver : .wobble, on: shown)
+                }
+            }
+    }
+
+    // 숨기기와 보이기 전환. 움직임 줄이기에서는 바로 바꾼다.
+    private func change(to next: MenuBarIcon, through motion: MenuBarMotion) {
+        player?.cancel()
+        player = nil
+        guard !store.reducedMotion else { icon = next; return }
+        player = Task { @MainActor in
+            transition = .away
+            for step in motion.steps {
+                tilt = step.tilt
+                lift = step.lift
+                cap = step.cap
+                try? await Task.sleep(for: .milliseconds(33))
+            }
+            transition = nil
+            tilt = 0
+            lift = 0
+            cap = 1
+            icon = next
+            player = nil
+            if motion == .comeBack { play(.hop, on: next) }
+        }
+    }
+
+    private func play(_ motion: MenuBarMotion, on icon: MenuBarIcon, after delay: Double = 0) {
+        guard icon != .away, icon != .asleep, !store.reducedMotion, player == nil else { return }
+        player = Task { @MainActor in
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            // 펫을 들고 있는 동안은 건너뛴다.
+            guard store.mood != .held else { player = nil; return }
+            for frame in motion.frames {
+                tilt = frame.tilt
+                lift = frame.lift
+                try? await Task.sleep(for: .milliseconds(33))
+            }
+            tilt = 0
+            lift = 0
+            player = nil
+        }
     }
 }
 
@@ -136,6 +203,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 // 담백하게: 화면은 무채색이고 색은 펫에게만 있다(PetUI.swift). 글자는 둥근 서체다.
 struct PetMenuView: View {
     @EnvironmentObject private var store: PetStore
+    @Environment(\.openWindow) private var openWindow
 
     private static let width: CGFloat = 272
     private static let stageHeight: CGFloat = 176
@@ -176,6 +244,10 @@ struct PetMenuView: View {
                         .keyboardShortcut("h")
                 }
                 Button("창 열기") { openHome() }.keyboardShortcut("o")
+                #if DEBUG
+                // 개발용. 메뉴 막대 창을 닫고 디버그 창을 연다(두 창이 겹치지 않게).
+                Button { openDebug() } label: { Text(verbatim: "디버그 창") }.keyboardShortcut("d")
+                #endif
                 Divider()
                 Button("종료") { NSApp.terminate(nil) }.keyboardShortcut("q")
             } label: {
@@ -195,9 +267,11 @@ struct PetMenuView: View {
         ZStack {
             PetStageBackground(warm: warmStage)
             PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false,
-                         egg: store.eggPhase, celebration: store.celebration, walking: store.walking, meal: store.meal, onMealEnd: store.finishMealOffDesktop,
+                         egg: store.eggPhase, celebration: store.celebration, walking: store.walking, meal: store.meal, onMealEnd: store.finishMealOffDesktop, work: store.work, petting: store.petting,
                          fit: ((Self.width - 28) / Self.stageHeight, PetStore.stageFill(store.current?.stage)))
                 .onTapGesture { store.greet() }
+                // 무대 위에서 커서를 좌우로 문지르면 쓰다듬기다.
+                .onContinuousHover { phase in if case .active(let point) = phase { store.rub(x: point.x) } }
                 .petCareMenu(store)
                 .opacity(store.current == nil ? 0.6 : !store.isVisible ? 0.4 : 1)
                 .accessibilityLabel(Text(store.current == nil ? "작은 알" : "\(store.name), \(store.statusLine)"))
@@ -227,7 +301,26 @@ struct PetMenuView: View {
         }
     }
 
-    private func openHome() { AppDelegate.shared?.showHome() }
+    // 창 열기와 디버그 창: 메뉴 막대 창을 먼저 닫아 새 창과 겹치지 않게 한다.
+    private func openHome() {
+        Self.closeMenuBarWindow()
+        AppDelegate.shared?.showHome()
+    }
+
+    // SwiftUI가 메뉴 막대 창을 따로 닫는 방법을 주지 않아서 창 종류 이름으로 찾는다. 못 찾으면 지금 열쇠 창(메뉴 막대 창)을 닫는다.
+    static func closeMenuBarWindow() {
+        let extras = NSApp.windows.filter { String(describing: type(of: $0)).contains("MenuBarExtra") && $0.isVisible }
+        if extras.isEmpty { NSApp.keyWindow?.close() } else { extras.forEach { $0.close() } }
+    }
+
+    #if DEBUG
+    private func openDebug() {
+        Self.closeMenuBarWindow()
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+        openWindow(id: "debug")
+        NSApp.activate()
+    }
+    #endif
 }
 
 #if DEBUG

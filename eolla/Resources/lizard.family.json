@@ -4,11 +4,11 @@
   "name": { "ko": "도마뱀", "en": "Lizard" },
   "models": { "egg": "egg", "baby": "baby", "child": "child", "teen": "teen-{species}", "adult": "{species}" },
   "species": [
-    { "id": "gecko", "name": { "ko": "볏도마뱀붙이", "en": "Crested gecko" }, "weight": 1 },
-    { "id": "iguana", "name": { "ko": "그린 이구아나", "en": "Green iguana" }, "weight": 1 },
-    { "id": "bearded", "name": { "ko": "턱수염도마뱀", "en": "Bearded dragon" }, "weight": 1 },
-    { "id": "komodo", "name": { "ko": "코모도왕도마뱀", "en": "Komodo dragon" }, "weight": 1 },
-    { "id": "frilled", "name": { "ko": "목도리도마뱀", "en": "Frilled lizard" }, "weight": 1 }
+    { "id": "gecko", "name": { "ko": "볏도마뱀붙이", "en": "Crested Gecko" }, "weight": 1 },
+    { "id": "iguana", "name": { "ko": "그린 이구아나", "en": "Green Iguana" }, "weight": 1 },
+    { "id": "bearded", "name": { "ko": "턱수염도마뱀", "en": "Bearded Dragon" }, "weight": 1 },
+    { "id": "komodo", "name": { "ko": "코모도왕도마뱀", "en": "Komodo Dragon" }, "weight": 1 },
+    { "id": "frilled", "name": { "ko": "목도리도마뱀", "en": "Frilled Lizard" }, "weight": 1 }
   ],
   "diet": {
     "eats": ["cricket", "fruit", "greens", "water"],

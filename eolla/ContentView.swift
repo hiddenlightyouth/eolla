@@ -87,9 +87,10 @@ struct ContentView: View {
         ZStack {
             PetStageBackground(warm: store.isEggWaiting || store.hatching || store.growthMoment != nil, cornerRadius: 28, glow: CGSize(width: 340, height: 60), card: false)
             PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false,
-                         egg: store.eggPhase, celebration: store.celebration, walking: store.walking, meal: store.meal, onMealEnd: store.finishMealOffDesktop,
+                         egg: store.eggPhase, celebration: store.celebration, walking: store.walking, meal: store.meal, onMealEnd: store.finishMealOffDesktop, work: store.work, petting: store.petting,
                          fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.stage) * 0.92), paused: page != nil)
                 .onTapGesture { store.greet() }
+                .onContinuousHover { phase in if case .active(let point) = phase { store.rub(x: point.x) } }
                 .petCareMenu(store)
                 .accessibilityLabel(Text("\(store.name), \(store.statusLine)"))
                 .accessibilityAction(named: Text("인사")) { store.greet() }
@@ -375,6 +376,8 @@ struct PetSettingsView: View {
     @EnvironmentObject private var store: PetStore
     var onClose: () -> Void = {}
     @State private var confirmingAbandon = false
+    @State private var language = AppLanguage.chosen
+    @State private var confirmingRelaunch = false
     @State private var weatherMark: URL?
     @State private var weatherLegal = URL(string: "https://weatherkit.apple.com/legal-attribution.html")!
 
@@ -498,6 +501,25 @@ struct PetSettingsView: View {
         }
     }
 
+    // 언어: 고르면 저장하고, 지금 화면 언어와 다르면 다시 열지 묻는다(나중에 열어도 그때 적용된다).
+    private var languageRow: some View {
+        let pending = language.resolved != AppLanguage.running
+        return row("언어", detail: pending ? "다시 열면 바뀌어요" : nil) {
+            Picker("언어", selection: Binding(get: { language }, set: { next in
+                language = next
+                next.save()
+                if next.resolved != AppLanguage.running { confirmingRelaunch = true }
+            })) {
+                ForEach(AppLanguage.allCases) { option in Text(verbatim: option.title).tag(option) }
+            }
+            .labelsHidden().pickerStyle(.menu).fixedSize()
+        }
+        .confirmationDialog("언어를 바꾸려면 얼라를 다시 열어야 해요", isPresented: $confirmingRelaunch, titleVisibility: .visible) {
+            Button("지금 다시 열기") { AppLanguage.relaunch(saving: store) }
+            Button("나중에", role: .cancel) {}
+        } message: { Text("펫과 성장 기록은 그대로예요.") }
+    }
+
     // 설정은 무채색 카드 넷(모습, 바깥 세상, 보관, 도움)으로 묶고, 되돌릴 수 없는 다시 시작하기는 맨 아래 따로 둔다.
     var body: some View {
         PetPage(title: "설정", width: 640, onClose: onClose) {
@@ -521,6 +543,12 @@ struct PetSettingsView: View {
                 row("움직임 줄이기", detail: "움직임을 최소로 해요") {
                     toggle(Binding(get: { store.habitat.preferences.reducedMotion }, set: { value in store.updatePreferences { $0.reducedMotion = value } }))
                 }
+                line
+                row("화면 공유에서 숨기기", detail: "화면을 공유하거나 녹화할 때 펫은 내 화면에만 보여요") {
+                    toggle(Binding(get: { store.habitat.preferences.hideInShares != false }, set: { value in store.updatePreferences { $0.hideInShares = value } }))
+                }
+                line
+                languageRow
             }
             card("바깥 세상") {
                 weather
@@ -767,6 +795,8 @@ struct PetHelpView: View {
         ("clock", "자라는 방법", "앱이 켜져 있는 동안 자라요."),
         ("hand.tap", "인사와 간식", "클릭하면 인사, 우클릭하면 간식과 물."),
         ("cursorarrow.motionlines", "자리 옮기기", "끌어다 놓은 자리 둘레를 거닐어요."),
+        ("hand.raised", "쓰다듬어 주기", "펫 위에서 커서를 좌우로 살살 문질러 보세요."),
+        ("laptopcomputer", "Mac과 함께", "잠금을 풀면 반겨 주고, 배터리가 얼마 없으면 졸려 해요."),
         ("moon", "숨기기와 보이기", "메뉴 막대의 알 아이콘에서 숨기고 다시 보여요."),
         ("scope", "위치 초기화", "설정의 위치 초기화로 오른쪽 아래에 돌아와요.")
     ]

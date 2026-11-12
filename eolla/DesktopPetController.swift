@@ -52,7 +52,10 @@ final class DesktopPetController {
         if !force, now - lastHitAt < (point == lastHitPoint ? 1 : 1.0 / 30) { return }
         lastHitPoint = point
         lastHitAt = now
-        panel.ignoresMouseEvents = !sceneView.containsPet(at: point)
+        let over = sceneView.containsPet(at: point)
+        panel.ignoresMouseEvents = !over
+        // 펫 표면 위에서 커서를 좌우로 문지르면 쓰다듬기다(PetStore.rub).
+        if over { store.rub(x: NSEvent.mouseLocation.x) }
     }
 
     private func startMouseRouting() {
@@ -92,7 +95,7 @@ final class DesktopPetController {
         let elapsed = CGFloat(min(now - lastWander, 0.1))
         lastWander = now
         guard let panel else { return }
-        let free = store.mood == .idle && store.meal == nil && !store.reducedMotion && !store.hatching && pressOrigin == nil && !isTrackingMenu
+        let free = store.mood == .idle && store.meal == nil && store.work == nil && !store.petting && !store.reducedMotion && !store.hatching && pressOrigin == nil && !isTrackingMenu
             && PetSceneController.hasModel(store.modelID + "-walk")
         guard free else {
             // 멈춘 자리에서 그대로 쉰다. 다시 걸을 수 있게 되면 잠깐 숨을 고른 뒤 걷는다.
@@ -267,6 +270,9 @@ final class DesktopPetController {
             panel = window
         }
         guard let panel else { return }
+        // 화면 공유와 녹화에서 숨기기(설정, 기본 켜짐). 켜면 다른 앱이 이 창을 화면 캡처에 넣지 못한다.
+        let hidden = store.habitat.preferences.hideInShares != false
+        if (panel.sharingType == .none) != hidden { panel.sharingType = hidden ? .none : .readOnly }
         panel.setFrame(NSRect(origin: placed(size: size), size: size), display: true)
         panel.orderFrontRegardless()
         startMouseRouting()
@@ -313,7 +319,7 @@ struct DesktopPetView: View {
     }
 
     var body: some View {
-        PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: store.walking, meal: store.meal)
+        PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: store.walking, meal: store.meal, work: store.work, petting: store.petting)
             // 디버그: 투명 창의 테두리. 이 사각형 안이라도 펫 표면이 아니면 클릭은 뒤 앱으로 지나간다.
             .overlay { if showBounds { Rectangle().stroke(.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])).allowsHitTesting(false) } }
             .overlay {

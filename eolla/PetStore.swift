@@ -49,6 +49,8 @@ struct PetPreferences: Codable {
     var places: Bool?
     // 디스코드에 함께 표시하기(DiscordPresence.swift). nil은 꺼짐이다.
     var discord: Bool?
+    // 화면 공유와 녹화에서 펫 숨기기. nil은 켜짐이다(회사에서 회의 화면 공유에 펫이 찍히지 않게 기본으로 켠다).
+    var hideInShares: Bool?
 }
 
 struct SavedHabitat: Codable {
@@ -110,6 +112,23 @@ final class PetStore: ObservableObject {
     @Published var celebration = 0
     // 바탕화면에서 걷는 방향. 0이면 서 있고, 1과 -1은 걷기, 2와 -2는 달리기다(오른쪽이 +). DesktopPetController가 정한다.
     @Published var walking = 0
+    // 쓰다듬기. 펫 위에서 커서를 좌우로 문지르면 켜지고, 문지르기를 멈추면 0.9초 뒤 꺼진다(rub).
+    @Published private(set) var petting = false
+    private var rubLastX: CGFloat?
+    private var rubDirection: CGFloat = 0
+    private var rubTurns: [Double] = []
+    private var lastRubAt = 0.0
+    private var pettedAt: Date?
+    // 배터리(PetBattery.swift). 노트북에서만 값이 있다. 낮으면 졸고, 충전을 시작하면 반긴다.
+    @Published private(set) var battery: PetBattery.Reading?
+    private var lastBatteryCheck = -10.0
+    private var lockedAt: Date?
+    // 맥북 보기(PetWork.swift). nil이면 맥북이 없다. 일하는 동안은 돌아다니지 않고 낮잠도 미룬다.
+    @Published private(set) var work: PetWork?
+    private var typing = TypingMeter()
+    private var workStarted = 0.0
+    private var workRestUntil = 0.0
+    private var stretchUntil = 0.0
     // 지금 먹고 있는 먹이. 먹는 동안은 돌아다니기, 잠, 인사가 끼어들지 않는다.
     @Published private(set) var meal: PetMeal?
     // 배부름 계산용 최근 간식 시각. 저장하지 않는다.
@@ -151,6 +170,7 @@ final class PetStore: ObservableObject {
     private var nextNap = Date().addingTimeInterval(.random(in: 1500...2700))
     private var sleeping = false
     private var observers: [NSObjectProtocol] = []
+    private var lockObservers: [NSObjectProtocol] = []
     private var canPersist = true
     private static let key = "eolla.habitat.v1"
     private let cloud: NSUbiquitousKeyValueStore?
@@ -199,6 +219,18 @@ final class PetStore: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in self?.tick() }
         }
+        // 화면 잠금과 잠금 해제. 30초 넘게 잠가 두었다가 풀면 펫이 반긴다(welcomeBack).
+        let distributed = DistributedNotificationCenter.default()
+        lockObservers.append(distributed.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.lockedAt = Date() }
+        })
+        lockObservers.append(distributed.addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, let locked = self.lockedAt else { return }
+                self.lockedAt = nil
+                if Date().timeIntervalSince(locked) >= 30 { self.welcomeBack() }
+            }
+        })
         let center = NSWorkspace.shared.notificationCenter
         observers.append(center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in self?.sleeping = true; self?.save() }
@@ -232,6 +264,8 @@ final class PetStore: ObservableObject {
             }
         }
         if meal != nil { return isDrinking ? String(localized: "마시는 중") : String(localized: "먹는 중") }
+        if petting { return String(localized: "쓰다듬어 주니 좋아요") }
+        if mood == .sleepy, battery?.isLow == true { return String(localized: "배터리가 얼마 없어요") }
         // 자라는 순간: 청소년과 성체가 된 뒤 30분 동안 한 번 받아 준다.
         if let pet = current, let moment = growthMoment, mood == .idle || mood == .happy {
             if moment == .teen, let species = PetContent.family(pet.family)?.speciesName(pet.species) {
@@ -251,6 +285,7 @@ final class PetStore: ObservableObject {
         case .shy: return String(localized: "낯선 곳")
         case .idle: break
         }
+        if let petted = pettedAt, Date().timeIntervalSince(petted) < 600 { return String(localized: "기분이 좋아요") }
         if let last = lastMeal, Date().timeIntervalSince(last.at) < 900, let food = PetFood.find(last.food) {
             if last.reaction == .full { return String(localized: "배불러요") }
             if last.reaction == .favorite { return String(localized: "\(food.localizedName), 좋아해요") }
@@ -261,7 +296,7 @@ final class PetStore: ObservableObject {
 
     // 종이 드러나는 한 줄. 한국어는 이름과 종 이름의 받침에 맞춰 조사를 고른다(구름은, 턱수염도마뱀이었어요).
     static func revealLine(name: String, species: String) -> String {
-        guard Locale.current.language.languageCode?.identifier == "ko" else { return "\(name) was a \(species)!" }
+        guard Locale.current.language.languageCode?.identifier == "ko" else { return "Meet \(name), the \(species)!" }
         func hasBatchim(_ word: String) -> Bool {
             guard let last = word.unicodeScalars.last?.value, (0xAC00...0xD7A3).contains(last) else { return false }
             return (last - 0xAC00) % 28 != 0
@@ -284,8 +319,15 @@ final class PetStore: ObservableObject {
         return lines[Int(date.timeIntervalSince1970 / 600) % lines.count]
     }
 
-    // 메뉴 막대 아이콘(MenuBarIcon.swift). 늘 알이고, 부화를 기다릴 때만 금이 간다.
-    var menuBarIcon: MenuBarIcon { isEggWaiting ? .eggReady : .egg }
+    // 메뉴 막대 아이콘(MenuBarIcon.swift). 늘 알이다. 부화를 기다릴 때는 금이 가고, 숨긴 동안은 빈 알껍데기, 자는 동안은 z가 뜬다.
+    var menuBarIcon: MenuBarIcon {
+        guard current != nil else { return .egg }
+        if !isVisible { return .away }
+        if isEggWaiting { return .eggReady }
+        return mood == .asleep ? .asleep : .egg
+    }
+    // 인사하거나 먹이를 먹을 때마다 늘어난다. 메뉴 막대 알이 이 값을 보고 폴짝 한 번 뛴다. 화면에 그리는 값이 아니라 @Published가 아니다.
+    private(set) var menuBarHops = 0
     var name: String { current?.name ?? "" }
     // 분양받은 날부터 달력으로 며칠째인지(첫날이 1). 관리 창에 시간 대신 담백하게 보여 준다.
     var togetherDay: Int {
@@ -501,6 +543,7 @@ final class PetStore: ObservableObject {
 
     func finishMeal(_ id: Int) {
         guard meal?.id == id else { return }
+        if lastMeal?.reaction != .full { menuBarHops += 1 }
         meal = nil
         reactionUntil = Date().addingTimeInterval(1.5)
     }
@@ -514,11 +557,80 @@ final class PetStore: ObservableObject {
         // 기다리는 알을 누르면 인사 대신 부화한다. 먹는 동안은 인사하지 않는다.
         if current?.isEggWaiting == true { hatch(); return }
         guard meal == nil else { return }
+        menuBarHops += 1
         reactionUntil = Date().addingTimeInterval(2)
         mood = .happy
         let lines = Self.greetingLines(stage: current?.stage, at: Date())
         greetingLine = lines.filter { $0 != greetingLine }.randomElement() ?? lines[0]
         greeting = true
+    }
+
+    // 말풍선에 한 줄을 띄우고 잠깐 기뻐한다. 인사, 잠금 해제, 충전이 같이 쓴다.
+    private func cheer(_ lines: [String]) {
+        guard current != nil, isVisible, !hatching, meal == nil else { return }
+        menuBarHops += 1
+        reactionUntil = Date().addingTimeInterval(2)
+        mood = .happy
+        greetingLine = lines.filter { $0 != greetingLine }.randomElement() ?? lines[0]
+        greeting = true
+    }
+
+    // 화면 잠금을 풀었을 때. 알은 아직 말을 못 하므로 톡 하고만 반응한다.
+    func welcomeBack() {
+        guard let pet = current, !pet.isEggWaiting else { return }
+        if pet.stage == .egg { cheer([String(localized: "톡."), String(localized: "…톡톡")]); return }
+        var lines = [String(localized: "다녀왔어요?"), String(localized: "기다렸어요"), String(localized: "어서 와요")]
+        let hour = Calendar.current.component(.hour, from: Date())
+        if (6..<11).contains(hour) { lines.append(String(localized: "좋은 아침!")) }
+        cheer(lines)
+    }
+
+    // 배터리는 5초마다 읽는다. 전원을 꽂는 순간(배터리로 쓰다가) 반긴다.
+    private func updateBattery(_ now: Double) {
+        guard now - lastBatteryCheck >= 5 else { return }
+        lastBatteryCheck = now
+        let next = PetBattery.read()
+        if let next, let previous = battery, !previous.onPower, next.onPower, current?.stage != .egg {
+            cheer([String(localized: "힘이 나요!"), String(localized: "충전이다!")])
+        }
+        if next != battery { battery = next }
+    }
+
+    // 쓰다듬기: 펫 위에서 커서를 좌우로 문지른다. 0.5초 넘게 멈췄다가 다시 움직이면 새로 센다.
+    // 1.6초 안에 방향을 세 번 바꾸면 쓰다듬는 중이 되고, 문지르기를 0.9초 멈추면 끝나며 기뻐한다.
+    // 바탕화면은 펫 표면 위에서만(DesktopPetController), 메뉴 막대와 관리 창은 무대 위에서 커서 위치를 넘긴다.
+    func rub(x: CGFloat) {
+        guard current != nil, isVisible, !hatching, meal == nil, mood != .held else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if now - lastRubAt > 0.5 { rubLastX = nil; rubDirection = 0; rubTurns.removeAll() }
+        lastRubAt = now
+        if let last = rubLastX {
+            let dx = x - last
+            guard abs(dx) >= 3 else { return }
+            let direction: CGFloat = dx > 0 ? 1 : -1
+            if rubDirection != 0, direction != rubDirection { rubTurns.append(now) }
+            rubDirection = direction
+        }
+        rubLastX = x
+        rubTurns.removeAll { now - $0 > 1.6 }
+        if !petting, rubTurns.count >= 3 {
+            petting = true
+            greeting = false
+            finishPettingLater()
+        }
+    }
+
+    private func finishPettingLater() {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(0.5))
+            guard let self, self.petting else { return }
+            guard ProcessInfo.processInfo.systemUptime - self.lastRubAt >= 0.9 else { self.finishPettingLater(); return }
+            self.petting = false
+            self.pettedAt = Date()
+            self.menuBarHops += 1
+            self.reactionUntil = Date().addingTimeInterval(1.5)
+            self.mood = .happy
+        }
     }
 
     // 펫이 직접 하는 짧은 말. 단계와 시간대마다 몇 줄씩 섞어서 누를 때마다 다르게 들린다.
@@ -645,14 +757,18 @@ final class PetStore: ObservableObject {
             // 밤(23시부터 6시)에는 더 빨리 잠든다: 1분이면 졸고 3분이면 푹 잔다.
             // 순서: 컴퓨터 발열, 잠, 낯선 곳, 바깥 날씨. 날씨 반응은 깨어 있을 때만 보인다.
             let night = hour >= 23 || hour < 6
+            // 배터리가 낮으면(전원 없이 15% 이하) 깨어 있어도 꾸벅 존다.
             var next: PetMood = (thermal == .serious || thermal == .critical) ? .warm
                 : idle > (night ? 180 : 600) ? .asleep
-                : idle > (night ? 60 : 180) ? .sleepy : Date() < shyUntil ? .shy : Self.mood(for: weather)
+                : idle > (night ? 60 : 180) || battery?.isLow == true ? .sleepy : Date() < shyUntil ? .shy : Self.mood(for: weather)
             // 낮잠. 깨어 있을 차례이고 알이 아닐 때만 든다. 처음 20초는 꾸벅 졸다가 웅크려 푹 잔다.
             let date = Date()
             let awake = next != .warm && next != .asleep && next != .sleepy
             if awake, let pet = current, pet.stage != .egg {
-                if date >= nextNap {
+                if date >= nextNap, work != nil {
+                    // 같이 일하는 동안은 낮잠을 5분 뒤로 미룬다.
+                    nextNap = date.addingTimeInterval(300)
+                } else if date >= nextNap {
                     napFrom = date
                     napUntil = date.addingTimeInterval(.random(in: 180...360))
                     nextNap = napUntil.addingTimeInterval(.random(in: 1500...2700))
@@ -664,6 +780,8 @@ final class PetStore: ObservableObject {
             // 인사, 들기, 먹이 같은 반응이 시작되면 낮잠에서 깬다.
             napUntil = .distantPast
         }
+        updateBattery(now)
+        updateWork(now)
         // iCloud는 잦은 쓰기를 제한하므로 5분 간격으로만 올린다.
         // 디스코드는 1분마다 활동을 맞춘다(같으면 보내지 않음).
         if DiscordPresence.isAvailable, habitat.preferences.discord == true, now - lastDiscord >= 60 {
@@ -675,6 +793,48 @@ final class PetStore: ObservableObject {
             if place != nil, canPersist, let data = try? JSONEncoder().encode(places) { defaults.set(data, forKey: Self.placesKey) }
             lastSave = now
         }
+    }
+
+    // 맥북 규칙(TypingMeter의 숫자). 1초마다 부른다.
+    // 밤, 졸거나 잘 때, 들려 있을 때, 낯선 곳, 먹는 중, 알, 숨긴 동안에는 꺼내지 않고, 꺼내 둔 맥북도 넣는다.
+    private func updateWork(_ now: Double) {
+        typing.sample(TypingMeter.keyCount, at: now)
+        let hour = Calendar.current.component(.hour, from: Date())
+        let calm: Set<PetMood> = [.idle, .happy, .warm, .rainy, .snowy, .cold]
+        var able = current.map { $0.stage != .egg } == true && !hatching && isVisible && meal == nil
+            && calm.contains(mood) && !(hour >= 23 || hour < 6) && Date() >= napUntil && !petting
+        let quiet = typing.quietSeconds(at: now)
+        var next: PetWork?
+        #if DEBUG
+        if let forced = debugWork, current.map({ $0.stage != .egg }) == true {
+            if work != forced { work = forced }
+            return
+        }
+        #endif
+        if work == nil {
+            guard able, now >= workRestUntil, typing.keys(in: TypingMeter.window) >= TypingMeter.startKeys else { return }
+            workStarted = now
+            next = .typing
+        } else {
+            if quiet >= TypingMeter.closeAfter { able = false }
+            if !able {
+                workRestUntil = now + TypingMeter.restAfterClose
+                work = nil
+                return
+            }
+            if now < stretchUntil {
+                next = .stretch
+            } else if now - workStarted >= TypingMeter.stretchEvery {
+                workStarted = now
+                stretchUntil = now + TypingMeter.stretchFor
+                next = .stretch
+            } else if quiet >= TypingMeter.thinkAfter {
+                next = .thinking
+            } else {
+                next = typing.keys(in: 30) >= TypingMeter.fastKeys ? .fast : .typing
+            }
+        }
+        if work != next { work = next }
     }
 
     static func mood(for weather: PetWeather?) -> PetMood {
@@ -702,6 +862,8 @@ final class PetStore: ObservableObject {
         timer = nil
         for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
         observers.removeAll()
+        for observer in lockObservers { DistributedNotificationCenter.default().removeObserver(observer) }
+        lockObservers.removeAll()
         if let cloudObserver { NotificationCenter.default.removeObserver(cloudObserver) }
         cloudObserver = nil
         save()
@@ -735,7 +897,7 @@ final class PetStore: ObservableObject {
         return [
             "model: \(modelID)", "species: \(pet?.species ?? "-")", "rare: \(pet?.isRare ?? false)",
             "activeSeconds: \(Int(pet?.activeSeconds ?? 0))", "hatched: \(pet?.hatched.map(String.init) ?? "nil")",
-            "eggPhase: \(eggPhase?.rawValue ?? "-")", "mood: \(mood.rawValue)", "walking: \(walking)", "place: \(place.map { places.isFamiliar($0) ? "familiar" : "new" } ?? "-") (\(places.seconds.count) cells)", "weather: \(weather?.rawValue ?? "-") (\(String(describing: weatherAccess)))", "meal: \(meal.map { "\($0.food) \($0.reaction.rawValue)" } ?? "-")",
+            "eggPhase: \(eggPhase?.rawValue ?? "-")", "mood: \(mood.rawValue)", "walking: \(walking)", "place: \(place.map { places.isFamiliar($0) ? "familiar" : "new" } ?? "-") (\(places.seconds.count) cells)", "weather: \(weather?.rawValue ?? "-") (\(String(describing: weatherAccess)))", "meal: \(meal.map { "\($0.food) \($0.reaction.rawValue)" } ?? "-")", "work: \(work?.rawValue ?? "-") (keys/min \(typing.keys(in: 60)))", "petting: \(petting)", "battery: \(battery.map { "\($0.level)% \($0.onPower ? "power" : "battery")" } ?? "-")",
             "meals: \(pet?.meals?.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ") ?? "-")", "color: \(color)",
             "thermal: \(ProcessInfo.processInfo.thermalState.rawValue)", "reducedMotion: \(reducedMotion)"
         ].joined(separator: "\n")
@@ -769,6 +931,38 @@ final class PetStore: ObservableObject {
     }
 
     func debugCelebrate() { celebration += 1 }
+
+    // 쓰다듬기를 3초 동안 흉내 낸다.
+    func debugPet() {
+        petting = true
+        greeting = false
+        lastRubAt = ProcessInfo.processInfo.systemUptime + 2.1
+        finishPettingLater()
+    }
+
+    // 배터리 상태를 흉내 낸다. 다음 배터리 읽기(5초 뒤)가 오면 실제 값으로 돌아간다.
+    func debugBattery(level: Int, onPower: Bool) {
+        let next = PetBattery.Reading(level: level, onPower: onPower)
+        if let previous = battery, !previous.onPower, onPower { cheer([String(localized: "힘이 나요!"), String(localized: "충전이다!")]) }
+        battery = next
+        lastBatteryCheck = ProcessInfo.processInfo.systemUptime + 25
+        reactionUntil = .distantPast
+        tick()
+    }
+
+    func debugHop() {
+        menuBarHops += 1
+        objectWillChange.send()
+    }
+
+    // 맥북을 바로 꺼내 정한 모습으로 둔다. nil이면 실제 타이핑 규칙으로 돌아간다.
+    @Published var debugWork: PetWork? {
+        didSet { if debugWork == nil { work = nil; workRestUntil = 0 } }
+    }
+    // 디버그 패널에 띄우는 타이핑 숫자: 최근 1분, 3분, 30초 키 수와 마지막 키 이후 초.
+    var debugTyping: (minute: Int, three: Int, half: Int, quiet: Double) {
+        (typing.keys(in: 60), typing.keys(in: TypingMeter.window), typing.keys(in: 30), typing.quietSeconds(at: ProcessInfo.processInfo.systemUptime))
+    }
 
     // 낮잠을 바로 재우거나 깨운다.
     var isNapping: Bool { Date() < napUntil }

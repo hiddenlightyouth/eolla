@@ -60,6 +60,16 @@ struct ContentView: View {
 2. `Text`, `Button`, `.help` 등에 문자열 리터럴을 직접 쓰면 자동으로 번역된다. `String` 변수로 넘기면 번역되지 않으므로 `String(localized:)`, `LocalizedStringKey`나 `LocalizedStringResource`를 쓴다.
 3. 번역하면 안 되는 글자(로고 등)는 `Text(verbatim:)`을 쓴다.
 4. 빌드한 뒤 DerivedData의 `*.stringsdata`에서 추출된 키를 확인할 수 있다. 카탈로그에 없는 키는 영어 환경에서도 한국어로 보인다.
+5. 빠진 번역 찾기: `xcodebuild -exportLocalizations -project eolla.xcodeproj -localizationPath <폴더> -exportLanguage en`으로 xliff를 뽑아 `state="translated"`가 아니거나 한국어가 그대로인 항목을 본다. 권한 문구는 `eolla/InfoPlist.xcstrings`에 있다.
+6. 영어 문구 규칙(macOS 표기 기준, 2026-11-13):
+   1. 버튼, 메뉴 항목, 창과 화면 제목은 단어 첫 글자를 대문자로 쓴다(Title Case): Say Hi, Get a New Egg, Show Pet, Hide Pet, Open eolla, Friends You've Met.
+   2. 설정 항목 이름, 토글, 설명, 상태 한 줄, 도움말 제목은 첫 글자만 대문자로 쓴다: Reduce motion, Reset position, Taking a break, How it grows.
+   3. 앱 이름은 늘 소문자 eolla다. 문장 맨 앞이어도 그대로 둔다.
+   4. 말투: 짧고 다정하게. please, successfully, 느낌표 남발을 쓰지 않는다. 펫의 말(인사)만 느낌표를 쓴다.
+   5. 종 이름과 음식 이름은 메뉴에 그대로 나오므로 Title Case다(Crested Gecko, Fruit Puree). 종이 드러나는 한 줄은 관사가 필요 없게 "Meet Mochi, the Crested Gecko!"로 쓴다.
+   6. 펫 이름 무작위 목록은 언어마다 따로 둔다(`PetStore.randomNames`의 키).
+8. 앱 언어 고르기: 설정의 "언어"(시스템 설정 따르기, 한국어, English, `AppLanguage.swift`). macOS 앱별 언어와 같은 자리(이 앱의 `AppleLanguages`)에 저장해 시스템 설정의 언어 및 지역과 늘 같다. 지금 화면 언어와 다르면 다시 열지 묻고, 다시 열기 전에 상태를 저장한다. 언어 이름은 늘 그 언어로 적는다(디스코드, 노션, 텔레그램과 같은 방식).
+7. 영어 화면 확인: 앱을 `-AppleLanguages "(en)"` 인자로 실행하면 영어로 뜬다. 화면 밖 캡처로 메뉴 막대 창, 관리 창, 설정, 도움말, 만난 친구들에서 잘리는 글자가 없는지 본다.
 
 ## 동시성
 
