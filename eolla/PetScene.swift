@@ -805,6 +805,44 @@ final class PetSceneController {
     // 재질 이름. 뒤에 있을수록 겹친 자리에서 위에 그려진다(rebuild의 grow).
     private static let slots = ["body", "belly", "stripe", "dark", "cheek", "mouth", "eye", "shine", "tongue"]
 
+    // 모델의 앞뒤 끝, 그림자 크기, 세웠을 때 머리를 옮길 거리. 블록 수천 개를 훑어야 해서 모델마다 한 번만 잰다.
+    // 자세가 바뀔 때마다(들기, 놓기, 걷기 시작) 다시 재면 그 프레임이 늦는다.
+    private struct Shape {
+        var back: CGFloat = 0, front: CGFloat = 0, shadowHalf: CGFloat = 6, neck = SCNVector3Zero
+    }
+    private static var shapes: [String: Shape] = [:]
+    private static func shape(of model: VoxelModel) -> Shape {
+        if let known = shapes[model.id] { return known }
+        var shape = Shape()
+        shape.back = CGFloat(model.cells.map { $0.p[2] - $0.s[2] / 2 }.min() ?? 0)
+        shape.front = CGFloat(model.cells.map { $0.p[2] + $0.s[2] / 2 }.max() ?? 0)
+        let across = CGFloat(model.cells.map { abs($0.p[0]) + $0.s[0] / 2 }.max() ?? 0) * 2
+        shape.shadowHalf = max(4, max(across, shape.front - shape.back) * 0.42)
+        // 머리를 관절에서 headTurn만큼 돌렸을 때, 머리 아래 끝이 몸통 앞 끝에 한 칸 겹치고 두께의 가운데가 몸통과 맞도록 옮길 거리를 잰다.
+        let torso = model.cells.filter { $0.part == "body" }
+        let head = model.cells.filter { $0.part == "head" }
+        if let pivot = model.pivots["head"], !torso.isEmpty, !head.isEmpty {
+            let angle = Float(headTurn)
+            var low = Float.infinity, near = Float.infinity, far = -Float.infinity
+            for cell in head {
+                for dy in [-0.5, 0.5] as [Float] {
+                    for dz in [-0.5, 0.5] as [Float] {
+                        let y = cell.p[1] + dy * cell.s[1] - pivot[1], z = cell.p[2] + dz * cell.s[2] - pivot[2]
+                        low = min(low, pivot[2] + y * sin(angle) + z * cos(angle))
+                        let depth = pivot[1] + y * cos(angle) - z * sin(angle)
+                        near = min(near, depth)
+                        far = max(far, depth)
+                    }
+                }
+            }
+            let front = torso.map { $0.p[2] + $0.s[2] / 2 }.max() ?? 0
+            let bottom = torso.map { $0.p[1] - $0.s[1] / 2 }.min() ?? 0, top = torso.map { $0.p[1] + $0.s[1] / 2 }.max() ?? 0
+            shape.neck = SCNVector3(0, CGFloat((bottom + top) / 2 - (near + far) / 2), CGFloat(front - 1 - low))
+        }
+        shapes[model.id] = shape
+        return shape
+    }
+
     private func rebuild(_ id: String) {
         effects.clear()
         if arriving {
@@ -827,32 +865,11 @@ final class PetSceneController {
         parts.removeAll()
         guard let model = Self.model(id) else { return }
         modelYaw = CGFloat(model.yaw)
-        modelBack = CGFloat(model.cells.map { $0.p[2] - $0.s[2] / 2 }.min() ?? 0)
-        modelFront = CGFloat(model.cells.map { $0.p[2] + $0.s[2] / 2 }.max() ?? 0)
-        let across = CGFloat(model.cells.map { abs($0.p[0]) + $0.s[0] / 2 }.max() ?? 0) * 2
-        shadowHalf = max(4, max(across, modelFront - modelBack) * 0.42)
-        // 머리를 관절에서 headTurn만큼 돌렸을 때, 머리 아래 끝이 몸통 앞 끝에 한 칸 겹치고 두께의 가운데가 몸통과 맞도록 옮길 거리를 잰다.
-        neck = SCNVector3Zero
-        let torso = model.cells.filter { $0.part == "body" }
-        let head = model.cells.filter { $0.part == "head" }
-        if let pivot = model.pivots["head"], !torso.isEmpty, !head.isEmpty {
-            let angle = Float(Self.headTurn)
-            var low = Float.infinity, near = Float.infinity, far = -Float.infinity
-            for cell in head {
-                for dy in [-0.5, 0.5] as [Float] {
-                    for dz in [-0.5, 0.5] as [Float] {
-                        let y = cell.p[1] + dy * cell.s[1] - pivot[1], z = cell.p[2] + dz * cell.s[2] - pivot[2]
-                        low = min(low, pivot[2] + y * sin(angle) + z * cos(angle))
-                        let depth = pivot[1] + y * cos(angle) - z * sin(angle)
-                        near = min(near, depth)
-                        far = max(far, depth)
-                    }
-                }
-            }
-            let front = torso.map { $0.p[2] + $0.s[2] / 2 }.max() ?? 0
-            let bottom = torso.map { $0.p[1] - $0.s[1] / 2 }.min() ?? 0, top = torso.map { $0.p[1] + $0.s[1] / 2 }.max() ?? 0
-            neck = SCNVector3(0, CGFloat((bottom + top) / 2 - (near + far) / 2), CGFloat(front - 1 - low))
-        }
+        let shape = Self.shape(of: model)
+        modelBack = shape.back
+        modelFront = shape.front
+        shadowHalf = shape.shadowHalf
+        neck = shape.neck
         // 프레임 구동 중에는 방향을 바로 바꾸지 않고 천천히 돌아선다. 처음 그릴 때와 움직임 줄이기에서는 바로 맞춘다.
         if !driving || !hasYaw {
             yaw = restYaw(id)
@@ -879,7 +896,10 @@ final class PetSceneController {
                 guard let self else { return }
                 var fresh: [SCNNode] = []
                 for other in [base, base + "-walk", base + "-sleep"] where self.built[other] == nil {
-                    if let model = Self.model(other) { fresh += self.templates(for: model).values }
+                    if let model = Self.model(other) {
+                        fresh += self.templates(for: model).values
+                        _ = Self.shape(of: model)
+                    }
                 }
                 if !fresh.isEmpty { self.view?.prepare(fresh, completionHandler: nil) }
             }
