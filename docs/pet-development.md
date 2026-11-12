@@ -287,7 +287,7 @@ WindowServer의 이벤트 대상 결정 전후에 포인터가 빠르게 경계�
 6. 이전 버전의 색 이름은 읽을 때 가장 가까운 색으로 바꾼다(clay 주황, 잠깐 쓰였던 sage 초록, mint 청록, sky 파랑, lavender 보라, peach 분홍, apricot 주황). 모르는 값은 기본색이다.
 7. 조명: 환경광을 낮추고 주광을 높여 블록 면마다 명암이 또렷하다. 아래에서 받는 그늘빛은 몸 색의 진한 톤이다. 배와 줄무늬는 자기 색으로 조금 밝힌다(emission).
 8. 부화처럼 환해지는 연출은 따뜻한 환경광(`glow`)을 잠깐 켜서 만든다.
-9. 사용자는 색을 고르지 않는다. 분양 때 무작위로 정해지고 바꿀 수 없다(피드백 11번). 디버그 패널의 보기 구역에서만 색을 바꿔 볼 수 있다. 앱 아이콘은 초록 알이다. 색을 고칠 때는 밝은 바탕과 어두운 바탕에서 같이 렌더링해 본다.
+9. 사용자는 색을 고르지 않는다. 분양 때 무작위로 정해지고 바꿀 수 없다(피드백 11번). 디버그 패널의 보기 구역에서만 색을 바꿔 볼 수 있다. 앱 아이콘은 초록 알에서 내다보는 초록 아기 도마뱀이다. 색을 고칠 때는 밝은 바탕과 어두운 바탕에서 같이 렌더링해 본다.
 
 ## 효과 (PetEffects)
 
@@ -454,13 +454,15 @@ xcrun swiftc -parse-as-library -swift-version 5 -default-isolation MainActor \
 mkdir -p /tmp/eolla-icon.app/Contents/MacOS /tmp/eolla-icon.app/Contents/Resources
 cp eolla/Resources/*.json /tmp/eolla-icon.app/Contents/Resources/
 xcrun swiftc -parse-as-library -swift-version 5 -default-isolation MainActor \
-  eolla/PetStore.swift eolla/PetScene.swift eolla/PetEffects.swift eolla/PetContent.swift eolla/DesktopPetController.swift \
+  $(ls eolla/*.swift | grep -v eollaApp) \
   scripts/make-app-icon.swift -o /tmp/eolla-icon.app/Contents/MacOS/icon
 /tmp/eolla-icon.app/Contents/MacOS/icon /tmp/eolla-icon-1024.png
 for px in 16 32 64 128 256 512 1024; do
   sips -z $px $px /tmp/eolla-icon-1024.png --out eolla/Assets.xcassets/AppIcon.appiconset/icon-$px.png
 done
 ```
+
+2026-11-12에 구성을 바꿨다(아래 "앱 아이콘 변경" 기록). 위 명령은 그대로 쓴다.
 
 ### 2026-11-11 다국어와 앱 이름
 
@@ -676,3 +678,13 @@ done
 1. 바탕화면 펫이 화면 가운데 쪽을 본다. 규칙은 위의 바라보는 쪽 절에 있다. 장면이 자기 창의 위치를 직접 읽으므로 `PetStore`와 `DesktopPetController`는 바꾸지 않았다.
 2. 먹이를 알아보는 회전을 `modelYaw + side * 0.45`에서 `side * (modelYaw + 0.45)`로 바꿨다. 전에는 음식이 왼쪽에 놓이면 거의 정면까지만 돌았다.
 3. 검증: Debug 빌드 성공. 화면에 그려 보지는 않았다. 왼쪽을 볼 때 꼬리와 잠 자세가 어색하지 않은지, 돌아서는 빠르기와 4분의 1 구간이 알맞은지는 실기 확인이 필요하다.
+
+### 2026-11-12 앱 아이콘 변경 (알에서 빼꼼)
+
+사용자 요청으로 앱 아이콘을 알에서 아기 도마뱀이 빼꼼 내다보는 모습으로 바꿨다(로드맵 차순위 4번).
+
+1. `scripts/make-app-icon.swift`가 알 모델을 부화 단계(움직임 줄이기)로 그린 뒤, 부화 연출의 눈(`peek`)과 금(`crack`, `crack2`)을 숨기고 아기 모델(`baby`)의 머리와 볼 블록만 떼어 알 안에 넣는다. 뚜껑(`cap`)은 모자처럼 머리 위에 비스듬히 얹는다.
+2. 머리 색은 앱과 같은 `PetTint` 규칙(grove)으로 칠한다. 알 속은 어두운 판으로 가린다. 앱 코드는 바꾸지 않았다.
+3. 머리가 올라오는 높이는 `headLift`, 뚜껑 위치와 기울기는 `cap.position`과 `cap.eulerAngles`, 구도는 카메라 배율과 위치로 고친다.
+4. 만드는 명령의 소스 목록을 다른 검증 명령과 같은 `$(ls eolla/*.swift | grep -v eollaApp)`로 바꿨다. 이전 목록은 날씨, 장소, 메뉴 막대 아이콘 파일이 빠져 컴파일되지 않았다.
+5. 검증: Debug 빌드 성공. 1024와 64 픽셀 그림을 직접 확인했다. Dock과 Finder에서 보이는 모습은 실기 확인이 필요하다.

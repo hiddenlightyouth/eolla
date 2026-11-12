@@ -2,7 +2,7 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신: 2026-11-12, 성능 정리(성장 시간을 매초 화면에 쓰지 않음, 가려진 장면 멈춤, 자는 동안 초당 30장), 안 쓰는 코드와 번역 문구 삭제, 설정에 위치 권한 버튼, 만난 친구들을 밤하늘 분위기로 개편
+> 마지막 갱신: 2026-11-12, WeatherKit 계정 권한과 entitlement 적용, 앱 아이콘 변경, 성능 정리, 설정에 위치 권한 버튼, 만난 친구들을 밤하늘 분위기로 개편
 
 ## 한눈에 보기
 
@@ -112,7 +112,7 @@
 | `INFOPLIST_KEY_NSLocationUsageDescription` | 위치 사용 이유 문구 | 번역은 `InfoPlist.xcstrings` |
 | `ENABLE_HARDENED_RUNTIME` | YES | 공증 배포 전제 |
 | `REGISTER_APP_GROUPS` | YES | App Group 등록 |
-| `CODE_SIGN_ENTITLEMENTS` | eolla/eolla.entitlements | iCloud 키 값 저장소 권한 (`com.apple.developer.ubiquity-kvstore-identifier`) |
+| `CODE_SIGN_ENTITLEMENTS` | eolla/eolla.entitlements | iCloud 키 값 저장소와 WeatherKit 권한 (`com.apple.developer.ubiquity-kvstore-identifier`, `com.apple.developer.weatherkit`) |
 | `CODE_SIGN_STYLE` | Automatic | 자동 서명 |
 | `DEVELOPMENT_TEAM` | P8M6R4LTDG | 서명 팀 |
 | `GENERATE_INFOPLIST_FILE` | YES | Info.plist를 빌드 설정에서 생성 (별도 파일 없음) |
@@ -155,7 +155,7 @@
 | 원본 재현 차이 | 시안 형태를 이식 | 종별 tone 보정과 원본의 전체 동작은 미이식 |
 | iCloud 보관 | 코드와 권한 추가, 서명 빌드에 iCloud 권한 포함 확인 | 실제 기기 간 동기화는 미검증. 새 환경에서는 iCloud 권한이 든 프로비저닝 프로파일이 필요하므로 Xcode에서 한 번 Run하거나 `xcodebuild -allowProvisioningUpdates`를 쓴다 |
 | 계정과 부가 기능 | Apple 로그인, CPU 표시와 자동 실행 없음 | 계정 보관은 iCloud로 대신한다 |
-| WeatherKit | 코드, 설정, 출처 표시, 위치 권한 완료. WeatherKit entitlement는 넣지 않음 | App ID에 WeatherKit을 켜고 `com.apple.developer.weatherkit`을 더해야 실제 날씨를 받는다(계정 작업). 그 전에는 설정에 "날씨를 받지 못하고 있어요"가 나온다. `feature-weather.md` |
+| WeatherKit | 코드, 설정, 출처 표시, 위치 권한 완료. App ID의 Capabilities와 App Services 활성화, WeatherKit entitlement 추가, 자동 서명 빌드 완료 | 실제 위치 권한과 날씨 응답을 확인해야 한다. `feature-weather.md` |
 | 디스코드 표시 | 클라이언트 코드 완료, 애플리케이션 ID 비어 있음 | Discord 애플리케이션 ID와 샌드박스 임시 예외가 필요하다. App Store 심사 위험이 있다. `feature-discord.md` |
-| 배포와 접근성 | 알 모델로 만든 앱 아이콘 등록, 주요 버튼 접근성 이름 설정 | VoiceOver 실기 검증과 배포 점검 필요 |
+| 배포와 접근성 | 알에서 아기 도마뱀이 내다보는 앱 아이콘 등록(`scripts/make-app-icon.swift`), 주요 버튼 접근성 이름 설정 | VoiceOver 실기 검증과 배포 점검 필요 |
 | 공유 스킴 없음 | 사용자별 스킴은 git 제외 | 다른 환경과 CI는 스킴 자동 생성에 의존 |
