@@ -1,6 +1,6 @@
 # 날씨 반응 기획
 
-> 2026-11-11, 1차 구현 완료. 피드백함 우선순위 12번 "애플 날씨 불러오기 써서 하기"에서 출발했다. Apple의 WeatherKit을 쓴다. 실제 날씨 받기는 계정에서 WeatherKit을 켠 뒤 동작한다(아래 계정과 권한 준비).
+> 2026-11-11, 1차 구현 완료. 2026-11-12, Apple Developer 계정 권한과 프로젝트 entitlement 적용. 피드백함 우선순위 12번 "애플 날씨 불러오기 써서 하기"에서 출발했다. Apple의 WeatherKit을 쓴다.
 
 ## 한 줄 요약
 
@@ -22,7 +22,7 @@
 2. 기온 기준은 기획대로 5도 이하 추움, 30도 이상 더움이다(`PetWeather.classify`). 비와 눈이 기온보다 먼저다.
 3. 기분 순서: 클릭과 끌기, 컴퓨터 발열, 잠, 낯선 곳, 바깥 날씨. 날씨 반응 중에는 돌아다니지 않는다.
 4. 설정 "날씨에 반응하기"(기본 꺼짐)를 켜면 위치 권한을 묻고 30분마다 날씨를 받는다. 상태(권한 대기, 거절, 받기 실패, 지금 날씨)와 Apple 날씨 표시, "데이터 출처" 링크를 토글 아래에 보여 준다. 권한이 없을 때는 글만 두지 않고 안내 칸과 버튼을 보여 준다(2026-11-12, 어디서 권한을 주는지 모르겠다는 사용자 의견). 거절한 상태면 "위치 설정 열기"가 시스템 설정의 개인정보 보호 및 보안, 위치 서비스를 바로 열고, 아직 답하지 않은 상태면 "권한 허용하기"가 허용 창을 다시 띄운다. 시스템 설정에서 켜고 돌아오면 바로 날씨를 받는다. 받기에 실패한 상태에는 "다시 시도"가 있다. 익숙한 곳 알아보기도 같은 안내를 쓰고, 날씨가 이미 같은 안내를 보여 주면 되풀이하지 않는다.
-5. 빌드 설정에 바깥 네트워크 연결, 위치 권한, 위치 사용 이유 문구를 더했다. WeatherKit entitlement는 아직 넣지 않았다. App ID에 WeatherKit이 켜지지 않은 채 넣으면 Xcode Cloud 서명이 실패할 수 있어서다.
+5. 빌드 설정에 바깥 네트워크 연결, 위치 권한, 위치 사용 이유 문구를 더했다. Apple Developer의 App ID에서 Capabilities와 App Services의 WeatherKit을 켰고, 프로젝트에 `com.apple.developer.weatherkit` entitlement를 넣었다.
 6. 디버그 패널에서 맑음, 비, 눈, 추움, 더움을 바로 바꿔 본다.
 
 ## 반응
@@ -54,11 +54,12 @@ WeatherKit을 쓰는 앱은 Apple Weather 표시와 법적 고지 링크를 보�
 
 ## 계정과 권한 준비 (윤환이형 계정에서 할 일)
 
-1. Apple Developer의 Certificates, Identifiers & Profiles에서 App ID `dev.hidly.eolla`에 WeatherKit을 켠다(Capabilities와 App Services 둘 다).
-2. 프로젝트에 WeatherKit capability를 더한다(entitlement `com.apple.developer.weatherkit`).
+1. Apple Developer의 Certificates, Identifiers & Profiles에서 App ID `dev.hidly.eolla`에 WeatherKit을 켠다(Capabilities와 App Services 둘 다). 2026-11-12 완료.
+2. 프로젝트에 WeatherKit capability를 더한다(entitlement `com.apple.developer.weatherkit`). 2026-11-12 완료.
 3. 앱 샌드박스 권한에 위치(`com.apple.security.personal-information.location`)와 바깥 네트워크 연결(`com.apple.security.network.client`)을 더한다.
 4. Info.plist에 위치 사용 이유 문구(`NSLocationUsageDescription`)를 넣는다. 예: "지금 날씨에 맞춰 친구가 반응하도록 대략적인 위치를 사용해요."
-5. 서명이 없는 로컬 빌드(지금 이 Mac의 빌드)에서는 WeatherKit이 인증에 실패한다. 그래서 날씨 받기는 윤환이형 계정으로 서명한 빌드나 TestFlight에서 확인하고, 반응 모습은 디버그 패널의 "날씨 바꾸기"로 확인한다.
+5. 날씨 받기는 윤환이형 계정으로 서명한 빌드나 TestFlight에서 확인한다. 반응 모습은 디버그 패널의 "날씨 바꾸기"로도 확인한다.
+6. 2026-11-12, `xcodebuild -allowProvisioningUpdates`로 새 프로비저닝 프로파일을 받은 뒤 WeatherKit entitlement가 포함된 Debug 빌드 성공을 확인했다.
 
 ## 범위
 
@@ -74,7 +75,7 @@ WeatherKit을 쓰는 앱은 Apple Weather 표시와 법적 고지 링크를 보�
 
 - [x] 첫 버전은 효과와 떨기만. 우산, 목도리 소품은 꾸미기 시스템과 함께
 - [x] 추움 5도 이하, 더움 30도 이상
-- [ ] 윤환이형 계정: App ID에 WeatherKit 켜기, 그다음 `eolla.entitlements`에 `com.apple.developer.weatherkit` 추가
+- [x] 윤환이형 계정: App ID에 WeatherKit 켜기, `eolla.entitlements`에 `com.apple.developer.weatherkit` 추가(2026-11-12)
 
 ## 참고
 
