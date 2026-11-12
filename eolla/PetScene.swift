@@ -300,6 +300,10 @@ final class PetSceneController {
     private static let headTurn: CGFloat = 1.38
     private var yaw: CGFloat = 0
     private var hasYaw = false
+    // 바탕화면에서 화면 어디에 있는지에 따라 바라보는 쪽. 1이면 오른쪽, -1이면 왼쪽, 0이면 정면이다.
+    // 늘 화면 가운데 쪽을 본다. 가운데에서 화면 너비의 4분의 1 넘게 떨어지면 끝까지 돌아선다. 관리 창과 메뉴 막대에서는 1이다.
+    private var facing: CGFloat = 1
+    private var facingKnown = false
     private var gait: CGFloat = 0
     private var stride: CGFloat = 0
     private var lift: CGFloat = 0
@@ -391,7 +395,7 @@ final class PetSceneController {
             sway.position = SCNVector3Zero
             sway.scale = SCNVector3(1, 1, 1)
             if let model = Self.model(key) {
-                yaw = CGFloat(key.hasSuffix("-walk") ? Float(walkSide) * model.yaw : model.yaw)
+                yaw = key.hasSuffix("-walk") ? walkSide * CGFloat(model.yaw) : restYaw(key)
                 turn.eulerAngles.y = yaw
             }
         }
@@ -481,6 +485,25 @@ final class PetSceneController {
         shadow.opacity = hidden ? 0 : (faint ? 0.1 : 0.28) * k
     }
 
+    // 앉거나 잘 때의 방향. 모델은 오른쪽을 보고 만들어져 있어서 왼쪽을 볼 때는 yaw를 반대로 돌린다.
+    // 알은 방향을 바꾸지 않고, 걷기 모델은 걷는 쪽이 정한다.
+    private func restYaw(_ id: String) -> CGFloat {
+        id == "egg" || id.hasSuffix("-walk") ? modelYaw : facing * modelYaw
+    }
+
+    // 창이 놓인 자리로 바라보는 쪽을 정한다. 창이 화면에 붙은 뒤 처음에는 돌아서는 모습 없이 바로 맞춘다.
+    private func updateFacing() {
+        guard roams, let window = view?.window, let screen = window.screen ?? NSScreen.main, screen.frame.width > 0 else { return }
+        facing = max(-1, min(1, (screen.frame.midX - window.frame.midX) / (screen.frame.width / 4)))
+        if !facingKnown {
+            facingKnown = true
+            if mealID == nil, !key.isEmpty, !key.hasSuffix("-walk") {
+                yaw = restYaw(key)
+                turn.eulerAngles.y = yaw
+            }
+        }
+    }
+
     private func tick() {
         let now = CACurrentMediaTime()
         let dt = CGFloat(min(0.05, now - lastTick))
@@ -495,6 +518,7 @@ final class PetSceneController {
         let upright = hanging
 
         let windowX = view?.window?.frame.origin.x
+        updateFacing()
 
         // 들고 1.2초 안에 방향을 여섯 번 넘게 아주 세게(초당 750pt쯤) 바꿔야 꼬리가 떨어진다.
         // 그냥 끌어 옮기다가 떨어지지 않도록 문턱을 높게 둔다.
@@ -544,7 +568,7 @@ final class PetSceneController {
             return
         }
 
-        var wantYaw = modelYaw
+        var wantYaw = restYaw(key)
         var height = raise + lift
         let legs = Self.legs
         // 대각선 짝(앞 왼발과 뒤 오른발, 앞 오른발과 뒤 왼발)이 함께 움직인다.
@@ -573,7 +597,7 @@ final class PetSceneController {
             parts["eyesClosed"]?.isHidden = Int(t * 2.5) % 4 != 3
         } else if held {
             // 네 발 모델이 없는 모습: 앉은 채 팔과 꼬리를 버둥거린다.
-            wantYaw = modelYaw * 0.4 + sin(t * 2.5) * 0.1
+            wantYaw = restYaw(key) * 0.4 + sin(t * 2.5) * 0.1
             parts["armL"]?.eulerAngles.z = -(0.9 + sin(t * 17) * 0.45)
             parts["armR"]?.eulerAngles.z = 0.9 + sin(t * 17 + 2) * 0.45
             parts["tail"]?.eulerAngles.y = sin(t * 7) * 0.35
@@ -722,6 +746,11 @@ final class PetSceneController {
         // 걷기 모델은 오른쪽을 보고 만들어져 있다. 왼쪽으로 걸을 때는 반대로 돌린다.
         if shown.hasSuffix("-walk"), let model = Self.model(shown) {
             if !driving { turn.eulerAngles.y = CGFloat(walking < 0 ? -model.yaw : model.yaw) }
+        } else if !driving {
+            // 움직임 줄이기: 프레임 구동이 없으므로 바라보는 쪽을 여기서 바로 맞춘다.
+            updateFacing()
+            yaw = restYaw(shown)
+            turn.eulerAngles.y = yaw
         }
         let eggPhase = modelID == "egg" ? (egg ?? .calm) : nil
         guard previousMood != mood || previousReduced != reduced || previousEgg != eggPhase || arriving else { return }
@@ -826,8 +855,8 @@ final class PetSceneController {
         }
         // 프레임 구동 중에는 방향을 바로 바꾸지 않고 천천히 돌아선다. 처음 그릴 때와 움직임 줄이기에서는 바로 맞춘다.
         if !driving || !hasYaw {
-            turn.eulerAngles.y = modelYaw
-            yaw = modelYaw
+            yaw = restYaw(id)
+            turn.eulerAngles.y = yaw
             hasYaw = true
         } else if !arriving {
             poseAt = CACurrentMediaTime()
@@ -1105,11 +1134,11 @@ final class PetSceneController {
             let pause = { (seconds: Double) in await self.mealContinues(after: seconds, id: meal.id) }
             guard await pause(reduced ? 0.3 : 0.55) else { return }
             if !reduced {
-                // 알아보기: 음식 쪽으로 고개와 몸을 돌리고 반가워 살짝 들썩인다.
+                // 알아보기: 음식 쪽으로 고개와 몸을 돌리고 반가워 살짝 들썩인다. 어느 쪽을 보고 있었든 음식이 놓인 쪽으로 돌아선다.
                 let hop = SCNAction.moveBy(x: 0, y: 0.9, z: 0, duration: 0.12)
                 hop.timingMode = .easeOut
                 self.play(self.parts["head"], .rotateTo(x: 0, y: side * 0.35, z: 0, duration: 0.18))
-                self.play(self.turn, .rotateTo(x: 0.22, y: self.modelYaw + side * 0.45, z: 0, duration: 0.25))
+                self.play(self.turn, .rotateTo(x: 0.22, y: side * (self.modelYaw + 0.45), z: 0, duration: 0.25))
                 self.play(self.body, .sequence([.wait(duration: 0.2), hop, hop.reversed()]))
                 guard await pause(0.75) else { return }
             }
