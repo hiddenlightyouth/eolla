@@ -48,6 +48,7 @@
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.entertainment",
+        "INFOPLIST_KEY_LSUIElement": "YES",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "",
         "INFOPLIST_KEY_NSLocationUsageDescription": "지금 날씨에 맞춰 친구가 반응하도록 대략적인 위치를 사용해요. 위치는 저장하지 않아요.",
         "LD_RUNPATH_SEARCH_PATHS": [

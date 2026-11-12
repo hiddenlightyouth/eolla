@@ -1,51 +1,133 @@
 import SwiftUI
 import AppKit
+import Combine
 
 @main
 struct eollaApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @StateObject private var store = PetStore(cloud: .default)
 
     var body: some Scene {
+        // 관리 창은 펫이 없는 첫 실행에만 저절로 뜬다. 그 뒤로는 메뉴 막대의 창 열기나 앱을 다시 실행했을 때만 뜬다.
         Window("eolla", id: "home") {
-            ContentView().environmentObject(store)
-                .onAppear { delegate.connect(store) }
+            ContentView().environmentObject(delegate.store)
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
+        .defaultLaunchBehavior(delegate.store.current == nil ? .presented : .suppressed)
+        .restorationBehavior(.disabled)
+        .commands {
+            // Cmd+Q는 앱을 끝내지 않고 창만 닫아 메뉴 막대로 보낸다. 펫은 바탕화면에 남는다.
+            CommandGroup(replacing: .appTermination) {
+                Button("메뉴 막대로 보내기") { delegate.closeWindows() }.keyboardShortcut("q")
+                Button("완전히 종료") { NSApp.terminate(nil) }.keyboardShortcut("q", modifiers: [.command, .option])
+            }
+        }
         MenuBarExtra {
-            PetMenuView().environmentObject(store)
-                .onAppear { delegate.connect(store) }
+            PetMenuView().environmentObject(delegate.store)
         } label: {
-            Image(nsImage: store.menuBarIcon.image).accessibilityLabel(Text(store.menuBarIcon.accessibilityLabel))
+            MenuBarLabel(store: delegate.store, delegate: delegate)
         }
         .menuBarExtraStyle(.window)
         #if DEBUG
         Window("펫 작업실", id: "pet-lab") { PetLabView() }
             .defaultSize(width: 680, height: 620)
+            .defaultLaunchBehavior(.suppressed)
+            .restorationBehavior(.disabled)
             .commands {
                 CommandGroup(after: .windowArrangement) { LabCommand(); DebugCommand() }
             }
-        Window(Text(verbatim: "디버그"), id: "debug") { DebugPanelView().environmentObject(store) }
+        Window(Text(verbatim: "디버그"), id: "debug") { DebugPanelView().environmentObject(delegate.store) }
             .windowResizability(.contentSize)
             .windowLevel(.floating)
             .defaultPosition(.topTrailing)
+            .defaultLaunchBehavior(.suppressed)
+            .restorationBehavior(.disabled)
         #endif
     }
 }
 
+// 메뉴 막대 아이콘. 앱이 켜져 있는 동안 늘 살아 있는 화면이라, 창을 여는 동작을 여기서 AppDelegate에 넘겨 둔다.
+// store를 직접 관찰하지 않는다. 관찰하면 기분이 바뀔 때마다(들기, 놓기, 인사) 메뉴 막대 아이콘을 다시 그려서 그 순간 펫의 움직임이 끊긴다.
+// 아이콘 종류가 달라질 때만 다시 그린다.
+private struct MenuBarLabel: View {
+    let store: PetStore
+    let delegate: AppDelegate
+    @Environment(\.openWindow) private var openWindow
+    @State private var icon: MenuBarIcon?
+
+    var body: some View {
+        let shown = icon ?? store.menuBarIcon
+        Image(nsImage: shown.image).accessibilityLabel(Text(shown.accessibilityLabel))
+            .onAppear { delegate.openHome = { openWindow(id: "home") } }
+            // objectWillChange는 값이 바뀌기 전에 오므로 다음 차례에 읽는다.
+            .onReceive(store.objectWillChange.receive(on: RunLoop.main)) { _ in
+                let next = store.menuBarIcon
+                if next != shown { icon = next }
+            }
+    }
+}
+
+// 앱은 메뉴 막대와 바탕화면 펫으로 산다(LSUIElement). 창이 열려 있는 동안에만 Dock과 앱 전환기에 나타난다.
+// 창을 모두 닫으면 Dock에서 사라지지만 앱은 계속 돈다. 정말 끝내려면 메뉴 막대의 종료를 쓴다.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var store: PetStore?
-    func connect(_ store: PetStore) {
-        guard self.store == nil else { return }
-        self.store = store
+    let store = PetStore(cloud: .default)
+    var openHome: (() -> Void)?
+    private var observers: [NSObjectProtocol] = []
+    // SwiftUI가 NSApp.delegate 자리를 차지하므로 화면에서는 이 참조로 찾는다.
+    private(set) static weak var shared: AppDelegate?
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        Self.shared = self
+        // 펫이 없는 첫 실행에는 온보딩 창이 뜨므로 보통 앱처럼 시작한다.
+        if store.current == nil { NSApp.setActivationPolicy(.regular) }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
         let desktop = DesktopPetController(store: store)
         store.desktop = desktop
         desktop.sync()
+        observers.append(NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updatePolicy() }
+        })
+        observers.append(NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] note in
+            let window = note.object as? NSWindow
+            MainActor.assumeIsolated { self?.updatePolicy(closing: window) }
+        })
+        if store.current == nil { NSApp.activate() }
     }
+
+    // 관리 창과 Debug 창. 바탕화면 펫(NSPanel)과 메뉴 막대 창은 세지 않는다.
+    private func isAppWindow(_ window: NSWindow) -> Bool {
+        !(window is NSPanel) && window.styleMask.contains(.titled) && window.canBecomeMain
+            && window.level.rawValue <= NSWindow.Level.floating.rawValue && (window.isVisible || window.isMiniaturized)
+    }
+
+    private func updatePolicy(closing: NSWindow? = nil) {
+        let open = NSApp.windows.contains { $0 !== closing && isAppWindow($0) }
+        let policy: NSApplication.ActivationPolicy = open ? .regular : .accessory
+        if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
+    }
+
+    func showHome() {
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+        openHome?()
+        NSApp.activate()
+    }
+
+    func closeWindows() {
+        for window in NSApp.windows where isAppWindow(window) { window.close() }
+    }
+
+    // 켜져 있는 앱을 Finder나 Spotlight에서 다시 실행하면 관리 창을 연다.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if NSApp.windows.contains(where: { $0.isMiniaturized && isAppWindow($0) }) { return true }
+        showHome()
+        return false
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
-    func applicationWillTerminate(_ notification: Notification) { store?.stop() }
+    func applicationWillTerminate(_ notification: Notification) { store.stop() }
 }
 
 // 메뉴 막대 창. 펫이 창 뒤에 가려져도 여기서 찾고, 부르고, 돌볼 수 있다.
@@ -54,7 +136,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 // 담백하게: 화면은 무채색이고 색은 펫에게만 있다(PetUI.swift). 글자는 둥근 서체다.
 struct PetMenuView: View {
     @EnvironmentObject private var store: PetStore
-    @Environment(\.openWindow) private var openWindow
 
     private static let width: CGFloat = 272
     private static let stageHeight: CGFloat = 176
@@ -146,10 +227,7 @@ struct PetMenuView: View {
         }
     }
 
-    private func openHome() {
-        openWindow(id: "home")
-        NSApp.activate()
-    }
+    private func openHome() { AppDelegate.shared?.showHome() }
 }
 
 #if DEBUG

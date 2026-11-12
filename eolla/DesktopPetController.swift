@@ -13,6 +13,8 @@ final class DesktopPetController {
     private var pressMouse: NSPoint?
     private var isDragging = false
     private var isTrackingMenu = false
+    private var lastHitPoint: NSPoint?
+    private var lastHitAt: TimeInterval = 0
     // 돌아다니기. 사용자가 놓아 둔 자리(앵커)에서 옆으로 얼마나 비켜 있는지와 지금 향하는 목표.
     private var wanderTimer: Timer?
     private var wanderOffset: CGFloat = 0
@@ -23,7 +25,8 @@ final class DesktopPetController {
 
     func attach(_ view: PetSCNView) { sceneView = view }
 
-    func refreshMouseRouting() {
+    // force는 누르기가 끝났을 때나 화면이 바뀌었을 때처럼 바로 다시 봐야 할 때 준다.
+    func refreshMouseRouting(force: Bool = false) {
         guard let panel, panel.isVisible else { return }
         // 자신의 펫에서 누르기 시작했다면 윤곽을 벗어나도 놓을 때까지 입력을 유지한다.
         if pressOrigin != nil || isTrackingMenu {
@@ -37,6 +40,18 @@ final class DesktopPetController {
         }
         let windowPoint = panel.convertPoint(fromScreen: NSEvent.mouseLocation)
         let point = sceneView.convert(windowPoint, from: nil)
+        // 커서가 창 밖이면 표면을 볼 필요가 없다.
+        guard sceneView.bounds.contains(point) else {
+            panel.ignoresMouseEvents = true
+            lastHitPoint = nil
+            return
+        }
+        // 표면 판정은 장면을 잠그고 블록을 훑는다. 커서가 펫 위에 있을 때(내려놓은 직후가 늘 그렇다) 매 프레임 하면 펫의 움직임이 끊겨 보였다.
+        // 커서가 움직였을 때만 하되 초당 30번을 넘기지 않고, 가만히 있으면 1초에 한 번만 다시 본다(숨쉬기로 윤곽이 조금 달라진다).
+        let now = ProcessInfo.processInfo.systemUptime
+        if !force, now - lastHitAt < (point == lastHitPoint ? 1 : 1.0 / 30) { return }
+        lastHitPoint = point
+        lastHitAt = now
         panel.ignoresMouseEvents = !sceneView.containsPet(at: point)
     }
 
@@ -181,15 +196,18 @@ final class DesktopPetController {
             move(to: origin, finish: true)
             store.hold(false)
         } else { store.greet() }
+        let dropped = isDragging
         pressOrigin = nil
         pressMouse = nil
         isDragging = false
-        refreshMouseRouting()
+        refreshMouseRouting(force: true)
+        // 내려앉는 동안에는 다시 보지 않는다. 커서는 그대로 펫 위에 있다.
+        if dropped { lastHitAt = ProcessInfo.processInfo.systemUptime + 0.35 }
     }
 
     func trackContextMenu(_ action: () -> Void) {
         isTrackingMenu = true
-        defer { isTrackingMenu = false; refreshMouseRouting() }
+        defer { isTrackingMenu = false; refreshMouseRouting(force: true) }
         action()
     }
 
@@ -253,7 +271,7 @@ final class DesktopPetController {
         panel.orderFrontRegardless()
         startMouseRouting()
         startWandering()
-        refreshMouseRouting()
+        refreshMouseRouting(force: true)
     }
 
     private func clamped(_ point: NSPoint, size: NSSize) -> NSPoint {

@@ -2216,6 +2216,38 @@
         }
       }
     },
+    "메뉴 막대로 보내기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send to Menu Bar"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메뉴 막대로 보내기"
+          }
+        }
+      }
+    },
+    "완전히 종료" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit Completely"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "완전히 종료"
+          }
+        }
+      }
+    },
     "처음부터 다시" : {
       "localizations" : {
         "en" : {
