@@ -16,7 +16,7 @@
       "kind": "group",
       "name": "Products",
       "children": [
-        { "path": "<PRODUCTS>/eolla.app", "id": "B6DD549C30A41DC200567CF1", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/Eolla.app", "id": "B6DD549C30A41DC200567CF1", "type": "wrapper.application", "index": false },
       ],
     },
   ],
@@ -24,7 +24,7 @@
     {
       "name": "eolla",
       "id": "B6DD549B30A41DC200567CF1",
-      "product": "Products/eolla.app",
+      "product": "Products/Eolla.app",
       "product-type": "application",
       "build-phases": [
         "compile-sources",
