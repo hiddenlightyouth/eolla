@@ -105,7 +105,7 @@ final class DesktopPetController {
         let elapsed = CGFloat(min(now - lastWander, 0.1))
         lastWander = now
         guard let panel else { return }
-        let free = store.mood == .idle && store.meal == nil && store.work == nil && !store.petting && !store.reducedMotion && !store.hatching && pressOrigin == nil && !isTrackingMenu
+        let free = store.mood.roams && store.meal == nil && store.work == nil && !store.petting && !store.reducedMotion && !store.hatching && pressOrigin == nil && !isTrackingMenu
             && PetSceneController.hasModel(store.modelID + "-walk")
         guard free else {
             // 멈춘 자리에서 그대로 쉰다. 다시 걸을 수 있게 되면 잠깐 숨을 고른 뒤 걷는다.

@@ -31,6 +31,20 @@ struct PetHitChecks {
         precondition(controller.effects.root.childNode(withName: "weather", recursively: false) === snow, "들 때 눈 유지")
         controller.updateWeather(.snow, reduced: true)
         precondition(controller.effects.root.childNode(withName: "weather", recursively: false) == nil, "움직임 줄이기에서 강수 중지")
+        // 관리 화면은 기분만 바뀔 때 카메라 측정을 반복하지 않는다.
+        let display = PetSceneController()
+        display.displayOnly = true
+        display.update(modelID: "baby", color: "grove", mood: .idle, reduced: true)
+        display.fit(aspect: 1.2, fill: 0.8)
+        let fittedScale = display.camera.camera!.orthographicScale
+        let fittedPosition = display.camera.position
+        display.update(modelID: "baby", color: "grove", mood: .happy, reduced: true)
+        display.fit(aspect: 1.2, fill: 0.8)
+        precondition(display.camera.camera!.orthographicScale == fittedScale && display.camera.position.x == fittedPosition.x && display.camera.position.y == fittedPosition.y, "기분 변경 시 구도 유지")
+        display.fit(aspect: 1.2, fill: 0.4)
+        precondition(display.camera.camera!.orthographicScale > fittedScale, "크기 변경 시 구도 갱신")
+        display.stopRendering()
+        precondition(display.scene.isPaused, "장면 해제 시 렌더링 중지")
         var rejectedBoundingBoxPoints = 0
         for model in PetSceneController.models {
             controller.update(modelID: model.id, color: "grove", mood: .idle, reduced: true)

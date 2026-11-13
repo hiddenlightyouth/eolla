@@ -151,6 +151,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         LaunchAtLogin.shared.configureDefault()
+        PetCareNotifications.shared.onOpen = { [weak self] in
+            self?.store.homePage = nil
+            self?.showHome()
+        }
         let desktop = DesktopPetController(store: store)
         store.desktop = desktop
         desktop.sync()
