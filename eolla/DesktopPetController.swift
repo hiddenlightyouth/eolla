@@ -314,7 +314,11 @@ final class DesktopPetController {
             window.hidesOnDeactivate = false
             window.isReleasedWhenClosed = false
             window.isMovableByWindowBackground = false
-            window.contentView = NSHostingView(rootView: DesktopPetView(store: store, controller: self))
+            // 창 크기는 설정의 크기 배율로 직접 정한다. 호스팅 뷰가 내용 크기에 맞춘 제약을 창에 걸지 않게 한다.
+            // 걸어 두면 크기를 바꿀 때 제약 갱신이 되풀이될 수 있다.
+            let hosting = NSHostingView(rootView: DesktopPetView(store: store, controller: self))
+            hosting.sizingOptions = []
+            window.contentView = hosting
             panel = window
         }
         guard let panel else { return }
@@ -323,7 +327,8 @@ final class DesktopPetController {
         if (panel.sharingType == .none) != hidden { panel.sharingType = hidden ? .none : .readOnly }
         let frame = NSRect(origin: placed(size: size), size: size)
         if panel.frame != frame {
-            panel.setFrame(frame, display: true)
+            // 슬라이더를 끄는 이벤트 안에서 불리므로 바로 그리지 않고 다음 화면 갱신에 맡긴다.
+            panel.setFrame(frame, display: false)
             walkAnchor = anchor(size: size)
         }
         if !panel.isVisible { panel.orderFrontRegardless() }
