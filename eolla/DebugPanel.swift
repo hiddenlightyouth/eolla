@@ -181,6 +181,12 @@ struct DebugPanelView: View {
                     }
                 }
             }
+            // 타이핑: 최근 1분 키 수(맥북 규칙을 맞출 때 본다)와 지금 맥북 모습. 3분 키 수가 90을 넘으면 꺼낸다.
+            GridRow {
+                let typing = store.debugTyping
+                tile("키 1분") { value("\(typing.minute)타 (3분 \(typing.three))") }
+                tile("맥북") { value(store.work.map { ["typing": "치는 중", "fast": "빨리", "thinking": "생각", "stretch": "기지개"][$0.rawValue] ?? $0.rawValue } ?? (typing.three >= TypingMeter.startKeys ? "곧" : "없음")) }
+            }
             GridRow {
                 tile("색") { HStack(spacing: 6) { Circle().fill(Color(nsColor: PetTint(store.color).body)).frame(width: 10, height: 10); value(store.color) } }
                 tile("시간대") { value(String(format: "%02d시", hour) + (hour >= 23 || hour < 6 ? " (밤)" : "")) }
@@ -229,6 +235,27 @@ struct DebugPanelView: View {
                     }
                     .buttonStyle(.plain)
                 }
+            }
+            // 맥북: 타이핑 없이 바로 꺼내 모습마다 본다. "규칙대로"를 누르면 실제 타이핑 규칙으로 돌아간다.
+            HStack(spacing: 6) {
+                ForEach(PetWork.allCases, id: \.self) { work in
+                    pill(["typing": "맥북 치기", "fast": "빨리", "thinking": "생각", "stretch": "기지개"][work.rawValue] ?? work.rawValue,
+                         tint: store.debugWork == work ? DebugStyle.accent : HabitatStyle.ink) { store.debugWork = work }
+                }
+                pill("규칙대로", disabled: store.debugWork == nil) { store.debugWork = nil }
+            }
+            HStack(spacing: 6) {
+                pill("메뉴 막대 폴짝") { store.debugHop() }
+                pill("쓰다듬기") { store.debugPet() }
+                pill("잠금 해제") { store.welcomeBack() }
+                Spacer()
+            }
+            // 배터리: 실제 값 대신 흉내 낸다. 25초 뒤 실제 배터리 읽기로 돌아간다.
+            HStack(spacing: 6) {
+                pill("배터리 10%") { store.debugBattery(level: 10, onPower: false) }
+                pill("충전 연결") { store.debugBattery(level: 10, onPower: true) }
+                pill("배터리 80%") { store.debugBattery(level: 80, onPower: false) }
+                Spacer()
             }
             // 바깥 날씨: 실제 날씨 대신 골라 본다. 다음 날씨 받기(30분마다)가 오면 실제 날씨로 돌아간다.
             HStack(spacing: 6) {

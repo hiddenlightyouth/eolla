@@ -14,9 +14,10 @@ final class DesktopPetController {
     private var isDragging = false
     private var isTrackingMenu = false
     private var lastHitPoint: NSPoint?
+    private var lastMousePoint: NSPoint?
     private var lastHitAt: TimeInterval = 0
     // 돌아다니기. 사용자가 놓아 둔 자리(앵커)에서 옆으로 얼마나 비켜 있는지와 지금 향하는 목표.
-    private var wanderTimer: Timer?
+    private var wandering = false
     private var wanderOffset: CGFloat = 0
     private var wanderTarget: CGFloat?
     private var wanderRuns = false
@@ -38,7 +39,8 @@ final class DesktopPetController {
             panel.ignoresMouseEvents = true
             return
         }
-        let windowPoint = panel.convertPoint(fromScreen: NSEvent.mouseLocation)
+        let mousePoint = NSEvent.mouseLocation
+        let windowPoint = panel.convertPoint(fromScreen: mousePoint)
         let point = sceneView.convert(windowPoint, from: nil)
         // 커서가 창 밖이면 표면을 볼 필요가 없다.
         guard sceneView.bounds.contains(point) else {
@@ -47,12 +49,18 @@ final class DesktopPetController {
             return
         }
         // 표면 판정은 장면을 잠그고 블록을 훑는다. 커서가 펫 위에 있을 때(내려놓은 직후가 늘 그렇다) 매 프레임 하면 펫의 움직임이 끊겨 보였다.
-        // 커서가 움직였을 때만 하되 초당 30번을 넘기지 않고, 가만히 있으면 1초에 한 번만 다시 본다(숨쉬기로 윤곽이 조금 달라진다).
+        // 창만 움직이는 경우는 초당 12번, 실제 마우스 이동은 30번까지 검사한다.
         let now = ProcessInfo.processInfo.systemUptime
-        if !force, now - lastHitAt < (point == lastHitPoint ? 1 : 1.0 / 30) { return }
+        let mouseMoved = mousePoint != lastMousePoint
+        let interval = mouseMoved ? 1.0 / 30 : point == lastHitPoint ? 1 : 1.0 / 12
+        if !force, now - lastHitAt < interval { return }
+        lastMousePoint = mousePoint
         lastHitPoint = point
         lastHitAt = now
-        panel.ignoresMouseEvents = !sceneView.containsPet(at: point)
+        let over = sceneView.containsPet(at: point)
+        panel.ignoresMouseEvents = !over
+        // 펫 표면 위에서 커서를 좌우로 문지르면 쓰다듬기다(PetStore.rub).
+        if over, mouseMoved { store.rub(x: mousePoint.x) }
     }
 
     private func startMouseRouting() {
@@ -71,28 +79,25 @@ final class DesktopPetController {
     // 사용자가 컴퓨터를 쓰는 동안(기분이 평소일 때) 놓아 둔 자리 양옆으로 조금씩 걷는다.
     // 한 번에 40에서 110pt를 걷고 6에서 15초 쉰다. 거리는 펫 크기에 비례하고, 자리에서 110pt 넘게 벗어나지 않는다.
     private func startWandering() {
-        guard wanderTimer == nil else { return }
+        guard !wandering else { return }
         lastWander = ProcessInfo.processInfo.systemUptime
-        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.wander() }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        wanderTimer = timer
+        wandering = true
     }
 
     private func stopWandering() {
-        wanderTimer?.invalidate()
-        wanderTimer = nil
+        wandering = false
         wanderTarget = nil
         if store.walking != 0 { store.walking = 0 }
     }
 
-    private func wander() {
+    // PetSceneController의 display link에서 부른다. 별도 30 Hz 타이머를 두지 않는다.
+    func advanceWandering() {
+        guard wandering else { return }
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = CGFloat(min(now - lastWander, 0.1))
         lastWander = now
         guard let panel else { return }
-        let free = store.mood == .idle && store.meal == nil && !store.reducedMotion && !store.hatching && pressOrigin == nil && !isTrackingMenu
+        let free = store.mood == .idle && store.meal == nil && store.work == nil && !store.petting && !store.reducedMotion && !store.hatching && pressOrigin == nil && !isTrackingMenu
             && PetSceneController.hasModel(store.modelID + "-walk")
         guard free else {
             // 멈춘 자리에서 그대로 쉰다. 다시 걸을 수 있게 되면 잠깐 숨을 고른 뒤 걷는다.
@@ -143,8 +148,9 @@ final class DesktopPetController {
     private func wanderLimits(size: NSSize) -> (CGFloat, CGFloat) {
         let range = 110 * store.habitat.preferences.size
         let point = anchor(size: size)
-        let screen = NSScreen.screens.first { $0.visibleFrame.contains(point) }?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
-        return (max(-range, screen.minX - point.x), max(0, min(range, screen.maxX - size.width - point.x)))
+        let screen = NSScreen.screens.first { $0.visibleFrame.intersects(NSRect(origin: point, size: size)) }?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
+        let slack = size.width * Self.edgeSlack
+        return (min(0, max(-range, screen.minX - slack - point.x)), max(0, min(range, screen.maxX + slack - size.width - point.x)))
     }
 
     private func placed(size: NSSize) -> NSPoint {
@@ -267,17 +273,25 @@ final class DesktopPetController {
             panel = window
         }
         guard let panel else { return }
+        // 화면 공유와 녹화에서 숨기기(설정, 기본 켜짐). 켜면 다른 앱이 이 창을 화면 캡처에 넣지 못한다.
+        let hidden = store.habitat.preferences.hideInShares != false
+        if (panel.sharingType == .none) != hidden { panel.sharingType = hidden ? .none : .readOnly }
         panel.setFrame(NSRect(origin: placed(size: size), size: size), display: true)
         panel.orderFrontRegardless()
         startMouseRouting()
-        startWandering()
+        if store.reducedMotion { stopWandering() } else { startWandering() }
         refreshMouseRouting(force: true)
     }
+
+    // 창은 펫보다 넓어서(양옆이 투명한 여백) 창 전체를 화면 안에 가두면 펫이 화면 끝까지 가지 못한다.
+    // 양옆으로 창 너비의 이 비율만큼은 화면 밖으로 나가게 둔다. 펫 몸은 화면 안에 남는다.
+    private static let edgeSlack: CGFloat = 0.25
 
     private func clamped(_ point: NSPoint, size: NSSize) -> NSPoint {
         let screen = NSScreen.screens.first { $0.visibleFrame.intersects(NSRect(origin: point, size: size)) } ?? NSScreen.main
         guard let frame = screen?.visibleFrame else { return point }
-        return NSPoint(x: min(max(point.x, frame.minX), max(frame.minX, frame.maxX - size.width)),
+        let slack = size.width * Self.edgeSlack
+        return NSPoint(x: min(max(point.x, frame.minX - slack), max(frame.minX, frame.maxX + slack - size.width)),
                        y: min(max(point.y, frame.minY), max(frame.minY, frame.maxY - size.height)))
     }
 
@@ -313,7 +327,7 @@ struct DesktopPetView: View {
     }
 
     var body: some View {
-        PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: store.walking, meal: store.meal)
+        PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: store.walking, meal: store.meal, work: store.work, petting: store.petting)
             // 디버그: 투명 창의 테두리. 이 사각형 안이라도 펫 표면이 아니면 클릭은 뒤 앱으로 지나간다.
             .overlay { if showBounds { Rectangle().stroke(.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])).allowsHitTesting(false) } }
             .overlay {

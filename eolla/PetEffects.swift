@@ -143,6 +143,50 @@ final class PetEffects {
         root.childNode(withName: "weather", recursively: false)?.removeFromParentNode()
     }
 
+    // 쓰다듬을 때 머리 위로 떠오르는 블록 하트. 작게 나타나 커지며 살짝 흔들리며 올라가고, 위에서 쏙 작아지며 사라진다.
+    // 옅어지게 하면 어두운 바탕에서 회색으로 탁해 보여서, 색은 그대로 두고 크기로 사라지게 한다.
+    func heart(at point: SCNVector3, size: CGFloat = 1) {
+        let node = Self.heartTemplate.clone()
+        node.position = point
+        node.scale = SCNVector3(0.3 * size, 0.3 * size, 0.3 * size)
+        root.addChildNode(node)
+        let rise = SCNAction.moveBy(x: CGFloat.random(in: -0.8...0.8), y: 3.6 * size, z: 0, duration: 1.2)
+        rise.timingMode = .easeOut
+        let grow = SCNAction.scale(to: size, duration: 0.18)
+        grow.timingMode = .easeOut
+        let sway = SCNAction.sequence([.rotateTo(x: 0, y: 0, z: 0.18, duration: 0.3), .rotateTo(x: 0, y: 0, z: -0.18, duration: 0.3), .rotateTo(x: 0, y: 0, z: 0, duration: 0.3)])
+        let shrink = SCNAction.scale(to: 0.01, duration: 0.3)
+        shrink.timingMode = .easeIn
+        node.runAction(.sequence([.group([rise, sway, .sequence([grow, .wait(duration: 0.72), shrink])]), .removeFromParentNode()]))
+    }
+
+    // 7x6 칸 블록 하트. 왼쪽 위 한 칸은 밝게 해 윤기를 낸다. 한 번 만들어 복제해 쓴다.
+    private static let heartTemplate: SCNNode = {
+        let rows = [".XX.XX.", "XOXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."]
+        let pink = SCNMaterial(), shine = SCNMaterial()
+        for (material, color) in [(pink, NSColor(srgbRed: 1, green: 0.52, blue: 0.68, alpha: 1)), (shine, NSColor(srgbRed: 1, green: 0.86, blue: 0.91, alpha: 1))] {
+            material.lightingModel = .constant
+            material.diffuse.contents = color
+            material.readsFromDepthBuffer = false
+            material.writesToDepthBuffer = false
+        }
+        let group = SCNNode()
+        let cell: CGFloat = 0.2
+        for (row, line) in rows.enumerated() {
+            for (column, mark) in line.enumerated() where mark != "." {
+                let box = SCNBox(width: cell, height: cell, length: 0.06, chamferRadius: 0)
+                box.materials = [mark == "O" ? shine : pink]
+                let piece = SCNNode(geometry: box)
+                piece.position = SCNVector3((CGFloat(column) - 3) * cell, (2.5 - CGFloat(row)) * cell, 0)
+                group.addChildNode(piece)
+            }
+        }
+        let node = group.flattenedClone()
+        node.categoryBitMask = effectMask
+        node.renderingOrder = 100
+        return node
+    }()
+
     // 블록 펫과 어울리게 가는 막대 둘을 십자로 겹치고 가운데에 작은 정사각형을 둔 반짝이.
     private func sparkle(size: CGFloat, material: SCNMaterial) -> SCNNode {
         let node = SCNNode()

@@ -18,7 +18,6 @@
 9. [docs/feature-feeding.md](docs/feature-feeding.md): 먹이 주기 기획 (원칙, 결정한 것, 사용 흐름, 범위, 종족 공통 설계, 검증)
 10. [docs/feature-weather.md](docs/feature-weather.md): 날씨 반응 기획 (구현 상태, WeatherKit, 대략적인 위치, 출처 표시, 계정 준비)
 11. [docs/feature-places.md](docs/feature-places.md): 익숙한 곳과 낯선 곳 (개인정보 원칙, 칸과 머문 시간 규칙, 낯가림 모습)
-12. [docs/feature-discord.md](docs/feature-discord.md): 디스코드에 함께 표시하기 (Rich Presence 동작, 켜기 전 준비, 심사 위험)
 
 ## 문서 갱신 (필수)
 
