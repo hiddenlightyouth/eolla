@@ -4,6 +4,38 @@
     "" : {
 
     },
+    "…?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…?"
+          }
+        }
+      }
+    },
+    "…톡톡" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…tap tap"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…톡톡"
+          }
+        }
+      }
+    },
     "%@ 잘 먹었어요" : {
       "localizations" : {
         "en" : {
@@ -69,7 +101,9 @@
         }
       }
     },
-    "%lld%%" : {},
+    "%lld%%" : {
+
+    },
     "%lld번 만남" : {
       "localizations" : {
         "en" : {
@@ -136,70 +170,6 @@
         }
       }
     },
-    "Eolla 열기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Eolla"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eolla 열기"
-          }
-        }
-      }
-    },
-    "Mac과 함께" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Life with your Mac"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac과 함께"
-          }
-        }
-      }
-    },
-    "Mac에 로그인하면 얼라가 함께 켜져요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eolla opens when you log in to your Mac."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac에 로그인하면 얼라가 함께 켜져요"
-          }
-        }
-      }
-    },
-    "Mac이 뜨거워서 저도 더워요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The Mac is hot, so I am too"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac이 뜨거워서 저도 더워요"
-          }
-        }
-      }
-    },
     "eolla" : {
       "localizations" : {
         "en" : {
@@ -212,6 +182,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "얼라"
+          }
+        }
+      }
+    },
+    "Eolla 열기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Eolla"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla 열기"
           }
         }
       }
@@ -280,34 +266,50 @@
         }
       }
     },
-    "…?" : {
+    "Mac과 함께" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "…?"
+            "value" : "Life with your Mac"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "…?"
+            "value" : "Mac과 함께"
           }
         }
       }
     },
-    "…톡톡" : {
+    "Mac에 로그인하면 얼라가 함께 켜져요" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "…tap tap"
+            "value" : "Eolla opens when you log in to your Mac."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "…톡톡"
+            "value" : "Mac에 로그인하면 얼라가 함께 켜져요"
+          }
+        }
+      }
+    },
+    "Mac이 뜨거워서 저도 더워요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac is hot, so I am too"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 뜨거워서 저도 더워요"
           }
         }
       }
@@ -634,6 +636,7 @@
       }
     },
     "낯선 곳" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -973,22 +976,6 @@
         }
       }
     },
-    "동기화를 요청하지 못했어요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't request a sync"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동기화를 요청하지 못했어요"
-          }
-        }
-      }
-    },
     "동기화를 요청함" : {
       "localizations" : {
         "en" : {
@@ -1001,6 +988,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "동기화를 요청함"
+          }
+        }
+      }
+    },
+    "동기화를 요청하지 못했어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't request a sync"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화를 요청하지 못했어요"
           }
         }
       }
@@ -1924,6 +1927,22 @@
         }
       }
     },
+    "알" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Egg"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알"
+          }
+        }
+      }
+    },
     "아까 쓰다듬어 줘서 기분이 좋아요" : {
       "localizations" : {
         "en" : {
@@ -1984,22 +2003,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "안에서 작은 기척이 느껴져요"
-          }
-        }
-      }
-    },
-    "알" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Egg"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "알"
           }
         }
       }
@@ -2132,7 +2135,9 @@
         }
       }
     },
-    "어른" : {},
+    "어른" : {
+
+    },
     "어서 와요" : {
       "localizations" : {
         "en" : {
@@ -2828,6 +2833,7 @@
       }
     },
     "조는 중" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
