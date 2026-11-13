@@ -10,11 +10,15 @@ struct HabitatStyle {
     static let gold = Color(red: 0.93, green: 0.76, blue: 0.39)
 }
 
+enum PetHomePage { case settings, collection, help }
+
 struct ContentView: View {
     @EnvironmentObject private var store: PetStore
     // 설정, 만난 친구들, 도움말은 따로 작은 창을 띄우지 않고 이 창 전체에 펼친다(사용자 결정, 2026-11-12).
-    enum Page { case settings, collection, help }
-    @State private var page: Page?
+    private var page: PetHomePage? {
+        get { store.homePage }
+        nonmutating set { store.homePage = newValue }
+    }
     @State private var confirmingEgg = false
     @State private var editingName = false
     @FocusState private var nameFocused: Bool
@@ -548,16 +552,16 @@ struct PetSettingsView: View {
                     toggle(Binding(get: { store.habitat.preferences.hideInShares != false }, set: { value in store.updatePreferences { $0.hideInShares = value } }))
                 }
                 line
+                row("같이 일하기", detail: "키보드를 누른 횟수만 세요. 어떤 키인지는 보지 않아요") {
+                    toggle(Binding(get: { store.habitat.preferences.workAlong != false }, set: { value in store.updatePreferences { $0.workAlong = value } }))
+                }
+                line
                 languageRow
             }
             card("바깥 세상") {
                 weather
                 line
                 places
-                if DiscordPresence.isAvailable {
-                    line
-                    row("디스코드에 함께 표시하기") { toggle(Binding(get: { store.habitat.preferences.discord == true }, set: { store.setDiscord($0) })) }
-                }
             }
             card("보관") {
                 row("iCloud에 보관", detail: store.cloudSync ? "이 Mac과 iCloud에 보관해요" : "이 Mac에만 저장해요") {
@@ -796,7 +800,7 @@ struct PetHelpView: View {
         ("hand.tap", "인사와 간식", "클릭하면 인사, 우클릭하면 간식과 물."),
         ("cursorarrow.motionlines", "자리 옮기기", "끌어다 놓은 자리 둘레를 거닐어요."),
         ("hand.raised", "쓰다듬어 주기", "펫 위에서 커서를 좌우로 살살 문질러 보세요."),
-        ("laptopcomputer", "Mac과 함께", "잠금을 풀면 반겨 주고, 배터리가 얼마 없으면 졸려 해요."),
+        ("laptopcomputer", "Mac과 함께", "화면을 다시 켜면 반겨 주고, 배터리가 얼마 없으면 졸려 해요."),
         ("moon", "숨기기와 보이기", "메뉴 막대의 알 아이콘에서 숨기고 다시 보여요."),
         ("scope", "위치 초기화", "설정의 위치 초기화로 오른쪽 아래에 돌아와요.")
     ]

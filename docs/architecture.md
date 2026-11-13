@@ -2,7 +2,7 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신: 2026-11-13, 쓰다듬기, 잠금 해제 인사, 배터리 반응, 화면 공유에서 숨기기(설정), 앱 언어 고르기 추가. 이전 2026-11-12, 숨긴 동안과 자는 동안의 메뉴 막대 아이콘, 메뉴 막대 알 움직임, 맥북 보기(타이핑을 따라 일하는 펫) 추가. 이전: 관리 창은 첫 실행에만 뜨고 평소에는 메뉴 막대와 바탕화면 펫만 남는 방식(LSUIElement)으로 변경, 들었다 놓을 때 끊김 정리(클릭 판정 주기, 메뉴 막대 아이콘, 모델 측정 캐시)
+> 마지막 갱신: 2026-11-13, 들기와 걷기 방향 전환 연결, 창 이동을 장면과 같은 화면 박자로 통합, 이동 중 표면 검사 빈도 축소. 같은 날 입력 재개 시 시선 전환 제거, 정면 좌우 반전 완화, 들 때 맥북 낙하, 메뉴 막대 빠른 조작과 설정 바로 열기. 같은 날 App Store 심사 대비 정리(Cmd+Q 표준 종료, 디스코드 삭제, 화면 켜짐 인사, 같이 일하기 설정, 위치 문구, 쓰지 않는 권한 제거, 개인정보 매니페스트와 글꼴 라이선스 추가). 같은 날 쓰다듬기, 화면 켜짐 인사, 배터리 반응, 화면 공유에서 숨기기(설정), 앱 언어 고르기 추가. 이전 2026-11-12, 숨긴 동안과 자는 동안의 메뉴 막대 아이콘, 메뉴 막대 알 움직임, 맥북 보기(타이핑을 따라 일하는 펫) 추가. 이전: 관리 창은 첫 실행에만 뜨고 평소에는 메뉴 막대와 바탕화면 펫만 남는 방식(LSUIElement)으로 변경, 들었다 놓을 때 끊김 정리(클릭 판정 주기, 메뉴 막대 아이콘, 모델 측정 캐시)
 
 ## 한눈에 보기
 
@@ -29,7 +29,7 @@
 | `eolla/HabitatBackdrop.swift` | 창 뒤 데스크톱 합성, 어두운 반투명 배경과 투명도 줄이기 대응 |
 | `eolla/ContentView.swift` | 첫 만남과 관리 화면, 설정, 만난 친구들, 도움말 |
 | `eolla/PetStore.swift` | ObservableObject 상태, 성장 시간, 입력, 발열, 날씨, 장소 반응, 먹이(`feed`, `PetMeal`), Codable 저장 |
-| `eolla/PetScene.swift` | 모델 JSON 해석, SceneKit 렌더링, 부위별 동작과 색, 매 프레임 자세를 계산하는 움직임(`tick`, 화면 박자에 맞춘 초당 60번: 방향 돌기, 마지막으로 걸었던 쪽 바라보기와 스스로 고르는 시선(정면, 반대쪽, 위, 아래), 왼쪽은 거울로 뒤집기, 걸음과 달리기, 매달리기와 꼬리 떨어지기, 바닥 그림자), 자세 모델 캐시, PetSCNView 표면 hit test |
+| `eolla/PetScene.swift` | 모델 JSON 해석, SceneKit 렌더링, 부위별 동작과 색, 매 프레임 자세를 계산하는 움직임(`tick`, 화면 박자에 맞춘 초당 60번: 방향 돌기, 화면 위치에 따른 방향과 스스로 고르는 시선(정면, 반대쪽, 위, 아래), 왼쪽 거울상으로 짧게 전환하기, 걸음과 달리기, 매달리기와 꼬리 떨어지기, 바닥 그림자), 자세 모델 캐시, PetSCNView 표면 hit test |
 | `eolla/DebugPanel.swift` | Debug 전용 디버그 패널과 Cmd+D 명령. 상태 보기, 시간 조절, 반응 재생, 경계 보기 |
 | `eolla/PetContent.swift` | 종족 데이터 읽기(`PetFamily`, 식성 `diet`), 음식 데이터(`PetFood`), 성장 단계(`PetStage`), 종 뽑기와 종 이름, 분류 이름 |
 | `eolla/PetWeather.swift` | WeatherKit 현재 날씨 받기(`WeatherWatcher`), 날씨 분류(`PetWeather`), 위치 권한 상태(`LocationAccess`) |
@@ -38,9 +38,10 @@
 | `eolla/MenuBarIcon.swift` | 메뉴 막대 알 아이콘(보통, 금 간 알, 숨긴 동안의 빈 알껍데기, 자는 동안의 z)을 18pt 벡터로 그리는 템플릿 이미지와 VoiceOver 설명. 가끔 하는 움직임(`MenuBarMotion`: 데굴, 움찔, 폴짝)과 숨기기, 보이기 전환(윗부분이 날아가고 다시 닫힘)의 장면 목록 |
 | `eolla/PetBattery.swift` | 배터리 읽기(IOKit 전원 정보, 권한 없음). 내장 배터리의 잔량과 전원 연결. 데스크톱 Mac은 없음 |
 | `eolla/AppLanguage.swift` | 앱 언어 고르기(시스템 설정 따르기, 한국어, English). 이 앱의 `AppleLanguages`에 저장하고 다시 열어 적용 |
-| `eolla/PetWork.swift` | 맥북 보기 상태(`PetWork`: 치기, 빨리, 생각, 기지개)와 키 누른 횟수만 세는 `TypingMeter`(권한 없음, 어떤 키인지 모름), 맥북 규칙의 숫자 |
+| `eolla/PetWork.swift` | 맥북 보기 상태(`PetWork`: 치기, 빨리, 생각, 기지개)와 키 누른 횟수만 세는 `TypingMeter`(권한 없음, 어떤 키인지 모름), 맥북 규칙의 숫자. 설정의 같이 일하기(`PetPreferences.workAlong`, 기본 켜짐)를 끄면 횟수도 읽지 않는다 |
+| `eolla/PrivacyInfo.xcprivacy` | 개인정보 매니페스트. 추적 없음, 수집 데이터 없음, 사유 신고 API 둘(UserDefaults `CA92.1`, 시스템 가동 시간 `35F9.1`) |
+| `eolla/Resources/Fonts/Pretendard-LICENSE.txt` | Pretendard 글꼴의 SIL Open Font License 원문. 앱 번들에 같이 담는다 |
 | `eolla/PetLaptop.swift` | 같이 일할 때 꺼내는 블록 맥북(바닥판, 경첩으로 여닫는 뚜껑, 빛나는 코드 줄, 얼굴을 비추는 화면 빛(방향광. 점광원은 디버그 실행의 Metal 검증에서 멈춰 쓰지 않는다), 뚜껑의 알 스티커) |
-| `eolla/DiscordPresence.swift` | 디스코드 로컬 소켓으로 활동(Rich Presence)을 보내는 클라이언트. 애플리케이션 ID가 비어 있으면 꺼져 있다 |
 | `eolla/Resources/foods.json` | 음식 목록(이름, 간식과 마실 것, 모델 이름) |
 | `eolla/Resources/food-models.json` | 음식 블록 모델 넷(귀뚜라미, 과일 퓨레, 채소, 물그릇). `scripts/food-models.mjs`로 만든다 |
 | `eolla/Resources/lizard.family.json` | 도마뱀 종족 데이터: 분류, 이름, 단계별 모델 규칙, 종 다섯 개와 비중, 식성(먹는 음식과 종마다 좋아하는 음식) |
@@ -71,11 +72,11 @@
 | --- | --- | --- |
 | 온보딩 | `PetOnboardingView` | 펫이 없을 때의 첫 화면. 알 도착, iCloud 보관 동의, 이름 짓기(캡슐 입력란과 주사위). 주요 버튼은 밝은 캡슐(다음, iCloud에 보관, 함께 지내기), 아래에 단계 점 셋. 단계마다 펫, 제목, 본문, 버튼이 차례로 나타났다가 사라진다 |
 | 관리 | `ContentView` | 창 전체가 무대다(Wallspace의 첫 화면 구도). 펫은 오른쪽에 크게 서고(바닥 빛만 있고 카드 없음), 왼쪽 아래에 함께한 날(작게), 이름(크게), 지금 모습 한 줄, 상태에 맞는 동작(쓰다듬기, 알 깨워 주기, 인사와 간식과 물, 성체면 새 알 받기), 숨기기와 보이기를 모은다. 오른쪽 위에 둥근 유리 버튼 셋(만난 친구들, 설정, 도움말). 로고와 앱 이름은 두지 않는다. 펫은 바탕화면 펫과 같은 걷기, 달리기, 들림을 보여 준다. 펫 우클릭 메뉴도 같다 |
-| 설정 | `PetSettingsView` | 창 전체 화면(`PetPage`). 무채색 카드 셋(모습: 크기와 움직임 줄이기, 바깥 세상: 날씨와 익숙한 곳과 디스코드, 보관: iCloud와 펫 불러오기). 토글은 오른쪽 끝. 위치 권한이 없으면 날씨(또는 익숙한 곳) 아래에 안내 칸과 버튼이 나온다. 거절한 상태면 "위치 설정 열기"가 시스템 설정의 위치 서비스를 열고, 아직 답하지 않았으면 "권한 허용하기"가 허용 창을 다시 띄운다(`PetStore.requestLocation`). 날씨 받기에 실패하면 "다시 시도"가 나온다. 처음부터 다시 시작하기는 맨 아래 빨간 글자로 따로 둔다. 색은 분양 때 정해져 바꿀 수 없다 |
+| 설정 | `PetSettingsView` | 창 전체 화면(`PetPage`). 무채색 카드 셋(모습: 크기, 움직임 줄이기, 화면 공유에서 숨기기, 같이 일하기, 언어, 바깥 세상: 날씨와 익숙한 곳, 보관: iCloud와 펫 불러오기). 토글은 오른쪽 끝. 위치 권한이 없으면 날씨(또는 익숙한 곳) 아래에 안내 칸과 버튼이 나온다. 거절한 상태면 "위치 설정 열기"가 시스템 설정의 위치 서비스를 열고, 아직 답하지 않았으면 "권한 허용하기"가 허용 창을 다시 띄운다(`PetStore.requestLocation`). 날씨 받기에 실패하면 "다시 시도"가 나온다. 처음부터 다시 시작하기는 맨 아래 빨간 글자로 따로 둔다. 색은 분양 때 정해져 바꿀 수 없다 |
 | 만난 친구들 | `PetCollectionView`, `SpeciesCard`, `CollectionSky` | 창 전체 화면(`PetPage`)의 도감. 한 줄에 네 칸. 종족 섹션마다 모든 종의 칸(번호 `No. 01`부터)을 두고, 만난 종은 최근 친구의 모습, 이름, 종 이름, 만난 날, 만난 횟수를, 못 만난 종은 그림자와 물음표, "???"를 보여 준다. 지금 친구는 청소년부터 "함께하는 중"으로 나온다. 진행도는 종마다 별 하나(만난 종만 밝음)와 숫자다. 이 화면만 신비로운 밤하늘 분위기다(사용자 결정, 2026-11-12): 옅은 별과 위에서 내려오는 푸른 기운, 만난 친구 뒤로 번지는 제 색의 빛, 위쪽만 밝은 테두리(특별 무늬는 금빛), 못 만난 칸의 점선 테두리와 숨 쉬듯 밝아지는 빛. 포인터를 올리면 칸이 살짝 떠오른다. 움직임 줄이기에서는 멈춰 있다 |
 | 도움말 | `PetHelpView` | 창 전체 화면(`PetPage`). 성장, 인사, 간식과 물, 자리 옮기기와 돌아다니기, 쉬게 하기와 부르기, 이름, 펫 불러오기, 저장. 기호는 옅은 둥근 사각 칸에 둔다 |
 | 바탕화면 펫 | `DesktopPetView`, `DesktopPetController` | 실제 펫 표면에서 클릭 인사, 드래그와 우클릭 숨김. 투명 여백은 뒤 앱으로 통과. 우클릭 메뉴에 간식 주기(종족이 먹는 음식의 하위 메뉴)와 물 주기가 있고, 음식이 떨어지면 걸어가 먹고 반응한다. 부화를 기다리는 알은 `EggCallBubble` 느낌표를 띄우고 클릭하면 부화. 클릭하면 흰 말풍선(`SpeechBubble`)에 단계와 시간대에 맞는 한마디가 겹치지 않게 바뀌어 나온다(`PetStore.greetingLines`). 사용자가 컴퓨터를 쓰는 동안 놓아 둔 자리 양옆 110pt 안에서 걷기 자세로 돌아다닌다 |
-| 메뉴 막대 | `PetMenuView`, `MenuBarIcon` | 폭 264pt. 위에서부터 이름과 더보기(⋯: 쉬게 하기와 부르기, eolla 열기, 종료), 펫 무대(단계마다 펫이 차지하는 높이를 키움, 바닥 빛), 지금 모습을 말로 전하는 한 줄(`PetStore.statusLine`, 숫자 없음), 상태마다 하나뿐인 주요 동작(알 맞이하러 가기, 쓰다듬기, 알 깨워 주기, 인사와 간식과 물, 새 알 맞이하기, 바탕화면으로 부르기). 아이콘은 늘 알이다(벡터 템플릿, 부화를 기다리면 금 간 알, 숨긴 동안은 빈 알껍데기, 자는 동안은 z). 평소 60에서 120초마다 데굴, 부화 대기는 4에서 8초마다 움찔, 인사와 먹이 뒤에는 폴짝(움직임 줄이기, 숨김, 잠, 들림에서는 쉰다) |
+| 메뉴 막대 | `PetMenuView`, `MenuBarIcon` | 폭 272pt. 이름, 펫 무대, 상태 문장과 돌보기 아래에 숨기기와 다시 보이기, 창 열기, 설정 버튼을 항상 같은 자리에 둔다. 숨긴 동안은 돌보기 줄을 접는다. 더보기에는 만난 친구들, 도움말, Debug 창과 종료를 둔다. 설정과 도감 및 도움말은 `PetStore.homePage`로 관리 창의 해당 화면을 바로 연다. 알 아이콘의 상태별 모습과 움직임은 유지한다 |
 | 디버그 패널 | `DebugPanelView` | Debug 전용. Cmd+D로 여닫는 떠 있는 창. 실제 친구의 상태를 보고 시간을 돌린다. 기분 아홉 가지, 낯선 곳, 날씨 바꾸기, 위치 권한 상태 바꿔 보기, 음식 주기와 배부름 비우기 |
 | 펫 작업실 | `PetLabView` | Debug 전용. 13개 모델, 5가지 반응, 색과 특별 무늬를 실제 저장과 독립적으로 확인 |
 
@@ -90,7 +91,7 @@
 1. 앱은 Dock 아이콘 없이 시작한다(`INFOPLIST_KEY_LSUIElement`). 펫이 없는 첫 실행에만 보통 앱으로 바꾸고 온보딩 창을 띄운다(`defaultLaunchBehavior`). 펫이 있으면 창 없이 메뉴 막대와 바탕화면 펫만 뜬다. 지난번에 열려 있던 창도 되살리지 않는다(`restorationBehavior(.disabled)`).
 2. 관리 창(또는 Debug 창)이 열려 있는 동안에만 Dock과 앱 전환기에 나타난다. 창을 모두 닫으면 Dock에서 사라진다. `AppDelegate.updatePolicy`가 창이 key가 되거나 닫힐 때 `NSApp.setActivationPolicy`를 `.regular`와 `.accessory` 사이에서 바꾼다. 바탕화면 펫(NSPanel)과 메뉴 막대 창은 세지 않는다.
 3. 창을 다시 여는 길은 둘이다. 메뉴 막대 더보기의 창 열기, 그리고 켜져 있는 앱을 Finder나 Spotlight에서 다시 실행하기(`applicationShouldHandleReopen`). 둘 다 `AppDelegate.showHome`으로 간다.
-4. 앱 메뉴의 Cmd+Q는 끝내지 않고 창만 닫는다(메뉴 막대로 보내기). 정말 끝내려면 Option+Cmd+Q(완전히 종료)나 메뉴 막대 더보기의 종료를 쓴다. 시스템 종료와 로그아웃은 그대로 앱을 끝낸다.
+4. Cmd+Q는 macOS 표준대로 앱을 끝낸다(App Store 심사 대비, 2026-11-13). 창만 닫고 메뉴 막대에 남기려면 Cmd+W, 닫기 버튼, 앱 메뉴의 "메뉴 막대로 보내기"(단축키 없음)를 쓴다. 메뉴 막대 더보기의 종료도 앱을 끝낸다.
 5. `PetStore`는 `AppDelegate`가 가진다. 창이 뜨지 않아도 실행 직후 바탕화면 펫을 만들어야 하기 때문이다. 창을 여는 동작(`openWindow`)은 늘 살아 있는 메뉴 막대 아이콘 화면(`MenuBarLabel`)이 `AppDelegate.openHome`에 넘겨 둔다.
 
 ## 상태와 저장
@@ -112,9 +113,10 @@
 4. 푹 자는 동안(`asleep`)은 느린 숨쉬기뿐이라 초당 30장으로 그린다. 그 밖에는 60장이다(`applyFrameRate`).
 5. 모델은 이름으로 바로 찾는다(`PetSceneController.model`, `hasModel`). 말풍선 자리(`headroom`)는 모델마다 한 번만 계산한다.
 6. 만난 친구들의 펫은 멈춘 장면이고(움직임 줄이기와 같은 경로), 별은 한 번만 그린 뒤 투명도만 바꾼다.
-7. 바탕화면 펫의 표면 판정(`containsPet`)은 장면을 잠그고 블록을 훑어서 펫의 움직임을 한 박자씩 늦춘다. 커서가 창 안에 있을 때만 하고, 커서가 움직이면 초당 30번까지, 가만히 있으면 1초에 한 번만 한다(`refreshMouseRouting`). 내려놓은 직후 0.35초는 쉰다. 매 프레임 하던 때에는 내려놓은 뒤(커서가 늘 펫 위에 있다) 움직임이 계속 끊겨 보였다.
+7. 바탕화면 펫의 표면 판정(`containsPet`)은 장면을 잠그고 블록을 훑어서 펫의 움직임을 한 박자씩 늦춘다. 커서가 창 안에 있을 때만 하고, 실제 커서가 움직이면 초당 30번까지, 커서는 가만히 있고 펫 창만 움직이면 초당 12번까지, 둘 다 가만히 있으면 1초에 한 번만 한다(`refreshMouseRouting`). 내려놓은 직후 0.35초는 쉰다. 매 프레임 하던 때에는 내려놓은 뒤(커서가 늘 펫 위에 있다) 움직임이 계속 끊겨 보였다.
 8. 메뉴 막대 아이콘 화면(`MenuBarLabel`)은 store를 직접 관찰하지 않고 아이콘 종류가 달라질 때와 가끔 하는 움직임(1초 안팎, 초당 30장) 동안만 다시 그린다. 움직임 장면은 한 번 그린 뒤 기억해 둔다. 인사 뒤 폴짝은 바탕화면 펫이 뛰기를 마친 0.9초 뒤에 한다. 관찰하면 기분이 바뀔 때마다(들기, 놓기, 인사) 메뉴 막대 아이콘을 다시 그린다.
 9. 모델의 앞뒤 끝, 그림자 크기, 목 위치는 모델마다 한 번만 잰다(`PetSceneController.shape`). 자세가 바뀔 때마다 블록 수천 개를 다시 훑지 않는다.
+10. 돌아다니기 창 이동은 별도 30 Hz 타이머 대신 장면의 display link에서 발 동작과 함께 갱신한다(`PetSceneController.tick`, `DesktopPetController.advanceWandering`). 숨김과 움직임 줄이기에서는 중단한다. 한 프레임의 노드 변경은 암시적 애니메이션이 없는 SceneKit 트랜잭션으로 묶는다.
 
 ## 빌드 설정
 
@@ -123,12 +125,10 @@
 | 설정 | 값 | 의미 |
 | --- | --- | --- |
 | `ENABLE_APP_SANDBOX` | YES | 앱 샌드박스 사용 |
-| `ENABLE_USER_SELECTED_FILES` | readonly | 사용자가 고른 파일만 읽기 허용 |
 | `ENABLE_OUTGOING_NETWORK_CONNECTIONS` | YES | 바깥 네트워크 연결(WeatherKit) |
 | `ENABLE_RESOURCE_ACCESS_LOCATION` | YES | 위치 권한(날씨, 익숙한 곳). 대략적인 위치만 요청한다 |
-| `INFOPLIST_KEY_NSLocationUsageDescription` | 위치 사용 이유 문구 | 번역은 `InfoPlist.xcstrings` |
+| `INFOPLIST_KEY_NSLocationUsageDescription` | 위치 사용 이유 문구 | 번역은 `InfoPlist.xcstrings`. 날씨와 익숙한 곳 두 용도, 그리고 익숙한 곳을 켜면 대략적인 지역이 이 Mac에 남는다는 점을 적는다. 동작이 바뀌면 문구도 같이 고친다 |
 | `ENABLE_HARDENED_RUNTIME` | YES | 공증 배포 전제 |
-| `REGISTER_APP_GROUPS` | YES | App Group 등록 |
 | `CODE_SIGN_ENTITLEMENTS` | eolla/eolla.entitlements | iCloud 키 값 저장소와 WeatherKit 권한 (`com.apple.developer.ubiquity-kvstore-identifier`, `com.apple.developer.weatherkit`) |
 | `CODE_SIGN_STYLE` | Automatic | 자동 서명 |
 | `DEVELOPMENT_TEAM` | P8M6R4LTDG | 서명 팀 |
@@ -176,6 +176,5 @@
 | iCloud 보관 | 코드와 권한 추가, 서명 빌드에 iCloud 권한 포함 확인 | 실제 기기 간 동기화는 미검증. 새 환경에서는 iCloud 권한이 든 프로비저닝 프로파일이 필요하므로 Xcode에서 한 번 Run하거나 `xcodebuild -allowProvisioningUpdates`를 쓴다 |
 | 계정과 부가 기능 | Apple 로그인, CPU 표시와 자동 실행 없음 | 계정 보관은 iCloud로 대신한다 |
 | WeatherKit | 코드, 설정, 출처 표시, 위치 권한 완료. App ID의 Capabilities와 App Services 활성화, WeatherKit entitlement 추가, 자동 서명 빌드 완료 | 실제 위치 권한과 날씨 응답을 확인해야 한다. `feature-weather.md` |
-| 디스코드 표시 | 클라이언트 코드 완료, 애플리케이션 ID 비어 있음 | Discord 애플리케이션 ID와 샌드박스 임시 예외가 필요하다. App Store 심사 위험이 있다. `feature-discord.md` |
 | 배포와 접근성 | 알에서 아기 도마뱀이 내다보는 앱 아이콘 등록(`scripts/make-app-icon.swift`), 주요 버튼 접근성 이름 설정 | VoiceOver 실기 검증과 배포 점검 필요 |
 | 공유 스킴 없음 | 사용자별 스킴은 git 제외 | 다른 환경과 CI는 스킴 자동 생성에 의존 |

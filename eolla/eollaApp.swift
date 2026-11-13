@@ -16,10 +16,9 @@ struct eollaApp: App {
         .defaultLaunchBehavior(delegate.store.current == nil ? .presented : .suppressed)
         .restorationBehavior(.disabled)
         .commands {
-            // Cmd+Q는 앱을 끝내지 않고 창만 닫아 메뉴 막대로 보낸다. 펫은 바탕화면에 남는다.
-            CommandGroup(replacing: .appTermination) {
-                Button("메뉴 막대로 보내기") { delegate.closeWindows() }.keyboardShortcut("q")
-                Button("완전히 종료") { NSApp.terminate(nil) }.keyboardShortcut("q", modifiers: [.command, .option])
+            // Cmd+Q는 macOS 표준대로 앱을 끝낸다(App Store 심사). 창만 닫아 메뉴 막대로 보내려면 Cmd+W나 닫기 버튼을 쓴다.
+            CommandGroup(before: .appTermination) {
+                Button("메뉴 막대로 보내기") { delegate.closeWindows() }
             }
         }
         MenuBarExtra {
@@ -220,7 +219,9 @@ struct PetMenuView: View {
                 .frame(maxWidth: .infinity).frame(height: 36)
                 .contentTransition(.opacity)
                 .animation(.easeInOut(duration: 0.25), value: store.statusLine)
-            actions.frame(height: 34)
+            if store.current == nil || store.isVisible { actions.frame(minHeight: 34) }
+            Divider().overlay(HabitatStyle.muted.opacity(0.2))
+            quickActions
         }
         .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 14)
         .frame(width: Self.width)
@@ -239,11 +240,8 @@ struct PetMenuView: View {
             }
             Spacer(minLength: 8)
             Menu {
-                if store.current != nil {
-                    Button(store.isVisible ? "잠시 숨기기" : "다시 보이기") { store.updatePreferences { $0.visible.toggle() } }
-                        .keyboardShortcut("h")
-                }
-                Button("창 열기") { openHome() }.keyboardShortcut("o")
+                Button("만난 친구들") { openHome(page: .collection) }.disabled(store.current == nil)
+                Button("도움말") { openHome(page: .help) }
                 #if DEBUG
                 // 개발용. 메뉴 막대 창을 닫고 디버그 창을 연다(두 창이 겹치지 않게).
                 Button { openDebug() } label: { Text(verbatim: "디버그 창") }.keyboardShortcut("d")
@@ -259,6 +257,24 @@ struct PetMenuView: View {
             .help("더보기").accessibilityLabel("더보기")
         }
         .frame(height: 28)
+    }
+
+    private var quickActions: some View {
+        VStack(spacing: 8) {
+            if store.current != nil {
+                PetSoftButton(title: store.isVisible ? "잠시 숨기기" : "다시 보이기",
+                              symbol: store.isVisible ? "eye.slash" : "eye") {
+                    store.updatePreferences { $0.visible.toggle() }
+                }
+                .keyboardShortcut("h")
+            }
+            HStack(spacing: 8) {
+                PetSoftButton(title: "창 열기", symbol: "macwindow") { openHome() }
+                    .keyboardShortcut("o")
+                PetSoftButton(title: "설정", symbol: "slider.horizontal.3") { openHome(page: .settings) }
+                    .keyboardShortcut(",")
+            }
+        }
     }
 
     // 펫이 서 있는 무대(PetStageBackground). 단계마다 펫이 차지하는 높이를 키워 자란 게 크기로 보인다.
@@ -287,8 +303,6 @@ struct PetMenuView: View {
     @ViewBuilder private var actions: some View {
         if store.current == nil {
             PetPrimaryButton(title: "새 알 받기", symbol: "sparkles") { openHome() }
-        } else if !store.isVisible {
-            PetPrimaryButton(title: "다시 보이기", symbol: "eye") { store.updatePreferences { $0.visible = true } }
         } else if store.isEggWaiting || store.hatching {
             PetPrimaryButton(title: "깨우기", symbol: "hand.tap") { store.greet() }.disabled(store.hatching)
         } else if store.modelID == "egg" {
@@ -302,7 +316,8 @@ struct PetMenuView: View {
     }
 
     // 창 열기와 디버그 창: 메뉴 막대 창을 먼저 닫아 새 창과 겹치지 않게 한다.
-    private func openHome() {
+    private func openHome(page: PetHomePage? = nil) {
+        store.homePage = page
         Self.closeMenuBarWindow()
         AppDelegate.shared?.showHome()
     }

@@ -47,8 +47,8 @@ struct PetPreferences: Codable {
     var weather: Bool?
     // 익숙한 곳 알아보기(PetPlaces.swift). nil은 꺼짐이다.
     var places: Bool?
-    // 디스코드에 함께 표시하기(DiscordPresence.swift). nil은 꺼짐이다.
-    var discord: Bool?
+    // 같이 일하기(맥북 보기, PetWork.swift). nil은 켜짐이다. 끄면 키를 누른 횟수도 읽지 않는다.
+    var workAlong: Bool?
     // 화면 공유와 녹화에서 펫 숨기기. nil은 켜짐이다(회사에서 회의 화면 공유에 펫이 찍히지 않게 기본으로 켠다).
     var hideInShares: Bool?
 }
@@ -101,6 +101,7 @@ final class PetStore: ObservableObject {
     // 언어마다 다른 이름 목록을 쓴다. 쉼표로 구분한 한 문자열로 번역한다.
     static var randomNames: [String] { String(localized: "모찌,콩이,보리,두부,호두,밤이,초코,구름,감자,토리,라임,쑥이,단추,몽이,후추,자두").split(separator: ",").map(String.init) }
     static let nameLimit = 12
+    @Published var homePage: PetHomePage?
     @Published var habitat: SavedHabitat
     @Published var mood: PetMood = .idle
     @Published var greeting = false
@@ -149,9 +150,6 @@ final class PetStore: ObservableObject {
     @Published private(set) var places = PlaceBook()
     private var placeWatcher: PlaceWatcher?
     private var shyUntil = Date.distantPast
-    private let discord = DiscordPresence()
-    private let launchedAt = Date()
-    private var lastDiscord = -60.0
     private static let placesKey = "eolla.places.v1"
     static let shySeconds: TimeInterval = 900
     private let defaults: UserDefaults
@@ -170,7 +168,6 @@ final class PetStore: ObservableObject {
     private var nextNap = Date().addingTimeInterval(.random(in: 1500...2700))
     private var sleeping = false
     private var observers: [NSObjectProtocol] = []
-    private var lockObservers: [NSObjectProtocol] = []
     private var canPersist = true
     private static let key = "eolla.habitat.v1"
     private let cloud: NSUbiquitousKeyValueStore?
@@ -219,19 +216,18 @@ final class PetStore: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in self?.tick() }
         }
-        // 화면 잠금과 잠금 해제. 30초 넘게 잠가 두었다가 풀면 펫이 반긴다(welcomeBack).
-        let distributed = DistributedNotificationCenter.default()
-        lockObservers.append(distributed.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
+        let center = NSWorkspace.shared.notificationCenter
+        // 화면이 꺼졌다 켜질 때. 30초 넘게 꺼져 있다가 켜지면 펫이 반긴다(welcomeBack). 공개 알림만 쓴다.
+        observers.append(center.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in self?.lockedAt = Date() }
         })
-        lockObservers.append(distributed.addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+        observers.append(center.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, let locked = self.lockedAt else { return }
                 self.lockedAt = nil
                 if Date().timeIntervalSince(locked) >= 30 { self.welcomeBack() }
             }
         })
-        let center = NSWorkspace.shared.notificationCenter
         observers.append(center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in self?.sleeping = true; self?.save() }
         })
@@ -405,24 +401,6 @@ final class PetStore: ObservableObject {
         habitat.preferences.places = on
         save(toCloud: false)
         if on { startPlaces() } else { placeWatcher?.stop(); placeWatcher = nil; shyUntil = .distantPast }
-    }
-
-    func setDiscord(_ on: Bool) {
-        habitat.preferences.discord = on
-        save(toCloud: false)
-        lastDiscord = -60
-        if !on { discord.stop() }
-    }
-
-    // 디스코드 활동 문구. 청소년이 되어 종이 드러나기 전에는 종족 이름만 쓴다.
-    var discordActivity: DiscordPresence.Activity? {
-        guard let pet = current else { return nil }
-        let family = PetContent.family(pet.family)
-        let kind = pet.stage >= .teen ? family?.speciesName(pet.species) : family.map { PetContent.localized($0.name) }
-        let stage = ["egg": String(localized: "알"), "baby": String(localized: "아기"), "child": String(localized: "어린이"), "teen": String(localized: "청소년"), "adult": String(localized: "어른")][pet.stage.rawValue] ?? ""
-        return .init(details: String(localized: "\(pet.name ?? "") 키우는 중"),
-                     state: pet.stage == .egg ? String(localized: "알을 품는 중") : "\(stage) \(kind ?? "")",
-                     startedAt: launchedAt)
     }
 
     // 설정의 위치 권한 버튼. 거절했으면 시스템 설정의 위치 서비스를 열고, 아직 답하지 않았으면 허용 창을 다시 띄운다.
@@ -783,11 +761,6 @@ final class PetStore: ObservableObject {
         updateBattery(now)
         updateWork(now)
         // iCloud는 잦은 쓰기를 제한하므로 5분 간격으로만 올린다.
-        // 디스코드는 1분마다 활동을 맞춘다(같으면 보내지 않음).
-        if DiscordPresence.isAvailable, habitat.preferences.discord == true, now - lastDiscord >= 60 {
-            discord.update(isVisible ? discordActivity : nil)
-            lastDiscord = now
-        }
         if now - lastSave >= 15 {
             save(toCloud: now - lastCloudSave >= 300)
             if place != nil, canPersist, let data = try? JSONEncoder().encode(places) { defaults.set(data, forKey: Self.placesKey) }
@@ -798,6 +771,11 @@ final class PetStore: ObservableObject {
     // 맥북 규칙(TypingMeter의 숫자). 1초마다 부른다.
     // 밤, 졸거나 잘 때, 들려 있을 때, 낯선 곳, 먹는 중, 알, 숨긴 동안에는 꺼내지 않고, 꺼내 둔 맥북도 넣는다.
     private func updateWork(_ now: Double) {
+        // 설정에서 같이 일하기를 끄면 키 횟수를 읽지 않고 맥북도 넣는다.
+        guard habitat.preferences.workAlong != false else {
+            if work != nil { work = nil }
+            return
+        }
         typing.sample(TypingMeter.keyCount, at: now)
         let hour = Calendar.current.component(.hour, from: Date())
         let calm: Set<PetMood> = [.idle, .happy, .warm, .rainy, .snowy, .cold]
@@ -857,13 +835,10 @@ final class PetStore: ObservableObject {
         desktop?.stop()
         weatherWatcher?.stop()
         placeWatcher?.stop()
-        discord.stop()
         timer?.invalidate()
         timer = nil
         for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
         observers.removeAll()
-        for observer in lockObservers { DistributedNotificationCenter.default().removeObserver(observer) }
-        lockObservers.removeAll()
         if let cloudObserver { NotificationCenter.default.removeObserver(cloudObserver) }
         cloudObserver = nil
         save()

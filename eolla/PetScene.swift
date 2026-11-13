@@ -160,7 +160,7 @@ final class PetSceneController {
               let models = try? JSONDecoder().decode([VoxelModel].self, from: data) else { return [] }
         return models
     }()
-    // 이름으로 바로 찾는다. 돌아다니기(초당 30번)와 장면 갱신이 자주 묻는다.
+    // 이름으로 바로 찾는다. 돌아다니기와 장면 갱신이 자주 묻는다.
     private static let modelIndex: [String: VoxelModel] = Dictionary(models.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     static func model(_ id: String) -> VoxelModel? { modelIndex[id] }
     static func hasModel(_ id: String) -> Bool { modelIndex[id] != nil }
@@ -513,15 +513,27 @@ final class PetSceneController {
     // 앉거나 잘 때의 방향. 모델은 오른쪽을 보고 만들어져 있어서 왼쪽을 볼 때는 yaw를 반대로 돌린다.
     // 알은 방향을 바꾸지 않고, 걷기 모델은 걷는 쪽이 정한다.
     private func restYaw(_ id: String) -> CGFloat {
-        id == "egg" || id.hasSuffix("-walk") ? modelYaw : facing * modelYaw
+        id == "egg" ? modelYaw : facing * modelYaw
     }
 
     // 왼쪽을 볼 때는 모델을 반대로 돌리지 않고 오른쪽 모습을 거울처럼 뒤집는다.
     // 모델은 오른쪽을 볼 때 보이는 면만 다듬어져 있어서, 반대로 돌리면 꼬리 쪽 옆면이 드러나 머리와 손이 몸에서 떨어져 보였다(사용자 제보).
     // 오른쪽 모습의 거울상은 yaw 부호를 바꾸고 x를 -1로 뒤집은 것과 같다(x축 기울기 0.22는 거울과 바꿔 써도 같다).
-    private func mirrorForYaw() {
-        let flip: CGFloat = turn.eulerAngles.y < -0.001 ? -1 : 1
-        if turn.scale.x != flip { turn.scale = SCNVector3(flip, 1, 1) }
+    private var mirrorSide: CGFloat = 1
+    private func mirrorForYaw(dt: CGFloat? = nil) {
+        let angle = turn.eulerAngles.y
+        if angle < -0.10 { mirrorSide = -1 }
+        if angle > 0.10 { mirrorSide = 1 }
+        // 좌우 거울상을 한 프레임에 교체하지 않고 짧게 돌아서는 폭으로 연결한다.
+        // 정면 부근에서는 목표 방향을 유지해 작은 흔들림에 재반전하지 않는다.
+        let next: CGFloat
+        if let dt {
+            let step = dt * 10
+            next = turn.scale.x + max(-step, min(step, mirrorSide - turn.scale.x))
+        } else {
+            next = mirrorSide
+        }
+        if turn.scale.x != next { turn.scale = SCNVector3(next, 1, 1) }
     }
 
     // 창이 놓인 자리로 바라보는 쪽을 정한다. 창이 화면에 붙은 뒤 처음에는 돌아서는 모습 없이 바로 맞춘다.
@@ -546,6 +558,11 @@ final class PetSceneController {
         let now = CACurrentMediaTime()
         let dt = CGFloat(min(0.05, now - lastTick))
         lastTick = now
+        // 창 이동도 발 동작과 같은 화면 박자에서 갱신한다.
+        (view as? PetSCNView)?.interaction?.advanceWandering()
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
+        defer { SCNTransaction.commit() }
         let t = CGFloat(now - Self.started)
         let held = liveMood == .held
         let walkModel = key.hasSuffix("-walk")
@@ -602,7 +619,7 @@ final class PetSceneController {
         // 먹이 연출은 방향과 자세를 직접 정한다. 끝나면 그 방향에서 이어 간다.
         guard !busy else {
             yaw = turn.eulerAngles.y
-            mirrorForYaw()
+            mirrorForYaw(dt: dt)
             placeShadow(height: 0, hidden: false, faint: false)
             return
         }
@@ -624,7 +641,7 @@ final class PetSceneController {
             if livePetting { floatHeart(now) }
         } else if hanging {
             // 목덜미를 잡힌 것처럼: 머리는 위, 몸은 아래로 늘어진다. 앞발은 위로 허우적, 뒷발은 아래로 버둥거린다.
-            wantYaw = 0.15 + sin(t * 2.5) * 0.1
+            wantYaw = facing * (0.15 + sin(t * 2.5) * 0.04)
             body.eulerAngles = SCNVector3(stand * rise, 0, sin(t * 9) * 0.05)
             parts["head"]?.eulerAngles = SCNVector3(Self.headTurn * rise, 0, sin(t * 9 + 1) * 0.05)
             for (index, name) in legs.enumerated() {
@@ -707,7 +724,7 @@ final class PetSceneController {
         if upright { body.position.y = 0 }
         yaw += (wantYaw - yaw) * min(1, dt * 6)
         turn.eulerAngles.y = yaw
-        mirrorForYaw()
+        mirrorForYaw(dt: dt)
         placeShadow(height: height, hidden: false, faint: held)
     }
 
@@ -728,21 +745,10 @@ final class PetSceneController {
     // 3. 반대쪽 15%
     // 4. 위(고개를 든다) 10%
     // 5. 아래(바닥을 킁킁, 고개를 숙인다) 10%
-    // 자리를 30초 넘게 비웠다가 돌아와 입력하면 3초 동안 정면을 본다(돌아온 사람을 알아본다).
     private enum Look { case rest, front, other, up, down }
     private var look = Look.rest
     private var lookUntil: CFTimeInterval = CACurrentMediaTime() + .random(in: 4...9)
-    private var nextIdleCheck: CFTimeInterval = 0
-    private var wasAway = false
     private func attention(_ now: CFTimeInterval, rest: CGFloat) -> (yaw: CGFloat, pitch: CGFloat) {
-        if now >= nextIdleCheck {
-            nextIdleCheck = now + 0.5
-            let idle = PetStore.idleSeconds
-            if idle > 30 { wasAway = true } else if wasAway, idle < 1 {
-                wasAway = false
-                setLook(.front, until: now + 3)
-            }
-        }
         if now >= lookUntil {
             let roll = Double.random(in: 0..<1)
             let next: Look = roll < 0.4 ? .rest : roll < 0.65 ? .front : roll < 0.8 ? .other : roll < 0.9 ? .up : .down
@@ -820,6 +826,9 @@ final class PetSceneController {
             previousMood = nil
         }
         // 놓는 순간: 세워서 들어 올렸던 높이를 바로 낮춘다. 그대로 두면 앉은 모델이 그 높이에서 한 프레임 창 위로 튀어 보인다.
+        if (liveMood == .held && mood != .held) || (key.hasSuffix("-walk") && walking == 0 && mood != .held) {
+            setLook(.rest, until: CACurrentMediaTime() + .random(in: 4...9))
+        }
         if liveMood == .held, mood != .held, driving {
             raise = min(raise, 2.5)
             rise = 0
@@ -827,6 +836,8 @@ final class PetSceneController {
             releasedAt = CACurrentMediaTime()
             wasHeld = false
         }
+        // 자세를 바꾸기 전에 맥북을 분리해 들린 몸을 따라 올라오지 않게 한다.
+        if mood == .held, liveMood != .held { dropLaptop(animated: !reduced) }
         liveMood = mood
         if walking != 0 {
             walkSide = walking < 0 ? -1 : 1
@@ -1131,7 +1142,7 @@ final class PetSceneController {
                 body.runAction(.repeatForever(.sequence([.repeat(shake, count: 6), .rotateTo(x: 0, y: 0, z: 0, duration: 0.05), .wait(duration: 1.8, withRange: 1)])), forKey: "shiver")
             }
             if mood == .idle, key != "egg", liveWork == nil, !livePetting { idleMoments() }
-            // 쉴 때 고개와 꼬리의 흔들림, 마우스 쪽 바라보기는 프레임 구동(tick)이 그린다.
+            // 쉴 때 스스로 하는 시선과 고개 및 꼬리의 흔들림은 프레임 구동(tick)이 그린다.
         }
     }
 
@@ -1423,6 +1434,33 @@ final class PetSceneController {
         item.lid.runAction(.sequence([.wait(duration: 0.3), lift]))
         item.light.runAction(.sequence([.wait(duration: 0.45), .customAction(duration: 0.4) { node, elapsed in node.light?.intensity = PetLaptop.glow * elapsed / 0.4 }]))
         effects.twinkle(around: node.convertPosition(SCNVector3(0, 3, 0), to: scene.rootNode), radius: Float(3 * k), count: 4, size: 0.6)
+    }
+
+    // 들어 올리면 열린 맥북을 놓친다. 현재 보이는 변환을 보존한 채 몸에서 분리한다.
+    private func dropLaptop(animated: Bool) {
+        guard let item = laptop else { return }
+        laptop = nil
+        liveWork = nil
+        resetWorkPose()
+        let node = item.node
+        let world = node.presentation.worldTransform
+        let lidTransform = item.lid.presentation.transform
+        node.removeAllActions()
+        item.lid.removeAllActions()
+        item.light.removeAllActions()
+        node.removeFromParentNode()
+        guard animated else { return }
+        scene.rootNode.addChildNode(node)
+        node.transform = world
+        item.lid.transform = lidTransform
+        item.light.light?.intensity = 0
+        let fall = SCNAction.moveBy(x: 0, y: -24, z: 0, duration: 0.45)
+        fall.timingMode = .easeIn
+        let tumble = SCNAction.rotateBy(x: 0.35, y: 0, z: 0.25, duration: 0.45)
+        node.runAction(.sequence([
+            .group([fall, tumble, .sequence([.wait(duration: 0.28), .fadeOut(duration: 0.17)])]),
+            .removeFromParentNode()
+        ]))
     }
 
     // 뚜껑을 닫고 쏙 줄어들며 사라진다.

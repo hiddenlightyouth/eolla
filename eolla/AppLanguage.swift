@@ -2,7 +2,7 @@ import AppKit
 
 // 앱 언어(설정의 "언어"). 시스템 설정 따르기, 한국어, English 중에서 고른다.
 // macOS의 앱별 언어(시스템 설정, 일반, 언어 및 지역, 응용 프로그램)와 같은 자리(이 앱의 AppleLanguages)에 저장하므로 두 곳이 늘 같다.
-// 디스코드, 노션, 텔레그램처럼 앱 안에서 고르고, 바꾸면 다시 열어 적용한다. 언어 이름은 늘 그 언어로 적는다.
+// 노션, 텔레그램처럼 앱 안에서 고르고, 바꾸면 다시 열어 적용한다. 언어 이름은 늘 그 언어로 적는다.
 enum AppLanguage: String, CaseIterable, Identifiable {
     case system, ko, en
 

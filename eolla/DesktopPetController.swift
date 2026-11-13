@@ -14,9 +14,10 @@ final class DesktopPetController {
     private var isDragging = false
     private var isTrackingMenu = false
     private var lastHitPoint: NSPoint?
+    private var lastMousePoint: NSPoint?
     private var lastHitAt: TimeInterval = 0
     // 돌아다니기. 사용자가 놓아 둔 자리(앵커)에서 옆으로 얼마나 비켜 있는지와 지금 향하는 목표.
-    private var wanderTimer: Timer?
+    private var wandering = false
     private var wanderOffset: CGFloat = 0
     private var wanderTarget: CGFloat?
     private var wanderRuns = false
@@ -38,7 +39,8 @@ final class DesktopPetController {
             panel.ignoresMouseEvents = true
             return
         }
-        let windowPoint = panel.convertPoint(fromScreen: NSEvent.mouseLocation)
+        let mousePoint = NSEvent.mouseLocation
+        let windowPoint = panel.convertPoint(fromScreen: mousePoint)
         let point = sceneView.convert(windowPoint, from: nil)
         // 커서가 창 밖이면 표면을 볼 필요가 없다.
         guard sceneView.bounds.contains(point) else {
@@ -47,15 +49,18 @@ final class DesktopPetController {
             return
         }
         // 표면 판정은 장면을 잠그고 블록을 훑는다. 커서가 펫 위에 있을 때(내려놓은 직후가 늘 그렇다) 매 프레임 하면 펫의 움직임이 끊겨 보였다.
-        // 커서가 움직였을 때만 하되 초당 30번을 넘기지 않고, 가만히 있으면 1초에 한 번만 다시 본다(숨쉬기로 윤곽이 조금 달라진다).
+        // 창만 움직이는 경우는 초당 12번, 실제 마우스 이동은 30번까지 검사한다.
         let now = ProcessInfo.processInfo.systemUptime
-        if !force, now - lastHitAt < (point == lastHitPoint ? 1 : 1.0 / 30) { return }
+        let mouseMoved = mousePoint != lastMousePoint
+        let interval = mouseMoved ? 1.0 / 30 : point == lastHitPoint ? 1 : 1.0 / 12
+        if !force, now - lastHitAt < interval { return }
+        lastMousePoint = mousePoint
         lastHitPoint = point
         lastHitAt = now
         let over = sceneView.containsPet(at: point)
         panel.ignoresMouseEvents = !over
         // 펫 표면 위에서 커서를 좌우로 문지르면 쓰다듬기다(PetStore.rub).
-        if over { store.rub(x: NSEvent.mouseLocation.x) }
+        if over, mouseMoved { store.rub(x: mousePoint.x) }
     }
 
     private func startMouseRouting() {
@@ -74,23 +79,20 @@ final class DesktopPetController {
     // 사용자가 컴퓨터를 쓰는 동안(기분이 평소일 때) 놓아 둔 자리 양옆으로 조금씩 걷는다.
     // 한 번에 40에서 110pt를 걷고 6에서 15초 쉰다. 거리는 펫 크기에 비례하고, 자리에서 110pt 넘게 벗어나지 않는다.
     private func startWandering() {
-        guard wanderTimer == nil else { return }
+        guard !wandering else { return }
         lastWander = ProcessInfo.processInfo.systemUptime
-        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.wander() }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        wanderTimer = timer
+        wandering = true
     }
 
     private func stopWandering() {
-        wanderTimer?.invalidate()
-        wanderTimer = nil
+        wandering = false
         wanderTarget = nil
         if store.walking != 0 { store.walking = 0 }
     }
 
-    private func wander() {
+    // PetSceneController의 display link에서 부른다. 별도 30 Hz 타이머를 두지 않는다.
+    func advanceWandering() {
+        guard wandering else { return }
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = CGFloat(min(now - lastWander, 0.1))
         lastWander = now
@@ -277,7 +279,7 @@ final class DesktopPetController {
         panel.setFrame(NSRect(origin: placed(size: size), size: size), display: true)
         panel.orderFrontRegardless()
         startMouseRouting()
-        startWandering()
+        if store.reducedMotion { stopWandering() } else { startWandering() }
         refreshMouseRouting(force: true)
     }
 
