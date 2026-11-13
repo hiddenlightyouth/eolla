@@ -3,9 +3,11 @@ import AppKit
 import Combine
 import StoreKit
 
-// 디버그 창을 열 수 있는 빌드인지. Xcode 개발 빌드와 TestFlight로 설치한 앱에서만 열린다.
-// TestFlight와 App Store는 같은 Release 실행 파일이라, 설치 경로를 App Store가 서명한 앱 거래 정보(AppTransaction)의 환경으로 가린다.
-// TestFlight는 sandbox, App Store는 production이다. 검증에 실패하거나 확인하지 못하면 닫힌 채로 둔다.
+// 디버그 창을 열 수 있는지. Xcode 개발 빌드는 늘 열리고, TestFlight로 설치한 앱은 개발자만 아는 동작을 한 번 해야 열린다
+// (설정의 버전 글자를 Option을 누른 채 7번 클릭). TestFlight는 다른 테스터와도 나누므로 설치 경로만으로는 열지 않는다(사용자 결정, 2026-11-14).
+// App Store판은 이 동작을 해도 열리지 않는다. TestFlight와 App Store는 같은 Release 실행 파일이라,
+// App Store가 서명한 앱 거래 정보(AppTransaction)의 환경으로 가린다. TestFlight는 sandbox, App Store는 production이다.
+// 검증에 실패하거나 확인하지 못하면 닫힌 채로 둔다.
 @MainActor
 final class DebugAccess: ObservableObject {
     static let shared = DebugAccess()
@@ -14,12 +16,25 @@ final class DebugAccess: ObservableObject {
     #else
     @Published private(set) var allowed = false
     #endif
+    // TestFlight로 설치한 앱인지. 이때만 설정의 버전 글자로 디버그 창을 연다.
+    @Published private(set) var testFlight = false
+    private static let unlockedKey = "debug.unlocked"
 
     func check() async {
         #if !DEBUG
-        guard case .verified(let transaction)? = try? await AppTransaction.shared else { return }
-        allowed = transaction.environment == .sandbox
+        guard case .verified(let transaction)? = try? await AppTransaction.shared, transaction.environment == .sandbox else { return }
+        testFlight = true
+        allowed = UserDefaults.standard.bool(forKey: Self.unlockedKey)
         #endif
+    }
+
+    var canUnlock: Bool { testFlight && !allowed }
+
+    // 이 Mac에서 디버그 창을 연다. 다음 실행에도 열린 채로 남는다.
+    func unlock() {
+        guard testFlight else { return }
+        UserDefaults.standard.set(true, forKey: Self.unlockedKey)
+        allowed = true
     }
 }
 
