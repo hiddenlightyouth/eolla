@@ -26,7 +26,7 @@ struct eollaApp: App {
         } label: {
             MenuBarLabel(store: delegate.store, delegate: delegate)
         }
-        .menuBarExtraStyle(.window)
+        .menuBarExtraStyle(.menu)
         #if DEBUG
         Window("펫 작업실", id: "pet-lab") { PetLabView() }
             .defaultSize(width: 680, height: 620)
@@ -197,143 +197,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) { store.stop() }
 }
 
-// 메뉴 막대 창. 펫이 창 뒤에 가려져도 여기서 찾고, 부르고, 돌볼 수 있다.
-// 위에서부터 이름과 더보기 메뉴, 펫이 서 있는 무대, 지금 모습을 말로 전하는 한 줄, 상태마다 하나뿐인 주요 동작이다.
-// 종료와 창 열기는 더보기 메뉴 안에 둔다. 나이, 단계, 남은 시간 같은 숫자는 보여 주지 않는다(기획안).
-// 담백하게: 화면은 무채색이고 색은 펫에게만 있다(PetUI.swift). 글자는 둥근 서체다.
+// macOS 기본 메뉴에서 필요한 동작만 제공한다.
 struct PetMenuView: View {
     @EnvironmentObject private var store: PetStore
-    @Environment(\.openWindow) private var openWindow
-
-    private static let width: CGFloat = 272
-    private static let stageHeight: CGFloat = 176
 
     var body: some View {
-        VStack(spacing: 12) {
-            header
-            stage
-            // 자라는 순간의 문장만 밝고 굵게 한다. 몇 주에 한 번 오는 순간이 평소 문장에 묻히지 않게.
-            Text(store.statusLine)
-                .petFont(13, store.growthMoment == nil ? .regular : .semibold)
-                .foregroundStyle(store.growthMoment == nil ? HabitatStyle.secondary : HabitatStyle.ink)
-                .multilineTextAlignment(.center).lineLimit(2)
-                .frame(maxWidth: .infinity).frame(height: 36)
-                .contentTransition(.opacity)
-                .animation(.easeInOut(duration: 0.25), value: store.statusLine)
-            if store.current == nil || store.isVisible { actions.frame(minHeight: 34) }
-            Divider().overlay(HabitatStyle.muted.opacity(0.2))
-            quickActions
-        }
-        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 14)
-        .frame(width: Self.width)
-        .background { HabitatSurface() }
-        .foregroundStyle(HabitatStyle.ink)
-        .preferredColorScheme(.dark)
-    }
-
-    private var header: some View {
-        HStack(spacing: 6) {
-            Text(store.current == nil ? "eolla" : store.name)
-                .petFont(16, .semibold).lineLimit(1).truncationMode(.tail)
-                .help(store.name)
-            if store.current?.isRare == true {
-                Image(systemName: "sparkle").font(.system(size: 11, weight: .bold)).foregroundStyle(HabitatStyle.gold).help("특별 무늬")
+        Button("Eolla 열기") { AppDelegate.shared?.showHome() }
+            .keyboardShortcut("o")
+        Button(store.isVisible ? "잠시 숨기기" : "다시 보이기") {
+            store.updatePreferences { $0.visible.toggle() }
+        }.disabled(store.current == nil)
+        Menu("간식 주기") {
+            ForEach(store.foods(.snack)) { food in
+                Button(food.localizedName) { store.feed(food.id) }
             }
-            Spacer(minLength: 8)
-            Menu {
-                Button("만난 친구들") { openHome(page: .collection) }.disabled(store.current == nil)
-                Button("도움말") { openHome(page: .help) }
-                #if DEBUG
-                // 개발용. 메뉴 막대 창을 닫고 디버그 창을 연다(두 창이 겹치지 않게).
-                Button { openDebug() } label: { Text(verbatim: "디버그 창") }.keyboardShortcut("d")
-                #endif
-                Divider()
-                Button("종료") { NSApp.terminate(nil) }.keyboardShortcut("q")
-            } label: {
-                Image(systemName: "ellipsis").font(.system(size: 13, weight: .bold)).frame(width: 28, height: 28).contentShape(Circle())
-            }
-            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
-            .foregroundStyle(HabitatStyle.secondary)
-            .petGlass(in: Circle())
-            .help("더보기").accessibilityLabel("더보기")
-        }
-        .frame(height: 28)
+        }.disabled(store.foods(.snack).isEmpty || store.meal != nil)
+        Button("물 주기") {
+            if let water = store.foods(.drink).first { store.feed(water.id) }
+        }.disabled(store.foods(.drink).isEmpty || store.meal != nil)
+        Divider()
+        Button("종료") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
-
-    private var quickActions: some View {
-        VStack(spacing: 8) {
-            if store.current != nil {
-                PetSoftButton(title: store.isVisible ? "잠시 숨기기" : "다시 보이기",
-                              symbol: store.isVisible ? "eye.slash" : "eye") {
-                    store.updatePreferences { $0.visible.toggle() }
-                }
-                .keyboardShortcut("h")
-            }
-            HStack(spacing: 8) {
-                PetSoftButton(title: "창 열기", symbol: "macwindow") { openHome() }
-                    .keyboardShortcut("o")
-                PetSoftButton(title: "설정", symbol: "slider.horizontal.3") { openHome(page: .settings) }
-                    .keyboardShortcut(",")
-            }
-        }
-    }
-
-    // 펫이 서 있는 무대(PetStageBackground). 단계마다 펫이 차지하는 높이를 키워 자란 게 크기로 보인다.
-    // 부화를 기다리는 알과 자라는 순간에는 바닥 빛이 따뜻해진다.
-    private var stage: some View {
-        ZStack {
-            PetStageBackground(warm: warmStage)
-            PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false,
-                         egg: store.eggPhase, celebration: store.celebration, walking: store.walking, meal: store.meal, onMealEnd: store.finishMealOffDesktop, work: store.work, petting: store.petting,
-                         fit: ((Self.width - 28) / Self.stageHeight, PetStore.stageFill(store.current?.stage)))
-                .onTapGesture { store.greet() }
-                // 무대 위에서 커서를 좌우로 문지르면 쓰다듬기다.
-                .onContinuousHover { phase in if case .active(let point) = phase { store.rub(x: point.x) } }
-                .petCareMenu(store)
-                .opacity(store.current == nil ? 0.6 : !store.isVisible ? 0.4 : 1)
-                .accessibilityLabel(Text(store.current == nil ? "작은 알" : "\(store.name), \(store.statusLine)"))
-                .accessibilityAction(named: Text("인사")) { store.greet() }
-        }
-        .frame(height: Self.stageHeight)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    private var warmStage: Bool { store.isEggWaiting || store.hatching || store.growthMoment != nil }
-
-    // 상태마다 주요 동작은 하나다. 자란 펫은 인사, 간식, 물을 같은 무게로 둔다(PetCareRow).
-    @ViewBuilder private var actions: some View {
-        if store.current == nil {
-            PetPrimaryButton(title: "새 알 받기", symbol: "sparkles") { openHome() }
-        } else if store.isEggWaiting || store.hatching {
-            PetPrimaryButton(title: "깨우기", symbol: "hand.tap") { store.greet() }.disabled(store.hatching)
-        } else if store.modelID == "egg" {
-            PetSoftButton(title: "쓰다듬기", symbol: "hand.raised") { store.greet() }
-        } else {
-            PetCareRow(store: store)
-        }
-    }
-
-    // 창 열기와 디버그 창: 메뉴 막대 창을 먼저 닫아 새 창과 겹치지 않게 한다.
-    private func openHome(page: PetHomePage? = nil) {
-        store.homePage = page
-        Self.closeMenuBarWindow()
-        AppDelegate.shared?.showHome()
-    }
-
-    // SwiftUI가 메뉴 막대 창을 따로 닫는 방법을 주지 않아서 창 종류 이름으로 찾는다. 못 찾으면 지금 열쇠 창(메뉴 막대 창)을 닫는다.
-    static func closeMenuBarWindow() {
-        let extras = NSApp.windows.filter { String(describing: type(of: $0)).contains("MenuBarExtra") && $0.isVisible }
-        if extras.isEmpty { NSApp.keyWindow?.close() } else { extras.forEach { $0.close() } }
-    }
-
-    #if DEBUG
-    private func openDebug() {
-        Self.closeMenuBarWindow()
-        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
-        openWindow(id: "debug")
-        NSApp.activate()
-    }
-    #endif
 }
 
 #if DEBUG

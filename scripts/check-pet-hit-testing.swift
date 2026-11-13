@@ -5,13 +5,32 @@ import SceneKit
 struct PetHitChecks {
     @MainActor static func main() {
         _ = NSApplication.shared
-        // 알 하나와, 아기부터 성체까지 12개 모델의 앉기, 걷기, 잠 자세.
-        precondition(PetSceneController.models.count == 37, "검증 번들에 모델 JSON이 필요합니다")
+        // 알 하나와 아기, 꼬마, 어른 두 종의 앉기, 걷기, 잠 자세.
+        precondition(PetSceneController.models.count == 13, "검증 번들에 모델 JSON이 필요합니다")
         let controller = PetSceneController()
         let view = PetSCNView(frame: NSRect(x: 0, y: 0, width: 220, height: 180))
         view.scene = controller.scene
         view.pointOfView = controller.camera
         view.backgroundColor = .clear
+        // 날씨 입자는 들기와 자세 교체에도 같은 노드를 유지한다.
+        controller.update(modelID: "baby", color: "grove", mood: .rainy, reduced: false)
+        controller.updateWeather(.rain, reduced: false)
+        let rain = controller.effects.root.childNode(withName: "weather", recursively: false)
+        precondition(rain != nil)
+        controller.update(modelID: "baby", color: "grove", mood: .held, reduced: false)
+        controller.updateWeather(.rain, reduced: false)
+        precondition(controller.effects.root.childNode(withName: "weather", recursively: false) === rain, "들 때 비 유지")
+        controller.update(modelID: "baby", color: "grove", mood: .idle, reduced: false, walking: 1)
+        controller.updateWeather(.rain, reduced: false)
+        precondition(controller.effects.root.childNode(withName: "weather", recursively: false) === rain, "걸을 때 비 유지")
+        controller.updateWeather(.snow, reduced: false)
+        let snow = controller.effects.root.childNode(withName: "weather", recursively: false)
+        precondition(snow != nil && snow !== rain)
+        controller.update(modelID: "baby", color: "grove", mood: .held, reduced: false)
+        controller.updateWeather(.snow, reduced: false)
+        precondition(controller.effects.root.childNode(withName: "weather", recursively: false) === snow, "들 때 눈 유지")
+        controller.updateWeather(.snow, reduced: true)
+        precondition(controller.effects.root.childNode(withName: "weather", recursively: false) == nil, "움직임 줄이기에서 강수 중지")
         var rejectedBoundingBoxPoints = 0
         for model in PetSceneController.models {
             controller.update(modelID: model.id, color: "grove", mood: .idle, reduced: true)

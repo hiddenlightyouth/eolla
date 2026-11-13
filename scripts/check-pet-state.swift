@@ -54,7 +54,7 @@ struct PetStateChecks {
         store.adopt()
         precondition(store.current?.id == first, "성장 중 교체 금지")
         precondition(PetPalette.colors.contains { $0.id == store.current?.color }, "분양 때 팔레트 안의 색이 정해짐")
-        precondition(PetPreferences().size == 1.3 && PetPreferences.sizeRange.contains(1.3), "기본 크기 130%")
+        precondition(PetPreferences().size == 1 && PetPreferences.sizeRange.contains(1), "기본 크기 100%")
         store.setColor("blue")
         store.updatePreferences { $0.visible = false; $0.size = 1.3; $0.positionX = 42 }
         let restored = PetStore(defaults: defaults, startTimer: false)

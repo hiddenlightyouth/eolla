@@ -21,6 +21,7 @@ final class DesktopPetController {
     private var wanderOffset: CGFloat = 0
     private var wanderTarget: CGFloat?
     private var wanderRuns = false
+    private var walkAnchor: NSPoint?
     // 가운데 반대쪽으로 나갔을 때 되돌아올 자리와, 돌아서느라 제자리에 머무는 시각.
     private var wanderReturn: CGFloat?
     private var turnUntil: TimeInterval = 0
@@ -71,7 +72,7 @@ final class DesktopPetController {
     private func startMouseRouting() {
         guard routingTimer == nil else { return }
         // 포인터가 가만히 있어도 숨쉬기와 고개 움직임으로 윤곽이 달라진다.
-        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshMouseRouting() }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -93,6 +94,7 @@ final class DesktopPetController {
         wandering = false
         wanderTarget = nil
         wanderReturn = nil
+        walkAnchor = nil
         if store.walking != 0 { store.walking = 0 }
     }
 
@@ -138,7 +140,9 @@ final class DesktopPetController {
                 let direction = (distance > 0 ? 1 : -1) * (wanderRuns ? 2 : 1)
                 if store.walking != direction { store.walking = direction }
             }
-            panel.setFrameOrigin(placed(size: panel.frame.size))
+            if let walkAnchor {
+                panel.setFrameOrigin(NSPoint(x: walkAnchor.x + wanderOffset, y: walkAnchor.y))
+            }
         } else if Date() >= restUntil {
             // 화면 가장자리와 앵커 둘레 안에서 갈 수 있는 쪽으로 걷는다. 갈 곳이 좁으면 이번에는 쉰다. 네 번에 한 번은 달린다.
             let (low, high) = wanderLimits(size: panel.frame.size)
@@ -162,6 +166,7 @@ final class DesktopPetController {
                 if abs(target - wanderOffset) >= 20 * scale { plan = (target, back); break }
             }
             if let plan {
+                walkAnchor = anchor(size: panel.frame.size)
                 wanderRuns = Double.random(in: 0..<1) < 0.25
                 wanderTarget = plan.target
                 wanderReturn = plan.back
@@ -313,11 +318,15 @@ final class DesktopPetController {
             panel = window
         }
         guard let panel else { return }
-        // 화면 공유와 녹화에서 숨기기(설정, 기본 켜짐). 켜면 다른 앱이 이 창을 화면 캡처에 넣지 못한다.
-        let hidden = store.habitat.preferences.hideInShares != false
+        // 화면 공유와 녹화에서 숨기기(설정, 기본 꺼짐). 켜면 다른 앱이 이 창을 화면 캡처에 넣지 못한다.
+        let hidden = store.habitat.preferences.hideInShares == true
         if (panel.sharingType == .none) != hidden { panel.sharingType = hidden ? .none : .readOnly }
-        panel.setFrame(NSRect(origin: placed(size: size), size: size), display: true)
-        panel.orderFrontRegardless()
+        let frame = NSRect(origin: placed(size: size), size: size)
+        if panel.frame != frame {
+            panel.setFrame(frame, display: true)
+            walkAnchor = anchor(size: size)
+        }
+        if !panel.isVisible { panel.orderFrontRegardless() }
         startMouseRouting()
         if store.reducedMotion { stopWandering() } else { startWandering() }
         refreshMouseRouting(force: true)
@@ -360,7 +369,14 @@ final class DesktopPetController {
     func resetPosition() {
         wanderOffset = 0
         pendingAnchor = nil
-        store.updatePreferences { $0.positionX = nil; $0.positionY = nil }
+        stopWandering()
+        let frame = NSApp.keyWindow?.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
+        let width = 220 * store.habitat.preferences.size
+        store.updatePreferences {
+            $0.visible = true
+            $0.positionX = frame.map { $0.maxX - width - 32 }
+            $0.positionY = frame.map { $0.minY + 24 }
+        }
     }
 }
 
@@ -377,7 +393,7 @@ struct DesktopPetView: View {
     }
 
     var body: some View {
-        PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: store.walking, meal: store.meal, work: store.work, petting: store.petting)
+        PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: store.walking, meal: store.meal, work: store.work, petting: store.petting, weather: store.weather)
             // 디버그: 투명 창의 테두리. 이 사각형 안이라도 펫 표면이 아니면 클릭은 뒤 앱으로 지나간다.
             .overlay { if showBounds { Rectangle().stroke(.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])).allowsHitTesting(false) } }
             .overlay {

@@ -36,7 +36,7 @@ struct PetRecord: Codable, Identifiable {
 struct PetPreferences: Codable {
     var visible = true
     // 바탕화면 펫 크기 배율. 기본 130%이고 설정에서 70~180%로 조절한다.
-    var size = 1.3
+    var size = 1.0
     static let sizeRange = 0.7...1.8
     var reducedMotion = false
     var positionX: Double?
@@ -49,7 +49,7 @@ struct PetPreferences: Codable {
     var places: Bool?
     // 같이 일하기(맥북 보기, PetWork.swift). nil은 켜짐이다. 끄면 키를 누른 횟수도 읽지 않는다.
     var workAlong: Bool?
-    // 화면 공유와 녹화에서 펫 숨기기. nil은 켜짐이다(회사에서 회의 화면 공유에 펫이 찍히지 않게 기본으로 켠다).
+    // 화면 공유와 녹화에서 펫 숨기기. nil은 꺼짐이며 사용자가 저장한 선택은 유지한다.
     var hideInShares: Bool?
 }
 
@@ -202,6 +202,11 @@ final class PetStore: ObservableObject {
             cloudObserver = NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: cloud, queue: .main) { [weak self] note in
                 let reason = note.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int
                 Task { @MainActor [weak self] in
+                    if reason == NSUbiquitousKeyValueStoreQuotaViolationChange {
+                        self?.cloudSyncFailed = true
+                        self?.cloudStatus = "iCloud 저장 공간을 확인한 뒤 다시 시도해 주세요"
+                        return
+                    }
                     // 처음 내려받거나 계정이 바뀌면 iCloud의 기록을 따른다.
                     self?.mergeCloud(preferCloud: reason == NSUbiquitousKeyValueStoreInitialSyncChange || reason == NSUbiquitousKeyValueStoreAccountChange)
                 }
@@ -326,9 +331,29 @@ final class PetStore: ObservableObject {
     private(set) var menuBarHops = 0
     var name: String { current?.name ?? "" }
     // 분양받은 날부터 달력으로 며칠째인지(첫날이 1). 관리 창에 시간 대신 담백하게 보여 준다.
-    var togetherDay: Int {
-        guard let adopted = current?.adoptedAt else { return 1 }
-        return (Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: adopted), to: Calendar.current.startOfDay(for: Date())).day ?? 0) + 1
+    var togetherHours: Int {
+        guard let adopted = current?.adoptedAt else { return 0 }
+        return max(0, Int(Date().timeIntervalSince(adopted) / 3600))
+    }
+    @Published private(set) var cloudSyncFailed = false
+    @Published private(set) var cloudStatus: LocalizedStringKey = "자동으로 백업합니다"
+
+    func syncCloudNow() {
+        guard cloudSync, canPersist else { return }
+        guard let cloud else {
+            cloudSyncFailed = true
+            cloudStatus = "동기화를 요청하지 못했어요"
+            return
+        }
+        guard FileManager.default.ubiquityIdentityToken != nil else {
+            cloudSyncFailed = true
+            cloudStatus = "시스템 설정에서 iCloud 계정을 확인해 주세요"
+            return
+        }
+        mergeCloud(preferCloud: false)
+        save()
+        cloudSyncFailed = !cloud.synchronize()
+        cloudStatus = cloudSyncFailed ? "동기화를 요청하지 못했어요" : "동기화를 요청했어요. iCloud가 연결되면 반영됩니다"
     }
     var cloudSync: Bool { habitat.preferences.cloudSync == true }
     var isVisible: Bool { habitat.preferences.visible }
@@ -372,6 +397,8 @@ final class PetStore: ObservableObject {
     func setCloudSync(_ on: Bool) {
         guard canPersist else { return }
         habitat.preferences.cloudSync = on
+        cloudSyncFailed = false
+        cloudStatus = "자동으로 백업합니다"
         if on {
             cloud?.synchronize()
             mergeCloud(preferCloud: false)

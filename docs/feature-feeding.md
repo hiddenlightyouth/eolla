@@ -54,7 +54,7 @@
 
 1. 데이터: `foods.json`(음식 넷), `lizard.family.json`의 `diet`, `food-models.json`(`scripts/food-models.mjs`로 생성).
 2. 코드: `PetFood`(PetContent.swift), `PetStore.feed`, `finishMeal`, `PetMeal`, 장면의 `startMeal`과 `endMeal`(PetScene.swift).
-3. 바탕화면에서는 음식 쪽으로 3칸 걸어가 먹고, 걸어간 거리만큼 창을 옮겨 이어 보이게 한다(`DesktopPetController.mealEnded`). 관리 창과 메뉴 막대는 제자리에서 먹는다. 바탕화면 펫이 보이면 바탕화면이 먹기 끝을 알린다.
+3. 바탕화면에서는 음식 쪽으로 3칸 걸어가 먹고, 걸어간 거리만큼 창을 옮겨 이어 보이게 한다(`DesktopPetController.mealEnded`). 관리 창은 독립 동작만 하고 메뉴 막대에는 장면이 없다. 숨겨진 펫의 먹기 상태는 안전 종료 타이머가 끝낸다. 바탕화면 펫이 보이면 바탕화면이 먹기 끝을 알린다.
 4. 음식은 앵커 범위 안에서 더 넓게 남은 쪽에 떨어진다(`feedingSide`).
 5. 검증: 상태 검사(메뉴, 좋아함, 물은 배부름에 안 셈, 네 번째 거절, 먹는 중 거절, 끌면 멈춤, 횟수 저장), 클릭 판정 검사(먹이 블록 제외), 렌더링(다섯 종과 아기, 음식 넷, 반응 셋).
 

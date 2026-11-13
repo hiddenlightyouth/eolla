@@ -147,6 +147,7 @@
       }
     },
     "%@, %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -229,6 +230,7 @@
       }
     },
     "%lld일째" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -341,6 +343,7 @@
       }
     },
     "같이 일하기" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -645,6 +648,7 @@
       }
     },
     "낯선 곳에서는 잠시 낯을 가려요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -693,6 +697,7 @@
       }
     },
     "다 자란 친구들은 여기에 남아요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -870,6 +875,7 @@
       }
     },
     "더보기" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -966,6 +972,7 @@
       }
     },
     "만난 친구들" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1384,6 +1391,7 @@
       }
     },
     "설정의 위치 초기화로 오른쪽 아래에 돌아와요." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1561,7 +1569,6 @@
       }
     },
     "아기" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1578,7 +1585,6 @@
       }
     },
     "알" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1899,6 +1905,7 @@
       }
     },
     "움직임을 최소로 해요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1963,6 +1970,7 @@
       }
     },
     "위치 초기화" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1995,6 +2003,7 @@
       }
     },
     "이 Mac과 iCloud에 보관해요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2027,6 +2036,7 @@
       }
     },
     "이 Mac에만 저장해요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2091,6 +2101,7 @@
       }
     },
     "익숙한 곳 알아보기" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2187,6 +2198,7 @@
       }
     },
     "작은 알" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2475,6 +2487,7 @@
       }
     },
     "지금 친구는 만난 친구들에 남아요. 바탕화면에는 새로운 알이 놓여요." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2491,6 +2504,7 @@
       }
     },
     "지금 친구와 성장 기록이 사라져요. 만난 친구들에도 남지 않고 되돌릴 수 없어요." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2523,6 +2537,7 @@
       }
     },
     "창 열기" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2571,6 +2586,7 @@
       }
     },
     "첫날" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2603,6 +2619,7 @@
       }
     },
     "초기화" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2683,6 +2700,7 @@
       }
     },
     "키보드를 누른 횟수만 세요. 어떤 키인지는 보지 않아요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2940,6 +2958,7 @@
       }
     },
     "화면 공유에서 숨기기" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2956,6 +2975,7 @@
       }
     },
     "화면 오른쪽 아래로 옮겨요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2972,6 +2992,7 @@
       }
     },
     "화면을 공유하거나 녹화할 때 펫은 내 화면에만 보여요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3031,6 +3052,407 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "힘이 나요!"
+          }
+        }
+      }
+    },
+    "Eolla 열기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Eolla"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla 열기"
+          }
+        }
+      }
+    },
+    "iCloud 저장 공간을 확인한 뒤 다시 시도해 주세요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your iCloud storage and try again."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 저장 공간을 확인한 뒤 다시 시도해 주세요"
+          }
+        }
+      }
+    },
+    "iCloud에 백업하기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back up to iCloud"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud에 백업하기"
+          }
+        }
+      }
+    },
+    "간식 주기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give a Snack"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "간식 주기"
+          }
+        }
+      }
+    },
+    "기본값 (100%)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default (100%)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본값 (100%)"
+          }
+        }
+      }
+    },
+    "도감" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collection"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도감"
+          }
+        }
+      }
+    },
+    "동기화" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화"
+          }
+        }
+      }
+    },
+    "동기화를 요청하지 못했어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't request a sync"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화를 요청하지 못했어요"
+          }
+        }
+      }
+    },
+    "동기화를 요청했어요. iCloud가 연결되면 반영됩니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync requested. Changes will transfer when iCloud connects."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화를 요청했어요. iCloud가 연결되면 반영됩니다"
+          }
+        }
+      }
+    },
+    "물 주기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give Water"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "물 주기"
+          }
+        }
+      }
+    },
+    "불러오기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring Back"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "불러오기"
+          }
+        }
+      }
+    },
+    "설정에서 불러오기를 누르면 현재 화면의 우측 하단으로 돌아와요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Bring Back in Settings to return your pet to the bottom-right corner of the current screen."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정에서 불러오기를 누르면 현재 화면의 우측 하단으로 돌아와요."
+          }
+        }
+      }
+    },
+    "시스템 설정에서 iCloud 계정을 확인해 주세요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your iCloud account in System Settings."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 설정에서 iCloud 계정을 확인해 주세요"
+          }
+        }
+      }
+    },
+    "어른" : {},
+    "위치 기억하기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remember places"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위치 기억하기"
+          }
+        }
+      }
+    },
+    "위치 정보를 활용해 자주 방문한 위치가 아니라면 낯을 가립니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses your location to recognize familiar places. Your pet feels shy somewhere new."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위치 정보를 활용해 자주 방문한 위치가 아니라면 낯을 가립니다"
+          }
+        }
+      }
+    },
+    "자동으로 백업합니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backs up automatically"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동으로 백업합니다"
+          }
+        }
+      }
+    },
+    "지금 동기화" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync Now"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 동기화"
+          }
+        }
+      }
+    },
+    "지금 친구는 도감에 남아요. 바탕화면에는 새로운 알이 놓여요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your friend stays in the collection. A new egg arrives on your desktop."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 친구는 도감에 남아요. 바탕화면에는 새로운 알이 놓여요."
+          }
+        }
+      }
+    },
+    "지금 친구와 성장 기록이 사라져요. 도감에도 남지 않고 되돌릴 수 없어요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your current pet and its growth history will be deleted. It won't stay in the collection, and this can't be undone."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 친구와 성장 기록이 사라져요. 도감에도 남지 않고 되돌릴 수 없어요."
+          }
+        }
+      }
+    },
+    "지금까지 키운 펫과 정보를 이 Mac과 iCloud에 저장합니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves your pets and their history on this Mac and in iCloud."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금까지 키운 펫과 정보를 이 Mac과 iCloud에 저장합니다"
+          }
+        }
+      }
+    },
+    "펫을 잃어버렸어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I can't find my pet"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "펫을 잃어버렸어요"
+          }
+        }
+      }
+    },
+    "펫을 현재 화면의 우측 하단으로 불러옵니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brings your pet to the bottom-right corner of the current screen."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "펫을 현재 화면의 우측 하단으로 불러옵니다"
+          }
+        }
+      }
+    },
+    "함께 일하기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Work together"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "함께 일하기"
+          }
+        }
+      }
+    },
+    "함께한지 %lld일 %lld시간" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Together for %lld days and %lld hours"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "함께한지 %lld일 %lld시간"
+          }
+        }
+      }
+    },
+    "화면 캡처 시 펫 숨기기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide pet in screen captures"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면 캡처 시 펫 숨기기"
           }
         }
       }

@@ -82,3 +82,8 @@ WeatherKit을 쓰는 앱은 Apple Weather 표시와 법적 고지 링크를 보�
 1. WeatherKit: https://developer.apple.com/weatherkit/
 2. WeatherKit 시작하기: https://developer.apple.com/weatherkit/get-started/
 3. 출처 표시: https://developer.apple.com/documentation/weatherkit/weatherattribution
+
+## 2026-11-14 화면 반영
+
+1. 관리 창에서는 캐릭터 기분과 별개로 창 전체에 비와 눈을 그리고 버튼에 강수 흔적을 표시한다.
+2. 바탕화면의 날씨는 들기와 걷기, 먹기로 기분이 바뀌어도 유지한다. 강수 종류가 바뀌거나 날씨가 끝나면 교체 및 종료한다.
