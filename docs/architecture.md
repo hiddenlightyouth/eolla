@@ -177,5 +177,5 @@
 | iCloud 보관 | 코드와 권한 추가, 서명 빌드에 iCloud 권한 포함 확인 | 실제 기기 간 동기화는 미검증. 새 환경에서는 iCloud 권한이 든 프로비저닝 프로파일이 필요하므로 Xcode에서 한 번 Run하거나 `xcodebuild -allowProvisioningUpdates`를 쓴다 |
 | 계정과 부가 기능 | Apple 로그인, CPU 표시와 자동 실행 없음 | 계정 보관은 iCloud로 대신한다 |
 | WeatherKit | 코드, 설정, 출처 표시, 위치 권한 완료. App ID의 Capabilities와 App Services 활성화, WeatherKit entitlement 추가, 자동 서명 빌드 완료 | 실제 위치 권한과 날씨 응답을 확인해야 한다. `feature-weather.md` |
-| 배포와 접근성 | 알에서 아기 도마뱀이 내다보는 앱 아이콘 등록(`scripts/make-app-icon.swift`), 주요 버튼 접근성 이름 설정 | VoiceOver 실기 검증과 배포 점검 필요 |
+| 배포와 접근성 | 흰 바탕에 보라색 알에서 아기 도마뱀이 내다보는 앱 아이콘 등록(`scripts/make-app-icon.swift`), 주요 버튼 접근성 이름 설정 | VoiceOver 실기 검증과 배포 점검 필요 |
 | 공유 스킴 없음 | 사용자별 스킴은 git 제외 | 다른 환경과 CI는 스킴 자동 생성에 의존 |

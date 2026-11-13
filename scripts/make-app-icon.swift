@@ -5,7 +5,7 @@ import SceneKit
 // 사용법은 docs/pet-development.md를 본다.
 @main
 struct AppIconMaker {
-    static let color = "grove"
+    static let color = "iris"
 
     @MainActor static func main() {
         _ = NSApplication.shared
@@ -48,9 +48,11 @@ struct AppIconMaker {
         let plate = NSRect(x: 100, y: 100, width: 824, height: 824)
         let shape = NSBezierPath(roundedRect: plate, xRadius: 186, yRadius: 186)
         shape.addClip()
-        NSGradient(starting: NSColor(srgbRed: 0.17, green: 0.19, blue: 0.20, alpha: 1), ending: NSColor(srgbRed: 0.07, green: 0.08, blue: 0.09, alpha: 1))!.draw(in: plate, angle: -90)
-        // 알 아래의 옅은 바닥 그림자.
-        NSColor.black.withAlphaComponent(0.35).setFill()
+        // 바탕은 흰색(#ffffff)이다(사용자 결정, 2026-11-13).
+        NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1).setFill()
+        plate.fill()
+        // 알 아래의 옅은 바닥 그림자. 흰 바탕이라 아주 옅게 둔다.
+        NSColor.black.withAlphaComponent(0.10).setFill()
         NSBezierPath(ovalIn: NSRect(x: 372, y: shadowY, width: 280, height: 40)).fill()
         pet.draw(in: plate, from: .zero, operation: .sourceOver, fraction: 1)
         NSGraphicsContext.restoreGraphicsState()
