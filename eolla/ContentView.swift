@@ -579,10 +579,12 @@ struct PetSettingsView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
                         Text("크기").petFont(15, .medium)
-                        if abs(store.habitat.preferences.size - 1) > 0.001 {
-                            Button("초기화하기") { store.updatePreferences { $0.size = 1 } }
-                                .buttonStyle(.plain).petFont(12, .medium).foregroundStyle(HabitatStyle.danger)
-                        }
+                        // 버튼을 넣었다 뺐다 하지 않고 늘 자리에 두고 숨기기만 한다. 슬라이더(AppKit 뷰)를 끄는 도중에
+                        // 같은 줄의 뷰 구성이 바뀌면 TestFlight 빌드에서 창의 제약 갱신 예외로 앱이 꺼졌다(2026-11-14 충돌 기록).
+                        let resized = abs(store.habitat.preferences.size - 1) > 0.001
+                        Button("초기화하기") { store.updatePreferences { $0.size = 1 } }
+                            .buttonStyle(.plain).petFont(12, .medium).foregroundStyle(HabitatStyle.danger)
+                            .opacity(resized ? 1 : 0).disabled(!resized).accessibilityHidden(!resized)
                         Spacer()
                         Text("\(Int(store.habitat.preferences.size * 100))%").petFont(14).monospacedDigit().foregroundStyle(HabitatStyle.muted)
                     }
