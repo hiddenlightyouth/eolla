@@ -2,7 +2,7 @@
   "id": "test-turtle",
   "class": "reptile",
   "name": { "ko": "시험 거북이", "en": "Test turtle" },
-  "models": { "egg": "egg", "baby": "baby", "child": "child", "teen": "teen-gecko", "adult": "komodo" },
+  "models": { "egg": "egg", "baby": "baby", "little": "little", "grown": "grown-gecko" },
   "species": [
     { "id": "box", "name": { "ko": "상자거북", "en": "Box turtle" }, "weight": 3 },
     { "id": "sea", "name": { "ko": "바다거북", "en": "Sea turtle" }, "weight": 1 }

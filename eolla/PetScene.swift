@@ -32,7 +32,7 @@ struct PetPalette {
 
 // 팔레트 색 하나에서 부위별 색을 만든다. 어느 색이든 같은 비율이라 한 가족으로 보인다.
 struct PetTint {
-    let body, stripe, belly, shell, dark, eye, mouth, ground: NSColor
+    let body, stripe, belly, shell, dark, eye, line, ground: NSColor
 
     // tone은 종마다 다른 몸 톤(채도 배율 s, 밝기 더하기 l)이다. 예: 코모도는 채도를 낮추고 조금 어둡게.
     init(_ id: String, tone: [String: Float]? = nil) {
@@ -52,9 +52,41 @@ struct PetTint {
         shell = Self.color(h, s * 0.62, 0.8)
         dark = Self.color(h, s * 0.6, 0.3)
         eye = Self.color(h, 0.45, 0.1)
-        mouth = Self.color(h, 0.45, 0.14)
+        line = Self.color(h, 0.45, 0.14)
         ground = Self.color(h, s * 0.55, 0.32)
     }
+
+    // 볼과 혀는 펫 색과 상관없는 고정 색이다. 볼은 얼굴에서 가장 눈에 띄는 진한 분홍(EC7A88, docs/eolla-rules.md 5절).
+    static let cheek = NSColor(srgbRed: 0.925, green: 0.478, blue: 0.533, alpha: 1)
+    static let tongue = NSColor(srgbRed: 0.9, green: 0.36, blue: 0.45, alpha: 1)
+    // 희귀한 친구의 금빛 줄무늬.
+    static let rareStripe = NSColor(srgbRed: 0.93, green: 0.76, blue: 0.39, alpha: 1)
+
+    // 블록의 색 역할(slot)마다 칠할 색. 앱과 아이콘 생성기가 같은 규칙을 쓴다.
+    func color(slot: String, egg: Bool = false, rare: Bool = false) -> NSColor {
+        switch slot {
+        case "belly": egg ? shell : belly
+        case "stripe": rare ? Self.rareStripe : stripe
+        case "eye": eye
+        case "line": line
+        case "cheek": Self.cheek
+        case "tongue": Self.tongue
+        case "dark": dark
+        default: body
+        }
+    }
+
+    // 자기 색으로 은은하게 밝히는 정도. 배와 줄무늬는 정면을 보는 면이 많아 빛을 덜 받아 탁해지고, 볼은 그늘에 묻히지 않게 한다.
+    static func glow(slot: String) -> CGFloat {
+        switch slot {
+        case "belly": 0.16
+        case "stripe", "cheek": 0.12
+        default: 0
+        }
+    }
+
+    // 재질 이름. 뒤에 있을수록 겹친 자리에서 위에 그려진다.
+    static let slots = ["body", "belly", "stripe", "dark", "cheek", "line", "eye", "tongue"]
 
     private static func hsl(_ color: NSColor) -> (CGFloat, CGFloat, CGFloat) {
         let c = color.usingColorSpace(.sRGB) ?? color
@@ -166,13 +198,12 @@ final class PetSceneController {
     static func hasModel(_ id: String) -> Bool { modelIndex[id] != nil }
     private static var headrooms: [String: CGFloat] = [:]
 
-    // 기본 구도(바탕화면)의 카메라 배율. 클수록 펫이 작게 보인다. 성체는 화면을 너무 채워서 조금 물러난다(사용자 의견).
+    // 기본 구도(바탕화면)의 카메라 배율. 클수록 펫이 작게 보인다.
     // 바닥은 어느 배율에서나 화면 아래에서 같은 비율(약 22%)에 놓이도록 카메라 높이를 배율에 비례시킨다.
     static func viewScale(_ id: String) -> CGFloat {
         if id == "egg" { return 15 }
-        if id.hasPrefix("baby") || id.hasPrefix("child") { return 18 }
-        if id.hasPrefix("teen") { return 19.5 }
-        return 21.5
+        if id.hasPrefix("baby") || id.hasPrefix("little") { return 18 }
+        return 19.5
     }
     static func viewHeight(_ id: String) -> CGFloat { id == "egg" ? 7 : viewScale(id) * 10 / 18 }
 
@@ -180,7 +211,7 @@ final class PetSceneController {
     static func headroom(modelID: String) -> CGFloat {
         if let known = headrooms[modelID] { return known }
         guard let model = model(modelID) else { return 0 }
-        let hidden: Set<String> = ["crack", "crack2", "peek", "mouth", "eyesClosed"]
+        let hidden: Set<String> = ["crack", "crack2", "peek", "eyesClosed"]
         let cells = model.cells.filter { !hidden.contains($0.part) }
         let xs = cells.flatMap { [$0.p[0] - $0.s[0] / 2, $0.p[0] + $0.s[0] / 2] }
         let center = ((xs.min() ?? 0) + (xs.max() ?? 0)) / 2
@@ -212,7 +243,7 @@ final class PetSceneController {
     private var body = SCNNode()
     private var parts: [String: SCNNode] = [:]
     // 재질은 장면마다 한 벌만 만들어 모든 자세 모델이 같이 쓴다. 색은 applyPaint가 칠한다.
-    private let materials: [String: SCNMaterial] = Dictionary(uniqueKeysWithValues: PetSceneController.slots.map { slot in
+    private let materials: [String: SCNMaterial] = Dictionary(uniqueKeysWithValues: PetTint.slots.map { slot in
         let material = SCNMaterial()
         material.lightingModel = .lambert
         return (slot, material)
@@ -941,24 +972,10 @@ final class PetSceneController {
         }
         if palette != color + String(rare) {
             let tint = PetTint(color, tone: Self.model(key)?.tone)
-            let stripe = rare ? NSColor(srgbRed: 0.93, green: 0.76, blue: 0.39, alpha: 1) : tint.stripe
             for (slot, material) in materials {
-                let diffuse: NSColor
-                switch slot {
-                case "belly": diffuse = key == "egg" ? tint.shell : tint.belly
-                case "stripe": diffuse = stripe
-                case "eye": diffuse = tint.eye
-                case "mouth": diffuse = tint.mouth
-                case "shine": diffuse = .white
-                // 볼과 혀는 펫 색과 상관없는 고정 색이다.
-                case "cheek": diffuse = NSColor(srgbRed: 0.96, green: 0.62, blue: 0.67, alpha: 1)
-                case "tongue": diffuse = NSColor(srgbRed: 0.9, green: 0.36, blue: 0.45, alpha: 1)
-                case "dark": diffuse = tint.dark
-                default: diffuse = tint.body
-                }
+                let diffuse = tint.color(slot: slot, egg: key == "egg", rare: rare)
                 material.diffuse.contents = diffuse
-                // 배와 줄무늬는 정면을 보는 면이 많아 빛을 덜 받아 탁해지므로, 자기 색으로 은은하게 밝힌다. 하이라이트는 늘 흰색이다.
-                let lift: CGFloat = slot == "belly" ? 0.16 : slot == "stripe" ? 0.12 : slot == "shine" ? 1 : 0
+                let lift = PetTint.glow(slot: slot)
                 material.emission.contents = lift > 0 ? diffuse.blended(withFraction: 1 - lift, of: .black) : NSColor.black
             }
             ground.light?.color = tint.ground
@@ -966,8 +983,6 @@ final class PetSceneController {
         }
     }
 
-    // 재질 이름. 뒤에 있을수록 겹친 자리에서 위에 그려진다(rebuild의 grow).
-    private static let slots = ["body", "belly", "stripe", "dark", "cheek", "mouth", "eye", "shine", "tongue"]
 
     // 모델의 앞뒤 끝, 그림자 크기, 세웠을 때 머리를 옮길 거리. 블록 수천 개를 훑어야 해서 모델마다 한 번만 잰다.
     // 자세가 바뀔 때마다(들기, 놓기, 걷기 시작) 다시 재면 그 프레임이 늦는다.
@@ -1085,7 +1100,7 @@ final class PetSceneController {
             for cell in cells {
                 // 재질마다 블록을 아주 조금씩 다르게 키운다. 다른 색 블록의 면이 같은 자리에 겹치면(걷기 자세의 다리와 배, 머리 무늬 등)
                 // 어느 면을 그릴지 프레임마다 달라져 크게 볼 때 반짝거렸다. 크기 차이는 화면에서 1픽셀이 안 된다.
-                let grow = CGFloat(Self.slots.firstIndex(of: cell.slot) ?? 0) * 0.004
+                let grow = CGFloat(PetTint.slots.firstIndex(of: cell.slot) ?? 0) * 0.004
                 let box = SCNBox(width: CGFloat(cell.s[0]) + grow, height: CGFloat(cell.s[1]) + grow, length: CGFloat(cell.s[2]) + grow, chamferRadius: 0)
                 box.materials = [materials[cell.slot]!]
                 let node = SCNNode(geometry: box)
@@ -1101,7 +1116,7 @@ final class PetSceneController {
 
     private func finishRebuild(_ id: String) {
         // 장식 부위는 머리를 부모로 삼아 고개를 움직일 때 함께 따라간다.
-        for name in ["frill", "dewlap", "beard", "mouth", "eyesClosed", "cheek", "tongue"] {
+        for name in ["frill", "dewlap", "beard", "eyesClosed", "cheek", "tongue"] {
             if let node = parts[name], let head = parts["head"] {
                 let position = node.position
                 node.removeFromParentNode()
@@ -1109,7 +1124,7 @@ final class PetSceneController {
                 head.addChildNode(node)
             }
         }
-        for name in ["crack", "crack2", "peek", "mouth", "eyesClosed", "tongue"] { parts[name]?.isHidden = true }
+        for name in ["crack", "crack2", "peek", "eyesClosed", "tongue"] { parts[name]?.isHidden = true }
         basePositions = parts.mapValues(\.position)
         let bounds = body.boundingBox
         body.position.x = -(bounds.min.x + bounds.max.x) / 2

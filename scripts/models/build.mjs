@@ -1,0 +1,66 @@
+// 펫 모델 JSON을 만든다. 사용법: node scripts/models/build.mjs [출력 경로]
+// 종족 파일(species/*.mjs)의 앉은 모델마다 걷기와 잠 자세를 더하고, 얼굴 마무리(face.mjs)를 붙인다.
+// 새 종족은 species/에 파일을 더하고 아래 SPECIES에 넣는다.
+import fs from 'node:fs'
+import { leanZ } from './shapes.mjs'
+import { walkPose, sleepPose } from './poses.mjs'
+import { addEyelids, addTongue } from './face.mjs'
+import { egg } from './species/egg.mjs'
+import { lizard } from './species/lizard.mjs'
+
+const SPECIES = [...egg, ...lizard]
+
+const models = SPECIES.flatMap(sp => {
+  const sit = sp.make(sp.o);
+  const { b } = sit;
+  const H = sp.o.head;
+  const arm = { w: 2, ...(sp.o.arm ?? { x: 3, top: 10, z: 3, w: 1 }) };
+  const lz = y => Math.round(leanZ(sp.o, y));
+  const cellsOf = (b) => [...b.cells.values(), ...b.extras].map(c => ({
+    p: [c.x, c.y, c.z], s: c.s, slot: c.slot, part: c.part ?? 'body', ...(c.rot ? { r: c.rot } : {})
+  }));
+  const model = {
+    id: sp.id, name: sp.name, yaw: sp.yaw ?? 0.5, ...(sp.o.tone ? { tone: sp.o.tone } : {}),
+    pivots: {
+      body: [0, 0, 0], head: [0, H.y0, (H.z0 + H.z1) / 2 + lz(H.y0)],
+      tail: [0, 1, -4], frill: [0, sp.o.frillY ?? 19, -3 + lz(sp.o.frillY ?? 19)],
+      dewlap: [0, 14, 5 + lz(14)], beard: [0, 10.5, 3 + lz(10.5)],
+      ...(sp.pivots ?? {}), ...(sp.o.pivots ?? {}),
+      crack: [0,0,0], crack2: [0,0,0], peek: [0,0,0],
+      armL: [-(arm.x + arm.w / 2), arm.top, arm.z + arm.w / 2 + lz(arm.top)],
+      armR: [arm.x + arm.w / 2, arm.top, arm.z + arm.w / 2 + lz(arm.top)]
+    },
+    cells: cellsOf(b)
+  };
+  if (sp.id === 'egg') return [model];
+  // 걷기 자세(poses.mjs). 머리 장식의 축은 머리와 같은 만큼 옮긴다.
+  const walk = walkPose(sp, sit);
+  const moved = Object.fromEntries(['head', 'frill', 'dewlap', 'beard'].map(k => [k, walk.shift(model.pivots[k])]));
+  // 잠 자세(poses.mjs). C자로 웅크리고 꼬리로 감싼다.
+  const sleep = sleepPose(sp, sit);
+  const slept = Object.fromEntries(['head', 'frill', 'dewlap', 'beard'].map(k => [k, sleep.shift(model.pivots[k])]));
+  return [model, {
+    id: sp.id + '-walk', name: sp.name, yaw: 1.15, ...(sp.o.tone ? { tone: sp.o.tone } : {}),
+    pivots: { body: [0, 0, 0], ...moved, tail: walk.tailPivot, ...walk.legPivots },
+    cells: cellsOf(walk.b)
+  }, {
+    id: sp.id + '-sleep', name: sp.name, yaw: 0.5, ...(sp.o.tone ? { tone: sp.o.tone } : {}),
+    pivots: { body: [0, 0, 0], ...slept, tail: sleep.tailPivot },
+    cells: cellsOf(sleep.b)
+  }];
+})
+models.forEach(addEyelids)
+for (const m of models) if (m.id !== 'egg') m.pivots.cheek = m.pivots.head
+models.forEach(addTongue)
+// 검사: 앉은 모델의 볼 바깥 끝이 머리 옆선 안에 있어야 한다. 삐져나오면 비스듬히 볼 때 얼굴이 잘려 보인다.
+for (const m of models.filter(m => !/-(walk|sleep)$/.test(m.id))) {
+  const cheeks = m.cells.filter(c => c.part === 'cheek')
+  if (!cheeks.length) continue
+  const y = cheeks[0].p[1]
+  const edge = Math.max(...m.cells.filter(c => c.part === 'head' && Math.abs(c.p[1] - y) < 0.6).map(c => Math.abs(c.p[0]) + c.s[0] / 2))
+  const cheek = Math.max(...cheeks.map(c => Math.abs(c.p[0]) + c.s[0] / 2))
+  if (cheek > edge - 0.5) throw new Error(`${m.id}: 볼(${cheek})이 머리 옆선(${edge})에 너무 붙었다`)
+}
+const out = process.argv[2] ?? new URL('../../eolla/Resources/pet-models.json', import.meta.url)
+fs.writeFileSync(out, JSON.stringify(models))
+console.log(`${models.length}개 모델`)

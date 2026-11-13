@@ -39,10 +39,8 @@ extension PetStore {
     static func stageFill(_ stage: PetStage?) -> CGFloat {
         switch stage {
         case .baby: 0.47
-        case .child: 0.53
-        case .teen: 0.6
-        // 성체는 0.7이면 무대를 너무 채워서 조금 줄였다(사용자 의견).
-        case .adult: 0.64
+        case .little: 0.53
+        case .grown: 0.6
         default: 0.45
         }
     }

@@ -128,7 +128,7 @@ struct ContentView: View {
             }
             .padding(.top, 32)
             // 다 자라면 새 친구로 이어지는 길. 버튼 줄을 늘리지 않도록 글자 버튼으로 둔다.
-            if store.current?.isAdult == true {
+            if store.current?.isGrown == true {
                 Button { confirmingEgg = true } label: {
                     Label("새 알 받기", systemImage: "sparkles").petFont(12.5, .medium).foregroundStyle(HabitatStyle.secondary)
                 }
@@ -585,7 +585,7 @@ struct PetSettingsView: View {
 
 // 만난 친구들(도감). 분류와 종족 단위로 나누고, 종족마다 모든 종의 칸을 보여 준다.
 // 만난 종은 가장 최근 친구의 모습, 이름, 만난 날, 몇 번 만났는지를, 아직 만나지 못한 종은 그림자와 물음표를 보여 준다.
-// 지금 친구는 청소년이 되어 종이 드러난 뒤부터 "함께하는 중"으로 나온다. 새 종족은 종족 파일만 더하면 여기에 섹션이 생긴다.
+// 지금 친구는 어른이 되어 종이 드러난 뒤부터 "함께하는 중"으로 나온다. 새 종족은 종족 파일만 더하면 여기에 섹션이 생긴다.
 // 이 화면만은 신비로운 밤하늘 분위기로 꾸민다(사용자 결정, 2026-11-12): 옅은 별과 푸른 기운, 친구의 색으로 번지는 빛, 숨 쉬듯 밝아지는 그림자.
 struct PetCollectionView: View {
     @EnvironmentObject private var store: PetStore
@@ -602,7 +602,7 @@ struct PetCollectionView: View {
 
     private func entries(_ family: PetFamily) -> [Entry] {
         let current = store.current.flatMap { pet in
-            (pet.family ?? PetContent.defaultFamily) == family.id && pet.stage >= .teen ? pet : nil
+            (pet.family ?? PetContent.defaultFamily) == family.id && pet.stage.revealsSpecies ? pet : nil
         }
         return family.species.map { species in
             Entry(species: species,
@@ -651,7 +651,7 @@ struct PetCollectionView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 4), spacing: 16) {
                 ForEach(Array(list.enumerated()), id: \.element.id) { index, entry in
                     SpeciesCard(number: index + 1, speciesName: PetContent.localized(entry.species.name), pet: entry.shown,
-                                hiddenModel: family.modelID(stage: .adult, species: entry.species.id),
+                                hiddenModel: family.modelID(stage: .grown, species: entry.species.id),
                                 together: entry.current != nil, meetings: entry.pets.count, calm: store.reducedMotion)
                 }
             }
