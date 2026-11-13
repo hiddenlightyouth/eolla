@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 // 성장 단계: 알, 아기, 꼬마, 어른(docs/eolla-rules.md 2절). 앱을 켜 둔 누적 시간으로 정해지고 모든 종족이 같은 기준을 쓴다.
 // 단계는 저장하지 않고 누적 시간에서 매번 계산하므로, 단계를 바꿔도 옛 저장 데이터를 옮길 필요가 없다.
@@ -44,6 +45,18 @@ struct PetFamily: Decodable {
         let name: [String: String]
         // 태어날 확률의 비중. 모두 같으면 같은 확률이다.
         let weight: Double
+        // 이 종의 털색(몸색) 몇 가지. 펫 색은 분양 때 이 안에서 무작위로 정해지고 알부터 어른까지 그대로다(docs/eolla-rules.md 6절).
+        // coat는 색 역할별 RRGGBB이고 body만 꼭 있다. 나머지(배, 무늬, 얼룩, 발)는 몸색에서 만든다(PetTint).
+        struct Color: Decodable {
+            let id: String
+            let name: [String: String]
+            let coat: [String: String]
+        }
+        let colors: [Color]?
+        // 유료 품종의 App Store 상품 id. 있으면 유료 품종이라 무작위 알에서는 나오지 않고, 산 사람만 골라서 받는다(BreedShop).
+        let product: String?
+
+        var paid: Bool { product != nil }
     }
 
     // 이 종족이 먹는 음식(foods.json의 id)과 종마다 좋아하는 음식 하나. docs/feature-feeding.md
@@ -77,10 +90,15 @@ struct PetFamily: Decodable {
         species.first { $0.id == id }.map { PetContent.localized($0.name) }
     }
 
-    // 아직 만나지 못한 종을 먼저, 그 안에서는 비중대로 뽑는다. 다 만났으면 전체에서 뽑는다.
+    // 무작위 알에서 나올 수 있는 종(무료 품종).
+    var freeSpecies: [Species] { species.filter { !$0.paid } }
+
+    // 아직 만나지 못한 무료 종을 먼저, 그 안에서는 비중대로 뽑는다. 다 만났으면 무료 종 전체에서 뽑는다.
+    // 유료 품종은 무작위로 나오지 않는다(docs/eolla-rules.md 7절, 돈을 냈는데 무작위면 안 된다).
     func draw(excluding met: Set<String>) -> String {
-        let fresh = species.filter { !met.contains($0.id) }
-        let pool = fresh.isEmpty ? species : fresh
+        let free = freeSpecies
+        let fresh = free.filter { !met.contains($0.id) }
+        let pool = fresh.isEmpty ? free : fresh
         var pick = Double.random(in: 0..<max(pool.reduce(0) { $0 + $1.weight }, .leastNonzeroMagnitude))
         for item in pool {
             pick -= item.weight
@@ -130,6 +148,80 @@ enum PetContent {
 
     static func family(_ id: String?) -> PetFamily? {
         families.first { $0.id == (id ?? defaultFamily) }
+    }
+
+    // 종 id로 종을 찾는다.
+    static func species(_ id: String) -> PetFamily.Species? { family(of: id)?.species.first { $0.id == id } }
+
+    // 종의 털색 하나. 모르는 색이면 첫 색.
+    // 모든 종이 같이 쓰는 판타지 색(파랑, 보라, 분홍, 청록, 초록)과 나올 확률. 얼라의 정체성인 실제에 없는 색이고,
+    // 예전 9색 팔레트의 진한 톤 그대로다(사용자 결정: 파스텔은 너무 흐림). 앱 번들의 colors.json에서 읽는다.
+    private struct Fantasy: Decodable {
+        struct Item: Decodable {
+            let id: String
+            let name: [String: String]
+            // 예전 9색 팔레트의 색 이름. 몸색은 그 팔레트 색을 앱의 몸색 공식으로 칠한 진한 색이다.
+            let palette: String
+        }
+        let fantasyChance: Double
+        let fantasy: [Item]
+    }
+    private static let fantasy: Fantasy? = {
+        guard let url = Bundle.main.url(forResource: "colors", withExtension: "json"), let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Fantasy.self, from: data)
+    }()
+    static let fantasyColors: [PetFamily.Species.Color] = (fantasy?.fantasy ?? []).map { item in
+        let body = PetTint(item.palette).body.usingColorSpace(.sRGB) ?? .gray
+        let hex = String(format: "%02X%02X%02X", Int(round(body.redComponent * 255)), Int(round(body.greenComponent * 255)), Int(round(body.blueComponent * 255)))
+        return PetFamily.Species.Color(id: item.id, name: item.name, coat: ["body": hex])
+    }
+
+    // 종이 가질 수 있는 모든 색: 그 종의 실제 털색, 그다음 판타지 색. 털색이 없는 종(시험 종족)은 빈 목록.
+    static func colors(species: String) -> [PetFamily.Species.Color] {
+        guard let own = self.species(species)?.colors, !own.isEmpty else { return [] }
+        return own + fantasyColors
+    }
+
+    // 종의 색 하나. 모르는 색이면 첫 털색.
+    static func color(species: String, _ id: String) -> PetFamily.Species.Color? {
+        let colors = colors(species: species)
+        return colors.first { $0.id == id } ?? colors.first
+    }
+
+    // 분양 때 쓰는 무작위 색. 대부분은 그 종의 실제 털색이고, fantasyChance(20%)만큼 판타지 색이 나온다.
+    // 털색이 없는 종이면 예전 9색 팔레트에서 뽑는다.
+    static func randomColor(species: String) -> String {
+        guard let own = self.species(species)?.colors, !own.isEmpty else { return PetPalette.random() }
+        if let fantasy, !fantasy.fantasy.isEmpty, Double.random(in: 0..<1) < fantasy.fantasyChance { return fantasy.fantasy.randomElement()!.id }
+        return own.randomElement()!.id
+    }
+
+    // 저장된 색을 지금 종의 색으로 맞춘다. 예전 9색 이름 중 판타지 색(파랑, 보라, 분홍, 청록, 초록)은 그대로 두고,
+    // 나머지(주황, 노랑, 갈색, 회색)는 색상이 가장 가까운 실제 털색으로 옮긴다.
+    static func resolveColor(species: String, _ id: String) -> String {
+        let all = colors(species: species)
+        guard let own = self.species(species)?.colors, !own.isEmpty else { return PetPalette.resolve(id) }
+        if all.contains(where: { $0.id == id }) { return id }
+        let legacy = PetPalette.resolve(id)
+        if let match = fantasy?.fantasy.first(where: { $0.palette == legacy }) { return match.id }
+        let target = PetPalette.color(id).usingColorSpace(.sRGB)?.hueComponent ?? 0
+        func distance(_ c: PetFamily.Species.Color) -> CGFloat {
+            guard let hex = c.coat["body"], let n = Int(hex, radix: 16) else { return 1 }
+            let hue = NSColor(srgbRed: CGFloat((n >> 16) & 255) / 255, green: CGFloat((n >> 8) & 255) / 255, blue: CGFloat(n & 255) / 255, alpha: 1).hueComponent
+            let d = abs(hue - target)
+            return min(d, 1 - d)
+        }
+        return own.min { distance($0) < distance($1) }!.id
+    }
+
+    // 종 id로 종족을 찾는다. 종 id는 모든 종족에서 겹치지 않게 짓는다.
+    static func family(of species: String) -> PetFamily? { families.first { $0.contains(species) } }
+
+    // 새 알의 종. 아직 만나지 못한 종이 남은 종족 가운데 하나를 같은 확률로 고르고, 그 안에서 비중대로 뽑는다.
+    // 종족마다 종 수가 달라도(도마뱀 둘, 고양이 셋) 종족끼리는 같은 확률로 찾아온다.
+    static func drawSpecies(excluding met: Set<String>) -> String? {
+        let open = families.filter { family in family.freeSpecies.contains { !met.contains($0.id) } }
+        return (open.isEmpty ? families : open).filter { !$0.freeSpecies.isEmpty }.randomElement()?.draw(excluding: met)
     }
 
     // 분류(class) 이름. 분류는 몇 개 안 되고 잘 바뀌지 않아 번역 문구로 둔다.

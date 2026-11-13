@@ -32,10 +32,27 @@ struct PetPalette {
 
 // 팔레트 색 하나에서 부위별 색을 만든다. 어느 색이든 같은 비율이라 한 가족으로 보인다.
 struct PetTint {
-    let body, stripe, belly, shell, dark, eye, line, ground: NSColor
+    private(set) var body, stripe, belly, shell, dark, eye, line, ground: NSColor
+    // 품종 털색(모델 JSON의 coat)에만 있는 색 역할: 귀와 얼룩(mark), 발가락 선(toe), 코(nose), 귀 안쪽(earIn).
+    private(set) var extra: [String: NSColor] = [:]
 
     // tone은 종마다 다른 몸 톤(채도 배율 s, 밝기 더하기 l)이다. 예: 코모도는 채도를 낮추고 조금 어둡게.
+    // 유료로 고른 알의 색 이름. 색은 펫 색(9색) 그대로이고, 앞면에 금빛 별(badge)이 보인다(docs/eolla-rules.md 6절).
+    static func paidEgg(_ color: String) -> String { "paid:" + color }
+
     init(_ id: String, tone: [String: Float]? = nil) {
+        let id = id.hasPrefix("paid:") ? String(id.dropFirst(5)) : id
+        // "종/털색": 종족 파일의 털색으로 칠한다(고양이, 강아지, 도마뱀 모두). 그 밖의 이름은 예전 9색 팔레트(아이콘, 작업실).
+        if let slash = id.firstIndex(of: "/"), let coat = PetContent.color(species: String(id[..<slash]), String(id[id.index(after: slash)...]))?.coat,
+           let base = coat["body"].flatMap(Self.hex) {
+            self.init(base: base, coat: coat)
+        } else {
+            self.init(palette: id, tone: tone)
+        }
+    }
+
+    // 예전 9색 팔레트로 칠한다(앱 아이콘 생성기, 펫 작업실).
+    private init(palette id: String, tone: [String: Float]?) {
         var (h, s, l) = Self.hsl(PetPalette.color(id))
         s = min(1, s * CGFloat(tone?["s"] ?? 1))
         l += CGFloat(tone?["l"] ?? 0)
@@ -56,6 +73,51 @@ struct PetTint {
         ground = Self.color(h, s * 0.55, 0.32)
     }
 
+    // 털색 하나(몸색과 색 역할별 덮어쓰기)로 칠한다. 정하지 않은 역할은 몸색에서 만든다:
+    // 배는 밝게, 줄무늬와 얼룩(mark)은 진하게, 발가락 선은 배와 몸 사이, 알 껍질은 밝은 파스텔.
+    // 아주 밝은 몸(흰 털)의 알은 점이 묻히므로 줄무늬 색으로 점을 찍는다. 눈과 선은 몸색의 색상으로 아주 짙게(얼굴 공식).
+    private init(base: NSColor, coat: [String: String]) {
+        let (h, s, l) = Self.hsl(base)
+        body = base
+        belly = coat["belly"].flatMap(Self.hex) ?? Self.color(h, s * 0.55, min(0.95, l + 0.28))
+        // 무늬와 얼룩은 몸보다 진하되 채도에 상한을 둔다. 상한이 없으면 판타지 색의 무늬가 원색처럼 튀었다.
+        stripe = coat["stripe"].flatMap(Self.hex) ?? Self.color(h, min(0.6, s * 0.85), max(0.2, l - 0.18))
+        shell = Self.color(h, s * 0.7, min(0.92, max(0.8, l + 0.2)))
+        dark = Self.color(h, s * 0.6, 0.3)
+        eye = Self.color(h, min(0.45, s), 0.1)
+        line = Self.color(h, min(0.45, s), 0.14)
+        ground = Self.color(h, s * 0.55, 0.32)
+        extra["mark"] = coat["mark"].flatMap(Self.hex) ?? Self.color(h, min(0.6, s * 0.85), max(0.22, l - 0.13))
+        extra["toe"] = coat["toe"].flatMap(Self.hex) ?? Self.color(h, s * 0.45, min(0.88, l + 0.14))
+        extra["earIn"] = Self.color(0.98, 0.42, 0.79)
+        if l > 0.85 { extra["eggSpot"] = stripe }
+        for (slot, value) in coat where !["body", "belly", "stripe", "mark", "toe"].contains(slot) {
+            if let color = Self.hex(value) { extra[slot] = color }
+        }
+    }
+
+    // 모델의 포인트 색(모델 JSON coat: 고양이 분홍 코, 차우차우 파란 혀 등)을 털색 위에 얹는다.
+    // 값이 RRGGBB면 고정 색, body, belly, stripe, mark면 그 역할 색을 그대로 쓴다(웰시코기 귀는 몸색).
+    init(_ id: String, tone: [String: Float]? = nil, coat: [String: String]?) {
+        self.init(id, tone: tone)
+        guard let coat else { return }
+        let roles: [String: NSColor] = ["body": body, "belly": belly, "stripe": stripe, "mark": extra["mark"] ?? stripe, "dark": dark]
+        for (slot, value) in coat {
+            guard let color = roles[value] ?? Self.hex(value) else { continue }
+            switch slot {
+            case "body": body = color
+            case "belly": belly = color
+            case "stripe": stripe = color
+            default: extra[slot] = color
+            }
+        }
+    }
+
+    private static func hex(_ value: String) -> NSColor? {
+        guard value.count == 6, let n = Int(value, radix: 16) else { return nil }
+        return NSColor(srgbRed: CGFloat((n >> 16) & 255) / 255, green: CGFloat((n >> 8) & 255) / 255, blue: CGFloat(n & 255) / 255, alpha: 1)
+    }
+
     // 볼과 혀는 펫 색과 상관없는 고정 색이다. 볼은 얼굴에서 가장 눈에 띄는 진한 분홍(EC7A88, docs/eolla-rules.md 5절).
     static let cheek = NSColor(srgbRed: 0.925, green: 0.478, blue: 0.533, alpha: 1)
     static let tongue = NSColor(srgbRed: 0.9, green: 0.36, blue: 0.45, alpha: 1)
@@ -66,13 +128,15 @@ struct PetTint {
     func color(slot: String, egg: Bool = false, rare: Bool = false) -> NSColor {
         switch slot {
         case "belly": egg ? shell : belly
+        case "body" where egg: extra["eggSpot"] ?? body
         case "stripe": rare ? Self.rareStripe : stripe
         case "eye": eye
         case "line": line
         case "cheek": Self.cheek
-        case "tongue": Self.tongue
+        case "gold": Self.rareStripe
+        case "tongue": extra["tongue"] ?? Self.tongue
         case "dark": dark
-        default: body
+        default: extra[slot] ?? body
         }
     }
 
@@ -86,7 +150,7 @@ struct PetTint {
     }
 
     // 재질 이름. 뒤에 있을수록 겹친 자리에서 위에 그려진다.
-    static let slots = ["body", "belly", "stripe", "dark", "cheek", "line", "eye", "tongue"]
+    static let slots = ["body", "belly", "stripe", "mark", "toe", "dark", "earIn", "cheek", "nose", "line", "eye", "tongue", "gold"]
 
     private static func hsl(_ color: NSColor) -> (CGFloat, CGFloat, CGFloat) {
         let c = color.usingColorSpace(.sRGB) ?? color
@@ -174,6 +238,12 @@ struct VoxelModel: Decodable {
     let name: String
     let yaw: Float
     let tone: [String: Float]?
+    // 성장 단계(egg, baby, little, grown). 카메라 거리처럼 단계마다 다른 값을 고를 때 쓴다.
+    let stage: String?
+    // 품종 털색(색 역할별 RRGGBB). 없으면 알 색 팔레트로 칠한다(도마뱀).
+    let coat: [String: String]?
+    // 품종 버릇 동작 이름(PetSceneController.playQuirk). 고양이와 강아지만 있다.
+    let quirk: String?
     let pivots: [String: [Float]]
     let cells: [Cell]
 }
@@ -202,8 +272,26 @@ final class PetSceneController {
     // 바닥은 어느 배율에서나 화면 아래에서 같은 비율(약 22%)에 놓이도록 카메라 높이를 배율에 비례시킨다.
     static func viewScale(_ id: String) -> CGFloat {
         if id == "egg" { return 15 }
-        if id.hasPrefix("baby") || id.hasPrefix("little") { return 18 }
-        return 19.5
+        let stage = model(id)?.stage
+        let base: CGFloat = stage == "baby" || stage == "little" ? 18 : 19.5
+        // 덩치 큰 유료 품종(메인쿤 등)은 같은 단계의 무료 고양이(치즈)보다 큰 만큼만 카메라를 물려 걷기와 들림에서 잘리지 않게 한다.
+        // 앉은 키와 걷는 몸 길이(들림은 걷는 몸을 세로로 매단다) 중 더 많이 넘는 쪽을 따른다. 앉은 키는 2% 여유를 둔다. 도마뱀은 지금 구도를 그대로 쓴다(포유류만 맞춘다).
+        // 걷기와 잠 모델도 앉은 모델 기준으로 재서 자세가 바뀔 때 크기가 튀지 않는다.
+        guard let stage, stage != "egg", id.hasPrefix("cat-") || id.hasPrefix("dog-") else { return base }
+        let mine = bulk(id), ref = bulk("cat-\(stage)-cheese")
+        guard ref.top > 0, ref.length > 0 else { return base }
+        return base * max(1, mine.top / (ref.top * 1.02), mine.length / (ref.length * 1.0))
+    }
+
+    private static var bulks: [String: (top: CGFloat, length: CGFloat)] = [:]
+    private static func bulk(_ id: String) -> (top: CGFloat, length: CGFloat) {
+        let base = id.replacingOccurrences(of: "-walk", with: "").replacingOccurrences(of: "-sleep", with: "")
+        if let known = bulks[base] { return known }
+        let top = CGFloat(model(base)?.cells.map { $0.p[1] + $0.s[1] / 2 }.max() ?? 0)
+        let zs = model(base + "-walk")?.cells.map { CGFloat($0.p[2]) } ?? []
+        let value = (top: top, length: (zs.max() ?? 0) - (zs.min() ?? 0))
+        bulks[base] = value
+        return value
     }
     static func viewHeight(_ id: String) -> CGFloat { id == "egg" ? 7 : viewScale(id) * 10 / 18 }
 
@@ -211,7 +299,7 @@ final class PetSceneController {
     static func headroom(modelID: String) -> CGFloat {
         if let known = headrooms[modelID] { return known }
         guard let model = model(modelID) else { return 0 }
-        let hidden: Set<String> = ["crack", "crack2", "peek", "eyesClosed"]
+        let hidden: Set<String> = ["crack", "crack2", "peek", "eyesClosed", "badge"]
         let cells = model.cells.filter { !hidden.contains($0.part) }
         let xs = cells.flatMap { [$0.p[0] - $0.s[0] / 2, $0.p[0] + $0.s[0] / 2] }
         let center = ((xs.min() ?? 0) + (xs.max() ?? 0)) / 2
@@ -256,6 +344,9 @@ final class PetSceneController {
     private var fitted: (model: String, aspect: CGFloat, fill: CGFloat)?
     private var key = ""
     private var previousMood: PetMood?
+    // 지금 하고 있는 품종 버릇 동작과 시작 시각. 버릇은 매 프레임(tick) 자세를 정하고, 끝나면 원래 자세로 돌아간다.
+    private var quirk: String?
+    private var quirkStart: CFTimeInterval = 0
     private var previousReduced: Bool?
     private var previousEgg: EggPhase?
     private var palette = ""
@@ -789,7 +880,10 @@ final class PetSceneController {
                 // 꼬리가 옆으로 길어서 크게 흔들면 몸과 겹쳐 보인다. 작게 살랑인다.
                 parts["tail"]?.eulerAngles.y = sin(t * 2.2) * 0.07
             }
+            if quirk != nil { applyQuirk(now, t: t) }
         }
+        // 버릇 도중에 들리거나 걷거나 잠들면 버릇을 바로 끝내고 원래 자세로 둔다.
+        if quirk != nil, walkModel || held || asleep || busy || livePetting || liveWork != nil { endQuirk() }
         if upright { body.position.y = 0 }
         yaw += (wantYaw - yaw) * min(1, dt * 6)
         turn.eulerAngles.y = yaw
@@ -986,8 +1080,9 @@ final class PetSceneController {
             palette = "silhouette"
             return
         }
+        parts["badge"]?.isHidden = !color.hasPrefix("paid:")
         if palette != color + String(rare) {
-            let tint = PetTint(color, tone: Self.model(key)?.tone)
+            let tint = PetTint(color, tone: Self.model(key)?.tone, coat: Self.model(key)?.coat)
             for (slot, material) in materials {
                 let diffuse = tint.color(slot: slot, egg: key == "egg", rare: rare)
                 material.diffuse.contents = diffuse
@@ -1011,8 +1106,13 @@ final class PetSceneController {
         var shape = Shape()
         shape.back = CGFloat(model.cells.map { $0.p[2] - $0.s[2] / 2 }.min() ?? 0)
         shape.front = CGFloat(model.cells.map { $0.p[2] + $0.s[2] / 2 }.max() ?? 0)
-        let across = CGFloat(model.cells.map { abs($0.p[0]) + $0.s[0] / 2 }.max() ?? 0) * 2
-        shape.shadowHalf = max(4, max(across, shape.front - shape.back) * 0.42)
+        // 그림자는 발이 닿는 바닥 자리(바닥에서 2.5칸 안, 꼬리 제외)만큼만 깐다. 모델 전체로 재면 옆으로 긴 꼬리 때문에
+        // 몸보다 훨씬 넓은 회색 띠가 깔려 거슬렸다(사용자 의견 "그림자가 신경 쓰인다", 2026-11-13).
+        let foot = model.cells.filter { $0.p[1] < 2.5 && $0.part != "tail" }
+        let base = foot.isEmpty ? model.cells : foot
+        let across = CGFloat(base.map { abs($0.p[0]) + $0.s[0] / 2 }.max() ?? 0) * 2
+        let depth = CGFloat((base.map { $0.p[2] + $0.s[2] / 2 }.max() ?? 0) - (base.map { $0.p[2] - $0.s[2] / 2 }.min() ?? 0))
+        shape.shadowHalf = max(3, max(across, depth) * 0.5)
         // 머리를 관절에서 headTurn만큼 돌렸을 때, 머리 아래 끝이 몸통 앞 끝에 한 칸 겹치고 두께의 가운데가 몸통과 맞도록 옮길 거리를 잰다.
         let torso = model.cells.filter { $0.part == "body" }
         let head = model.cells.filter { $0.part == "head" }
@@ -1184,6 +1284,8 @@ final class PetSceneController {
             if CACurrentMediaTime() - releasedAt > 0.6 { body.runAction(.sequence([up, up.reversed(), up, up.reversed()])) }
             parts["head"]?.runAction(.sequence([.rotateBy(x: 0, y: 0, z: 0.22, duration: 0.3), .wait(duration: 0.6), .rotateTo(x: 0, y: 0, z: 0, duration: 0.3)]))
             if key.contains("frilled") { parts["frill"]?.runAction(.sequence([.scale(to: 1.15, duration: 0.2), .wait(duration: 0.8), .scale(to: 0.85, duration: 0.4)])) }
+            // 반가울 때 폴짝 뛴 뒤 품종 버릇을 한 번 보여 준다.
+            if Self.model(key)?.quirk != nil { body.runAction(.sequence([.wait(duration: 0.8), .run { [weak self] _ in DispatchQueue.main.async { self?.playQuirk() } }]), forKey: "habit") }
         } else if key.hasSuffix("-walk"), mood != .held {
             // 걸음은 프레임 구동(tick)이 그린다. 먹이를 향해 걸을 때만 walkCycle을 쓴다.
         } else if key != "egg", mood != .held {
@@ -1237,6 +1339,105 @@ final class PetSceneController {
 
     // 쉬는 동안의 작은 동작 셋(하품, 혀 날름, 기지개). 바탕화면에서는 40에서 90초마다 하나씩, 같은 동작이 이어지지 않는 순서로 돈다.
     // 말풍선 없이 동작만으로 살아 있음을 보인다. 부위 이름(머리, 몸, 팔, 혀, 눈꺼풀)만 쓰므로 모든 종족이 같이 쓴다.
+    // 품종 버릇 동작(docs/eolla-rules.md 7절). 앉은 모델에서만 하고, 움직임 줄이기에서는 하지 않는다.
+    // 무료 고양이는 꾹꾹이, 무료 강아지는 꼬리 흔들기, 유료 품종은 품종마다 다르다. 이름은 모델 JSON의 quirk.
+    static let quirkLength: [String: CFTimeInterval] = [
+        "knead": 2.6, "wag": 2.0, "slowblink": 2.2, "puff": 1.8, "sweep": 2.4,
+        "flop": 2.8, "bounce": 1.3, "wiggle": 1.6, "beg": 2.2, "spin": 1.1, "blep": 2.0,
+    ]
+
+    func playQuirk() {
+        guard previousReduced != true, let name = Self.model(key)?.quirk, !key.hasSuffix("-walk"), !key.hasSuffix("-sleep"), mealID == nil else { return }
+        if quirk != nil { endQuirk() }
+        quirk = name
+        quirkStart = CACurrentMediaTime()
+    }
+
+    private func applyQuirk(_ now: CFTimeInterval, t: CGFloat) {
+        guard let name = quirk, let length = Self.quirkLength[name] else { endQuirk(); return }
+        let p = CGFloat((now - quirkStart) / length)
+        guard p < 1 else { endQuirk(); return }
+        // 시작과 끝을 부드럽게 잇는 세기(0에서 1로 갔다가 0으로).
+        let ease = sin(min(1, p) * .pi)
+        let head = parts["head"], tail = parts["tail"], armL = parts["armL"], armR = parts["armR"], lids = parts["eyesClosed"]
+        switch name {
+        case "knead":
+            // 꾹꾹이: 앞발을 번갈아 누르며 눈을 지그시 감는다.
+            let beat = (now - quirkStart) * 7
+            armL?.eulerAngles.x = CGFloat(sin(beat)) * 0.32 * ease
+            armR?.eulerAngles.x = CGFloat(sin(beat + .pi)) * 0.32 * ease
+            lids?.isHidden = p < 0.15 || p > 0.85
+            head?.eulerAngles.x = 0.06 * ease
+        case "wag":
+            // 꼬리를 붕붕 흔들고 몸이 살짝 따라 흔들린다.
+            tail?.eulerAngles.y = sin(t * 20) * 0.5 * ease
+            body.eulerAngles.z = sin(t * 20 + 1) * 0.025 * ease
+        case "slowblink":
+            // 천천히 눈을 감았다 뜨는 고양이 인사. 고개를 살짝 숙이고 꼬리 끝을 톡톡.
+            lids?.isHidden = !(p > 0.3 && p < 0.7)
+            head?.eulerAngles.x = 0.1 * ease
+            tail?.eulerAngles.y = sin(t * 9) * 0.12 * ease
+        case "puff":
+            // 털을 부풀리며 도리도리.
+            let k = 1 + 0.07 * ease
+            body.scale = SCNVector3(k, k, k)
+            head?.eulerAngles.y = sin(t * 14) * 0.18 * ease
+        case "sweep":
+            // 큰 꼬리를 크게 천천히 휘두른다.
+            tail?.eulerAngles.y = sin((now - quirkStart) * 5.2) * 0.6 * ease
+            head?.eulerAngles.z = 0.08 * ease
+        case "flop":
+            // 옆으로 축 늘어지며 눈을 감는다(안기면 축 늘어지는 인형 고양이).
+            body.eulerAngles.z = -0.22 * ease
+            head?.eulerAngles.z = -0.12 * ease
+            lids?.isHidden = ease < 0.5
+        case "bounce":
+            // 제자리에서 콩콩 두 번 뛴다.
+            body.position.y = abs(sin(p * .pi * 2)) * 1.6
+            armL?.eulerAngles.z = -0.35 * ease
+            armR?.eulerAngles.z = 0.35 * ease
+        case "wiggle":
+            // 엉덩이를 씰룩씰룩.
+            body.eulerAngles.z = sin(t * 16) * 0.07 * ease
+            body.eulerAngles.y = sin(t * 16 + 0.6) * 0.06 * ease
+            tail?.eulerAngles.y = sin(t * 16) * 0.3 * ease
+        case "beg":
+            // 앞발을 들고 고개를 갸웃.
+            armL?.eulerAngles.x = -0.9 * ease
+            armR?.eulerAngles.x = -0.9 * ease
+            armL?.eulerAngles.z = (-0.15 + sin(t * 10) * 0.08) * ease
+            armR?.eulerAngles.z = (0.15 + sin(t * 10 + 1) * 0.08) * ease
+            head?.eulerAngles.z = 0.25 * ease
+        case "spin":
+            // 제자리에서 한 바퀴 빙글.
+            let turn = p < 0.5 ? 2 * p * p : 1 - pow(-2 * p + 2, 2) / 2
+            body.eulerAngles.y = turn * .pi * 2
+            body.position.y = sin(p * .pi) * 0.5
+        case "blep":
+            // 파란 혀를 빼꼼 내밀고 고개를 살짝 든다(차우차우). 평소 혀(낼름)보다 크게 늘어뜨려 멀리서도 보이게 한다.
+            let tongue = parts["tongue"]
+            tongue?.isHidden = !(p > 0.15 && p < 0.85)
+            tongue?.scale = SCNVector3(1.7, 3.2, 1.5)
+            head?.eulerAngles.x = -0.08 * ease
+            head?.eulerAngles.z = 0.1 * ease
+        default:
+            endQuirk()
+        }
+    }
+
+    private func endQuirk() {
+        guard quirk != nil else { return }
+        quirk = nil
+        body.eulerAngles = SCNVector3Zero
+        body.position.y = 0
+        body.scale = SCNVector3(1, 1, 1)
+        for name in ["armL", "armR"] { parts[name]?.eulerAngles = SCNVector3Zero }
+        parts["head"]?.eulerAngles.y = 0
+        parts["eyesClosed"]?.isHidden = true
+        parts["tongue"]?.isHidden = true
+        parts["tongue"]?.scale = SCNVector3(1, 1, 1)
+    }
+
     private func idleMoments() {
         guard let head = parts["head"] else { return }
         let lids = parts["eyesClosed"], tongue = parts["tongue"]
@@ -1265,8 +1466,11 @@ final class PetSceneController {
                 self.parts["armR"]?.runAction(.sequence([.rotateBy(x: 0, y: 0, z: 0.45, duration: 0.45), .wait(duration: 0.4), .rotateBy(x: 0, y: 0, z: -0.45, duration: 0.4)]))
             }
         }
-        let order = [[yawn, flick, stretch], [flick, stretch, yawn], [stretch, yawn, flick]].randomElement()!
+        let habit = SCNAction.run { [weak self] _ in DispatchQueue.main.async { self?.playQuirk() } }
         // 관리 화면과 도감은 잠깐 들여다보는 곳이라 10에서 26초마다 보여 준다.
+        // 품종 버릇이 있으면 하품, 혀, 기지개 사이에 끼워 넣는다(몇 분에 한 번).
+        let base = [[yawn, flick, stretch], [flick, stretch, yawn], [stretch, yawn, flick]].randomElement()!
+        let order = Self.model(key)?.quirk == nil ? base : [base[0], habit, base[1], base[2], habit]
         let steps = order.map { SCNAction.sequence([.wait(duration: displayOnly ? 18 : 65, withRange: displayOnly ? 16 : 50), $0]) }
         body.runAction(.repeatForever(.sequence(steps)), forKey: "moments")
     }

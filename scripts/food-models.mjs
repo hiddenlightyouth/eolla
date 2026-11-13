@@ -7,7 +7,9 @@ const C = {
   cricket: '8A5A2E', cricketDark: '6A4220', cricketLeg: '5A3818', cricketShine: 'B07A45', cricketHead: '3E2612', eye: '141414',
   dish: 'F1ECE4', dishShade: 'D9D1C4', puree: 'F59A23', pureeLight: 'FFC861', berry: 'E2475A',
   leaf: '4FAE4E', leafLight: '8AD16E', leafDark: '2F8A3B', stem: 'C9E6A8',
-  bowl: 'E4EAF1', bowlShade: 'B9C4D2', water: '4DB8F0', waterMid: '7FCFF7', waterLight: 'C8EEFF'
+  bowl: 'E4EAF1', bowlShade: 'B9C4D2', water: '4DB8F0', waterMid: '7FCFF7', waterLight: 'C8EEFF',
+  fish: '8FA9C2', fishDark: '6E8AA6', fishBelly: 'E6EEF4', fin: '6E8AA6',
+  bone: 'F4EBDC', boneShade: 'DCCDB4'
 };
 
 function model(id) {
@@ -82,6 +84,29 @@ function water() {
   return m;
 }
 
-const models = [cricket(), fruit(), greens(), water()].map(({ id, cells }) => ({ id, cells }));
+// 생선: 접시 위에 옆으로 누운 작은 물고기. 꼬리지느러미는 두 갈래, 배는 밝다(고양이 간식).
+function fish() {
+  const m = model('food-fish');
+  m.box([-2, 2], [0, 0], [-2, 2], (x, y, z) => (Math.abs(x) === 2 && Math.abs(z) === 2 ? null : Math.abs(x) === 2 || Math.abs(z) === 2 ? 'dishShade' : 'dish'));
+  for (let z = -1; z <= 2; z++) {
+    m.put(0, 1.5, z, z === 2 ? 'fishDark' : 'fish', [1.6, 1, 1]);
+    m.put(0, 1.15, z, 'fishBelly', [1.4, 0.3, 1]);
+  }
+  m.put(0.55, 1.75, 2, 'eye', [0.2, 0.3, 0.3]);
+  m.put(-0.55, 1.75, 2, 'eye', [0.2, 0.3, 0.3]);
+  for (const y of [1.1, 1.9]) m.put(0, y, -1.9, 'fin', [0.4, 0.6, 0.9]);
+  m.put(0, 2.15, 0.5, 'fin', [0.3, 0.4, 1.2]);
+  return m;
+}
+
+// 뼈 간식: 가운데 막대 양 끝에 둥근 마디가 둘씩(강아지 간식).
+function bone() {
+  const m = model('food-bone');
+  m.put(0, 0.6, 0, 'bone', [1.1, 1.1, 3.2]);
+  for (const z of [-1.9, 1.9]) for (const x of [-0.6, 0.6]) m.put(x, 0.65, z, x < 0 ? 'boneShade' : 'bone', [1.1, 1.2, 1.1]);
+  return m;
+}
+
+const models = [cricket(), fruit(), greens(), water(), fish(), bone()].map(({ id, cells }) => ({ id, cells }));
 fs.writeFileSync(process.argv[2] ?? 'eolla/Resources/food-models.json', JSON.stringify(models));
 console.log(`Generated ${models.length} food models`);

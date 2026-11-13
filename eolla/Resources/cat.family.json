@@ -1,0 +1,363 @@
+{
+  "id": "cat",
+  "class": "mammal",
+  "name": {
+    "ko": "고양이",
+    "en": "Cat"
+  },
+  "models": {
+    "egg": "egg",
+    "baby": "cat-baby-{species}",
+    "little": "cat-little-{species}",
+    "grown": "cat-grown-{species}"
+  },
+  "species": [
+    {
+      "id": "cheese",
+      "name": {
+        "ko": "치즈 고양이",
+        "en": "Ginger Cat"
+      },
+      "weight": 1,
+      "colors": [
+        {
+          "id": "ginger",
+          "name": {
+            "ko": "진한 치즈",
+            "en": "Ginger"
+          },
+          "coat": {
+            "body": "D49A62",
+            "belly": "F1E7DA"
+          }
+        },
+        {
+          "id": "cream",
+          "name": {
+            "ko": "크림 치즈",
+            "en": "Cream"
+          },
+          "coat": {
+            "body": "E2BC8E",
+            "belly": "F5EEE3"
+          }
+        },
+        {
+          "id": "apricot",
+          "name": {
+            "ko": "살구",
+            "en": "Apricot"
+          },
+          "coat": {
+            "body": "DCAA7C",
+            "belly": "F3EADF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mackerel",
+      "name": {
+        "ko": "고등어 고양이",
+        "en": "Tabby Cat"
+      },
+      "weight": 1,
+      "colors": [
+        {
+          "id": "gray",
+          "name": {
+            "ko": "회색",
+            "en": "Gray"
+          },
+          "coat": {
+            "body": "9E9C95",
+            "belly": "EDEBE5",
+            "stripe": "6C6A63"
+          }
+        },
+        {
+          "id": "brown",
+          "name": {
+            "ko": "갈색",
+            "en": "Brown"
+          },
+          "coat": {
+            "body": "9A8068",
+            "belly": "EEE6DA",
+            "stripe": "665241"
+          }
+        },
+        {
+          "id": "silver",
+          "name": {
+            "ko": "은색",
+            "en": "Silver"
+          },
+          "coat": {
+            "body": "BDBDB8",
+            "belly": "F3F3F0",
+            "stripe": "83837E"
+          }
+        }
+      ]
+    },
+    {
+      "id": "snow",
+      "name": {
+        "ko": "흰 고양이",
+        "en": "White Cat"
+      },
+      "weight": 1,
+      "colors": [
+        {
+          "id": "white",
+          "name": {
+            "ko": "흰색",
+            "en": "White"
+          },
+          "coat": {
+            "body": "EDE7DC",
+            "belly": "F8F5EF"
+          }
+        },
+        {
+          "id": "ivory",
+          "name": {
+            "ko": "아이보리",
+            "en": "Ivory"
+          },
+          "coat": {
+            "body": "EDE0C6",
+            "belly": "F8F1E3"
+          }
+        },
+        {
+          "id": "mist",
+          "name": {
+            "ko": "연회색",
+            "en": "Mist"
+          },
+          "coat": {
+            "body": "D8D7D3",
+            "belly": "F2F1EE"
+          }
+        }
+      ]
+    },
+    {
+      "id": "russianblue",
+      "name": {
+        "ko": "러시안블루",
+        "en": "Russian Blue"
+      },
+      "weight": 1,
+      "product": "dev.hidly.eolla.breed.russianblue",
+      "colors": [
+        {
+          "id": "russian",
+          "name": {
+            "ko": "블루",
+            "en": "Blue"
+          },
+          "coat": {
+            "body": "8E9AA6"
+          }
+        },
+        {
+          "id": "deep",
+          "name": {
+            "ko": "딥 블루",
+            "en": "Deep Blue"
+          },
+          "coat": {
+            "body": "77838F"
+          }
+        },
+        {
+          "id": "silver",
+          "name": {
+            "ko": "실버 블루",
+            "en": "Silver Blue"
+          },
+          "coat": {
+            "body": "A9B2BB"
+          }
+        }
+      ]
+    },
+    {
+      "id": "persian",
+      "name": {
+        "ko": "페르시안",
+        "en": "Persian"
+      },
+      "weight": 1,
+      "product": "dev.hidly.eolla.breed.persian",
+      "colors": [
+        {
+          "id": "cream",
+          "name": {
+            "ko": "크림",
+            "en": "Cream"
+          },
+          "coat": {
+            "body": "EBD5B2",
+            "belly": "FBF6EC"
+          }
+        },
+        {
+          "id": "white",
+          "name": {
+            "ko": "흰색",
+            "en": "White"
+          },
+          "coat": {
+            "body": "F1EEE7",
+            "belly": "FBFAF6",
+            "stripe": "CFCAC0"
+          }
+        },
+        {
+          "id": "silver",
+          "name": {
+            "ko": "실버",
+            "en": "Silver"
+          },
+          "coat": {
+            "body": "D3D3D8",
+            "belly": "F7F7F8"
+          }
+        },
+        {
+          "id": "golden",
+          "name": {
+            "ko": "골든",
+            "en": "Golden"
+          },
+          "coat": {
+            "body": "DDB47E",
+            "belly": "F7EDDC"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mainecoon",
+      "name": {
+        "ko": "메인쿤",
+        "en": "Maine Coon"
+      },
+      "weight": 1,
+      "product": "dev.hidly.eolla.breed.mainecoon",
+      "colors": [
+        {
+          "id": "brown",
+          "name": {
+            "ko": "브라운",
+            "en": "Brown"
+          },
+          "coat": {
+            "body": "7A6049",
+            "belly": "EFE6D8",
+            "stripe": "3E2E22"
+          }
+        },
+        {
+          "id": "red",
+          "name": {
+            "ko": "레드",
+            "en": "Red"
+          },
+          "coat": {
+            "body": "A86D44",
+            "belly": "F1E3D2",
+            "stripe": "6E4127"
+          }
+        },
+        {
+          "id": "silver",
+          "name": {
+            "ko": "실버",
+            "en": "Silver"
+          },
+          "coat": {
+            "body": "9C9C99",
+            "belly": "F1F0EC",
+            "stripe": "55554F"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ragdoll",
+      "name": {
+        "ko": "랙돌",
+        "en": "Ragdoll"
+      },
+      "weight": 1,
+      "product": "dev.hidly.eolla.breed.ragdoll",
+      "colors": [
+        {
+          "id": "seal",
+          "name": {
+            "ko": "실 포인트",
+            "en": "Seal Point"
+          },
+          "coat": {
+            "body": "EFE4D3",
+            "belly": "FCFAF6",
+            "stripe": "5E473A",
+            "mark": "A58A75"
+          }
+        },
+        {
+          "id": "bluepoint",
+          "name": {
+            "ko": "블루 포인트",
+            "en": "Blue Point"
+          },
+          "coat": {
+            "body": "EBEBEF",
+            "belly": "FBFBFC",
+            "stripe": "6E7A8C",
+            "mark": "A2ABB8"
+          }
+        },
+        {
+          "id": "choco",
+          "name": {
+            "ko": "초코 포인트",
+            "en": "Chocolate Point"
+          },
+          "coat": {
+            "body": "F1E7D7",
+            "belly": "FCF9F3",
+            "stripe": "8A6A52",
+            "mark": "BBA08A"
+          }
+        }
+      ]
+    }
+  ],
+  "retired": {
+    "calico": "cheese",
+    "russian": "mackerel",
+    "korean": "cheese"
+  },
+  "diet": {
+    "eats": [
+      "fish",
+      "greens",
+      "water"
+    ],
+    "favorites": {
+      "cheese": "fish",
+      "mackerel": "fish",
+      "snow": "greens",
+      "russianblue": "greens",
+      "persian": "fish",
+      "mainecoon": "fish",
+      "ragdoll": "greens"
+    }
+  }
+}

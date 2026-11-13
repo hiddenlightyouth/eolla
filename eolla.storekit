@@ -1,0 +1,199 @@
+{
+  "identifier": "5E0F9C2A",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "0.99",
+      "familyShareable": true,
+      "internalID": "6700000001",
+      "localizations": [
+        {
+          "description": "러시안블루 알을 골라 받아요",
+          "displayName": "러시안블루",
+          "locale": "ko"
+        },
+        {
+          "description": "Choose a Russian Blue egg",
+          "displayName": "Russian Blue",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.hidly.eolla.breed.russianblue",
+      "referenceName": "Russian Blue",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": true,
+      "internalID": "6700000002",
+      "localizations": [
+        {
+          "description": "페르시안 알을 골라 받아요",
+          "displayName": "페르시안",
+          "locale": "ko"
+        },
+        {
+          "description": "Choose a Persian egg",
+          "displayName": "Persian",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.hidly.eolla.breed.persian",
+      "referenceName": "Persian",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": true,
+      "internalID": "6700000003",
+      "localizations": [
+        {
+          "description": "메인쿤 알을 골라 받아요",
+          "displayName": "메인쿤",
+          "locale": "ko"
+        },
+        {
+          "description": "Choose a Maine Coon egg",
+          "displayName": "Maine Coon",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.hidly.eolla.breed.mainecoon",
+      "referenceName": "Maine Coon",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": true,
+      "internalID": "6700000004",
+      "localizations": [
+        {
+          "description": "랙돌 알을 골라 받아요",
+          "displayName": "랙돌",
+          "locale": "ko"
+        },
+        {
+          "description": "Choose a Ragdoll egg",
+          "displayName": "Ragdoll",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.hidly.eolla.breed.ragdoll",
+      "referenceName": "Ragdoll",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": true,
+      "internalID": "6700000005",
+      "localizations": [
+        {
+          "description": "차우차우 알을 골라 받아요",
+          "displayName": "차우차우",
+          "locale": "ko"
+        },
+        {
+          "description": "Choose a Chow Chow egg",
+          "displayName": "Chow Chow",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.hidly.eolla.breed.chowchow",
+      "referenceName": "Chow Chow",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": true,
+      "internalID": "6700000006",
+      "localizations": [
+        {
+          "description": "웰시코기 알을 골라 받아요",
+          "displayName": "웰시코기",
+          "locale": "ko"
+        },
+        {
+          "description": "Choose a Welsh Corgi egg",
+          "displayName": "Welsh Corgi",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.hidly.eolla.breed.corgi",
+      "referenceName": "Welsh Corgi",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": true,
+      "internalID": "6700000007",
+      "localizations": [
+        {
+          "description": "푸들 알을 골라 받아요",
+          "displayName": "푸들",
+          "locale": "ko"
+        },
+        {
+          "description": "Choose a Poodle egg",
+          "displayName": "Poodle",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.hidly.eolla.breed.poodle",
+      "referenceName": "Poodle",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": true,
+      "internalID": "6700000008",
+      "localizations": [
+        {
+          "description": "포메라니안 알을 골라 받아요",
+          "displayName": "포메라니안",
+          "locale": "ko"
+        },
+        {
+          "description": "Choose a Pomeranian egg",
+          "displayName": "Pomeranian",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.hidly.eolla.breed.pomeranian",
+      "referenceName": "Pomeranian",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": true,
+      "internalID": "6700000101",
+      "localizations": [
+        {
+          "description": "비숑 알을 골라 받아요",
+          "displayName": "비숑",
+          "locale": "ko"
+        },
+        {
+          "description": "Choose a Bichon Frise egg",
+          "displayName": "Bichon Frise",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.hidly.eolla.breed.bichon",
+      "referenceName": "Bichon Frise",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "",
+    "_developerTeamID": "",
+    "_failTransactionsEnabled": false,
+    "_locale": "ko",
+    "_storefront": "KOR",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

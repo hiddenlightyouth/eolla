@@ -155,6 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.store.homePage = nil
             self?.showHome()
         }
+        BreedShop.shared.start()
         let desktop = DesktopPetController(store: store)
         store.desktop = desktop
         desktop.sync()
@@ -219,6 +220,20 @@ struct PetMenuView: View {
         Button("물 주기") {
             if let water = store.foods(.drink).first { store.feed(water.id) }
         }.disabled(store.foods(.drink).isEmpty || store.meal != nil)
+        // 우리 집(docs/feature-friends.md): 문 앞에 찾아온 알과 쉬는 친구들. 고르면 그 친구를 바탕화면에 데리고 나온다.
+        // 바탕화면에는 한 마리만 나오고, 나온 친구만 자란다. 아직 어른이 아닌 친구는 세 마리까지.
+        if store.current != nil, store.doorEgg != nil || !store.resting.isEmpty {
+            Divider()
+            Section(String(localized: "우리 집 \(store.raisingCount)/\(PetStore.raisingLimit)")) {
+                if store.doorEgg != nil {
+                    Button(store.hasRoom ? "문 앞 알 데려오기" : "문 앞 알 (자리 없음)") { store.takeDoorEgg() }
+                        .disabled(!store.hasRoom)
+                }
+                ForEach(store.resting) { pet in
+                    Button(String(localized: "\(pet.name ?? "") 데리고 나오기")) { store.bringOutResting(pet.id) }
+                }
+            }
+        }
         Divider()
         Button("종료") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
