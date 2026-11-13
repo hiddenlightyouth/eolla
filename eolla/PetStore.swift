@@ -518,9 +518,7 @@ final class PetStore: ObservableObject {
         lastMeal = nil
         pettedAt = nil
         petting = false
-        #if DEBUG
         debugBackup = nil
-        #endif
         greeting = false
         PetCareNotifications.shared.cancel()
         if let old = current {
@@ -994,7 +992,9 @@ final class PetStore: ObservableObject {
         lastTick = now
         if !sleeping, !sessionLocked, lockedAt == nil, current?.stage != .egg, current != nil { pendingCare += elapsed }
         checkCareReminder(now)
-        if !sleeping, let pet = current, !pet.isEggWaiting {
+        // 성장 멈춤은 디버그 창을 열 수 있는 빌드에서만 듣는다. App Store판으로 바꿔 깔면 평소처럼 자란다.
+        let growing = !(debugHoldGrowth && DebugAccess.shared.allowed)
+        if growing, !sleeping, let pet = current, !pet.isEggWaiting {
             pendingGrowth += elapsed
             if place != nil { pendingPlace += elapsed }
             var seconds = pet.activeSeconds + pendingGrowth
@@ -1002,9 +1002,7 @@ final class PetStore: ObservableObject {
             // 알의 금, 부화 대기, 단계, 자라는 순간처럼 화면이 달라지는 경계를 넘을 때만 바로 옮긴다.
             let passed = { (value: Double) in Self.milestones.filter { value >= $0 }.count }
             var live = passed(seconds) != passed(pet.activeSeconds)
-            #if DEBUG
             live = live || debugLive
-            #endif
             if live { flushGrowth() }
         }
         if Date() > reactionUntil {
@@ -1064,12 +1062,10 @@ final class PetStore: ObservableObject {
             && calm.contains(mood) && !(hour >= 23 || hour < 6) && Date() >= napUntil && !petting
         let quiet = typing.quietSeconds(at: now)
         var next: PetWork?
-        #if DEBUG
         if let forced = debugWork, current.map({ $0.stage != .egg }) == true {
             if work != forced { work = forced }
             return
         }
-        #endif
         if work == nil {
             guard able, now >= workRestUntil, typing.keys(in: TypingMeter.window) >= TypingMeter.startKeys else { return }
             workStarted = now
@@ -1129,11 +1125,14 @@ final class PetStore: ObservableObject {
         save()
     }
 
-    #if DEBUG
-    // 디버그 패널(Cmd+D) 전용. Release 빌드에는 들어가지 않는다.
+    // 디버그 패널(Cmd+D) 전용. 개발 빌드와 TestFlight에서만 열린다(DebugAccess).
     @Published var debugBounds = false
     // 디버그 패널이 열려 있는 동안은 성장 시간을 매초 기록에 옮겨 시계가 흐르는 것을 보여 준다.
     var debugLive = false
+    // 관리자: 지금 단계에 머물게 성장을 멈춘다(원하는 모습으로 계속 키우기). 껐다 켜도 남는다.
+    @Published var debugHoldGrowth = UserDefaults.standard.bool(forKey: "debugHoldGrowth") {
+        didSet { UserDefaults.standard.set(debugHoldGrowth, forKey: "debugHoldGrowth") }
+    }
     static let stageStarts: [(name: String, seconds: Double)] = PetStage.allCases.map { stage in
         (stage.title, stage.start)
     }
@@ -1195,7 +1194,7 @@ final class PetStore: ObservableObject {
     func debugCelebrate() { celebration += 1 }
 
     // 관리자(디버그 창 "관리자" 칸): 지금 친구의 종을 바로 바꾼다. 유료 품종도 사지 않고 고를 수 있다.
-    // 성장 시간, 이름은 그대로 두고, 색은 새 종의 색으로 맞춘다. 개발 빌드에만 있다.
+    // 성장 시간, 이름은 그대로 두고, 색은 새 종의 색으로 맞춘다. 개발 빌드와 TestFlight에서만 쓴다.
     func debugSetSpecies(_ id: String) {
         flushGrowth()
         guard current != nil, let family = PetContent.family(of: id) else { return }
@@ -1340,5 +1339,4 @@ final class PetStore: ObservableObject {
     // 배부름을 비워 바로 다시 먹게 한다.
     func debugResetFull() { recentSnacks.removeAll() }
     var debugSnackCount: Int { recentSnacks.filter { Date().timeIntervalSince($0) <= Self.fullWindow }.count }
-    #endif
 }

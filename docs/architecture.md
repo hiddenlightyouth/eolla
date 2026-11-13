@@ -30,7 +30,7 @@
 | `eolla/ContentView.swift` | 첫 만남과 관리 화면, 설정, 도감(유료 품종 사기와 알 받기), 도움말 |
 | `eolla/PetStore.swift` | ObservableObject 상태, 여러 친구(우리 집 `resting`, 문 앞 알 `doorEgg`, 자리 셋, 친구를 바꿀 때 순간 상태 비우기, docs/feature-friends.md), iCloud 합치기(`merged`, 키우던 친구를 잃지 않음, `resetAt`), 저장 검사(`isValid`), 성장 시간, 입력, 발열, 날씨, 장소 반응, 먹이(`feed`, `PetMeal`), Codable 저장 |
 | `eolla/PetScene.swift` | 모델 JSON 해석, SceneKit 렌더링, 부위별 동작과 색, 매 프레임 자세를 계산하는 움직임(`tick`, 화면 박자에 맞춘 초당 60번: 방향 돌기, 화면 위치에 따른 방향과 스스로 고르는 시선(정면, 반대쪽, 위, 아래), 정면을 지날 때 꼬리를 몸 뒤로 넘기며 왼쪽 거울상으로 바꾸는 3D 돌기, 걸음과 달리기, 매달리기와 꼬리 떨어지기, 바닥 그림자), 자세 모델 캐시, PetSCNView 표면 hit test |
-| `eolla/DebugPanel.swift` | Debug 전용 디버그 패널과 Cmd+D 명령. 상태 보기, 시간 조절, 반응 재생, 경계 보기. "관리자" 칸: 종(유료 포함) 바로 고르기, 문 앞 알 부르기, 특별 무늬, 유료 전부 열기(`BreedShop.debugUnlockAll`) |
+| `eolla/DebugPanel.swift` | 디버그 패널과 Cmd+D 명령. 개발 빌드와 TestFlight 설치에서만 열린다(`DebugAccess`, AppTransaction 환경이 sandbox일 때). 성장 멈춤(`debugHoldGrowth`). 상태 보기, 시간 조절, 반응 재생, 경계 보기. "관리자" 칸: 종(유료 포함) 바로 고르기, 문 앞 알 부르기, 특별 무늬, 유료 전부 열기(`BreedShop.debugUnlockAll`) |
 | `eolla/BreedShop.swift` | 유료 품종 상점(StoreKit 2). 품종마다 비소모성 상품(`dev.hidly.eolla.breed.<종>`), 구매, 복원, 환불 반영(`Transaction.updates`, `currentEntitlements`). 개발 중에는 `eolla.storekit`을 스킴의 StoreKit Configuration으로 골라 시험한다 |
 | `eolla/PetContent.swift` | 종족 데이터 읽기(`PetFamily`, 유료 품종 `product`, 식성 `diet`), 음식 데이터(`PetFood`), 성장 단계(`PetStage`), 종 뽑기와 종 이름, 분류 이름 |
 | `eolla/PetWeather.swift` | WeatherKit 현재 날씨 받기(`WeatherWatcher`), 날씨 분류(`PetWeather`), 위치 권한 상태(`LocationAccess`) |

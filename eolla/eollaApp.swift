@@ -20,6 +20,8 @@ struct eollaApp: App {
             CommandGroup(before: .appTermination) {
                 Button("메뉴 막대로 보내기") { delegate.closeWindows() }
             }
+            // 디버그 모드(Cmd+D). 개발 빌드와 TestFlight에서만 보인다(DebugAccess).
+            CommandGroup(after: .windowArrangement) { DebugCommand() }
         }
         MenuBarExtra {
             PetMenuView().environmentObject(delegate.store)
@@ -33,16 +35,18 @@ struct eollaApp: App {
             .defaultLaunchBehavior(.suppressed)
             .restorationBehavior(.disabled)
             .commands {
-                CommandGroup(after: .windowArrangement) { LabCommand(); DebugCommand() }
+                CommandGroup(after: .windowArrangement) { LabCommand() }
             }
+        #endif
+        // 디버그 창. 윈도우 메뉴에 저절로 생기는 항목을 빼서(commandsRemoved) App Store판에서는 열 길이 없다.
         Window(Text(verbatim: "디버그"), id: "debug") { DebugPanelView().environmentObject(delegate.store) }
+            .commandsRemoved()
             .windowResizability(.contentSize)
             .windowLevel(.floating)
             // 메뉴 막대 창이 오른쪽 위에 열리므로 겹치지 않게 오른쪽 아래에 연다.
             .defaultPosition(.bottomTrailing)
             .defaultLaunchBehavior(.suppressed)
             .restorationBehavior(.disabled)
-        #endif
     }
 }
 
@@ -156,6 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.showHome()
         }
         BreedShop.shared.start()
+        Task { await DebugAccess.shared.check() }
         let desktop = DesktopPetController(store: store)
         store.desktop = desktop
         desktop.sync()

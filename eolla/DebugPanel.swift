@@ -1,9 +1,29 @@
-#if DEBUG
 import SwiftUI
 import AppKit
 import Combine
+import StoreKit
 
-// Cmd+D로 여닫는 개발용 패널. Debug 빌드에만 있고, 화면 문구는 번역하지 않는다(verbatim).
+// 디버그 창을 열 수 있는 빌드인지. Xcode 개발 빌드와 TestFlight로 설치한 앱에서만 열린다.
+// TestFlight와 App Store는 같은 Release 실행 파일이라, 설치 경로를 App Store가 서명한 앱 거래 정보(AppTransaction)의 환경으로 가린다.
+// TestFlight는 sandbox, App Store는 production이다. 검증에 실패하거나 확인하지 못하면 닫힌 채로 둔다.
+@MainActor
+final class DebugAccess: ObservableObject {
+    static let shared = DebugAccess()
+    #if DEBUG
+    @Published private(set) var allowed = true
+    #else
+    @Published private(set) var allowed = false
+    #endif
+
+    func check() async {
+        #if !DEBUG
+        guard case .verified(let transaction)? = try? await AppTransaction.shared else { return }
+        allowed = transaction.environment == .sandbox
+        #endif
+    }
+}
+
+// Cmd+D로 여닫는 디버그 패널. 개발 빌드와 TestFlight에서만 열리고(DebugAccess), 화면 문구는 번역하지 않는다(verbatim).
 // 구성은 많이 쓰는 개발 도구를 따른다: 접는 구역(Unity 인스펙터), 색과 막대로 보는 상태(Xcode 디버그 게이지),
 // 고정폭 숫자, 위험한 조작의 되돌리기, 상태 복사(버그 제보용).
 @MainActor
@@ -16,14 +36,17 @@ struct DebugCommand: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
     @ObservedObject private var state = DebugPanelState.shared
+    @ObservedObject private var access = DebugAccess.shared
 
     var body: some View {
-        Button {
-            if state.isOpen { dismissWindow(id: "debug") } else { openWindow(id: "debug") }
-        } label: {
-            Text(verbatim: state.isOpen ? "디버그 모드 끄기" : "디버그 모드")
+        if access.allowed {
+            Button {
+                if state.isOpen { dismissWindow(id: "debug") } else { openWindow(id: "debug") }
+            } label: {
+                Text(verbatim: state.isOpen ? "디버그 모드 끄기" : "디버그 모드")
+            }
+            .keyboardShortcut("d")
         }
-        .keyboardShortcut("d")
     }
 }
 
@@ -72,7 +95,7 @@ struct DebugPanelView: View {
                                 gauges
                             }
                         }
-                        fold("관리자", isOpen: $adminOpen, note: "개발 빌드에만 있어요") { adminControls }
+                        fold("관리자", isOpen: $adminOpen, note: "개발 빌드와 TestFlight에서만 열려요") { adminControls }
                         fold("시간", isOpen: $timeOpen, note: "실제 기록이 바뀌어요") { timeControls }
                         fold("바로 재생", isOpen: $playOpen) { playControls }
                         fold("보기", isOpen: $viewOpen) { viewControls }
@@ -324,7 +347,7 @@ struct DebugPanelView: View {
         }
     }
 
-    // 관리자: 원하는 종(유료 포함)을 바로 고르고, 문 앞 알을 부르고, 특별 무늬와 유료 품종 잠금을 바꾼다.
+    // 관리자: 원하는 종(유료 포함)을 바로 고르고, 문 앞 알을 부르고, 특별 무늬와 유료 품종 잠금, 성장 멈춤을 바꾼다.
     // 색과 단계는 "보기"의 색 단추와 위 성장 막대로 바꾼다. 일반 사용자 빌드(Release)에는 이 창이 없다.
     private var adminControls: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -350,6 +373,8 @@ struct DebugPanelView: View {
                 pill(store.current?.isRare == true ? "특별 무늬 끄기" : "특별 무늬 켜기") { store.debugToggleRare() }
             }
             Toggle(isOn: $shop.debugUnlockAll) { Text(verbatim: "유료 품종 전부 산 것으로 보기") }
+                .toggleStyle(.switch).controlSize(.mini)
+            Toggle(isOn: $store.debugHoldGrowth) { Text(verbatim: "성장 멈춤 (지금 단계에 머물기)") }
                 .toggleStyle(.switch).controlSize(.mini)
         }
     }
@@ -394,7 +419,7 @@ struct DebugPanelView: View {
             }
             .buttonStyle(.plain).foregroundStyle(copied ? .green : HabitatStyle.secondary)
             Spacer()
-            Text(verbatim: "⌘D 닫기, Debug 빌드 전용").font(.system(size: 11)).foregroundStyle(HabitatStyle.muted)
+            Text(verbatim: "⌘D 닫기, 개발 빌드와 TestFlight 전용").font(.system(size: 11)).foregroundStyle(HabitatStyle.muted)
         }
         .padding(.horizontal, 14).frame(height: 36)
     }
@@ -490,4 +515,3 @@ struct FlowRow: Layout {
     }
 }
 
-#endif

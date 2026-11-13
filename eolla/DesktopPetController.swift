@@ -390,11 +390,7 @@ struct DesktopPetView: View {
     let controller: DesktopPetController
 
     private var showBounds: Bool {
-        #if DEBUG
         store.debugBounds
-        #else
-        false
-        #endif
     }
 
     var body: some View {
