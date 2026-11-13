@@ -150,6 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        LaunchAtLogin.shared.configureDefault()
         let desktop = DesktopPetController(store: store)
         store.desktop = desktop
         desktop.sync()

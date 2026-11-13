@@ -378,6 +378,7 @@ extension ContentView {
 
 struct PetSettingsView: View {
     @EnvironmentObject private var store: PetStore
+    @ObservedObject private var launchAtLogin = LaunchAtLogin.shared
     var onClose: () -> Void = {}
     @State private var confirmingAbandon = false
     @State private var language = AppLanguage.chosen
@@ -524,10 +525,35 @@ struct PetSettingsView: View {
         } message: { Text("펫과 성장 기록은 그대로예요.") }
     }
 
-    // 설정은 무채색 카드 넷(모습, 바깥 세상, 보관, 도움)으로 묶고, 되돌릴 수 없는 다시 시작하기는 맨 아래 따로 둔다.
+    private var launchAtLoginRow: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            row("로그인 시 자동 실행", detail: "Mac에 로그인하면 얼라가 함께 켜져요") {
+                toggle(Binding(get: { launchAtLogin.isOn }, set: { launchAtLogin.setEnabled($0) }))
+                    .accessibilityLabel("로그인 시 자동 실행")
+            }
+            if launchAtLogin.needsApproval || launchAtLogin.failed {
+                VStack(alignment: .leading, spacing: 8) {
+                    if launchAtLogin.needsApproval {
+                        Text("시스템 설정의 로그인 항목에서 얼라를 허용해 주세요.")
+                    } else {
+                        Text("자동 실행 설정을 바꾸지 못했어요. 다시 시도하거나 로그인 항목을 확인해 주세요.")
+                    }
+                    Button("로그인 항목 열기") { launchAtLogin.openSettings() }.buttonStyle(.link)
+                }
+                .petFont(13).foregroundStyle(HabitatStyle.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 22).padding(.bottom, 20)
+            }
+        }
+    }
+
+    // 설정은 무채색 카드 넷으로 묶고, 되돌릴 수 없는 다시 시작하기는 맨 아래 따로 둔다.
     var body: some View {
         PetPage(title: "설정", width: 640, onClose: onClose) {
         VStack(alignment: .leading, spacing: 36) {
+            card("시작") {
+                launchAtLoginRow
+            }
             card("모습") {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
@@ -576,6 +602,10 @@ struct PetSettingsView: View {
                 .buttonStyle(.plain).petFont(14, .medium).foregroundStyle(HabitatStyle.muted)
                 .frame(maxWidth: .infinity).disabled(store.current == nil)
         }
+        }
+        .onAppear { launchAtLogin.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            launchAtLogin.refresh()
         }
         .confirmationDialog("처음부터 다시 시작할까요?", isPresented: $confirmingAbandon, titleVisibility: .visible) {
             Button("다시 시작하기", role: .destructive) { store.abandon(); onClose() }
