@@ -30,7 +30,7 @@
 | `eolla/ContentView.swift` | 첫 만남과 관리 화면, 설정, 도감(유료 품종 사기와 알 받기), 도움말 |
 | `eolla/PetStore.swift` | ObservableObject 상태, 여러 친구(우리 집 `resting`, 문 앞 알 `doorEgg`, 자리 셋, 친구를 바꿀 때 순간 상태 비우기, docs/feature-friends.md), iCloud 합치기(`merged`, 키우던 친구를 잃지 않음, `resetAt`), 저장 검사(`isValid`), 성장 시간, 입력, 발열, 날씨, 장소 반응, 먹이(`feed`, `PetMeal`), Codable 저장 |
 | `eolla/PetScene.swift` | 모델 JSON 해석, SceneKit 렌더링, 부위별 동작과 색, 매 프레임 자세를 계산하는 움직임(`tick`, 화면 박자에 맞춘 초당 60번: 방향 돌기, 화면 위치에 따른 방향과 스스로 고르는 시선(정면, 반대쪽, 위, 아래), 정면을 지날 때 꼬리를 몸 뒤로 넘기며 왼쪽 거울상으로 바꾸는 3D 돌기, 걸음과 달리기, 매달리기와 꼬리 떨어지기, 바닥 그림자), 자세 모델 캐시, PetSCNView 표면 hit test |
-| `eolla/DebugPanel.swift` | 디버그 패널과 Cmd+D 명령. 개발 빌드와 TestFlight 설치에서만 열린다(`DebugAccess`, AppTransaction 환경이 sandbox일 때). 성장 멈춤(`debugHoldGrowth`). 상태 보기, 시간 조절, 반응 재생, 경계 보기. "관리자" 칸: 종(유료 포함) 바로 고르기, 문 앞 알 부르기, 특별 무늬, 유료 전부 열기(`BreedShop.debugUnlockAll`) |
+| `eolla/DebugPanel.swift` | 디버그 패널과 Cmd+D 명령. 개발 빌드는 늘, TestFlight 설치는 설정의 버전 글자를 Option을 누른 채 7번 클릭한 뒤에만 열린다(`DebugAccess`, AppTransaction 환경이 sandbox일 때). App Store판은 열리지 않는다. 성장 멈춤(`debugHoldGrowth`). 상태 보기, 시간 조절, 반응 재생, 경계 보기. "관리자" 칸: 종(유료 포함) 바로 고르기, 문 앞 알 부르기, 특별 무늬, 유료 전부 열기(`BreedShop.debugUnlockAll`) |
 | `eolla/BreedShop.swift` | 유료 품종 상점(StoreKit 2). 품종마다 비소모성 상품(`dev.hidly.eolla.breed.<종>`), 구매, 복원, 환불 반영(`Transaction.updates`, `currentEntitlements`). 개발 중에는 `eolla.storekit`을 스킴의 StoreKit Configuration으로 골라 시험한다 |
 | `eolla/PetContent.swift` | 종족 데이터 읽기(`PetFamily`, 유료 품종 `product`, 식성 `diet`), 음식 데이터(`PetFood`), 성장 단계(`PetStage`), 종 뽑기와 종 이름, 분류 이름 |
 | `eolla/PetWeather.swift` | WeatherKit 현재 날씨 받기(`WeatherWatcher`), 날씨 분류(`PetWeather`), 위치 권한 상태(`LocationAccess`) |
@@ -80,7 +80,7 @@
 | --- | --- | --- |
 | 온보딩 | `PetOnboardingView` | 펫이 없을 때의 첫 화면. 알 도착, iCloud 보관 동의, 이름 짓기(캡슐 입력란과 주사위). 주요 버튼은 밝은 캡슐(다음, iCloud에 보관, 함께 지내기), 아래에 단계 점 셋. 단계마다 펫, 제목, 본문, 버튼이 차례로 나타났다가 사라진다 |
 | 관리 | `ContentView`, `LivingPetView` | 오른쪽의 현재 캐릭터는 독립적으로 움직인다. 왼쪽 위에 함께한 시간, 큰 이름(48pt), 상태 한 줄을 두고 왼쪽 아래에 돌봄 게이지(`PetNeedGauge`)와 돌보기 버튼을 둔다. 인사 버튼은 없고 알 깨우기는 유지한다. 위쪽 도감, 설정, 도움말 버튼은 이름을 함께 표시한다. 앱 창에는 날씨 입자를 그리지 않는다 |
-| 설정 | `PetSettingsView` | 크기를 바꾸면 붉은 글자의 초기화하기 버튼이 나온다. 함께 일하기, 날씨에 반응하기, 위치 기억하기, 돌봄 알림은 기본 켜짐이다. 움직임 줄이기, 화면 캡처 시 펫 숨기기, 함께 일하기, 날씨에 반응하기의 중복 설명은 제거했다. 위치 기억하기, iCloud에 백업하기, 펫을 잃어버렸어요 문구를 사용한다. iCloud에는 지금 동기화와 오류 시 다시 시도 버튼이 있다. 권한 및 오류 안내는 유지한다 |
+| 설정 | `PetSettingsView` | 크기를 바꾸면 붉은 글자의 초기화하기 버튼이 나온다. 함께 일하기, 날씨에 반응하기, 위치 기억하기, 돌봄 알림은 기본 켜짐이다. 움직임 줄이기, 화면 캡처 시 펫 숨기기, 함께 일하기, 날씨에 반응하기의 중복 설명은 제거했다. 위치 기억하기, iCloud에 백업하기, 펫을 잃어버렸어요 문구를 사용한다. iCloud에는 지금 동기화와 오류 시 다시 시도 버튼이 있다. 권한 및 오류 안내는 유지한다 맨 아래에 앱 버전을 작게 보인다(TestFlight판에서 디버그 창을 여는 숨은 동작 자리). |
 | 도감 | `PetCollectionView`, `SpeciesCard` | 두 열의 큰 캐릭터 카드. 만난 종은 독립적으로 움직이며 클릭 상호작용은 없다. 종, 이름, 만난 날짜와 함께하는 중 표시를 유지한다. 미발견 종은 그림자다. 밤하늘 배경과 색 번짐은 제거했다 |
 | 도움말 | `PetHelpView` | 제목과 설명을 일정한 간격의 행으로 묶고 본문의 대비와 줄 간격을 높였다. 펫 불러오기 안내를 새 설정 이름에 맞췄다 |
 | 메뉴 막대 | `PetMenuView` | macOS 기본 메뉴. Eolla 열기, 잠시 숨기기(숨긴 뒤 다시 보이기), 간식 주기, 물 주기, 우리 집(문 앞 알이나 쉬는 친구가 있을 때만, "우리 집 n/3" 묶음에 문 앞 알 데려오기와 쉬는 친구 데리고 나오기), 종료를 제공한다. 간식은 종별 음식 하위 메뉴다. 알과 먹는 중에는 먹이를 비활성화한다. 별도 3D 장면을 만들지 않는다 |

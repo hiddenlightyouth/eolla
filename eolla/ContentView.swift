@@ -409,11 +409,18 @@ extension ContentView {
 }
 
 struct PetSettingsView: View {
+    static let version: String = {
+        let info = Bundle.main.infoDictionary
+        return "Eolla \(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))"
+    }()
     @EnvironmentObject private var store: PetStore
     @ObservedObject private var launchAtLogin = LaunchAtLogin.shared
     @ObservedObject private var careNotifications = PetCareNotifications.shared
     var onClose: () -> Void = {}
     @State private var confirmingAbandon = false
+    @ObservedObject private var debugAccess = DebugAccess.shared
+    @State private var versionTaps = 0
+    @Environment(\.openWindow) private var openWindow
     @State private var language = AppLanguage.chosen
     @State private var confirmingRelaunch = false
     @State private var weatherMark: URL?
@@ -676,6 +683,20 @@ struct PetSettingsView: View {
             Button("처음부터 다시", role: .destructive) { confirmingAbandon = true }
                 .buttonStyle(.plain).petFont(14, .medium).foregroundStyle(HabitatStyle.muted)
                 .frame(maxWidth: .infinity).disabled(store.current == nil)
+            // 앱 버전. TestFlight판에서는 Option을 누른 채 7번 클릭하면 디버그 창이 열린다(DebugAccess). 그냥 클릭은 세지 않는다.
+            Text(verbatim: Self.version)
+                .petFont(11).foregroundStyle(HabitatStyle.muted.opacity(0.7))
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    guard debugAccess.canUnlock, NSEvent.modifierFlags.contains(.option) else { versionTaps = 0; return }
+                    versionTaps += 1
+                    if versionTaps >= 7 {
+                        versionTaps = 0
+                        debugAccess.unlock()
+                        openWindow(id: "debug")
+                    }
+                }
         }
         }
         .onAppear { launchAtLogin.refresh() }
