@@ -1,21 +1,35 @@
 import Foundation
 
-// 성장 단계. 앱을 켜 둔 누적 시간으로 정해지고 모든 종족이 같은 기준을 쓴다.
+// 성장 단계: 알, 아기, 꼬마, 어른(docs/eolla-rules.md 2절). 앱을 켜 둔 누적 시간으로 정해지고 모든 종족이 같은 기준을 쓴다.
+// 단계는 저장하지 않고 누적 시간에서 매번 계산하므로, 단계를 바꿔도 옛 저장 데이터를 옮길 필요가 없다.
+// 종은 어른이 될 때 드러난다(revealsSpecies). 어른이 마지막 단계이고, 그 뒤로 새 친구를 맞을 수 있다.
 enum PetStage: String, CaseIterable, Comparable {
-    case egg, baby, child, teen, adult
+    case egg, baby, little, grown
 
     static func < (lhs: PetStage, rhs: PetStage) -> Bool { lhs.start < rhs.start }
 
-    // 각 단계가 시작되는 누적 시간(초). 30분, 9시간, 27시간, 72시간.
+    // 각 단계가 시작되는 누적 시간(초). 30분, 9시간, 27시간.
     var start: Double {
         switch self {
         case .egg: 0
         case .baby: 1800
-        case .child: 32400
-        case .teen: 97200
-        case .adult: 259200
+        case .little: 32400
+        case .grown: 97200
         }
     }
+
+    // 화면에 쓰는 단계 이름.
+    var title: String {
+        switch self {
+        case .egg: String(localized: "알")
+        case .baby: String(localized: "아기")
+        case .little: String(localized: "꼬마")
+        case .grown: String(localized: "어른")
+        }
+    }
+
+    // 이 단계부터 종(볏도마뱀붙이, 치즈 고양이 등)이 드러난다. 그 전에는 종족 이름(도마뱀)만 보인다.
+    var revealsSpecies: Bool { self >= .grown }
 
     init(activeSeconds: Double) {
         self = Self.allCases.last { activeSeconds >= $0.start } ?? .egg
@@ -42,10 +56,16 @@ struct PetFamily: Decodable {
     // 파충류, 포유류 같은 분류. 피그마 pet 페이지의 가장 큰 섹션과 같다.
     let `class`: String
     let name: [String: String]
-    // 단계별 모델 이름. {species}는 종 이름으로 바뀐다. 예: "teen-{species}"
+    // 단계별 모델 이름. {species}는 종 이름으로 바뀐다. 예: "grown-{species}"
     let models: [String: String]
     let species: [Species]
+    // 없앤 종을 남은 종으로 옮기는 표(없앤 종 id: 이어받을 종 id). 2026-11-13에 다섯 종을 두 종으로 줄이며 생겼다.
+    // 저장 데이터를 읽을 때 옮기므로, 없앤 종을 키우던 사람도 친구를 잃지 않는다.
+    let retired: [String: String]?
     let diet: Diet?
+
+    // 저장된 종 id를 지금 쓰는 종 id로. 없앤 종이면 이어받을 종을 돌려준다.
+    func current(_ species: String) -> String { retired?[species] ?? species }
 
     func modelID(stage: PetStage, species: String) -> String {
         (models[stage.rawValue] ?? stage.rawValue).replacingOccurrences(of: "{species}", with: species)

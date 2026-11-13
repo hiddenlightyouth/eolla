@@ -1,10 +1,13 @@
-// 앉은 모델에서 다른 자세를 만든다. import-pet-models.mjs가 pet-model-definitions.js와 함께 평가한다.
+// 앉은 모델에서 다른 자세를 만든다. build.mjs가 종족 모델마다 부른다.
+import { builder } from './voxel.mjs'
+import { tailLine, feet } from './shapes.mjs'
+
 // 원칙(인수인계): 자세가 바뀌어도 크기와 비율은 그대로다. 그래서 머리와 머리 장식은 앉은 모델의 블록을 그대로 옮기고,
 // 몸통, 다리, 꼬리만 머리 크기에 비례해 새로 쌓는다. 종족과 종에 상관없이 같은 함수를 쓴다.
 
-const HEAD_PARTS = new Set(['head', 'frill', 'dewlap', 'beard', 'mouth'])
+export const HEAD_PARTS = new Set(['head', 'cheek', 'frill', 'dewlap', 'beard'])
 
-function partBounds(cells, part) {
+export function partBounds(cells, part) {
   const list = cells.filter((c) => (c.part ?? 'body') === part)
   const lo = (k) => Math.min(...list.map((c) => [c.x, c.y, c.z][k] - c.s[k] / 2))
   const hi = (k) => Math.max(...list.map((c) => [c.x, c.y, c.z][k] + c.s[k] / 2))
@@ -13,7 +16,7 @@ function partBounds(cells, part) {
 
 // 네 발로 걷는 자세. 원본 볏도마뱀붙이 걷기 모델의 비율(머리 높이 10에 몸통 높이 5, 길이 11, 다리 3)을 따른다.
 // 머리는 앞(+z)을 보고, 몸통은 머리 뒤로 눕고, 다리 넷(legFL, legFR, legBL, legBR)은 엉덩이와 어깨를 축으로 흔든다.
-function walkPose(sp, sit) {
+export function walkPose(sp, sit) {
   const o = sp.o
   const sitCells = [...sit.b.cells.values(), ...sit.b.extras]
   // 머리 크기는 가운데 한 줄(x = 0)에 솟은 볏을 빼고 잰다. 이구아나처럼 등 볏이 머리 부위에 붙은 종에서 머리가 떠 보이지 않게 한다.
@@ -70,7 +73,7 @@ function walkPose(sp, sit) {
 // 머리는 왼쪽에 바닥에 내려놓고, 오른쪽 뒤에 둥글게 만 몸 언덕, 턱 옆에 접은 앞발 둘,
 // 꼬리는 몸 뒤에서 나와 오른쪽을 돌아 몸 앞을 낮게 감싸고 코끝에서 살짝 말려 올라가 C자로 닫힌다.
 // 머리와 머리 장식은 앉은 모델의 블록을 그대로 옮긴다(크기 그대로). 몸 언덕에는 등 가운데 줄무늬만 둔다(무늬가 많으면 얼룩덜룩해 보임).
-function sleepPose(sp, sit) {
+export function sleepPose(sp, sit) {
   const o = sp.o
   const sitCells = [...sit.b.cells.values(), ...sit.b.extras]
   const H = partBounds(sitCells.filter((c) => Math.abs(c.x) > 0.5), 'head')

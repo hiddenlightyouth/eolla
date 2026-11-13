@@ -47,10 +47,13 @@
 | `eolla/Resources/lizard.family.json` | 도마뱀 종족 데이터: 분류, 이름, 단계별 모델 규칙, 종 다섯 개와 비중, 식성(먹는 음식과 종마다 좋아하는 음식) |
 | `eolla/PetEffects.swift` | 반짝임, 비와 눈 같은 겹침 효과. 모델과 무관하게 재사용하며 클릭 판정에서 제외. 먹이 블록의 클릭 제외 마스크(`foodMask`)도 여기 둔다 |
 | `eolla/DesktopPetController.swift` | 투명 NSPanel, 표면 기준 마우스 라우팅, 드래그와 화면 안 위치 보정, 놓아 둔 자리 둘레 돌아다니기 |
-| `eolla/Resources/pet-models.json` | 알, 아기, 어린이와 다섯 종의 청소년 및 성체의 앉기, 걷기, 잠 자세, 총 37개 모델. 눈꺼풀(감은 눈) 부위 포함 |
-| `scripts/pet-model-definitions.js` | 원본 단계 시안에서 가져온 수정 가능한 모델 정의 |
-| `scripts/pet-poses.js` | 앉은 모델에서 걷기와 C자 잠 자세를 만드는 생성기(머리는 그대로 옮기고 몸통, 다리, 꼬리를 새로 쌓음) |
-| `scripts/import-pet-models.mjs` | 모델 정의를 앱용 JSON으로 재생성 |
+| `eolla/Resources/pet-models.json` | 알, 아기, 꼬마와 두 종 어른의 앉기, 걷기, 잠 자세, 총 13개 모델. 눈꺼풀(감은 눈) 부위 포함. 생성물이라 직접 고치지 않는다 |
+| `scripts/models/build.mjs` | 펫 모델 생성 입구. 종족 파일의 앉은 모델에 걷기와 잠 자세, 감은 눈, 혀를 더해 `pet-models.json`을 쓴다 (`node scripts/models/build.mjs`) |
+| `scripts/models/face.mjs` | 얼굴 공식(점 눈, 진한 볼, 감은 눈). 값 하나를 고치면 모든 종족에 반영된다 |
+| `scripts/models/voxel.mjs`, `shapes.mjs` | 블록 쌓기 도구와 여러 종족이 같이 쓰는 부품(꼬리 선, 발, 기울기) |
+| `scripts/models/poses.mjs` | 앉은 모델에서 걷기와 C자 잠 자세를 만든다(머리는 그대로 옮기고 몸통, 다리, 꼬리를 새로 쌓음) |
+| `scripts/models/species/*.mjs` | 종족 파일(알, 도마뱀). 새 종족은 여기에 파일을 더하고 `build.mjs`의 목록에 넣는다 |
+| `scripts/friend-models-draft.mjs`, `friend-rough-draft.mjs` | 고양이, 강아지, 코끼리, 거북이 확정 초안(앱에는 아직 없음) |
 | `scripts/food-models.mjs` | 음식 블록 모델 생성기 |
 | `scripts/check-pet-hit-testing.swift` | 37개 모델의 표면 판정, 투명 여백, 숨긴 모델, 효과와 먹이의 클릭 제외 검증 |
 | `scripts/fixtures/test-turtle.family.json` | 데이터만으로 새 종족이 들어오는지 확인하는 시험용 종족(앱에는 넣지 않음) |
@@ -100,7 +103,7 @@
 2. 앱이 켜져 있으면 숨겨도 자란다. 시스템 잠자기와 앱 종료 시간은 제외한다.
 3. `SavedHabitat` 버전 1을 `UserDefaults`의 `eolla.habitat.v1`에 JSON Data로 저장한다. 같은 데이터를 iCloud 키 값 저장소(`NSUbiquitousKeyValueStore`)에도 올린다. 사용자가 온보딩이나 설정에서 iCloud 보관에 동의한 경우에만 동작한다(`PetPreferences.cloudSync`). 동의하지 않았거나 Mac에 iCloud 계정이 없으면 이 Mac에만 저장한다. 앱 안의 로그인 화면은 없다.
 4. 15초 간격과 입양, 설정 변경, 잠자기, 정상 종료 시 저장한다. 손상 데이터를 읽으면 덮어쓰지 않고 안내한다.
-5. 성체에서 새 알을 선택하면 현재 개체를 보관하고 미보유 종을 우선 배정한다. 전체 다섯 종을 모은 뒤에는 다시 무작위다.
+5. 어른에서 새 알을 선택하면 현재 개체를 보관하고 미보유 종을 우선 배정한다. 전체 두 종을 모은 뒤에는 다시 무작위다.
 6. 저장 포맷, 성장 경계, 색 슬롯, 관절과 검증 명령은 [펫 개발 문서](pet-development.md)에 상세히 기록한다.
 
 ## 성능

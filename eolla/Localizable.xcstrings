@@ -1,9 +1,7 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {
-
-    },
+    "" : {},
     "…?" : {
       "localizations" : {
         "en" : {
@@ -100,9 +98,7 @@
         }
       }
     },
-    "%lld%%" : {
-
-    },
+    "%lld%%" : {},
     "%lld번 만남" : {
       "localizations" : {
         "en" : {
@@ -468,6 +464,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "꼬리 살랑"
+          }
+        }
+      }
+    },
+    "꼬마" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Little"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "꼬마"
           }
         }
       }
@@ -1614,23 +1626,6 @@
         }
       }
     },
-    "어린이" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Child"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "어린이"
-          }
-        }
-      }
-    },
     "어서 와요" : {
       "localizations" : {
         "en" : {
@@ -2507,23 +2502,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "청록"
-          }
-        }
-      }
-    },
-    "청소년" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Teen"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "청소년"
           }
         }
       }

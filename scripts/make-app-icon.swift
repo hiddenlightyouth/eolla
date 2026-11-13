@@ -2,6 +2,7 @@ import AppKit
 import SceneKit
 
 // 열린 알에서 아기 도마뱀이 빼꼼 내다보는 모습을 렌더링해 앱 아이콘 원본(1024 픽셀 PNG)을 만든다.
+// 구도는 Dock 크기에서도 얼굴이 읽히게 가깝게 잡는다(B안). 볼은 머리 옆선 안에 있어야 잘려 보이지 않는다(scripts/models/build.mjs 검사).
 // 사용법은 docs/pet-development.md를 본다.
 @main
 struct AppIconMaker {
@@ -21,7 +22,7 @@ struct AppIconMaker {
         for name in ["peek", "crack", "crack2"] { egg.childNode(withName: name, recursively: false)?.isHidden = true }
         let tint = PetTint(color)
         let inside = SCNNode(geometry: SCNBox(width: 9, height: 0.1, length: 9, chamferRadius: 0))
-        inside.geometry?.materials = [material(tint.mouth)]
+        inside.geometry?.materials = [material(tint.line)]
         inside.position = SCNVector3(0, 6.55, 0)
         egg.addChildNode(inside)
         let head = babyHead(tint)
@@ -31,8 +32,8 @@ struct AppIconMaker {
         cap.position = SCNVector3(0.3, 7 + headLift + 2.9, -0.4)
         cap.eulerAngles = SCNVector3(-0.08, 0, -0.16)
 
-        controller.camera.camera?.orthographicScale = 13.2
-        controller.camera.position.y += 1.6
+        controller.camera.camera?.orthographicScale = 10.8
+        controller.camera.position.y += 1.9
         controller.camera.position.x += 0.4
         let side: CGFloat = 1024
         let renderer = SCNRenderer(device: nil, options: nil)
@@ -60,26 +61,19 @@ struct AppIconMaker {
         print("Wrote \(CommandLine.arguments[1])")
     }
 
-    // 아기 머리가 알 가장자리 위로 올라오는 높이. 0이면 눈 아래가 가장자리에 걸린다.
-    static let headLift: CGFloat = 1.2
+    // 아기 머리가 알 가장자리 위로 올라오는 높이. 목(머리 아래 밝은 줄)은 테두리에 가리고 볼은 테두리 위로 보이게 한다. 구도는 Dock 크기에서도 얼굴이 읽히게 가깝게 잡는다(2026-11-13 사용자 선택 B).
+    static let headLift: CGFloat = 1.4
     static let shadowY: CGFloat = 215
 
     // 아기 모델의 머리와 볼만 떼어 낸 노드. 색은 앱의 PetTint 규칙을 그대로 쓴다.
     @MainActor static func babyHead(_ tint: PetTint) -> SCNNode {
         guard let baby = PetSceneController.model("baby") else { fatalError("baby 모델이 필요합니다") }
-        let colors: [String: NSColor] = [
-            "body": tint.body, "belly": tint.belly, "stripe": tint.stripe, "eye": tint.eye, "shine": .white,
-            "cheek": NSColor(srgbRed: 0.96, green: 0.62, blue: 0.67, alpha: 1)
-        ]
-        let lift: [String: CGFloat] = ["belly": 0.16, "stripe": 0.12, "shine": 1]
-        let order = ["body", "belly", "stripe", "cheek", "eye", "shine"]
         var materials: [String: SCNMaterial] = [:]
         let group = SCNNode()
         for cell in baby.cells where cell.part == "head" || cell.part == "cheek" {
-            guard let diffuse = colors[cell.slot] else { continue }
-            let shared = materials[cell.slot] ?? material(diffuse, lift: lift[cell.slot] ?? 0)
+            let shared = materials[cell.slot] ?? material(tint.color(slot: cell.slot), lift: PetTint.glow(slot: cell.slot))
             materials[cell.slot] = shared
-            let grow = CGFloat(order.firstIndex(of: cell.slot) ?? 0) * 0.004
+            let grow = CGFloat(PetTint.slots.firstIndex(of: cell.slot) ?? 0) * 0.004
             let box = SCNBox(width: CGFloat(cell.s[0]) + grow, height: CGFloat(cell.s[1]) + grow, length: CGFloat(cell.s[2]) + grow, chamferRadius: 0)
             box.materials = [shared]
             let node = SCNNode(geometry: box)

@@ -4,7 +4,7 @@ import Foundation
 @main
 struct PetStateChecks {
     @MainActor static func main() async throws {
-        let cases: [(Double, String)] = [(0, "egg"), (1799, "egg"), (1800, "baby"), (32399, "baby"), (32400, "child"), (97199, "child"), (97200, "teen-gecko"), (259199, "teen-gecko"), (259200, "gecko")]
+        let cases: [(Double, String)] = [(0, "egg"), (1799, "egg"), (1800, "baby"), (32399, "baby"), (32400, "little"), (97199, "little"), (97200, "grown-gecko"), (999999, "grown-gecko")]
         for (seconds, expected) in cases {
             var pet = PetRecord(species: "gecko")
             pet.hatched = true
@@ -13,12 +13,18 @@ struct PetStateChecks {
         }
         // 종족 데이터: 도마뱀 종족이 번들에 있고, 시험용 거북이 종족은 데이터 파일만으로 들어온다(Swift 수정 없음).
         guard let lizard = PetContent.family("lizard"), let turtle = PetContent.family("test-turtle") else { preconditionFailure("검증 번들에 lizard.family.json과 시험용 test-turtle.family.json이 필요합니다") }
-        precondition(lizard.species.count == 5 && lizard.class == "reptile", "도마뱀 종족 데이터")
+        precondition(lizard.species.count == 2 && lizard.class == "reptile", "도마뱀 종족 데이터")
+        // 없앤 종(턱수염도마뱀, 코모도)을 키우던 기록은 남은 종으로 옮겨 읽는다.
+        var retired = SavedHabitat()
+        retired.current = PetRecord(species: "bearded", family: "lizard")
+        retired.collection = [PetRecord(species: "komodo", family: "lizard")]
+        let moved = PetStore.migrated(retired)
+        precondition(moved.current?.species == "frilled" && moved.collection.first?.species == "gecko" && moved.current?.isKnownSpecies == true, "없앤 종 옮기기")
         var shell = PetRecord(species: "box", family: "test-turtle")
         shell.hatched = true
-        shell.activeSeconds = PetStage.teen.start
-        precondition(shell.isKnownSpecies && shell.modelID == "teen-gecko" && turtle.speciesName("sea") != nil, "데이터만으로 새 종족 추가")
-        precondition(PetStage(activeSeconds: 0) == .egg && PetStage(activeSeconds: 32399) == .baby && PetStage(activeSeconds: 259200) == .adult, "단계 경계")
+        shell.activeSeconds = PetStage.grown.start
+        precondition(shell.isKnownSpecies && shell.modelID == "grown-gecko" && turtle.speciesName("sea") != nil, "데이터만으로 새 종족 추가")
+        precondition(PetStage(activeSeconds: 0) == .egg && PetStage(activeSeconds: 32399) == .baby && PetStage(activeSeconds: 259200) == .grown, "단계 경계")
         precondition(PetRecord(species: "unknown").isKnownSpecies == false, "모르는 종은 손상 데이터")
         var draws: [String: Int] = [:]
         for _ in 0..<400 { draws[turtle.draw(excluding: []), default: 0] += 1 }
@@ -66,16 +72,16 @@ struct PetStateChecks {
         try await Task.sleep(for: .seconds(2))
         precondition(!store.hatching && store.current?.hatched == true && store.modelID == "baby", "부화 후 아기")
         precondition(PetStore(defaults: defaults, startTimer: false).current?.hatched == true, "부화 상태 저장")
-        for _ in 0..<4 {
+        for _ in 0..<1 {
             store.habitat.current?.activeSeconds = 259200
             store.habitat.current?.hatched = true
             store.adopt()
         }
         let all = store.habitat.collection.map(\.species) + [store.current!.species]
-        precondition(Set(all).count == 5, "모든 종을 만나기 전 중복 배정 금지")
+        precondition(Set(all).count == 2, "모든 종을 만나기 전 중복 배정 금지")
         store.habitat.current?.activeSeconds = 259200
         store.adopt()
-        precondition(store.habitat.collection.count == 5 && store.current?.modelID == "egg")
+        precondition(store.habitat.collection.count == 2 && store.current?.modelID == "egg")
         // 처음부터 다시 시작(abandon): 보관함에 넣지 않고 지우며, 다시 분양받을 수 있고 재실행 후에도 유지된다.
         let kept = store.habitat.collection.count
         store.updatePreferences { $0.positionX = 42 }
@@ -94,7 +100,7 @@ struct PetStateChecks {
         precondition(store.current?.species == drawn && store.current?.name?.count == PetStore.nameLimit, "지정한 종과 이름으로 분양")
         // 먹이: 알은 먹지 않고, 종족이 먹는 음식만 메뉴에 나오며, 10분 안 네 번째 간식은 거절한다.
         precondition(store.foods(.snack).isEmpty && store.foods(.drink).isEmpty, "알은 먹이 메뉴 없음")
-        store.habitat.current?.activeSeconds = PetStage.adult.start
+        store.habitat.current?.activeSeconds = PetStage.grown.start
         store.habitat.current?.hatched = true
         store.habitat.current?.species = "gecko"
         precondition(store.foods(.snack).map(\.id) == ["cricket", "fruit", "greens"] && store.foods(.drink).map(\.id) == ["water"], "도마뱀 음식 메뉴")

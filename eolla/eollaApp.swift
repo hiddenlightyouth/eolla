@@ -307,9 +307,6 @@ struct PetMenuView: View {
             PetPrimaryButton(title: "깨우기", symbol: "hand.tap") { store.greet() }.disabled(store.hatching)
         } else if store.modelID == "egg" {
             PetSoftButton(title: "쓰다듬기", symbol: "hand.raised") { store.greet() }
-        } else if store.growthMoment == .adult, store.meal == nil {
-            // 성체가 된 직후에는 새 친구로 이어지는 길을 주요 동작으로 둔다. 돌보기는 펫 우클릭으로 계속 쓸 수 있다.
-            PetPrimaryButton(title: "새 알 받기", symbol: "sparkles") { openHome() }
         } else {
             PetCareRow(store: store)
         }

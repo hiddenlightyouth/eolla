@@ -28,7 +28,7 @@ struct PetRecord: Codable, Identifiable {
     var stage: PetStage { hatched == false ? .egg : PetStage(activeSeconds: activeSeconds) }
     // 단계와 종에 맞는 모델 이름은 종족 데이터가 정한다.
     var modelID: String { PetContent.family(family)?.modelID(stage: stage, species: species) ?? stage.rawValue }
-    var isAdult: Bool { activeSeconds >= PetStage.adult.start }
+    var isGrown: Bool { activeSeconds >= PetStage.grown.start }
     // 종족 데이터에 있는 종인지. 저장 데이터를 읽을 때 손상 여부를 가린다.
     var isKnownSpecies: Bool { PetContent.family(family)?.contains(species) == true }
 }
@@ -159,7 +159,7 @@ final class PetStore: ObservableObject {
     // 여기에 모았다가 화면에 보이는 것이 달라질 때(milestones)와 저장할 때만 옮긴다(flushGrowth).
     private var pendingGrowth = 0.0
     private var pendingPlace = 0.0
-    private static let milestones: [Double] = [900, 1500] + PetStage.allCases.map(\.start) + [PetStage.teen.start + 1800, PetStage.adult.start + 1800]
+    private static let milestones: [Double] = [900, 1500] + PetStage.allCases.map(\.start) + [PetStage.grown.start + 1800]
     private var lastSave = ProcessInfo.processInfo.systemUptime
     private var reactionUntil = Date.distantPast
     // 낮잠: 사용자가 컴퓨터를 쓰는 동안에도 25분에서 45분마다 3분에서 6분 잔다. 인사하거나 들거나 먹이를 주면 깬다.
@@ -180,7 +180,7 @@ final class PetStore: ObservableObject {
         self.cloud = cloud
         if let data = defaults.data(forKey: "eolla.habitat.v1") {
             do {
-                let saved = try JSONDecoder().decode(SavedHabitat.self, from: data)
+                let saved = Self.migrated(try JSONDecoder().decode(SavedHabitat.self, from: data))
                 guard saved.version == 1,
                       saved.current.map({ $0.isKnownSpecies && $0.activeSeconds.isFinite && $0.activeSeconds >= 0 }) ?? true
                 else { throw CocoaError(.coderReadCorrupt) }
@@ -262,12 +262,12 @@ final class PetStore: ObservableObject {
         if meal != nil { return isDrinking ? String(localized: "마시는 중") : String(localized: "먹는 중") }
         if petting { return String(localized: "쓰다듬어 주니 좋아요") }
         if mood == .sleepy, battery?.isLow == true { return String(localized: "배터리가 얼마 없어요") }
-        // 자라는 순간: 청소년과 성체가 된 뒤 30분 동안 한 번 받아 준다.
-        if let pet = current, let moment = growthMoment, mood == .idle || mood == .happy {
-            if moment == .teen, let species = PetContent.family(pet.family)?.speciesName(pet.species) {
+        // 자라는 순간: 어른이 되어 종이 드러난 뒤 30분 동안 한 번 받아 준다.
+        if let pet = current, growthMoment != nil, mood == .idle || mood == .happy {
+            if let species = PetContent.family(pet.family)?.speciesName(pet.species) {
                 return Self.revealLine(name: pet.name ?? "", species: species)
             }
-            if moment == .adult { return String(localized: "다 자랐어요") }
+            return String(localized: "다 자랐어요")
         }
         switch mood {
         case .happy: return String(localized: "기분이 좋아요")
@@ -334,7 +334,7 @@ final class PetStore: ObservableObject {
     var isVisible: Bool { habitat.preferences.visible }
     var reducedMotion: Bool { habitat.preferences.reducedMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    // 아직 만나지 못한 종을 먼저 뽑는다. 지금 친구가 성체라면 곧 보관될 것이므로 만난 종으로 센다.
+    // 아직 만나지 못한 종을 먼저 뽑는다. 지금 친구가 어른이라면 곧 보관될 것이므로 만난 종으로 센다.
     func drawSpecies() -> String {
         var discovered = Set(habitat.collection.map(\.species))
         if let pet = current { discovered.insert(pet.species) }
@@ -346,7 +346,7 @@ final class PetStore: ObservableObject {
     // 색은 종처럼 분양 순간에 무작위로 정해지고, 그 뒤에는 바꿀 수 없다(피드백 11번). 온보딩은 미리 뽑은 색을 넘긴다.
     func adopt(species: String? = nil, color: String? = nil, name: String? = nil) {
         flushGrowth()
-        guard canPersist, current == nil || current?.isAdult == true else { return }
+        guard canPersist, current == nil || current?.isGrown == true else { return }
         let chosen = species.flatMap { PetContent.family(nil)?.contains($0) == true ? $0 : nil } ?? drawSpecies()
         if let pet = current { habitat.collection.append(pet) }
         habitat.current = PetRecord(species: chosen, color: color.map(PetPalette.resolve) ?? PetPalette.random(), name: name.map { String($0.prefix(Self.nameLimit)) } ?? Self.randomNames.randomElement(), family: PetContent.defaultFamily)
@@ -477,9 +477,9 @@ final class PetStore: ObservableObject {
     // 10분 안에 간식을 다 먹어 배부른 동안. 간식 버튼을 흐리게 한다(물은 그대로).
     var isFull: Bool { recentSnacks.filter { Date().timeIntervalSince($0) <= Self.fullWindow }.count >= Self.fullLimit }
 
-    // 자라는 순간(청소년이 되어 종이 드러난 뒤, 성체가 된 뒤 30분). 메뉴 막대가 이 순간을 크게 받아 준다.
+    // 자라는 순간(어른이 되어 종이 드러난 뒤 30분). 메뉴 막대가 이 순간을 크게 받아 준다.
     var growthMoment: PetStage? {
-        guard let pet = current, pet.stage == .teen || pet.stage == .adult, pet.activeSeconds - pet.stage.start < 1800 else { return nil }
+        guard let pet = current, pet.stage == .grown, pet.activeSeconds - pet.stage.start < 1800 else { return nil }
         return pet.stage
     }
 
@@ -679,11 +679,22 @@ final class PetStore: ObservableObject {
         } catch { storageMessage = String(localized: "변경 사항을 저장하지 못했어요. 앱을 종료하기 전에 다시 확인해 주세요.") }
     }
 
+    // 없앤 종(PetFamily.retired)을 키우던 기록을 이어받을 종으로 옮긴다. 성장 시간, 이름, 색은 그대로다.
+    static func migrated(_ saved: SavedHabitat) -> SavedHabitat {
+        var habitat = saved
+        func move(_ pet: inout PetRecord) {
+            if let family = PetContent.family(pet.family) { pet.species = family.current(pet.species) }
+        }
+        if habitat.current != nil { move(&habitat.current!) }
+        for i in habitat.collection.indices { move(&habitat.collection[i]) }
+        return habitat
+    }
+
     // iCloud의 기록을 이 Mac의 기록과 합친다. 크기와 위치 같은 설정은 기기마다 따로 둔다.
     func mergeCloud(preferCloud: Bool) {
         flushGrowth()
         guard canPersist, cloudSync, let cloud, let data = cloud.data(forKey: Self.key),
-              let remote = try? JSONDecoder().decode(SavedHabitat.self, from: data), remote.version == 1,
+              let remote = (try? JSONDecoder().decode(SavedHabitat.self, from: data)).map(Self.migrated), remote.version == 1,
               remote.current.map({ $0.isKnownSpecies && $0.activeSeconds.isFinite && $0.activeSeconds >= 0 }) ?? true
         else { return }
         let known = Set(habitat.collection.map(\.id))
@@ -850,7 +861,7 @@ final class PetStore: ObservableObject {
     // 디버그 패널이 열려 있는 동안은 성장 시간을 매초 기록에 옮겨 시계가 흐르는 것을 보여 준다.
     var debugLive = false
     static let stageStarts: [(name: String, seconds: Double)] = PetStage.allCases.map { stage in
-        (["egg": "알", "baby": "아기", "child": "어린이", "teen": "청소년", "adult": "성체"][stage.rawValue] ?? stage.rawValue, stage.start)
+        (stage.title, stage.start)
     }
 
     // 디버그로 시간을 처음 바꾸기 직전의 기록. "원래대로"로 되돌린다.
