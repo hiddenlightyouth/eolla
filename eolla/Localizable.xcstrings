@@ -157,7 +157,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "eolla"
+            "value" : "Eolla"
           }
         },
         "ko" : {
@@ -1668,7 +1668,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reopen eolla to change the language"
+            "value" : "Reopen Eolla to change the language"
           }
         },
         "ko" : {
@@ -1684,7 +1684,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "eolla"
+            "value" : "Eolla"
           }
         },
         "ko" : {
@@ -1700,7 +1700,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "eolla, ready to hatch"
+            "value" : "Eolla, ready to hatch"
           }
         },
         "ko" : {
@@ -1716,7 +1716,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "eolla, pet hidden"
+            "value" : "Eolla, pet hidden"
           }
         },
         "ko" : {
@@ -1732,7 +1732,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "eolla, asleep"
+            "value" : "Eolla, asleep"
           }
         },
         "ko" : {
@@ -2436,7 +2436,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open eolla"
+            "value" : "Open Eolla"
           }
         },
         "ko" : {

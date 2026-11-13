@@ -8,7 +8,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "eolla"
+            "value" : "Eolla"
           }
         },
         "ko" : {
@@ -26,7 +26,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "eolla"
+            "value" : "Eolla"
           }
         },
         "ko" : {
@@ -61,7 +61,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "eolla uses your approximate location so your friend can react to the weather and to familiar places. Your exact location is never stored. If you turn on familiar places, only a rough area is kept on this Mac."
+            "value" : "Eolla uses your approximate location so your friend can react to the weather and to familiar places. Your exact location is never stored. If you turn on familiar places, only a rough area is kept on this Mac."
           }
         },
         "ko" : {

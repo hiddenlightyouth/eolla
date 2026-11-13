@@ -368,13 +368,15 @@ final class PetSceneController {
 
     private var driving: Bool { driver != nil || link != nil }
     private static let legs = ["legFL", "legFR", "legBL", "legBR"]
-    // 푹 자는 동안은 느린 숨쉬기뿐이라 초당 30장으로 그려 전력을 아낀다. 그 밖에는 60장이다.
+    // 푹 자는 동안은 느린 숨쉬기뿐이라 초당 30장으로 그려 전력을 아낀다. 가만히 쉴 때는 60장이다.
+    // 들기, 놓기, 걷기, 먹기, 인사, 쓰다듬기처럼 크게 움직일 때는 화면이 낼 수 있는 최대(120Hz 화면이면 120장)로 그린다.
     private var frameRate = 60
+    private var displayRate: Int { max(60, view?.window?.screen?.maximumFramesPerSecond ?? NSScreen.main?.maximumFramesPerSecond ?? 60) }
 
     private func applyFrameRate() {
         view?.preferredFramesPerSecond = frameRate
         let rate = Float(frameRate)
-        link?.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, rate), maximum: rate, preferred: rate)
+        link?.preferredFrameRateRange = CAFrameRateRange(minimum: rate > 60 ? 60 : min(30, rate), maximum: rate, preferred: rate)
     }
 
     // 다른 화면에 가려진 동안(관리 창에서 설정, 만난 친구들, 도움말을 펼쳤을 때)은 장면의 동작과 프레임 구동을 멈춘다.
@@ -519,21 +521,44 @@ final class PetSceneController {
     // 왼쪽을 볼 때는 모델을 반대로 돌리지 않고 오른쪽 모습을 거울처럼 뒤집는다.
     // 모델은 오른쪽을 볼 때 보이는 면만 다듬어져 있어서, 반대로 돌리면 꼬리 쪽 옆면이 드러나 머리와 손이 몸에서 떨어져 보였다(사용자 제보).
     // 오른쪽 모습의 거울상은 yaw 부호를 바꾸고 x를 -1로 뒤집은 것과 같다(x축 기울기 0.22는 거울과 바꿔 써도 같다).
+    //
+    // 돌아설 때는 납작하게 뒤집지 않고 몸을 3D로 돌린다(사용자 요청). 몸이 정면을 지나는 순간에 거울상으로 바꾼다.
+    // 정면에서는 좌우가 거의 같아서 바뀌는 게 보이지 않는다. 옆으로 뻗은 꼬리만 반대쪽으로 튀므로,
+    // 앉은 모델은 도는 동안 꼬리를 몸 뒤로 넘겼다가(tuck) 돌아선 쪽으로 다시 내민다. 걷기 모델은 꼬리가 뒤로 곧아서 그대로 바꾼다.
+    // 정면 부근의 작은 흔들림에는 바꾸지 않는다(0.10라디안을 넘어야 바꾼다).
     private var mirrorSide: CGFloat = 1
-    private func mirrorForYaw(dt: CGFloat? = nil) {
+    private var tuck: CGFloat = 0
+    private var tuckApplied: CGFloat = 0
+    private var tucksTail: Bool { !key.isEmpty && key != "egg" && !key.hasSuffix("-walk") && !key.hasSuffix("-sleep") }
+    // want는 돌아가려는 각도다. 프레임 구동에서만 준다. 주지 않으면 바로 바꾼다.
+    private func mirrorForYaw(dt: CGFloat? = nil, want: CGFloat? = nil) {
         let angle = turn.eulerAngles.y
-        if angle < -0.10 { mirrorSide = -1 }
-        if angle > 0.10 { mirrorSide = 1 }
-        // 좌우 거울상을 한 프레임에 교체하지 않고 짧게 돌아서는 폭으로 연결한다.
-        // 정면 부근에서는 목표 방향을 유지해 작은 흔들림에 재반전하지 않는다.
-        let next: CGFloat
-        if let dt {
-            let step = dt * 10
-            next = turn.scale.x + max(-step, min(step, mirrorSide - turn.scale.x))
+        var side = mirrorSide
+        if angle < -0.10 { side = -1 }
+        if angle > 0.10 { side = 1 }
+        if let dt, let want, tucksTail {
+            // 반대쪽으로 돌기 시작하면 꼬리부터 넘기고, 다 넘어간 뒤에 거울상을 바꾼다.
+            let turning = (want < -0.10 && mirrorSide > 0) || (want > 0.10 && mirrorSide < 0)
+            if side != mirrorSide, tuck > 0.85 { mirrorSide = side }
+            tuck += ((turning || side != mirrorSide ? 1 : 0) - tuck) * min(1, dt * 18)
+            if tuck < 0.001 { tuck = 0 }
         } else {
-            next = mirrorSide
+            mirrorSide = side
+            tuck = 0
         }
-        if turn.scale.x != next { turn.scale = SCNVector3(next, 1, 1) }
+        if turn.scale.x != mirrorSide { turn.scale = SCNVector3(mirrorSide, 1, 1) }
+    }
+
+    // 넘긴 꼬리를 자세 계산 앞에서 되돌리고(untuck) 끝에서 다시 얹는다. 자세 계산은 넘기지 않은 각도를 기준으로 한다.
+    private func untuckTail() {
+        if tuckApplied != 0 { parts["tail"]?.eulerAngles.y -= tuckApplied }
+        tuckApplied = 0
+    }
+
+    private func tuckTail() {
+        guard tuck > 0, let tail = parts["tail"] else { return }
+        tuckApplied = tuck * .pi / 2
+        tail.eulerAngles.y += tuckApplied
     }
 
     // 창이 놓인 자리로 바라보는 쪽을 정한다. 창이 화면에 붙은 뒤 처음에는 돌아서는 모습 없이 바로 맞춘다.
@@ -563,6 +588,7 @@ final class PetSceneController {
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
         defer { SCNTransaction.commit() }
+        untuckTail()
         let t = CGFloat(now - Self.started)
         let held = liveMood == .held
         let walkModel = key.hasSuffix("-walk")
@@ -575,11 +601,11 @@ final class PetSceneController {
         let windowX = view?.window?.frame.origin.x
         updateFacing()
 
-        // 들고 1.2초 안에 방향을 여섯 번 넘게 아주 세게(초당 750pt쯤) 바꿔야 꼬리가 떨어진다.
+        // 들고 1.2초 안에 방향을 여섯 번 넘게 아주 세게(초당 1500pt쯤) 바꿔야 꼬리가 떨어진다. 프레임 수와 상관없이 속도로 잰다.
         // 그냥 끌어 옮기다가 떨어지지 않도록 문턱을 높게 둔다.
         if held, let windowX, let lastWindowX {
             let dx = windowX - lastWindowX
-            if hanging, abs(dx) >= 25, Self.tailGoneAt == nil {
+            if hanging, abs(dx) >= 1500 * max(dt, 1.0 / 240), Self.tailGoneAt == nil {
                 let side: CGFloat = dx > 0 ? 1 : -1
                 if side != lastShake {
                     lastShake = side
@@ -724,7 +750,8 @@ final class PetSceneController {
         if upright { body.position.y = 0 }
         yaw += (wantYaw - yaw) * min(1, dt * 6)
         turn.eulerAngles.y = yaw
-        mirrorForYaw(dt: dt)
+        mirrorForYaw(dt: dt, want: wantYaw)
+        tuckTail()
         placeShadow(height: height, hidden: false, faint: held)
     }
 
@@ -845,7 +872,8 @@ final class PetSceneController {
         // walking이 2나 -2면 달린다.
         running = abs(walking) > 1
         drive(!reduced)
-        let rate = mood == .asleep && meal == nil ? 30 : 60
+        let lively = mood == .held || mood == .happy || walking != 0 || meal != nil || petting
+        let rate = mood == .asleep && meal == nil ? 30 : lively ? displayRate : 60
         if frameRate != rate {
             frameRate = rate
             applyFrameRate()
@@ -999,6 +1027,7 @@ final class PetSceneController {
         body = SCNNode()
         turn.addChildNode(body)
         parts.removeAll()
+        tuckApplied = 0
         guard let model = Self.model(id) else { return }
         modelYaw = CGFloat(model.yaw)
         let shape = Self.shape(of: model)
@@ -1148,6 +1177,7 @@ final class PetSceneController {
 
     // 모든 동작을 멈추고 부위를 기본 자세로 돌린다. 눈은 뜬 상태다.
     private func resetPose() {
+        tuckApplied = 0
         body.removeAllActions()
         body.eulerAngles = SCNVector3Zero
         body.scale = SCNVector3(1, 1, 1)

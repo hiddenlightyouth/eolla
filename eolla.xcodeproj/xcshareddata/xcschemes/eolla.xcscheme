@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "B6DD549B30A41DC200567CF1"
-               BuildableName = "eolla.app"
+               BuildableName = "Eolla.app"
                BlueprintName = "eolla"
                ReferencedContainer = "container:eolla.xcodeproj">
             </BuildableReference>
@@ -43,7 +43,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "B6DD549B30A41DC200567CF1"
-            BuildableName = "eolla.app"
+            BuildableName = "Eolla.app"
             BlueprintName = "eolla"
             ReferencedContainer = "container:eolla.xcodeproj">
          </BuildableReference>
@@ -60,7 +60,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "B6DD549B30A41DC200567CF1"
-            BuildableName = "eolla.app"
+            BuildableName = "Eolla.app"
             BlueprintName = "eolla"
             ReferencedContainer = "container:eolla.xcodeproj">
          </BuildableReference>

@@ -253,7 +253,7 @@ struct PetMenuView: View {
             }
             .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
             .foregroundStyle(HabitatStyle.secondary)
-            .glassEffect(.regular.interactive(), in: Circle())
+            .petGlass(in: Circle())
             .help("더보기").accessibilityLabel("더보기")
         }
         .frame(height: 28)

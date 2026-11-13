@@ -66,7 +66,7 @@ struct ContentView: View {
     private var header: some View {
         HStack(spacing: 10) {
             Spacer()
-            GlassEffectContainer(spacing: 8) {
+            PetGlassGroup(spacing: 8) {
                 HStack(spacing: 8) {
                     headerButton("square.grid.2x2", "만난 친구들") { page = .collection }
                     headerButton("slider.horizontal.3", "설정") { page = .settings }
@@ -82,7 +82,7 @@ struct ContentView: View {
             Image(systemName: symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(HabitatStyle.ink)
                 .frame(width: 40, height: 40).contentShape(Circle())
         }
-        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
+        .buttonStyle(.plain).petGlass(in: Circle())
         .help(title).accessibilityLabel(title)
     }
 
@@ -839,7 +839,7 @@ struct PetPage<Content: View>: View {
                     Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(HabitatStyle.ink)
                         .frame(width: 40, height: 40).contentShape(Circle())
                 }
-                .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
+                .buttonStyle(.plain).petGlass(in: Circle())
                 .keyboardShortcut(.cancelAction).help("닫기").accessibilityLabel("닫기")
                 Text(title).petFont(22, .bold)
                 Spacer()

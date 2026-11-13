@@ -21,6 +21,11 @@ final class DesktopPetController {
     private var wanderOffset: CGFloat = 0
     private var wanderTarget: CGFloat?
     private var wanderRuns = false
+    // 가운데 반대쪽으로 나갔을 때 되돌아올 자리와, 돌아서느라 제자리에 머무는 시각.
+    private var wanderReturn: CGFloat?
+    private var turnUntil: TimeInterval = 0
+    // 방금 내려놓은 자리. 내려앉는 동안에는 저장하지 않고 조금 뒤에 기록한다.
+    private var pendingAnchor: NSPoint?
     private var restUntil = Date().addingTimeInterval(4)
     private var lastWander = ProcessInfo.processInfo.systemUptime
 
@@ -87,6 +92,7 @@ final class DesktopPetController {
     private func stopWandering() {
         wandering = false
         wanderTarget = nil
+        wanderReturn = nil
         if store.walking != 0 { store.walking = 0 }
     }
 
@@ -102,16 +108,27 @@ final class DesktopPetController {
         guard free else {
             // 멈춘 자리에서 그대로 쉰다. 다시 걸을 수 있게 되면 잠깐 숨을 고른 뒤 걷는다.
             wanderTarget = nil
+            wanderReturn = nil
             if store.walking != 0 { store.walking = 0 }
             restUntil = max(restUntil, Date().addingTimeInterval(3))
             return
         }
         let scale = store.habitat.preferences.size
         if let target = wanderTarget {
+            // 되돌아서는 동안은 제자리에서 몸만 돌린다.
+            guard now >= turnUntil else { return }
             // 걷기는 초당 45pt, 달리기는 110pt(크기 배율 곱)다.
             let step = (wanderRuns ? 110 : 45) * scale * elapsed
             let distance = target - wanderOffset
-            if abs(distance) <= step {
+            if abs(distance) <= step, let back = wanderReturn {
+                // 가운데 반대쪽으로 나갔으면 쉬지 않고 돌아서서 되돌아온다. 걸음을 가운데 쪽에서 끝내야 앉은 뒤에 다시 돌아서지 않는다.
+                wanderOffset = target
+                wanderReturn = nil
+                wanderTarget = back
+                turnUntil = now + 0.35
+                let direction = (back > wanderOffset ? 1 : -1) * (wanderRuns ? 2 : 1)
+                if store.walking != direction { store.walking = direction }
+            } else if abs(distance) <= step {
                 wanderOffset = target
                 wanderTarget = nil
                 store.walking = 0
@@ -128,10 +145,26 @@ final class DesktopPetController {
             let length = CGFloat.random(in: 40...110) * scale
             var direction: CGFloat = Bool.random() ? 1 : -1
             if wanderOffset + direction * length > high || wanderOffset + direction * length < low { direction = -direction }
-            let target = min(high, max(low, wanderOffset + direction * length))
-            if abs(target - wanderOffset) >= 20 * scale {
+            // 앉으면 화면 가운데 쪽을 본다(PetSceneController.updateFacing). 걸음이 가운데 반대쪽에서 끝나면 앉자마자 다시 돌아서서 어색하다.
+            // 가운데 쪽으로는 가운데를 넘지 않게 걷고, 반대쪽으로는 나갔다가 절반 넘게 되돌아온다. gap은 가운데까지의 거리다(양수면 오른쪽).
+            let gap = (panel.screen ?? NSScreen.main).map { $0.frame.midX - panel.frame.midX } ?? 0
+            var plan: (target: CGFloat, back: CGFloat?)?
+            for side in [direction, -direction] {
+                var target = min(high, max(low, wanderOffset + side * length))
+                var back: CGFloat?
+                if gap != 0 {
+                    if (side > 0) == (gap > 0) {
+                        target = gap > 0 ? min(target, wanderOffset + gap) : max(target, wanderOffset + gap)
+                    } else {
+                        back = target - (target - wanderOffset) * CGFloat.random(in: 0.5...1)
+                    }
+                }
+                if abs(target - wanderOffset) >= 20 * scale { plan = (target, back); break }
+            }
+            if let plan {
                 wanderRuns = Double.random(in: 0..<1) < 0.25
-                wanderTarget = target
+                wanderTarget = plan.target
+                wanderReturn = plan.back
             } else {
                 restUntil = Date().addingTimeInterval(.random(in: 6...15))
             }
@@ -141,6 +174,7 @@ final class DesktopPetController {
     // 사용자가 놓아 둔 자리. 옮긴 적이 없으면 화면 오른쪽 아래다.
     private func anchor(size: NSSize) -> NSPoint {
         let frame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
+        if let pendingAnchor { return clamped(pendingAnchor, size: size) }
         return clamped(NSPoint(x: store.habitat.preferences.positionX ?? frame.maxX - size.width - 32,
                                y: store.habitat.preferences.positionY ?? frame.minY + 24), size: size)
     }
@@ -173,6 +207,7 @@ final class DesktopPetController {
     }
 
     func stop() {
+        commitAnchor()
         stopMouseRouting()
         stopWandering()
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
@@ -206,9 +241,14 @@ final class DesktopPetController {
         pressOrigin = nil
         pressMouse = nil
         isDragging = false
-        refreshMouseRouting(force: true)
-        // 내려앉는 동안에는 다시 보지 않는다. 커서는 그대로 펫 위에 있다.
-        if dropped { lastHitAt = ProcessInfo.processInfo.systemUptime + 0.35 }
+        if dropped {
+            // 내려앉는 동안에는 표면을 다시 보지 않는다. 커서는 그대로 펫 위에 있으므로 입력만 계속 받는다.
+            // 놓는 순간의 표면 판정은 장면을 잠가서 내려앉는 첫 프레임을 늦췄다.
+            panel?.ignoresMouseEvents = false
+            lastHitAt = ProcessInfo.processInfo.systemUptime + 0.35
+        } else {
+            refreshMouseRouting(force: true)
+        }
     }
 
     func trackContextMenu(_ action: () -> Void) {
@@ -300,16 +340,26 @@ final class DesktopPetController {
         let point = clamped(origin, size: panel.frame.size)
         panel.setFrameOrigin(point)
         if finish {
-            // 내려놓은 곳이 새 앵커가 된다.
+            // 내려놓은 곳이 새 앵커가 된다. 저장과 화면 갱신은 내려앉은 뒤로 미룬다(놓는 프레임에 하면 그 프레임이 늦는다).
             wanderOffset = 0
-            store.updatePreferences { $0.positionX = point.x; $0.positionY = point.y }
+            wanderReturn = nil
+            pendingAnchor = point
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.commitAnchor() }
         }
+    }
+
+    // 미뤄 둔 자리를 기록한다. 그 사이에 다시 들었으면 놓을 때까지 기다린다.
+    private func commitAnchor() {
+        guard let point = pendingAnchor, !isDragging else { return }
+        pendingAnchor = nil
+        store.updatePreferences { $0.positionX = point.x; $0.positionY = point.y }
     }
 
     var origin: NSPoint { panel?.frame.origin ?? .zero }
 
     func resetPosition() {
         wanderOffset = 0
+        pendingAnchor = nil
         store.updatePreferences { $0.positionX = nil; $0.positionY = nil }
     }
 }

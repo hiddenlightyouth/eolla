@@ -29,7 +29,7 @@
 
 ## 스택
 
-Swift 5 언어 모드, SwiftUI, Xcode 27.2, macOS 27.2 이상 (외부 패키지 없음)
+Swift 5 언어 모드, SwiftUI, Xcode 27.2, macOS 15.0 이상 (외부 패키지 없음). 15보다 새로운 API는 `#available`로 감싸고 대체 모습을 둔다
 
 1. `xcodebuild -project eolla.xcodeproj -scheme eolla -configuration Debug build`: 컴파일 확인
 2. 테스트 타깃이 아직 없다. `xcodebuild test`는 쓸 수 없다
