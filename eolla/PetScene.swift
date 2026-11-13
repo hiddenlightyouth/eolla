@@ -250,6 +250,10 @@ final class PetSceneController {
     })
     private var basePositions: [String: SCNVector3] = [:]
     let effects = PetEffects()
+    private var shownWeather: PetWeather?
+    var frameRateLimit: Int?
+    var displayOnly = false
+    private var fitted: (model: String, aspect: CGFloat, fill: CGFloat)?
     private var key = ""
     private var previousMood: PetMood?
     private var previousReduced: Bool?
@@ -367,8 +371,8 @@ final class PetSceneController {
     private var poseAt: CFTimeInterval = -10
     private var lastTick = CACurrentMediaTime()
     private var lastWindowX: CGFloat?
-    // 모든 화면의 펫이 같은 박자로 살랑이도록 시작 시각을 함께 쓴다.
-    private static let started = CACurrentMediaTime()
+    // 장면마다 시작 시각을 두어 움직임의 박자가 겹치지 않는다.
+    private let started = CACurrentMediaTime()
     private var shadow: SCNNode?
     private var nextTrail: CFTimeInterval = 0
     // 꼬리 떨어지기. 한 번 떨어지면 모든 화면의 펫이 꼬리 없이 보이도록 함께 쓴다. 앱을 다시 켜면 돌아온다.
@@ -416,6 +420,12 @@ final class PetSceneController {
         scene.isPaused = paused
         link?.isPaused = paused
         if !paused { lastTick = CACurrentMediaTime() }
+    }
+
+    func stopRendering() {
+        pause(true)
+        drive(false)
+        view = nil
     }
 
     isolated deinit { link?.invalidate() }
@@ -620,7 +630,7 @@ final class PetSceneController {
         SCNTransaction.disableActions = true
         defer { SCNTransaction.commit() }
         untuckTail()
-        let t = CGFloat(now - Self.started)
+        let t = CGFloat(now - started)
         let held = liveMood == .held
         let walkModel = key.hasSuffix("-walk")
         let asleep = liveMood == .asleep || liveMood == .sleepy || key.hasSuffix("-sleep")
@@ -766,11 +776,13 @@ final class PetSceneController {
             wantYaw = workSide * modelYaw * 0.35
             workPose(work, t: t, dt: dt, now: now)
         } else {
-            if liveMood == .idle {
+            if liveMood.roams {
                 // 스스로 볼 곳을 고른다(attention). 고개 끄덕임은 다른 동작(하품)이 고개를 쓰는 동안은 쉰다.
                 let gaze = attention(now, rest: wantYaw)
                 wantYaw = gaze.yaw
-                if let head = parts["head"], !head.hasActions { head.eulerAngles.x += (gaze.pitch - head.eulerAngles.x) * min(1, dt * 5) }
+                // 비가 오면 고개를 조금 숙인 채로 둘러본다.
+                let pitch = gaze.pitch + (liveMood == .rainy ? 0.1 : 0)
+                if let head = parts["head"], !head.hasActions { head.eulerAngles.x += (pitch - head.eulerAngles.x) * min(1, dt * 5) }
                 // 몸이 천천히 좌우를 보고 고개를 살짝 갸웃거린다. 고개를 옆으로 돌리지는 않는다(목이 몸에서 떨어져 보인다).
                 wantYaw += sin(t * 0.35) * 0.08
                 parts["head"]?.eulerAngles.z = sin(t * 1.1) * 0.05
@@ -809,7 +821,8 @@ final class PetSceneController {
     private func attention(_ now: CFTimeInterval, rest: CGFloat) -> (yaw: CGFloat, pitch: CGFloat) {
         if now >= lookUntil {
             let roll = Double.random(in: 0..<1)
-            let next: Look = roll < 0.4 ? .rest : roll < 0.65 ? .front : roll < 0.8 ? .other : roll < 0.9 ? .up : .down
+            // 관리 화면과 도감에서는 반대쪽으로 돌아서지 않는다. 크게 보이는 무대에서 몸을 통째로 뒤집으면 어색하다. 그만큼 정면을 더 본다.
+            let next: Look = roll < 0.4 ? .rest : roll < 0.65 ? .front : roll < 0.8 ? (displayOnly ? .front : .other) : roll < 0.9 ? .up : .down
             setLook(next, until: now + (next == .rest ? .random(in: 4...9) : .random(in: 1.5...4)))
         }
         switch look {
@@ -844,12 +857,14 @@ final class PetSceneController {
     // 펫이 화면 높이의 fill만큼 차지하도록 카메라를 맞춘다. 단계마다 fill을 키워 숫자 없이 크기만으로 자란 게 보이게 한다.
     // aspect는 화면의 가로 대 세로 비율이다. 넓은 자세(걷기, 잠)도 가로 85% 안에 들어온다.
     func fit(aspect: CGFloat, fill: CGFloat) {
+        if displayOnly, let fitted, fitted.model == key, fitted.aspect == aspect, fitted.fill == fill { return }
         let bounds = worldBounds()
         let height = bounds.maxY - bounds.minY, width = bounds.maxX - bounds.minX
         guard height > 0 else { return }
         let scale = max(height / 2 / fill, width / 2 / 0.85 / aspect, 6)
         frame(scale: scale, height: (bounds.minY + bounds.maxY) / 2 + scale * 0.06)
         camera.position.x = (bounds.minX + bounds.maxX) / 2
+        fitted = (key, aspect, fill)
     }
 
     // 지금 모델의 가로 가운데, 아래에서 위로 fraction만큼 올라간 곳의 장면 좌표. 효과를 띄울 자리를 잡는다.
@@ -904,7 +919,8 @@ final class PetSceneController {
         running = abs(walking) > 1
         drive(!reduced)
         let lively = mood == .held || mood == .happy || walking != 0 || meal != nil || petting
-        let rate = mood == .asleep && meal == nil ? 30 : lively ? displayRate : 60
+        let desiredRate = mood == .asleep && meal == nil ? 30 : lively ? displayRate : 60
+        let rate = min(desiredRate, frameRateLimit ?? displayRate)
         if frameRate != rate {
             frameRate = rate
             applyFrameRate()
@@ -916,7 +932,7 @@ final class PetSceneController {
         guard mealID == nil else { putAwayLaptop(animated: false); applyPaint(); return }
         // 푹 잘 때는 잠 자세, 걷는 동안은 걷기 자세 모델로 바꾼다. 그 자세가 없는 모델(알)은 그대로 둔다.
         let shown = mood == .asleep && Self.hasModel(modelID + "-sleep") ? modelID + "-sleep"
-            : walking != 0 && mood == .idle && Self.hasModel(modelID + "-walk") ? modelID + "-walk"
+            : walking != 0 && mood.roams && Self.hasModel(modelID + "-walk") ? modelID + "-walk"
             // 들렸을 때는 네 발 모델을 세워서 쓴다(프레임 구동). 움직임 줄이기에서는 앉은 모습 그대로다.
             : !reduced && mood == .held && Self.hasModel(modelID + "-walk") ? modelID + "-walk" : modelID
         if key != shown {
@@ -1022,8 +1038,21 @@ final class PetSceneController {
         return shape
     }
 
+    // 날씨는 기분 및 자세와 별개로 유지해 들기와 먹기에도 끊기지 않는다.
+    func updateWeather(_ weather: PetWeather?, reduced: Bool) {
+        let next: PetWeather? = reduced ? nil : (weather == .rain || weather == .snow ? weather : nil)
+        guard shownWeather != next else { return }
+        shownWeather = next
+        guard let next else { effects.stopWeather(); return }
+        let bounds = worldBounds()
+        effects.weather(next == .rain ? .rain : .snow,
+                        centerX: (bounds.minX + bounds.maxX) / 2, floor: bounds.minY,
+                        top: bounds.maxY + 6, halfWidth: (bounds.maxX - bounds.minX) / 2 + 4, z: bounds.maxZ + 2)
+    }
+
     private func rebuild(_ id: String) {
-        effects.clear()
+        fitted = nil
+        effects.clear(preservingWeather: true)
         if arriving {
             // 열린 알 껍질은 바로 지우지 않고 오므라들며 사라지게 둔다. 새 모델의 방향에 끌려 돌지 않도록 장면 기준으로 옮긴다.
             let shell = body
@@ -1069,9 +1098,9 @@ final class PetSceneController {
             parts[part] = merged
             body.addChildNode(merged)
         }
-        // 움직이는 화면의 펫은 앉기, 걷기, 잠 모델을 미리 만들고 그래픽 메모리에도 올려 둔다.
-        // 들거나 놓는 순간에 처음 만들거나 처음 그리면 그 프레임이 끊긴다. 도감처럼 멈춰 있는 화면은 하지 않는다.
-        if driving, !silhouette {
+        // 바탕화면과 작업실은 앉기, 걷기, 잠 모델을 미리 만들고 그래픽 메모리에도 올려 둔다.
+        // 들거나 놓는 순간의 끊김을 줄인다. 관리 화면과 도감은 사용하지 않는 자세를 준비하지 않는다.
+        if driving, !silhouette, !displayOnly {
             let base = id.replacingOccurrences(of: "-walk", with: "").replacingOccurrences(of: "-sleep", with: "")
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
@@ -1148,11 +1177,6 @@ final class PetSceneController {
         // 움직임 줄이기에서 같이 일할 때는 맥북을 보며 손을 키보드에 올린 채 멈춰 있다.
         if reduced, liveWork != nil { parts["head"]?.eulerAngles.x = 0.08; parts["armL"]?.eulerAngles.z = -0.2; parts["armR"]?.eulerAngles.z = 0.2 }
         guard !reduced else { return }
-        if mood == .rainy || mood == .snowy {
-            let bounds = worldBounds()
-            effects.weather(mood == .rainy ? .rain : .snow, centerX: (bounds.minX + bounds.maxX) / 2, floor: bounds.minY,
-                            top: bounds.maxY + 6, halfWidth: (bounds.maxX - bounds.minX) / 2 + 4, z: bounds.maxZ + 2)
-        }
         if mood == .happy {
             let up = SCNAction.moveBy(x: 0, y: 1.2, z: 0, duration: 0.18)
             up.timingMode = .easeOut
@@ -1185,7 +1209,7 @@ final class PetSceneController {
                 let shake = SCNAction.sequence([.rotateTo(x: 0, y: 0, z: 0.035, duration: 0.05), .rotateTo(x: 0, y: 0, z: -0.035, duration: 0.05)])
                 body.runAction(.repeatForever(.sequence([.repeat(shake, count: 6), .rotateTo(x: 0, y: 0, z: 0, duration: 0.05), .wait(duration: 1.8, withRange: 1)])), forKey: "shiver")
             }
-            if mood == .idle, key != "egg", liveWork == nil, !livePetting { idleMoments() }
+            if mood.roams, key != "egg", liveWork == nil, !livePetting { idleMoments() }
             // 쉴 때 스스로 하는 시선과 고개 및 꼬리의 흔들림은 프레임 구동(tick)이 그린다.
         }
     }
@@ -1206,13 +1230,12 @@ final class PetSceneController {
         }
         glow.light?.removeAllAnimations()
         effects.stopTwinkle()
-        effects.stopWeather()
         parts["frill"]?.scale = SCNVector3(0.85, 0.85, 1)
         parts["frill"]?.eulerAngles.x = -0.35
         parts["eyesClosed"]?.isHidden = true
     }
 
-    // 쉬는 동안의 작은 동작 셋(하품, 혀 날름, 기지개). 40에서 90초마다 하나씩, 같은 동작이 이어지지 않는 순서로 돈다.
+    // 쉬는 동안의 작은 동작 셋(하품, 혀 날름, 기지개). 바탕화면에서는 40에서 90초마다 하나씩, 같은 동작이 이어지지 않는 순서로 돈다.
     // 말풍선 없이 동작만으로 살아 있음을 보인다. 부위 이름(머리, 몸, 팔, 혀, 눈꺼풀)만 쓰므로 모든 종족이 같이 쓴다.
     private func idleMoments() {
         guard let head = parts["head"] else { return }
@@ -1243,7 +1266,8 @@ final class PetSceneController {
             }
         }
         let order = [[yawn, flick, stretch], [flick, stretch, yawn], [stretch, yawn, flick]].randomElement()!
-        let steps = order.map { SCNAction.sequence([.wait(duration: 65, withRange: 50), $0]) }
+        // 관리 화면과 도감은 잠깐 들여다보는 곳이라 10에서 26초마다 보여 준다.
+        let steps = order.map { SCNAction.sequence([.wait(duration: displayOnly ? 18 : 65, withRange: displayOnly ? 16 : 50), $0]) }
         body.runAction(.repeatForever(.sequence(steps)), forKey: "moments")
     }
 
@@ -1723,6 +1747,11 @@ struct PetSceneView: NSViewRepresentable {
     var fit: (aspect: CGFloat, fill: CGFloat)? = nil
     // 가려져 보이지 않는 동안 그리기를 멈춘다.
     var paused = false
+    var weather: PetWeather?
+    // 관리 화면과 도감은 앉은 모습만 사용하므로 다른 자세를 미리 만들지 않는다.
+    var displayOnly = false
+    // displayOnly 장면 가운데 크게 보이는 것만 4배 안티앨리어싱으로 그린다.
+    var crisp = false
 
     func makeCoordinator() -> PetSceneController { PetSceneController() }
     func makeNSView(context: Context) -> SCNView {
@@ -1733,10 +1762,12 @@ struct PetSceneView: NSViewRepresentable {
         view.scene = context.coordinator.scene
         context.coordinator.view = view
         view.pointOfView = context.coordinator.camera
-        view.antialiasingMode = .multisampling4X
+        view.antialiasingMode = displayOnly && !crisp ? .multisampling2X : .multisampling4X
         view.preferredFramesPerSecond = 60
         view.autoenablesDefaultLighting = false
+        context.coordinator.displayOnly = displayOnly
         context.coordinator.silhouette = silhouette
+        context.coordinator.frameRateLimit = interaction == nil ? 60 : nil
         if let interaction {
             context.coordinator.roams = true
             context.coordinator.onMealEnd = { [weak interaction] id, shift in interaction?.mealEnded(id, shift: shift) }
@@ -1745,14 +1776,26 @@ struct PetSceneView: NSViewRepresentable {
         }
         return view
     }
+    static func dismantleNSView(_ view: SCNView, coordinator: PetSceneController) {
+        coordinator.stopRendering()
+        view.isPlaying = false
+        view.scene = nil
+    }
+
     func updateNSView(_ view: SCNView, context: Context) {
         context.coordinator.update(modelID: modelID, color: color, mood: mood, reduced: reducedMotion, rare: rare, egg: egg, walking: walking, meal: meal, work: work, petting: petting)
+        context.coordinator.updateWeather(weather, reduced: reducedMotion)
         context.coordinator.celebrate(celebration, reduced: reducedMotion)
         // 디버그: 부위별 경계 상자. 클릭 판정이 이 상자가 아니라 실제 블록 표면 기준인지 눈으로 비교한다.
         view.debugOptions = showBounds ? [.showBoundingBoxes] : []
         if let fit { context.coordinator.fit(aspect: fit.aspect, fill: fit.fill) } else { context.coordinator.frame(scale: modelID == "egg" && closeUp ? 11 : PetSceneController.viewScale(modelID), height: modelID == "egg" ? nil : PetSceneController.viewHeight(modelID)) }
-        view.isPlaying = !reducedMotion && !paused
-        context.coordinator.pause(paused)
+        // 창이 가려지거나 다른 공간에 있으면 그리기를 멈춘다(PetSCNView.refreshPlaying).
+        if let view = view as? PetSCNView {
+            view.controller = context.coordinator
+            view.wantsPlaying = !reducedMotion
+            view.wantsPause = paused
+            view.refreshPlaying()
+        }
         interaction?.refreshMouseRouting()
     }
 }
@@ -1762,6 +1805,34 @@ struct PetSceneView: NSViewRepresentable {
 // 바탕화면에서만 네이티브 입력을 처리한다. 다른 화면은 기존 SwiftUI 입력을 사용한다.
 final class PetSCNView: SCNView {
     weak var interaction: DesktopPetController?
+    weak var controller: PetSceneController?
+    var wantsPlaying = true
+    var wantsPause = false
+    private var occlusion: NSObjectProtocol?
+
+    // 창이 화면에 보이지 않으면(다른 창에 완전히 가려짐, 다른 공간, 최소화) Metal 레이어가 합성되지 않아
+    // 렌더 스레드가 다음 drawable을 기다리며 SceneKit 잠금을 쥔다. 그동안 프레임마다 자세를 쓰는 메인 스레드가
+    // 그 잠금을 기다리느라 앱 전체가 버벅였다(sample로 확인, 2026-11-14). 보이지 않는 동안은 그리기와 프레임 구동을 멈춘다.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let occlusion { NotificationCenter.default.removeObserver(occlusion) }
+        occlusion = nil
+        if let window {
+            occlusion = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshPlaying() }
+            }
+        }
+        refreshPlaying()
+    }
+
+    func refreshPlaying() {
+        let shown = window?.occlusionState.contains(.visible) ?? false
+        let playing = wantsPlaying && !wantsPause && shown
+        if isPlaying != playing { isPlaying = playing }
+        controller?.pause(wantsPause || !shown)
+    }
+
+    isolated deinit { if let occlusion { NotificationCenter.default.removeObserver(occlusion) } }
 
     func containsPet(at point: NSPoint) -> Bool {
         guard bounds.contains(point), let scene else { return false }
@@ -1799,10 +1870,6 @@ final class PetSCNView: SCNView {
         guard containsPet(at: convert(event.locationInWindow, from: nil)) else { return }
         interaction.trackContextMenu {
             let menu = NSMenu()
-            let title = interaction.isEggWaiting ? String(localized: "깨우기") : String(localized: "인사")
-            let greet = menu.addItem(withTitle: title, action: #selector(greetPet), keyEquivalent: "")
-            greet.target = self
-            greet.isEnabled = !interaction.isEating
             // 먹이: 간식은 이 펫의 종족이 먹는 음식을 하위 메뉴로 펼치고, 물은 바로 준다. 알과 먹는 중에는 없거나 꺼진다.
             let snacks = interaction.foods(.snack)
             if !snacks.isEmpty {
@@ -1824,13 +1891,9 @@ final class PetSCNView: SCNView {
                 item.isEnabled = !interaction.isEating
             }
             menu.autoenablesItems = false
-            let hide = menu.addItem(withTitle: String(localized: "잠시 숨기기"), action: #selector(hidePet), keyEquivalent: "")
-            hide.target = self
-            NSMenu.popUpContextMenu(menu, with: event, for: self)
+            if !menu.items.isEmpty { NSMenu.popUpContextMenu(menu, with: event, for: self) }
         }
     }
 
-    @objc private func greetPet() { interaction?.greet() }
     @objc private func feedPet(_ sender: NSMenuItem) { (sender.representedObject as? String).map { interaction?.feed($0) } }
-    @objc private func hidePet() { interaction?.hide() }
 }

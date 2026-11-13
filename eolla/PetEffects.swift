@@ -32,8 +32,8 @@ final class PetEffects {
         }
     }
 
-    func clear() {
-        for node in root.childNodes { node.removeFromParentNode() }
+    func clear(preservingWeather: Bool = false) {
+        for node in root.childNodes where !preservingWeather || node.name != "weather" { node.removeFromParentNode() }
     }
 
     // 중심에서 사방으로 반짝이가 퍼졌다가 돌며 작아져 사라진다. 분수처럼 위쪽으로 더 퍼진다.

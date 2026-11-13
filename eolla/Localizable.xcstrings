@@ -1,152 +1,43 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "로그인 항목 열기" : {
+    "" : {
+
+    },
+    "%@ 잘 먹었어요" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Login Items"
+            "value" : "Thanks for the %@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "로그인 항목 열기"
+            "value" : "%@ 잘 먹었어요"
           }
         }
       }
     },
-    "자동 실행 설정을 바꾸지 못했어요. 다시 시도하거나 로그인 항목을 확인해 주세요." : {
+    "%@ 정말 좋아해요!" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t change launch at login. Try again or check Login Items."
+            "value" : "I really love %@!"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "자동 실행 설정을 바꾸지 못했어요. 다시 시도하거나 로그인 항목을 확인해 주세요."
-          }
-        }
-      }
-    },
-    "시스템 설정의 로그인 항목에서 얼라를 허용해 주세요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Allow Eolla in Login Items in System Settings."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "시스템 설정의 로그인 항목에서 얼라를 허용해 주세요."
-          }
-        }
-      }
-    },
-    "Mac에 로그인하면 얼라가 함께 켜져요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eolla opens when you log in to your Mac."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac에 로그인하면 얼라가 함께 켜져요"
-          }
-        }
-      }
-    },
-    "로그인 시 자동 실행" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Launch at login"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로그인 시 자동 실행"
-          }
-        }
-      }
-    },
-    "시작" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Startup"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "시작"
-          }
-        }
-      }
-    },
-    "" : {},
-    "…?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "…?"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "…?"
-          }
-        }
-      }
-    },
-    "…톡톡" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "…tap tap"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "…톡톡"
-          }
-        }
-      }
-    },
-    "%@ 먹었어요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, yum"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 먹었어요"
+            "value" : "%@ 정말 좋아해요!"
           }
         }
       }
     },
     "%@, %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -158,22 +49,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, %@"
-          }
-        }
-      }
-    },
-    "%@, 좋아해요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ is a favorite"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, 좋아해요"
           }
         }
       }
@@ -211,6 +86,22 @@
         }
       }
     },
+    "%lld시간" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld hours"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld시간"
+          }
+        }
+      }
+    },
     "%lld시간 %lld분" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -229,6 +120,7 @@
       }
     },
     "%lld일째" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -240,6 +132,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld일째"
+          }
+        }
+      }
+    },
+    "Eolla 열기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Eolla"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla 열기"
+          }
+        }
+      }
+    },
+    "Mac과 함께" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Life with your Mac"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac과 함께"
+          }
+        }
+      }
+    },
+    "Mac에 로그인하면 얼라가 함께 켜져요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla opens when you log in to your Mac."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac에 로그인하면 얼라가 함께 켜져요"
+          }
+        }
+      }
+    },
+    "Mac이 뜨거워서 저도 더워요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac is hot, so I am too"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 뜨거워서 저도 더워요"
           }
         }
       }
@@ -256,6 +212,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "얼라"
+          }
+        }
+      }
+    },
+    "iCloud 저장 공간을 확인한 뒤 다시 시도해 주세요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your iCloud storage and try again."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 저장 공간을 확인한 뒤 다시 시도해 주세요"
+          }
+        }
+      }
+    },
+    "iCloud에 백업하기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back up to iCloud"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud에 백업하기"
           }
         }
       }
@@ -292,18 +280,34 @@
         }
       }
     },
-    "Mac과 함께" : {
+    "…?" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Life with your Mac"
+            "value" : "…?"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac과 함께"
+            "value" : "…?"
+          }
+        }
+      }
+    },
+    "…톡톡" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…tap tap"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…톡톡"
           }
         }
       }
@@ -320,6 +324,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "간식"
+          }
+        }
+      }
+    },
+    "간식 알림 간격" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snack reminder interval"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "간식 알림 간격"
+          }
+        }
+      }
+    },
+    "간식 주기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give a Snack"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "간식 주기"
           }
         }
       }
@@ -341,6 +377,7 @@
       }
     },
     "같이 일하기" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -352,22 +389,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "같이 일하기"
-          }
-        }
-      }
-    },
-    "곁에 있어요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "By your side"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "곁에 있어요"
           }
         }
       }
@@ -384,38 +405,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "계속"
-          }
-        }
-      }
-    },
-    "곧 깨어나요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "About to hatch"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "곧 깨어나요"
-          }
-        }
-      }
-    },
-    "구경하는 중" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Looking around"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구경하는 중"
           }
         }
       }
@@ -452,22 +441,6 @@
         }
       }
     },
-    "기분이 좋아요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In a good mood"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "기분이 좋아요"
-          }
-        }
-      }
-    },
     "기억한 장소 지우기" : {
       "localizations" : {
         "en" : {
@@ -480,22 +453,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "기억한 장소 지우기"
-          }
-        }
-      }
-    },
-    "깨어나는 중" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hatching"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "깨어나는 중"
           }
         }
       }
@@ -548,18 +505,18 @@
         }
       }
     },
-    "꼬리 살랑" : {
+    "꼬리를 살랑살랑 흔들고 있어요" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Swishing its tail"
+            "value" : "Just swishing my tail"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "꼬리 살랑"
+            "value" : "꼬리를 살랑살랑 흔들고 있어요"
           }
         }
       }
@@ -576,6 +533,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "꼬마"
+          }
+        }
+      }
+    },
+    "꼼지락, 안에서 움직이고 있어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiggle, I'm moving in here"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "꼼지락, 안에서 움직이고 있어요"
+          }
+        }
+      }
+    },
+    "꾸벅꾸벅, 졸려요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nodding off, so sleepy"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "꾸벅꾸벅, 졸려요"
+          }
+        }
+      }
+    },
+    "꿀꺽꿀꺽, 물 마시고 있어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glug glug, drinking water"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "꿀꺽꿀꺽, 물 마시고 있어요"
           }
         }
       }
@@ -645,6 +650,7 @@
       }
     },
     "낯선 곳에서는 잠시 낯을 가려요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -656,6 +662,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "낯선 곳에서는 잠시 낯을 가려요"
+          }
+        }
+      }
+    },
+    "냠냠, 맛있게 먹고 있어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom nom, this is tasty"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "냠냠, 맛있게 먹고 있어요"
           }
         }
       }
@@ -676,23 +698,24 @@
         }
       }
     },
-    "눈 오는 날" : {
+    "눈이 와요! 신나요!" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A snowy day"
+            "value" : "It's snowing! Yay!"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "눈 오는 날"
+            "value" : "눈이 와요! 신나요!"
           }
         }
       }
     },
     "다 자란 친구들은 여기에 남아요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -704,22 +727,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다 자란 친구들은 여기에 남아요"
-          }
-        }
-      }
-    },
-    "다 자랐어요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All grown up"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다 자랐어요"
           }
         }
       }
@@ -870,6 +877,7 @@
       }
     },
     "더보기" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -881,22 +889,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "더보기"
-          }
-        }
-      }
-    },
-    "더운 날" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A hot day"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "더운 날"
           }
         }
       }
@@ -917,6 +909,22 @@
         }
       }
     },
+    "도감" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collection"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도감"
+          }
+        }
+      }
+    },
     "도움말" : {
       "localizations" : {
         "en" : {
@@ -933,18 +941,115 @@
         }
       }
     },
-    "들려 있어요" : {
+    "돌봄 알림" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Up in the air"
+            "value" : "Care reminders"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "들려 있어요"
+            "value" : "돌봄 알림"
+          }
+        }
+      }
+    },
+    "동기화" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화"
+          }
+        }
+      }
+    },
+    "동기화를 요청하지 못했어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't request a sync"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화를 요청하지 못했어요"
+          }
+        }
+      }
+    },
+    "동기화를 요청함" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync requested"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화를 요청함"
+          }
+        }
+      }
+    },
+    "동기화를 요청했어요. iCloud가 연결되면 반영됩니다" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync requested. Changes will transfer when iCloud connects."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화를 요청했어요. iCloud가 연결되면 반영됩니다"
+          }
+        }
+      }
+    },
+    "로그인 시 자동 실행" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Launch at login"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그인 시 자동 실행"
+          }
+        }
+      }
+    },
+    "로그인 항목 열기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Login Items"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그인 항목 열기"
           }
         }
       }
@@ -966,6 +1071,7 @@
       }
     },
     "만난 친구들" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1061,6 +1167,38 @@
         }
       }
     },
+    "목 말라요... 물 주세요..." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm thirsty... Could I have some water?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "목 말라요... 물 주세요..."
+          }
+        }
+      }
+    },
+    "목말라요, 물 주세요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm thirsty, water please"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "목말라요, 물 주세요"
+          }
+        }
+      }
+    },
     "물" : {
       "localizations" : {
         "en" : {
@@ -1077,18 +1215,50 @@
         }
       }
     },
-    "물 마셨어요" : {
+    "물 마시니까 시원해요" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Had a drink"
+            "value" : "That water was refreshing"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "물 마셨어요"
+            "value" : "물 마시니까 시원해요"
+          }
+        }
+      }
+    },
+    "물 알림 간격" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Water reminder interval"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "물 알림 간격"
+          }
+        }
+      }
+    },
+    "물 주기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give Water"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "물 주기"
           }
         }
       }
@@ -1121,6 +1291,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "바탕화면의 작은 친구"
+          }
+        }
+      }
+    },
+    "밖에 비가 와요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It's raining outside"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "밖에 비가 와요"
           }
         }
       }
@@ -1158,6 +1344,102 @@
         }
       }
     },
+    "밤이 조용해서 좋아요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I like how quiet the night is"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "밤이 조용해서 좋아요"
+          }
+        }
+      }
+    },
+    "배가 고파요... 간식 하나만 주시면 안 될까요?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm hungry... Could I have a little snack?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배가 고파요... 간식 하나만 주시면 안 될까요?"
+          }
+        }
+      }
+    },
+    "배가 고프고 목도 말라요... 간식이랑 물 주세요..." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm hungry and thirsty... Could I have a snack and some water?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배가 고프고 목도 말라요... 간식이랑 물 주세요..."
+          }
+        }
+      }
+    },
+    "배고파요, 간식 주세요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm hungry, snack please"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배고파요, 간식 주세요"
+          }
+        }
+      }
+    },
+    "배도 고프고 목도 말라요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm hungry and thirsty"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배도 고프고 목도 말라요"
+          }
+        }
+      }
+    },
+    "배불러서 더는 못 먹어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm too full for more"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배불러서 더는 못 먹어요"
+          }
+        }
+      }
+    },
     "배불러요" : {
       "localizations" : {
         "en" : {
@@ -1174,18 +1456,18 @@
         }
       }
     },
-    "배터리가 얼마 없어요" : {
+    "배터리가 없어서 저도 졸려요" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Battery's running low"
+            "value" : "Low battery makes me sleepy too"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "배터리가 얼마 없어요"
+            "value" : "배터리가 없어서 저도 졸려요"
           }
         }
       }
@@ -1254,23 +1536,24 @@
         }
       }
     },
-    "비 오는 날" : {
+    "불러오기" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A rainy day"
+            "value" : "Bring Back"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "비 오는 날"
+            "value" : "불러오기"
           }
         }
       }
     },
     "비, 눈, 추위, 더위에 반응해요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1282,22 +1565,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "비, 눈, 추위, 더위에 반응해요"
-          }
-        }
-      }
-    },
-    "살짝 움직였어요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Something wiggled"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "살짝 움직였어요"
           }
         }
       }
@@ -1383,7 +1650,24 @@
         }
       }
     },
+    "설정에서 불러오기를 누르면 현재 화면의 우측 하단으로 돌아와요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Bring Back in Settings to return your pet to the bottom-right corner of the current screen."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정에서 불러오기를 누르면 현재 화면의 우측 하단으로 돌아와요."
+          }
+        }
+      }
+    },
     "설정의 위치 초기화로 오른쪽 아래에 돌아와요." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1395,6 +1679,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "설정의 위치 초기화로 오른쪽 아래에 돌아와요."
+          }
+        }
+      }
+    },
+    "수분" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Water"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수분"
           }
         }
       }
@@ -1415,22 +1715,6 @@
         }
       }
     },
-    "쉬는 중" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Taking a break"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "쉬는 중"
-          }
-        }
-      }
-    },
     "시스템 설정 따르기" : {
       "localizations" : {
         "en" : {
@@ -1447,6 +1731,22 @@
         }
       }
     },
+    "시스템 설정에서 iCloud 계정을 확인해 주세요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your iCloud account in System Settings."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 설정에서 iCloud 계정을 확인해 주세요"
+          }
+        }
+      }
+    },
     "시스템 설정의 개인정보 보호 및 보안, 위치 서비스에서 이 앱을 켜 주세요." : {
       "localizations" : {
         "en" : {
@@ -1459,6 +1759,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시스템 설정의 개인정보 보호 및 보안, 위치 서비스에서 이 앱을 켜 주세요."
+          }
+        }
+      }
+    },
+    "시스템 설정의 로그인 항목에서 얼라를 허용해 주세요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Eolla in Login Items in System Settings."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 설정의 로그인 항목에서 얼라를 허용해 주세요."
+          }
+        }
+      }
+    },
+    "시스템 설정의 알림에서 Eolla 알림을 허용해 주세요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Eolla notifications in System Settings."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 설정의 알림에서 Eolla 알림을 허용해 주세요"
+          }
+        }
+      }
+    },
+    "시작" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startup"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시작"
           }
         }
       }
@@ -1544,24 +1892,23 @@
         }
       }
     },
-    "쓰다듬어 주니 좋아요" : {
+    "쓰다듬어 주니까 너무 좋아요" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loving the pats"
+            "value" : "I love it when you pet me"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "쓰다듬어 주니 좋아요"
+            "value" : "쓰다듬어 주니까 너무 좋아요"
           }
         }
       }
     },
     "아기" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1577,19 +1924,18 @@
         }
       }
     },
-    "알" : {
-      "extractionState" : "stale",
+    "아까 쓰다듬어 줘서 기분이 좋아요" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Egg"
+            "value" : "Still happy from those pets"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "알"
+            "value" : "아까 쓰다듬어 줘서 기분이 좋아요"
           }
         }
       }
@@ -1638,6 +1984,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "안에서 작은 기척이 느껴져요"
+          }
+        }
+      }
+    },
+    "알" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Egg"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알"
+          }
+        }
+      }
+    },
+    "알 속에서 자라고 있어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm growing inside the egg"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알 속에서 자라고 있어요"
+          }
+        }
+      }
+    },
+    "알림" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알림"
+          }
+        }
+      }
+    },
+    "알림을 설정하지 못했어요. 다시 시도해 주세요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't set up notifications. Try again."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알림을 설정하지 못했어요. 다시 시도해 주세요"
           }
         }
       }
@@ -1722,6 +2132,7 @@
         }
       }
     },
+    "어른" : {},
     "어서 와요" : {
       "localizations" : {
         "en" : {
@@ -1850,18 +2261,66 @@
         }
       }
     },
-    "오늘도 수고했어요" : {
+    "여기는 처음이라 조금 낯설어요" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You did great today"
+            "value" : "This place is new, I'm a little shy"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "오늘도 수고했어요"
+            "value" : "여기는 처음이라 조금 낯설어요"
+          }
+        }
+      }
+    },
+    "여기서 같이 있을게요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'll stay right here with you"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여기서 같이 있을게요"
+          }
+        }
+      }
+    },
+    "오늘 너무 더워요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It's so hot today"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘 너무 더워요"
+          }
+        }
+      }
+    },
+    "오늘도 수고 많았어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You worked hard today"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘도 수고 많았어요"
           }
         }
       }
@@ -1899,6 +2358,7 @@
       }
     },
     "움직임을 최소로 해요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1946,6 +2406,22 @@
         }
       }
     },
+    "위치 기억하기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remember places"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위치 기억하기"
+          }
+        }
+      }
+    },
     "위치 설정 열기" : {
       "localizations" : {
         "en" : {
@@ -1962,7 +2438,24 @@
         }
       }
     },
+    "위치 정보를 활용해 자주 방문한 위치가 아니라면 낯을 가립니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses your location to recognize familiar places. Your pet feels shy somewhere new."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위치 정보를 활용해 자주 방문한 위치가 아니라면 낯을 가립니다"
+          }
+        }
+      }
+    },
     "위치 초기화" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1974,6 +2467,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "위치 초기화"
+          }
+        }
+      }
+    },
+    "으악, 어디 가는 거예요?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoa, where are we going?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "으악, 어디 가는 거예요?"
+          }
+        }
+      }
+    },
+    "으으, 오늘 좀 추워요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brr, it's a bit cold today"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "으으, 오늘 좀 추워요"
           }
         }
       }
@@ -1995,6 +2520,7 @@
       }
     },
     "이 Mac과 iCloud에 보관해요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2027,6 +2553,7 @@
       }
     },
     "이 Mac에만 저장해요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2091,6 +2618,7 @@
       }
     },
     "익숙한 곳 알아보기" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2138,18 +2666,34 @@
         }
       }
     },
-    "자는 중" : {
+    "자동 실행 설정을 바꾸지 못했어요. 다시 시도하거나 로그인 항목을 확인해 주세요." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Asleep"
+            "value" : "Couldn’t change launch at login. Try again or check Login Items."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "자는 중"
+            "value" : "자동 실행 설정을 바꾸지 못했어요. 다시 시도하거나 로그인 항목을 확인해 주세요."
+          }
+        }
+      }
+    },
+    "자동으로 백업합니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backs up automatically"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동으로 백업합니다"
           }
         }
       }
@@ -2187,6 +2731,7 @@
       }
     },
     "작은 알" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2218,6 +2763,22 @@
         }
       }
     },
+    "잠깐 숨어서 쉬고 있어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm hiding for a little rest"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠깐 숨어서 쉬고 있어요"
+          }
+        }
+      }
+    },
     "잠시 숨기기" : {
       "localizations" : {
         "en" : {
@@ -2234,6 +2795,22 @@
         }
       }
     },
+    "저 이제 다 컸어요!" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm all grown up now!"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저 이제 다 컸어요!"
+          }
+        }
+      }
+    },
     "저장된 친구를 읽지 못했어요. 원본 데이터는 그대로 보관하고 있어요." : {
       "localizations" : {
         "en" : {
@@ -2246,38 +2823,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "저장된 친구를 읽지 못했어요. 원본 데이터는 그대로 보관하고 있어요."
-          }
-        }
-      }
-    },
-    "조금 더워요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A bit warm"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "조금 더워요"
-          }
-        }
-      }
-    },
-    "조금 추워요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A bit cold"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "조금 추워요"
           }
         }
       }
@@ -2314,22 +2859,6 @@
         }
       }
     },
-    "조용한 밤" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A quiet night"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "조용한 밤"
-          }
-        }
-      }
-    },
     "종료" : {
       "localizations" : {
         "en" : {
@@ -2342,22 +2871,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "종료"
-          }
-        }
-      }
-    },
-    "좋은 아침" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Good morning"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "좋은 아침"
           }
         }
       }
@@ -2378,6 +2891,22 @@
         }
       }
     },
+    "좋은 아침이에요!" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Good morning!"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "좋은 아침이에요!"
+          }
+        }
+      }
+    },
     "주황" : {
       "localizations" : {
         "en" : {
@@ -2394,7 +2923,40 @@
         }
       }
     },
+    "지금 기분 최고예요!" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I feel great right now!"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 기분 최고예요!"
+          }
+        }
+      }
+    },
+    "지금 나가고 있어요!" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm coming out!"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 나가고 있어요!"
+          }
+        }
+      }
+    },
     "지금 눈이 와요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2426,7 +2988,24 @@
         }
       }
     },
+    "지금 동기화" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync Now"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 동기화"
+          }
+        }
+      }
+    },
     "지금 바깥이 더워요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2443,6 +3022,7 @@
       }
     },
     "지금 바깥이 추워요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2459,6 +3039,7 @@
       }
     },
     "지금 비가 와요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2474,7 +3055,24 @@
         }
       }
     },
+    "지금 친구는 도감에 남아요. 바탕화면에는 새로운 알이 놓여요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your friend stays in the collection. A new egg arrives on your desktop."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 친구는 도감에 남아요. 바탕화면에는 새로운 알이 놓여요."
+          }
+        }
+      }
+    },
     "지금 친구는 만난 친구들에 남아요. 바탕화면에는 새로운 알이 놓여요." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2490,7 +3088,24 @@
         }
       }
     },
+    "지금 친구와 성장 기록이 사라져요. 도감에도 남지 않고 되돌릴 수 없어요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your current pet and its growth history will be deleted. It won't stay in the collection, and this can't be undone."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 친구와 성장 기록이 사라져요. 도감에도 남지 않고 되돌릴 수 없어요."
+          }
+        }
+      }
+    },
     "지금 친구와 성장 기록이 사라져요. 만난 친구들에도 남지 않고 되돌릴 수 없어요." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2502,6 +3117,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "지금 친구와 성장 기록이 사라져요. 만난 친구들에도 남지 않고 되돌릴 수 없어요."
+          }
+        }
+      }
+    },
+    "지금까지 키운 펫과 정보를 이 Mac과 iCloud에 저장합니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves your pets and their history on this Mac and in iCloud."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금까지 키운 펫과 정보를 이 Mac과 iCloud에 저장합니다"
           }
         }
       }
@@ -2523,6 +3154,7 @@
       }
     },
     "창 열기" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2571,6 +3203,7 @@
       }
     },
     "첫날" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2603,6 +3236,7 @@
       }
     },
     "초기화" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2614,6 +3248,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "초기화"
+          }
+        }
+      }
+    },
+    "초기화하기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "초기화하기"
           }
         }
       }
@@ -2646,6 +3296,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "충전이다!"
+          }
+        }
+      }
+    },
+    "쿨쿨, 자고 있어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zzz, I'm asleep"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "쿨쿨, 자고 있어요"
           }
         }
       }
@@ -2683,6 +3349,7 @@
       }
     },
     "키보드를 누른 횟수만 세요. 어떤 키인지는 보지 않아요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2710,6 +3377,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "톡."
+          }
+        }
+      }
+    },
+    "톡톡, 이제 나가고 싶어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Knock knock, I want to come out"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "톡톡, 이제 나가고 싶어요"
           }
         }
       }
@@ -2843,6 +3526,54 @@
         }
       }
     },
+    "펫을 잃어버렸어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I can't find my pet"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "펫을 잃어버렸어요"
+          }
+        }
+      }
+    },
+    "펫을 현재 화면의 우측 하단으로 불러옵니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brings your pet to the bottom-right corner of the current screen."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "펫을 현재 화면의 우측 하단으로 불러옵니다"
+          }
+        }
+      }
+    },
+    "포만감" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fullness"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "포만감"
+          }
+        }
+      }
+    },
     "포유류" : {
       "localizations" : {
         "en" : {
@@ -2859,18 +3590,18 @@
         }
       }
     },
-    "품는 중" : {
+    "함께 일하기" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keeping it warm"
+            "value" : "Work together"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "품는 중"
+            "value" : "함께 일하기"
           }
         }
       }
@@ -2891,18 +3622,114 @@
         }
       }
     },
-    "햇볕 쬐는 중" : {
+    "함께한지 %lld분" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sunbathing"
+            "value" : "Together for %lld minutes"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "햇볕 쬐는 중"
+            "value" : "함께한지 %lld분"
+          }
+        }
+      }
+    },
+    "함께한지 %lld시간" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Together for %lld hours"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "함께한지 %lld시간"
+          }
+        }
+      }
+    },
+    "함께한지 %lld시간 %lld분" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Together for %lld hours and %lld minutes"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "함께한지 %lld시간 %lld분"
+          }
+        }
+      }
+    },
+    "함께한지 %lld일" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Together for %lld days"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "함께한지 %lld일"
+          }
+        }
+      }
+    },
+    "함께한지 %lld일 %lld시간" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Together for %lld days and %lld hours"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "함께한지 %lld일 %lld시간"
+          }
+        }
+      }
+    },
+    "함께한지 1분 미만" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Together for less than a minute"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "함께한지 1분 미만"
+          }
+        }
+      }
+    },
+    "햇볕이 따뜻해서 좋아요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sunshine feels nice"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "햇볕이 따뜻해서 좋아요"
           }
         }
       }
@@ -2940,6 +3767,7 @@
       }
     },
     "화면 공유에서 숨기기" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2955,7 +3783,24 @@
         }
       }
     },
+    "화면 구경하고 있어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm watching your screen"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면 구경하고 있어요"
+          }
+        }
+      }
+    },
     "화면 오른쪽 아래로 옮겨요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2971,7 +3816,24 @@
         }
       }
     },
+    "화면 캡처 시 펫 숨기기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide pet in screen captures"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면 캡처 시 펫 숨기기"
+          }
+        }
+      }
+    },
     "화면을 공유하거나 녹화할 때 펫은 내 화면에만 보여요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

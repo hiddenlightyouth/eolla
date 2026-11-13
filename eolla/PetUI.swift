@@ -128,7 +128,7 @@ struct PetSoftButton: View {
     }
 }
 
-// 자란 펫을 돌보는 버튼 줄: 인사, 간식(종족이 먹는 음식 메뉴), 물. 먹는 동안은 셋 대신 먹는 중(물은 마시는 중)임을 보여 준다.
+// 자란 펫을 돌보는 버튼 줄: 간식 메뉴와 물. 먹는 동안은 먹는 중 또는 마시는 중을 보여 준다.
 struct PetCareRow: View {
     @ObservedObject var store: PetStore
     var height: CGFloat = 34
@@ -141,7 +141,6 @@ struct PetCareRow: View {
         } else {
             PetGlassGroup(spacing: 6) {
                 HStack(spacing: 6) {
-                    PetSoftButton(title: "인사", symbol: "hand.wave", height: height) { store.greet() }
                     Menu {
                         ForEach(store.foods(.snack)) { food in
                             // 좋아하는 음식을 알아낸 뒤로는 그 음식에 하트가 붙는다.

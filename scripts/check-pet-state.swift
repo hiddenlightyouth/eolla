@@ -4,6 +4,11 @@ import Foundation
 @main
 struct PetStateChecks {
     @MainActor static func main() async throws {
+        let met = Date(timeIntervalSince1970: 0)
+        let durations: [TimeInterval] = [0, 31 * 60, 2 * 3600 + 15 * 60, 26 * 3600, 24 * 3600]
+        let labels = durations.map { PetStore.togetherLabel(since: met, now: met.addingTimeInterval($0)) }
+        precondition(Set(labels).count == durations.count, "분과 시간 및 일 단위로 함께한 시간 구분")
+        precondition(PetStore.togetherLabel(since: met, now: met.addingTimeInterval(-60)) == labels[0], "미래 시각은 1분 미만으로 표시")
         let cases: [(Double, String)] = [(0, "egg"), (1799, "egg"), (1800, "baby"), (32399, "baby"), (32400, "little"), (97199, "little"), (97200, "grown-gecko"), (999999, "grown-gecko")]
         for (seconds, expected) in cases {
             var pet = PetRecord(species: "gecko")
@@ -54,7 +59,7 @@ struct PetStateChecks {
         store.adopt()
         precondition(store.current?.id == first, "성장 중 교체 금지")
         precondition(PetPalette.colors.contains { $0.id == store.current?.color }, "분양 때 팔레트 안의 색이 정해짐")
-        precondition(PetPreferences().size == 1.3 && PetPreferences.sizeRange.contains(1.3), "기본 크기 130%")
+        precondition(PetPreferences().size == 1 && PetPreferences.sizeRange.contains(1), "기본 크기 100%")
         store.setColor("blue")
         store.updatePreferences { $0.visible = false; $0.size = 1.3; $0.positionX = 42 }
         let restored = PetStore(defaults: defaults, startTimer: false)
@@ -147,6 +152,40 @@ struct PetStateChecks {
         precondition(!store.cloudSync, "동의 전에는 iCloud를 쓰지 않음")
         store.setCloudSync(true)
         precondition(PetStore(defaults: defaults, startTimer: false).cloudSync, "iCloud 보관 동의 저장")
+        // 돌봄 수치는 실제 사용 시간만 누적하고 간격마다 한 번 알린다.
+        var care = PetCareState()
+        care.advance(7200)
+        precondition(care.hunger.percent(interval: 14400) == 50 && care.thirst.percent(interval: 7200) == 100, "간식 4시간과 물 2시간")
+        precondition(!care.hunger.isDue(interval: 14400) && care.thirst.isDue(interval: 7200), "종류별 알림 경계")
+        care.thirst.remindedAt = care.thirst.elapsed
+        care.advance(7199)
+        precondition(!care.thirst.isDue(interval: 7200), "반복 알림 간격 유지")
+        care.advance(1)
+        precondition(care.thirst.isDue(interval: 7200) && care.hunger.isDue(interval: 14400), "동시 알림 판정")
+        let oldCare = care
+        care.thirst.satisfy()
+        precondition(care.merged(with: oldCare).thirst.elapsed == 0, "새 물 주기 기록이 오래된 동기화보다 우선")
+        care.advance(.nan)
+        precondition(care.thirst.elapsed == 0, "잘못된 경과 시간 무시")
+        var carePet = PetRecord(species: "gecko")
+        carePet.hatched = true
+        carePet.activeSeconds = PetStage.baby.start
+        carePet.care = oldCare
+        var careHabitat = SavedHabitat()
+        careHabitat.current = carePet
+        defaults.set(try JSONEncoder().encode(careHabitat), forKey: "eolla.habitat.v1")
+        let careStore = PetStore(defaults: defaults, startTimer: false)
+        precondition(careStore.hungerPercent == 100 && careStore.thirstPercent == 100, "돌봄 수치 복원")
+        precondition(careStore.snackReminderHours == 4 && careStore.waterReminderHours == 2, "기본 알림 간격")
+        careStore.feed(careStore.foods(.drink).first!.id)
+        precondition(careStore.thirstPercent == 0 && careStore.hungerPercent == 100, "물은 목마름만 해소")
+        careStore.finishMeal(careStore.meal!.id)
+        careStore.feed(careStore.foods(.snack).first!.id)
+        precondition(careStore.hungerPercent == 0, "간식은 배고픔 해소")
+        careStore.updatePreferences { $0.snackReminderHours = 6; $0.waterReminderHours = 4; $0.careReminders = true }
+        let restoredCare = PetStore(defaults: defaults, startTimer: false)
+        precondition(restoredCare.snackReminderHours == 6 && restoredCare.waterReminderHours == 4 && restoredCare.habitat.preferences.careReminders == true, "알림 설정 저장")
+        precondition(restoredCare.hungerPercent == 0 && restoredCare.thirstPercent == 0, "돌봄 후 수치 저장")
         let corrupt = Data("broken".utf8)
         defaults.set(corrupt, forKey: "eolla.habitat.v1")
         let recovery = PetStore(defaults: defaults, startTimer: false)

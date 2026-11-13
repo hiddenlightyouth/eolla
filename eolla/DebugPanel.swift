@@ -279,6 +279,37 @@ struct DebugPanelView: View {
                     pill(food.localizedName) { store.feed(food.id) }
                 }
             }
+            // 돌봄 게이지: 값을 바로 맞춰 게이지, 상태 한 줄(20% 이하), 알림 조건을 본다.
+            HStack(spacing: 6) {
+                Text(verbatim: "포만감").font(.system(size: 11, design: .monospaced)).foregroundStyle(HabitatStyle.muted)
+                ForEach([100, 50, 15, 0], id: \.self) { level in
+                    pill("\(level)", tint: store.fullnessPercent == level ? DebugStyle.accent : HabitatStyle.ink) { store.debugCare(fullness: level) }
+                }
+                Text(verbatim: "수분").font(.system(size: 11, design: .monospaced)).foregroundStyle(HabitatStyle.muted)
+                ForEach([100, 50, 15, 0], id: \.self) { level in
+                    pill("\(level)", tint: store.hydrationPercent == level ? DebugStyle.accent : HabitatStyle.ink) { store.debugCare(hydration: level) }
+                }
+            }
+            // 돌봄 알림: 바로 보내기는 조건을 건너뛰고, 규칙대로는 실제 확인 경로(설정, 잠, 간격)를 그대로 탄다.
+            HStack(spacing: 6) {
+                pill("알림: 간식") { store.debugNotify(hunger: true, thirst: false) }
+                pill("알림: 물") { store.debugNotify(hunger: false, thirst: true) }
+                pill("알림: 둘 다") { store.debugNotify(hunger: true, thirst: true) }
+                pill("규칙대로", tint: DebugStyle.warn) { store.debugCareDue() }
+                Text(verbatim: store.debugNotice).font(.system(size: 10, design: .monospaced)).foregroundStyle(HabitatStyle.muted)
+            }
+            // 함께한 시간 문구와 기본 설정.
+            HStack(spacing: 6) {
+                pill("만남 +1시간") { store.debugMeetEarlier(3600) }
+                pill("만남 +1일") { store.debugMeetEarlier(86400) }
+                pill("설정 기본값으로") { store.debugResetDefaults() }
+                Spacer()
+            }
+            // 관리 화면에 보이는 상태 한 줄.
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                Text(verbatim: "상태: \(store.statusLine)").font(.system(size: 11, design: .monospaced)).foregroundStyle(HabitatStyle.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             HStack(spacing: 6) {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     Text(verbatim: "간식 \(store.debugSnackCount)/\(PetStore.fullLimit)").font(.system(size: 11, design: .monospaced))
