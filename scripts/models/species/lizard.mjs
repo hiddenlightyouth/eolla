@@ -113,10 +113,10 @@ export const lizard = [
     parts: (b) => {
       for (const s of [-1, 1]) {
         // 눈 위 속눈썹 볏: 얼굴 앞 위 모서리에서 바깥 위로 크게 솟는다(종을 알아보는 첫 특징).
-        for (const [dx, dy, sz] of [[0, 0.7, 1.2], [1, 0.95, 1.3], [2, 0.7, 1.1]]) b.half(s * (2 + dx), b.headTop(2 + dx, 4) + dy, 4, [sz, sz, sz], 'stripe', 'head')
+        for (const [dx, dy, sz] of [[0, 0.8, 1.3], [1, 1.2, 1.6], [2, 0.85, 1.3]]) b.half(s * (2 + dx), b.headTop(2 + dx, 4) + dy, 4, [sz, sz, sz], 'stripe', 'head')
         // 머리 위 양쪽 모서리를 따라 뒤로 이어지는 가시 줄
         for (let z = 2, i = 0; z >= -3; z -= 1, i++) {
-          const sz = Math.max(0.6, 1 - i * 0.08)
+          const sz = Math.max(0.75, 1.15 - i * 0.08)
           b.half(s * 4.3, b.headTop(4, z) + 0.75, z, [sz, sz, sz], 'stripe', 'head')
         }
         for (let y = 3; y <= 7; y += 2) b.half(s * 1.5, y, (y > 5 ? -2 : -3) - 0.6, [0.6, 0.7, 0.6], 'stripe', 'body')

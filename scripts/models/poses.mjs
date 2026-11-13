@@ -86,8 +86,11 @@ export function sleepPose(sp, sit) {
   const dx = Math.round(-1 - H.x1), dy = Math.round(-H.y0), dz = Math.round(1 - H.z0)
   for (const c of sitCells) {
     if (!HEAD_PARTS.has(c.part ?? 'body')) continue
-    if (c.y + dy - c.s[1] / 2 < -0.01) continue
-    b.extras.push({ ...c, x: c.x + dx, y: c.y + dy, z: c.z + dz, s: [...c.s] })
+    // 완전히 바닥 아래로 내려가는 장식만 뺀다. 아래 끝만 걸쳐도 빼면 머리 맨 아래 줄이 통째로 빠져 얼굴 밑에 틈(하얀 줄)이 생긴다.
+    if (c.y + dy + c.s[1] / 2 <= 0.01) continue
+    // 바닥에 내려놓은 머리의 밝은 턱 아랫면은 얼굴 바로 밑에 하얀 줄로 보여 입처럼 읽힌다. 잘 때는 몸 색으로 칠한다.
+    const slot = c.part === 'head' && c.slot === 'belly' ? 'body' : c.slot
+    b.extras.push({ ...c, slot, x: c.x + dx, y: c.y + dy, z: c.z + dz, s: [...c.s] })
   }
 
   // 몸 언덕: 가운데가 볼록한 타원 언덕. 옆 칸보다 낮은 곳에는 반 칸 블록을 얹어 계단이 둥글게 이어진다.
@@ -113,10 +116,13 @@ export function sleepPose(sp, sit) {
   // 앞쪽은 머리 깊이 비율로 옮겨 꼬리가 늘 머리 앞을 지난다. 뿌리 3칸에서 끝 1칸까지 가늘어진다.
   const front = H.z1 + dz
   const sx = (x) => x < 0 ? x * ((H.x1 - H.x0) / 10) : x * k
-  const sz = (z) => z <= 0 ? z * k : z * ((front - 1) / 7)
+  // 앞쪽은 꼬리가 얼굴 바로 앞에 붙어 지나가게 한다. 틈이 있으면 그 사이로 바닥 뒤가 비쳐 얼굴 밑에 하얀 줄(입처럼)이 보였다.
+  const sz = (z) => z <= 0 ? z * k : z * ((front + 0.6) / 10)
   const path = [[6, -10], [9, -7], [10, -3], [9, 1], [7, 5], [3, 7.5], [-1, 9], [-5, 10], [-9, 10], [-12, 9.5]]
   const width = Math.max(2, Math.round(3 * k))
-  const tailPaint = o.tailLinePaint ?? ((t, top) => (top && Math.floor(t * 8) % 2 ? 'stripe' : 'body'))
+  // 꼬리 뒤쪽 절반만 줄무늬를 둔다. 얼굴 앞을 지나는 앞쪽에 밝은 줄이 있으면 입처럼 보인다.
+  const stripes = o.tailLinePaint ?? ((t, top) => (top && Math.floor(t * 8) % 2 ? 'stripe' : 'body'))
+  const tailPaint = (t, top) => (t < 0.45 ? stripes(t, top) : 'body')
   tailLine(b, path.map(([x, z], i) => [sx(x), (width - 1) / 2 * (1 - i / (path.length - 1)), sz(z)]), width, 1, tailPaint, 'tail')
   // 꼬리 끝: 코 앞에서 위로 말려 올라간다.
   const [tipX, tipZ] = [Math.round(sx(-12)), Math.round(sz(9.5))]
