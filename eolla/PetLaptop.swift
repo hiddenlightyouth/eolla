@@ -4,7 +4,8 @@ import SceneKit
 // 펫이 -x 쪽에 앉아 +x 쪽을 본다고 두고 만든다. 바닥 가운데가 원점, 블록 한 칸이 1이다.
 // 1. 바닥판: 가로 4, 세로 6, 두께 0.5. 키보드 칸과 트랙패드가 올라간다
 // 2. 뚜껑: 높이 3.3으로 낮게 둔다. 손이 뚜껑 위로 보여야 친다는 게 읽힌다. 먼 쪽 모서리(경첩)를 축으로 열고 닫는다. 안쪽 화면에는 빛나는 코드 줄이 있고, 칠 때마다 길이가 바뀐다
-// 3. 화면 빛: 화면 앞에서 펫 얼굴을 푸르스름하게 비춘다
+// 3. 화면 빛: 화면에서 펫 쪽으로 푸르스름한 방향광을 비춘다. 점광원(국소 조명)을 쓰면 SceneKit 셰이더가
+//    u_lightIndicesBuffer를 묶지 않은 채 그려 디버그 실행의 Metal 검증에서 멈추므로 방향광만 쓴다. 펫(petMask)만 비춘다
 // 뚜껑 바깥에는 상표 대신 얼라 알 스티커만 붙인다.
 final class PetLaptop {
     let node = SCNNode()
@@ -15,6 +16,8 @@ final class PetLaptop {
     static let closed: CGFloat = .pi / 2
     static let open: CGFloat = -0.42
     static let lineLength: CGFloat = 4.2
+    // 화면 빛의 세기. 방향광이라 거리로 약해지지 않으므로 예전 점광원(260)보다 낮게 둔다.
+    static let glow: CGFloat = 200
 
     init() {
         let body = SCNNode()
@@ -58,13 +61,13 @@ final class PetLaptop {
         node.addChildNode(lid)
 
         light.light = SCNLight()
-        light.light?.type = .omni
+        light.light?.type = .directional
         light.light?.color = NSColor(srgbRed: 0.68, green: 0.82, blue: 1, alpha: 1)
         light.light?.intensity = 0
-        light.light?.attenuationStartDistance = 0
-        light.light?.attenuationEndDistance = 9
         light.light?.categoryBitMask = PetEffects.petMask
+        // 화면 앞에서 펫이 앉는 -x 쪽을 향해 살짝 아래로 비춘다.
         light.position = SCNVector3(-2.5, 2.6, 0)
+        light.look(at: SCNVector3(-8, 1.8, 0))
         node.addChildNode(light)
         // 조명은 받되 클릭 판정에서는 빠진다(음식과 같다).
         node.enumerateHierarchy { child, _ in child.categoryBitMask = PetEffects.foodMask }

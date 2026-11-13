@@ -146,8 +146,9 @@ final class DesktopPetController {
     private func wanderLimits(size: NSSize) -> (CGFloat, CGFloat) {
         let range = 110 * store.habitat.preferences.size
         let point = anchor(size: size)
-        let screen = NSScreen.screens.first { $0.visibleFrame.contains(point) }?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
-        return (max(-range, screen.minX - point.x), max(0, min(range, screen.maxX - size.width - point.x)))
+        let screen = NSScreen.screens.first { $0.visibleFrame.intersects(NSRect(origin: point, size: size)) }?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
+        let slack = size.width * Self.edgeSlack
+        return (min(0, max(-range, screen.minX - slack - point.x)), max(0, min(range, screen.maxX + slack - size.width - point.x)))
     }
 
     private func placed(size: NSSize) -> NSPoint {
@@ -280,10 +281,15 @@ final class DesktopPetController {
         refreshMouseRouting(force: true)
     }
 
+    // 창은 펫보다 넓어서(양옆이 투명한 여백) 창 전체를 화면 안에 가두면 펫이 화면 끝까지 가지 못한다.
+    // 양옆으로 창 너비의 이 비율만큼은 화면 밖으로 나가게 둔다. 펫 몸은 화면 안에 남는다.
+    private static let edgeSlack: CGFloat = 0.25
+
     private func clamped(_ point: NSPoint, size: NSSize) -> NSPoint {
         let screen = NSScreen.screens.first { $0.visibleFrame.intersects(NSRect(origin: point, size: size)) } ?? NSScreen.main
         guard let frame = screen?.visibleFrame else { return point }
-        return NSPoint(x: min(max(point.x, frame.minX), max(frame.minX, frame.maxX - size.width)),
+        let slack = size.width * Self.edgeSlack
+        return NSPoint(x: min(max(point.x, frame.minX - slack), max(frame.minX, frame.maxX + slack - size.width)),
                        y: min(max(point.y, frame.minY), max(frame.minY, frame.maxY - size.height)))
     }
 

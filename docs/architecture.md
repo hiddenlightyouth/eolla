@@ -39,7 +39,7 @@
 | `eolla/PetBattery.swift` | 배터리 읽기(IOKit 전원 정보, 권한 없음). 내장 배터리의 잔량과 전원 연결. 데스크톱 Mac은 없음 |
 | `eolla/AppLanguage.swift` | 앱 언어 고르기(시스템 설정 따르기, 한국어, English). 이 앱의 `AppleLanguages`에 저장하고 다시 열어 적용 |
 | `eolla/PetWork.swift` | 맥북 보기 상태(`PetWork`: 치기, 빨리, 생각, 기지개)와 키 누른 횟수만 세는 `TypingMeter`(권한 없음, 어떤 키인지 모름), 맥북 규칙의 숫자 |
-| `eolla/PetLaptop.swift` | 같이 일할 때 꺼내는 블록 맥북(바닥판, 경첩으로 여닫는 뚜껑, 빛나는 코드 줄, 얼굴을 비추는 화면 빛, 뚜껑의 알 스티커) |
+| `eolla/PetLaptop.swift` | 같이 일할 때 꺼내는 블록 맥북(바닥판, 경첩으로 여닫는 뚜껑, 빛나는 코드 줄, 얼굴을 비추는 화면 빛(방향광. 점광원은 디버그 실행의 Metal 검증에서 멈춰 쓰지 않는다), 뚜껑의 알 스티커) |
 | `eolla/DiscordPresence.swift` | 디스코드 로컬 소켓으로 활동(Rich Presence)을 보내는 클라이언트. 애플리케이션 ID가 비어 있으면 꺼져 있다 |
 | `eolla/Resources/foods.json` | 음식 목록(이름, 간식과 마실 것, 모델 이름) |
 | `eolla/Resources/food-models.json` | 음식 블록 모델 넷(귀뚜라미, 과일 퓨레, 채소, 물그릇). `scripts/food-models.mjs`로 만든다 |

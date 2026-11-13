@@ -321,9 +321,9 @@ final class PetSceneController {
     private var yaw: CGFloat = 0
     private var hasYaw = false
     // 바탕화면에서 바라보는 쪽. 1이면 오른쪽, -1이면 왼쪽이다. 관리 창과 메뉴 막대에서는 1이다.
-    // 마지막으로 걸었거나 쳐다본 쪽(restSide)을 그대로 본다. 화면 가운데 쪽을 보던 규칙은 볼 이유가 없다는 사용자 의견으로 뺐다.
+    // 놓인 자리에 따라 화면 가운데 쪽을 본다. 화면 왼쪽에 놓이면 오른쪽을, 오른쪽에 놓이면 왼쪽을 본다.
+    // 가운데 근처에서는 값이 0에 가까워 정면에 가깝게 앉는다(화면 너비의 4분의 1만큼 벗어나면 완전히 옆을 본다).
     private var facing: CGFloat = 1
-    private var restSide: CGFloat = Bool.random() ? 1 : -1
     private var facingKnown = false
     private var gait: CGFloat = 0
     private var stride: CGFloat = 0
@@ -530,8 +530,8 @@ final class PetSceneController {
         // 확인용 렌더링에서 바라보는 쪽을 정해 본다(창이 없는 장면은 늘 오른쪽).
         if let forced = Self.debugFacing { facing = forced; return }
         #endif
-        guard roams, view?.window != nil else { return }
-        facing = restSide
+        guard roams, let window = view?.window, let screen = window.screen ?? NSScreen.main, screen.frame.width > 0 else { return }
+        facing = max(-1, min(1, (screen.frame.midX - window.frame.midX) / (screen.frame.width / 4)))
         if !facingKnown {
             facingKnown = true
             if mealID == nil, !key.isEmpty, !key.hasSuffix("-walk") {
@@ -830,7 +830,6 @@ final class PetSceneController {
         liveMood = mood
         if walking != 0 {
             walkSide = walking < 0 ? -1 : 1
-            restSide = walkSide
         }
         // walking이 2나 -2면 달린다.
         running = abs(walking) > 1
@@ -1237,7 +1236,6 @@ final class PetSceneController {
         }
         mealID = meal.id
         let side: CGFloat = meal.side < 0 ? -1 : 1
-        if roams { restSide = side }
         show(modelID)
         // 음식 크기는 펫 키에 맞춘다. 성체 기준 1.35배(머리 절반 정도), 아기는 그 절반 남짓.
         let sitting = worldBounds()
@@ -1409,11 +1407,10 @@ final class PetSceneController {
         let centerX = hands.isEmpty ? ((xs.min() ?? 0) + (xs.max() ?? 0)) / 2 : ((hands.map(\.x).min() ?? 0) + (hands.map(\.x).max() ?? 0)) / 2
         node.position = SCNVector3(centerX, floor, reach - 0.6 * k)
         turn.addChildNode(node)
-        item.light.light?.attenuationEndDistance = 9 * k
         if reduced {
             node.scale = SCNVector3(k, k, k)
             item.lid.eulerAngles.z = PetLaptop.open
-            item.light.light?.intensity = 260
+            item.light.light?.intensity = PetLaptop.glow
             return
         }
         node.scale = SCNVector3(0.01, 0.01, 0.01)
@@ -1424,7 +1421,7 @@ final class PetSceneController {
         let lift = SCNAction.rotateTo(x: 0, y: 0, z: PetLaptop.open, duration: 0.4)
         lift.timingMode = .easeOut
         item.lid.runAction(.sequence([.wait(duration: 0.3), lift]))
-        item.light.runAction(.sequence([.wait(duration: 0.45), .customAction(duration: 0.4) { node, elapsed in node.light?.intensity = 260 * elapsed / 0.4 }]))
+        item.light.runAction(.sequence([.wait(duration: 0.45), .customAction(duration: 0.4) { node, elapsed in node.light?.intensity = PetLaptop.glow * elapsed / 0.4 }]))
         effects.twinkle(around: node.convertPosition(SCNVector3(0, 3, 0), to: scene.rootNode), radius: Float(3 * k), count: 4, size: 0.6)
     }
 
