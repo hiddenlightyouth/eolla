@@ -96,7 +96,7 @@ struct DebugPanelView: View {
                 .frame(width: 56, height: 48)
                 .background(DebugStyle.card, in: RoundedRectangle(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: store.current?.name ?? "eolla").font(.system(size: 15, weight: .semibold))
+                Text(verbatim: store.current?.name ?? "Eolla").font(.system(size: 15, weight: .semibold))
                 HStack(spacing: 6) {
                     chip(store.current?.species ?? "-", color: DebugStyle.accent)
                     if store.current?.isRare == true { chip("특별 무늬", color: Color(red: 0.93, green: 0.76, blue: 0.39)) }

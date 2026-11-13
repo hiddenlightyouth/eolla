@@ -92,6 +92,31 @@ struct PetPrimaryButton: View {
 }
 
 // 보조 동작: 유리 위에 회색 기호와 밝은 글자.
+// 둥근 버튼 바탕. macOS 26 이상은 유리 효과, 15는 유리 효과가 없어서 반투명 재질과 옅은 테두리로 대신한다.
+extension View {
+    @ViewBuilder func petGlass<S: Shape>(in shape: S) -> some View {
+        if #available(macOS 26.0, *) {
+            glassEffect(.regular.interactive(), in: shape)
+        } else {
+            background(.ultraThinMaterial, in: shape).overlay(shape.stroke(.white.opacity(0.12), lineWidth: 1))
+        }
+    }
+}
+
+// 유리 버튼 묶음. macOS 26 이상에서만 유리끼리 이어지게 묶고, 15에서는 내용만 그대로 둔다.
+struct PetGlassGroup<Content: View>: View {
+    var spacing: CGFloat
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if #available(macOS 26.0, *) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
+        }
+    }
+}
+
 struct PetSoftButton: View {
     let title: LocalizedStringKey
     let symbol: String
@@ -101,7 +126,7 @@ struct PetSoftButton: View {
     var body: some View {
         Button(action: action) { Label(title, systemImage: symbol).labelStyle(CareLabelStyle()).frame(height: height) }
             .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: Capsule())
+            .petGlass(in: Capsule())
     }
 }
 
@@ -116,7 +141,7 @@ struct PetCareRow: View {
                 .frame(height: height)
                 .background(.white.opacity(0.05), in: Capsule())
         } else {
-            GlassEffectContainer(spacing: 6) {
+            PetGlassGroup(spacing: 6) {
                 HStack(spacing: 6) {
                     PetSoftButton(title: "인사", symbol: "hand.wave", height: height) { store.greet() }
                     Menu {
@@ -132,7 +157,7 @@ struct PetCareRow: View {
                         Label("간식", systemImage: "carrot").labelStyle(CareLabelStyle(opensMenu: true)).frame(height: height)
                     }
                     .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(), in: Capsule())
+                    .petGlass(in: Capsule())
                     .disabled(store.foods(.snack).isEmpty)
                     .opacity(store.isFull ? 0.55 : 1)
                     .help(store.isFull ? "배불러요" : "간식")

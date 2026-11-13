@@ -62,9 +62,9 @@ struct ContentView: View {
 4. 빌드한 뒤 DerivedData의 `*.stringsdata`에서 추출된 키를 확인할 수 있다. 카탈로그에 없는 키는 영어 환경에서도 한국어로 보인다.
 5. 빠진 번역 찾기: `xcodebuild -exportLocalizations -project eolla.xcodeproj -localizationPath <폴더> -exportLanguage en`으로 xliff를 뽑아 `state="translated"`가 아니거나 한국어가 그대로인 항목을 본다. 권한 문구는 `eolla/InfoPlist.xcstrings`에 있다.
 6. 영어 문구 규칙(macOS 표기 기준, 2026-11-13):
-   1. 버튼, 메뉴 항목, 창과 화면 제목은 단어 첫 글자를 대문자로 쓴다(Title Case): Say Hi, Get a New Egg, Show Pet, Hide Pet, Open eolla, Friends You've Met.
+   1. 버튼, 메뉴 항목, 창과 화면 제목은 단어 첫 글자를 대문자로 쓴다(Title Case): Say Hi, Get a New Egg, Show Pet, Hide Pet, Open Eolla, Friends You've Met.
    2. 설정 항목 이름, 토글, 설명, 상태 한 줄, 도움말 제목은 첫 글자만 대문자로 쓴다: Reduce motion, Reset position, Taking a break, How it grows.
-   3. 앱 이름은 늘 소문자 eolla다. 문장 맨 앞이어도 그대로 둔다.
+   3. 앱 이름은 첫 글자를 대문자로 쓴 Eolla다(사용자 결정, 2026-11-13). 폴더, 타깃, 스킴, 번들 ID와 저장 키는 소문자 eolla 그대로다.
    4. 말투: 짧고 다정하게. please, successfully, 느낌표 남발을 쓰지 않는다. 펫의 말(인사)만 느낌표를 쓴다.
    5. 종 이름과 음식 이름은 메뉴에 그대로 나오므로 Title Case다(Crested Gecko, Fruit Puree). 종이 드러나는 한 줄은 관사가 필요 없게 "Meet Mochi, the Crested Gecko!"로 쓴다.
    6. 펫 이름 무작위 목록은 언어마다 따로 둔다(`PetStore.randomNames`의 키).
