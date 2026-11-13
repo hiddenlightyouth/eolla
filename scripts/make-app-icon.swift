@@ -33,7 +33,7 @@ struct AppIconMaker {
         cap.eulerAngles = SCNVector3(-0.08, 0, -0.16)
 
         controller.camera.camera?.orthographicScale = 10.8
-        controller.camera.position.y += 2.4
+        controller.camera.position.y += 1.9
         controller.camera.position.x += 0.4
         let side: CGFloat = 1024
         let renderer = SCNRenderer(device: nil, options: nil)
@@ -61,8 +61,8 @@ struct AppIconMaker {
         print("Wrote \(CommandLine.arguments[1])")
     }
 
-    // 아기 머리가 알 가장자리 위로 올라오는 높이. 볼이 가장자리 위로 보이게 올린다. 구도는 Dock 크기에서도 얼굴이 읽히게 가깝게 잡는다(2026-11-13 사용자 선택 B).
-    static let headLift: CGFloat = 2.2
+    // 아기 머리가 알 가장자리 위로 올라오는 높이. 목(머리 아래 밝은 줄)은 테두리에 가리고 볼은 테두리 위로 보이게 한다. 구도는 Dock 크기에서도 얼굴이 읽히게 가깝게 잡는다(2026-11-13 사용자 선택 B).
+    static let headLift: CGFloat = 1.4
     static let shadowY: CGFloat = 215
 
     // 아기 모델의 머리와 볼만 떼어 낸 노드. 색은 앱의 PetTint 규칙을 그대로 쓴다.
