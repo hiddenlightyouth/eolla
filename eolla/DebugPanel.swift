@@ -1,9 +1,29 @@
-#if DEBUG
 import SwiftUI
 import AppKit
 import Combine
+import StoreKit
 
-// Cmd+D로 여닫는 개발용 패널. Debug 빌드에만 있고, 화면 문구는 번역하지 않는다(verbatim).
+// 디버그 창을 열 수 있는 빌드인지. Xcode 개발 빌드와 TestFlight로 설치한 앱에서만 열린다.
+// TestFlight와 App Store는 같은 Release 실행 파일이라, 설치 경로를 App Store가 서명한 앱 거래 정보(AppTransaction)의 환경으로 가린다.
+// TestFlight는 sandbox, App Store는 production이다. 검증에 실패하거나 확인하지 못하면 닫힌 채로 둔다.
+@MainActor
+final class DebugAccess: ObservableObject {
+    static let shared = DebugAccess()
+    #if DEBUG
+    @Published private(set) var allowed = true
+    #else
+    @Published private(set) var allowed = false
+    #endif
+
+    func check() async {
+        #if !DEBUG
+        guard case .verified(let transaction)? = try? await AppTransaction.shared else { return }
+        allowed = transaction.environment == .sandbox
+        #endif
+    }
+}
+
+// Cmd+D로 여닫는 디버그 패널. 개발 빌드와 TestFlight에서만 열리고(DebugAccess), 화면 문구는 번역하지 않는다(verbatim).
 // 구성은 많이 쓰는 개발 도구를 따른다: 접는 구역(Unity 인스펙터), 색과 막대로 보는 상태(Xcode 디버그 게이지),
 // 고정폭 숫자, 위험한 조작의 되돌리기, 상태 복사(버그 제보용).
 @MainActor
@@ -16,14 +36,17 @@ struct DebugCommand: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
     @ObservedObject private var state = DebugPanelState.shared
+    @ObservedObject private var access = DebugAccess.shared
 
     var body: some View {
-        Button {
-            if state.isOpen { dismissWindow(id: "debug") } else { openWindow(id: "debug") }
-        } label: {
-            Text(verbatim: state.isOpen ? "디버그 모드 끄기" : "디버그 모드")
+        if access.allowed {
+            Button {
+                if state.isOpen { dismissWindow(id: "debug") } else { openWindow(id: "debug") }
+            } label: {
+                Text(verbatim: state.isOpen ? "디버그 모드 끄기" : "디버그 모드")
+            }
+            .keyboardShortcut("d")
         }
-        .keyboardShortcut("d")
     }
 }
 
@@ -53,6 +76,8 @@ struct DebugPanelView: View {
     @AppStorage("debug.open.time") private var timeOpen = true
     @AppStorage("debug.open.play") private var playOpen = true
     @AppStorage("debug.open.view") private var viewOpen = false
+    @AppStorage("debug.open.admin") private var adminOpen = true
+    @ObservedObject private var shop = BreedShop.shared
     @State private var copied = false
 
     var body: some View {
@@ -70,6 +95,7 @@ struct DebugPanelView: View {
                                 gauges
                             }
                         }
+                        fold("관리자", isOpen: $adminOpen, note: "개발 빌드와 TestFlight에서만 열려요") { adminControls }
                         fold("시간", isOpen: $timeOpen, note: "실제 기록이 바뀌어요") { timeControls }
                         fold("바로 재생", isOpen: $playOpen) { playControls }
                         fold("보기", isOpen: $viewOpen) { viewControls }
@@ -92,7 +118,7 @@ struct DebugPanelView: View {
     // 머리: 작은 실시간 미리보기, 이름, 종과 특별 무늬, 실행 중 표시.
     private var header: some View {
         HStack(spacing: 12) {
-            PetSceneView(modelID: store.modelID, color: store.color, mood: store.mood, reducedMotion: true, rare: store.current?.isRare ?? false, egg: store.eggPhase)
+            PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: true, rare: store.current?.isRare ?? false, egg: store.eggPhase)
                 .frame(width: 56, height: 48)
                 .background(DebugStyle.card, in: RoundedRectangle(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 4) {
@@ -188,7 +214,7 @@ struct DebugPanelView: View {
                 tile("맥북") { value(store.work.map { ["typing": "치는 중", "fast": "빨리", "thinking": "생각", "stretch": "기지개"][$0.rawValue] ?? $0.rawValue } ?? (typing.three >= TypingMeter.startKeys ? "곧" : "없음")) }
             }
             GridRow {
-                tile("색") { HStack(spacing: 6) { Circle().fill(Color(nsColor: PetTint(store.color).body)).frame(width: 10, height: 10); value(store.color) } }
+                tile("색") { HStack(spacing: 6) { Circle().fill(Color(nsColor: PetTint(store.sceneColor).body)).frame(width: 10, height: 10); value(store.color) } }
                 tile("시간대") { value(String(format: "%02d시", hour) + (hour >= 23 || hour < 6 ? " (밤)" : "")) }
             }
         }
@@ -321,16 +347,50 @@ struct DebugPanelView: View {
         }
     }
 
+    // 관리자: 원하는 종(유료 포함)을 바로 고르고, 문 앞 알을 부르고, 특별 무늬와 유료 품종 잠금, 성장 멈춤을 바꾼다.
+    // 색과 단계는 "보기"의 색 단추와 위 성장 막대로 바꾼다. 일반 사용자 빌드(Release)에는 이 창이 없다.
+    private var adminControls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(PetContent.families, id: \.id) { family in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(verbatim: PetContent.localized(family.name)).font(.system(size: 11, weight: .semibold)).foregroundStyle(HabitatStyle.muted)
+                    FlowRow(spacing: 6) {
+                        ForEach(family.species, id: \.id) { item in
+                            let selected = store.current?.species == item.id
+                            Button { store.debugSetSpecies(item.id) } label: {
+                                Text(verbatim: PetContent.localized(item.name) + (item.paid ? " $" : ""))
+                                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                                    .padding(.horizontal, 8).padding(.vertical, 4)
+                                    .background(selected ? DebugStyle.accent.opacity(0.35) : DebugStyle.card, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            HStack(spacing: 6) {
+                pill("문 앞 알 부르기") { store.debugDoorEgg() }
+                pill(store.current?.isRare == true ? "특별 무늬 끄기" : "특별 무늬 켜기") { store.debugToggleRare() }
+            }
+            Toggle(isOn: $shop.debugUnlockAll) { Text(verbatim: "유료 품종 전부 산 것으로 보기") }
+                .toggleStyle(.switch).controlSize(.mini)
+            Toggle(isOn: $store.debugHoldGrowth) { Text(verbatim: "성장 멈춤 (지금 단계에 머물기)") }
+                .toggleStyle(.switch).controlSize(.mini)
+        }
+    }
+
     private var viewControls: some View {
         VStack(alignment: .leading, spacing: 10) {
             // 사용자는 색을 바꿀 수 없다(분양 때 정해짐). 개발 중 색별 모습을 보려고 여기에만 둔다.
             HStack(spacing: 6) {
-                ForEach(PetPalette.colors, id: \.id) { palette in
-                    Button { store.setColor(palette.id) } label: {
-                        Circle().fill(Color(nsColor: PetTint(palette.id).body)).frame(width: 18, height: 18)
-                            .overlay(Circle().strokeBorder(store.color == palette.id ? HabitatStyle.ink : .clear, lineWidth: 1.5))
+                // 지금 종의 색들(털색과 판타지 색).
+                let species = store.current?.species ?? ""
+                ForEach(PetContent.colors(species: species), id: \.id) { item in
+                    Button { store.setColor(item.id) } label: {
+                        Circle().fill(Color(nsColor: PetTint("\(species)/\(item.id)").body)).frame(width: 18, height: 18)
+                            .overlay(Circle().strokeBorder(store.color == item.id ? HabitatStyle.ink : .clear, lineWidth: 1.5))
                     }
-                    .buttonStyle(.plain).help(Text(palette.name))
+                    .buttonStyle(.plain).help(Text(verbatim: PetContent.localized(item.name)))
                 }
             }
             boundsToggle
@@ -359,7 +419,7 @@ struct DebugPanelView: View {
             }
             .buttonStyle(.plain).foregroundStyle(copied ? .green : HabitatStyle.secondary)
             Spacer()
-            Text(verbatim: "⌘D 닫기, Debug 빌드 전용").font(.system(size: 11)).foregroundStyle(HabitatStyle.muted)
+            Text(verbatim: "⌘D 닫기, 개발 빌드와 TestFlight 전용").font(.system(size: 11)).foregroundStyle(HabitatStyle.muted)
         }
         .padding(.horizontal, 14).frame(height: 36)
     }
@@ -431,4 +491,27 @@ struct DebugPanelView: View {
 }
 
 #Preview("디버그 패널") { DebugPanelView().environmentObject(PetStore(startTimer: false)) }
-#endif
+// 칩을 가로로 늘어놓다가 폭이 차면 다음 줄로 넘긴다(관리자 칸의 종 목록).
+struct FlowRow: Layout {
+    var spacing: CGFloat = 6
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 340
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width { x = 0; y += row + spacing; row = 0 }
+            x += size.width + spacing; row = max(row, size.height)
+        }
+        return CGSize(width: width, height: y + row)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += row + spacing; row = 0 }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing; row = max(row, size.height)
+        }
+    }
+}
+

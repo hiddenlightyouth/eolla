@@ -1,0 +1,421 @@
+{
+  "id": "dog",
+  "class": "mammal",
+  "name": {
+    "ko": "강아지",
+    "en": "Dog"
+  },
+  "models": {
+    "egg": "egg",
+    "baby": "dog-baby-{species}",
+    "little": "dog-little-{species}",
+    "grown": "dog-grown-{species}"
+  },
+  "species": [
+    {
+      "id": "nureong",
+      "name": {
+        "ko": "누렁이",
+        "en": "Golden Pup"
+      },
+      "weight": 1,
+      "colors": [
+        {
+          "id": "golden",
+          "name": {
+            "ko": "누렁",
+            "en": "Golden"
+          },
+          "coat": {
+            "body": "CFAE86",
+            "belly": "EFE6D9",
+            "mark": "A98660"
+          }
+        },
+        {
+          "id": "deep",
+          "name": {
+            "ko": "진누렁",
+            "en": "Deep Gold"
+          },
+          "coat": {
+            "body": "C08A55",
+            "belly": "EEDFCB",
+            "mark": "93643A"
+          }
+        },
+        {
+          "id": "pale",
+          "name": {
+            "ko": "연누렁",
+            "en": "Pale Gold"
+          },
+          "coat": {
+            "body": "E0C9A4",
+            "belly": "F5EEE2",
+            "mark": "C1A57C"
+          }
+        }
+      ]
+    },
+    {
+      "id": "baekgu",
+      "name": {
+        "ko": "흰둥이",
+        "en": "White Pup"
+      },
+      "weight": 1,
+      "colors": [
+        {
+          "id": "white",
+          "name": {
+            "ko": "흰색",
+            "en": "White"
+          },
+          "coat": {
+            "body": "EDE6DA",
+            "belly": "F7F3EC",
+            "mark": "DCCDB6"
+          }
+        },
+        {
+          "id": "cream",
+          "name": {
+            "ko": "크림",
+            "en": "Cream"
+          },
+          "coat": {
+            "body": "EEDFC4",
+            "belly": "F8F1E4",
+            "mark": "DDC7A2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "spotty",
+      "name": {
+        "ko": "점박이",
+        "en": "Spotted Pup"
+      },
+      "weight": 1,
+      "colors": [
+        {
+          "id": "brown",
+          "name": {
+            "ko": "갈색 얼룩",
+            "en": "Brown Spots"
+          },
+          "coat": {
+            "body": "EDE6DA",
+            "belly": "F7F3EC",
+            "mark": "7C5E4C"
+          }
+        },
+        {
+          "id": "black",
+          "name": {
+            "ko": "먹색 얼룩",
+            "en": "Ink Spots"
+          },
+          "coat": {
+            "body": "EDE8E0",
+            "belly": "F8F5EF",
+            "mark": "4E4A48"
+          }
+        },
+        {
+          "id": "tan",
+          "name": {
+            "ko": "황토 얼룩",
+            "en": "Tan Spots"
+          },
+          "coat": {
+            "body": "EFE6D6",
+            "belly": "F8F3EA",
+            "mark": "B9864F"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bichon",
+      "name": {
+        "ko": "비숑",
+        "en": "Bichon Frise"
+      },
+      "weight": 1,
+      "product": "dev.hidly.eolla.breed.bichon",
+      "colors": [
+        {
+          "id": "white",
+          "name": {
+            "ko": "흰색",
+            "en": "White"
+          },
+          "coat": {
+            "body": "FAF8F3",
+            "belly": "FFFFFF"
+          }
+        },
+        {
+          "id": "cream",
+          "name": {
+            "ko": "크림",
+            "en": "Cream"
+          },
+          "coat": {
+            "body": "F4E9D4",
+            "belly": "FCF8F0"
+          }
+        },
+        {
+          "id": "apricot",
+          "name": {
+            "ko": "살구",
+            "en": "Apricot"
+          },
+          "coat": {
+            "body": "F1DCC2",
+            "belly": "FBF3E8"
+          }
+        }
+      ]
+    },
+    {
+      "id": "chowchow",
+      "name": {
+        "ko": "차우차우",
+        "en": "Chow Chow"
+      },
+      "weight": 1,
+      "product": "dev.hidly.eolla.breed.chowchow",
+      "colors": [
+        {
+          "id": "red",
+          "name": {
+            "ko": "레드",
+            "en": "Red"
+          },
+          "coat": {
+            "body": "C8763F",
+            "belly": "E9C79F"
+          }
+        },
+        {
+          "id": "cream",
+          "name": {
+            "ko": "크림",
+            "en": "Cream"
+          },
+          "coat": {
+            "body": "E8D3AA",
+            "belly": "F6ECD8"
+          }
+        },
+        {
+          "id": "cinnamon",
+          "name": {
+            "ko": "시나몬",
+            "en": "Cinnamon"
+          },
+          "coat": {
+            "body": "B98C61",
+            "belly": "E6D1B6"
+          }
+        },
+        {
+          "id": "bluegray",
+          "name": {
+            "ko": "블루",
+            "en": "Blue"
+          },
+          "coat": {
+            "body": "8C9099",
+            "belly": "D5D7DC"
+          }
+        }
+      ]
+    },
+    {
+      "id": "corgi",
+      "name": {
+        "ko": "웰시코기",
+        "en": "Welsh Corgi"
+      },
+      "weight": 1,
+      "product": "dev.hidly.eolla.breed.corgi",
+      "colors": [
+        {
+          "id": "red",
+          "name": {
+            "ko": "레드",
+            "en": "Red"
+          },
+          "coat": {
+            "body": "D9893F",
+            "belly": "FBF6EE"
+          }
+        },
+        {
+          "id": "sable",
+          "name": {
+            "ko": "세이블",
+            "en": "Sable"
+          },
+          "coat": {
+            "body": "B37B4C",
+            "belly": "F8F1E6"
+          }
+        },
+        {
+          "id": "fawn",
+          "name": {
+            "ko": "폰",
+            "en": "Fawn"
+          },
+          "coat": {
+            "body": "E2B47F",
+            "belly": "FCF7EF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "poodle",
+      "name": {
+        "ko": "푸들",
+        "en": "Poodle"
+      },
+      "weight": 1,
+      "product": "dev.hidly.eolla.breed.poodle",
+      "colors": [
+        {
+          "id": "red",
+          "name": {
+            "ko": "레드",
+            "en": "Red"
+          },
+          "coat": {
+            "body": "C67A4C",
+            "belly": "E2AC85",
+            "mark": "B86E43"
+          }
+        },
+        {
+          "id": "apricot",
+          "name": {
+            "ko": "애프리콧",
+            "en": "Apricot"
+          },
+          "coat": {
+            "body": "E3B183",
+            "belly": "F3D7BB",
+            "mark": "D6A070"
+          }
+        },
+        {
+          "id": "choco",
+          "name": {
+            "ko": "초코",
+            "en": "Chocolate"
+          },
+          "coat": {
+            "body": "8C5E44",
+            "belly": "C59A7C",
+            "mark": "7B513A"
+          }
+        },
+        {
+          "id": "cream",
+          "name": {
+            "ko": "크림",
+            "en": "Cream"
+          },
+          "coat": {
+            "body": "EEDCC0",
+            "belly": "F8EEDE",
+            "mark": "E2CBA8"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pomeranian",
+      "name": {
+        "ko": "포메라니안",
+        "en": "Pomeranian"
+      },
+      "weight": 1,
+      "product": "dev.hidly.eolla.breed.pomeranian",
+      "colors": [
+        {
+          "id": "orange",
+          "name": {
+            "ko": "오렌지",
+            "en": "Orange"
+          },
+          "coat": {
+            "body": "F0B45C",
+            "belly": "FBE6BE"
+          }
+        },
+        {
+          "id": "cream",
+          "name": {
+            "ko": "크림",
+            "en": "Cream"
+          },
+          "coat": {
+            "body": "F0DDB4",
+            "belly": "FBF3E2"
+          }
+        },
+        {
+          "id": "white",
+          "name": {
+            "ko": "흰색",
+            "en": "White"
+          },
+          "coat": {
+            "body": "F5F1E9",
+            "belly": "FFFFFF"
+          }
+        },
+        {
+          "id": "sable",
+          "name": {
+            "ko": "세이블",
+            "en": "Sable"
+          },
+          "coat": {
+            "body": "C98D52",
+            "belly": "F0D7B4"
+          }
+        }
+      ]
+    }
+  ],
+  "retired": {
+    "choco": "nureong",
+    "badugi": "spotty",
+    "mixed": "nureong"
+  },
+  "diet": {
+    "eats": [
+      "bone",
+      "fruit",
+      "water"
+    ],
+    "favorites": {
+      "nureong": "bone",
+      "baekgu": "fruit",
+      "spotty": "bone",
+      "bichon": "fruit",
+      "chowchow": "bone",
+      "corgi": "bone",
+      "poodle": "fruit",
+      "pomeranian": "fruit"
+    }
+  }
+}

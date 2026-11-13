@@ -50,3 +50,41 @@ export function feet(b, x, z, s, pads, part) {
     b.half(x + dx * 1.15, 0.05, z + 1.15 + dz, pads ? [0.62, 0.5, 0.5] : [0.4, 0.4, 0.45], pads ? 'belly' : 'stripe', part)
   }
 }
+
+// 둥근 머리(도마뱀, 고양이, 강아지 공용). H는 머리 상자(x 반폭, y0에서 y1, z0에서 z1)와 모서리 반지름 r, 아래 모서리 반지름 rb.
+// paint(x, y, z, top)이 칸마다 색 역할을 정한다(top은 위가 비어 있는 칸). b.headTop(x, z)으로 그 자리 머리 윗면 높이를 돌려준다.
+export function roundHead(b, H, paint) {
+  // 둥근 머리: 정면에서 본 네 모서리와 위 뒤 모서리를 반지름 r로 깎는다. 얼굴 앞면은 평평하게 둬서 눈과 볼이 딱 붙는다.
+  const r = H.r ?? 2, rb = H.rb ?? 1.2
+  const inHead = (x, y, z) => {
+    // 위 모서리와 뒤 모서리는 반지름 r, 아래 모서리는 반지름 rb로 깎는다. 모서리마다 자기 반지름 안쪽 거리를 따로 잰다.
+    // (아래 모서리 거리를 r 기준 dx로 재면 아래가 아닌 줄까지 양옆 한 줄이 깎여 머리가 좁아지고 볼이 삐져나왔다.)
+    const dx = Math.max(0, Math.abs(x) - (H.x - r)), dxb = Math.max(0, Math.abs(x) - (H.x - rb))
+    const dt = Math.max(0, y - (H.y1 - r)), db = Math.max(0, (H.y0 + rb) - y)
+    const dz = Math.max(0, (H.z0 + r) - z)
+    return dx * dx + dt * dt <= r * r + 0.3 && dxb * dxb + db * db <= rb * rb + 0.3 && dz * dz + dt * dt <= r * r + 0.3 && dz * dz + dx * dx <= r * r + 0.3
+  }
+  for (let x = -H.x; x <= H.x; x++)
+    for (let y = H.y0; y <= H.y1; y++)
+      for (let z = H.z0; z <= H.z1; z++) {
+        if (!inHead(x, y, z)) continue
+        b.put(x, y, z, paint(x, y, z, !inHead(x, y + 1, z)), 'head')
+      }
+  b.headTop = (x, z) => { let y = H.y1; while (y > H.y0 && !inHead(x, y, z)) y--; return y }
+  // 계단처럼 깎인 모서리의 안쪽 꺾인 자리에 반 칸 블록을 채워 둥글게 이어지게 한다(정면과 옆면 모두).
+  const has = (x, y, z) => x >= -H.x && x <= H.x && y >= H.y0 && y <= H.y1 && z >= H.z0 && z <= H.z1 && inHead(x, y, z)
+  for (let x = -H.x; x <= H.x; x++)
+    for (let y = H.y0; y <= H.y1; y++)
+      for (let z = H.z0; z <= H.z1; z++) {
+        if (has(x, y, z)) continue
+        const sy = y > (H.y0 + H.y1) / 2 ? 1 : -1, sx = Math.sign(x), slot = y === H.y0 ? 'belly' : 'body'
+        if (sx && has(x - sx, y, z) && has(x, y - sy, z)) b.half(x - sx * 0.25, y - sy * 0.25, z, [0.5, 0.5, 1], slot, 'head')
+        else if (has(x, y, z + 1) && has(x, y - sy, z)) b.half(x, y - sy * 0.25, z + 0.25, [1, 0.5, 0.5], slot, 'head')
+      }
+}
+
+// 둥근 발(고양이, 강아지). 도마뱀 발(feet)과 같은 자리에 놓는다. 발바닥은 밝은 배 색, 앞쪽에 발가락 선 셋.
+export function paw(b, x, z, s, pads, part) {
+  b.half(x, 0.1, z + 0.2, [1.9, 0.9, 1.6], 'belly', part)
+  for (const dx of [-0.6, 0, 0.6]) b.half(x + dx, 0.5, z + 0.95, [0.1, 0.5, 0.4], 'toe', part)
+}

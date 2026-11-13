@@ -53,7 +53,9 @@ export function addTongue(model) {
     return hits.length ? Math.max(...hits.map(c => c.p[2] + c.s[2] / 2)) : null;
   };
   const middle = (Math.min(...eyes.map(c => c.p[0])) + Math.max(...eyes.map(c => c.p[0]))) / 2;
-  const near = head.filter(c => Math.abs(c.p[0] - middle) <= 1.01);
+  // 코가 있는 종(고양이, 강아지)은 얼굴 앞쪽(코에서 1.3칸 안)만 본다. 갈기나 털 구름도 머리 부위라 함께 재면 혀가 털 속에 묻혔다(차우차우).
+  const nose = model.cells.find(c => c.slot === 'nose');
+  const near = head.filter(c => Math.abs(c.p[0] - middle) <= 1.01 && (!nose || c.p[2] + c.s[2] / 2 >= nose.p[2] - 1.3));
   const bottom = Math.min(...near.map(c => c.p[1] - c.s[1] / 2)) + 0.55;
   const root = frontAt(middle, bottom);
   if (root === null) return;

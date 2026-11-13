@@ -1,0 +1,90 @@
+// 고양이 종족. 네 발로 앉은 몸(mammal.mjs)에 귀, 코, 무늬, 꼬리를 더한다.
+// 색은 종족 파일의 종별 털색 몇 가지 중 하나(분양 때 무작위, 알부터 같은 색)이고, 여기 coat에는 포인트 색만 둔다(앱 PetTint). 무료 품종은 무늬가 다르고, 유료 품종(paid)은 머리와 몸 치수(dims), 귀, 털 구름, 꼬리까지 바뀌어 실루엣만 봐도 품종이 보인다(docs/eolla-rules.md 7절).
+// quirk: 품종 버릇 동작(앱 PetScene이 재생). 무료는 종족 공통(꾹꾹이), 유료는 품종마다 다르다.
+// shape: dims(품종 전용 치수), ear('round' 기본, 'tall' 크게 선 귀, 'small' 털에 묻힌 귀, 'tuft' 귀 끝 털),
+//        face('flat' 납작한 얼굴), fur('long'), cloud(털 구름 설정), mane(갈기), tail('bushy' 굵은 꼬리, 'wrap' 앞발을 감은 꼬리), points(귀와 꼬리만 진한 색)
+import { tailLine } from '../shapes.mjs'
+import { mammalEntry, cloud } from '../mammal.mjs'
+
+export const CAT_BREEDS = [
+  // 무료 셋. 모양(무늬)은 품종마다 하나, 색은 종족 파일(cat.family.json)의 털색 몇 가지 중 하나다.
+  { id: 'cheese', name: '치즈 고양이', striped: true, lightTip: true, coat: { nose: 'E09592' } },
+  { id: 'mackerel', name: '고등어 고양이', striped: true, coat: { nose: 'D8918F' } },
+  { id: 'snow', name: '흰 고양이', coat: { nose: 'E8A2A2' } },
+  // 유료: 러시안블루. 날씬하고 다리가 긴 몸, 크게 선 귀, 무늬 없는 단색, 앞발을 감싼 긴 꼬리.
+  { id: 'russianblue', name: '러시안블루', paid: true, quirk: 'slowblink', shape: { dims: { headX: -1, hw: -1, leg: 1 }, ear: 'tall', tail: 'wrap' },
+    coat: { nose: 'D894A0', belly: 'body' } }, // 흰 데 없는 단색이라 배도 몸색
+  // 유료: 페르시안. 동그란 얼굴에 코가 눈 가까이 붙은 납작한 얼굴, 털에 묻힌 작은 귀, 얼굴을 감싸는 밝은 털 목도리, 굵은 꼬리.
+  // 머리를 옆으로 넓히지 않는다(방석처럼 보였다).
+  { id: 'persian', name: '페르시안', paid: true, quirk: 'puff',
+    shape: { ear: 'small', face: 'flat', fur: 'long', tail: 'bushy', cloud: { grow: 2.4, growY: 2.2, lift: -1.2, slot: 'belly', tip: 'belly' } },
+    coat: { nose: 'E59A98' } },
+  // 유료: 메인쿤. 가장 큰 덩치, 귀 끝 긴 털, 사자 같은 갈기, 굵은 줄무늬 꼬리.
+  { id: 'mainecoon', name: '메인쿤', paid: true, quirk: 'sweep', striped: true,
+    shape: { dims: { headX: 1, hw: 1 }, ear: 'tuft', fur: 'long', tail: 'bushy', mane: true },
+    coat: { nose: 'D08A88' } },
+  // 유료: 랙돌. 크고 폭신한 몸에 귀와 꼬리만 진한 색(포인트), 밝은 가슴 털.
+  { id: 'ragdoll', name: '랙돌', paid: true, quirk: 'flop',
+    shape: { dims: { hw: 1 }, fur: 'long', tail: 'bushy', points: true, cloud: { grow: 1.6, growY: 1.6, tip: 'belly', lift: -1.6 } },
+    coat: { nose: 'E59A98' } },
+]
+
+function features(size, breed) {
+  const H = size.head, E = size.eye, t = size.trait, shape = breed.shape ?? {}
+  const point = shape.points ? 'stripe' : 'body'
+  const tailPaint = (f) => (shape.points ? (f < 0.12 ? 'mark' : 'stripe') : f > 0.86 && breed.lightTip ? 'belly' :  breed.striped && Math.floor(f * 9) % 2 ? 'stripe' : 'body')
+  const ear = shape.ear ?? 'round'
+  return {
+    tailW: [2, 1],
+    tailLinePaint: tailPaint,
+    tailKind: shape.tail, // 걷기와 잠 자세의 품종 꼬리(poses.mjs)
+    fur: shape.fur,
+    headPaint: (x, y, z, top) => {
+      if (z === H.z1 && Math.abs(x) <= 1 && y <= E.y - 1) return 'belly' // 얼굴 가운데 아래의 밝은 주둥이 자리
+      if (breed.striped && top && z >= 0 && (x === 0 || Math.abs(x) === 2)) return 'stripe' // 이마 줄 셋
+      if (shape.points && top && z < 0) return 'mark' // 랙돌: 머리 뒤쪽이 살짝 진해진다
+      return undefined
+    },
+    torsoPaint: (x, y, z, hw, z0) => (breed.striped && (z === z0 || Math.abs(x) === hw) && y % 2 === 0 && y > 1 ? 'stripe' : undefined),
+    parts: (b) => {
+      for (const s of [-1, 1]) {
+        // 귀. 꼬마는 귀가 낮고, 어른이 되어야 솟고 끝이 뾰족해진다. 크게 선 귀(러시안블루)와 귀 끝 털 귀(메인쿤)는 한 칸 넓고 높다.
+        const rows = ear === 'small' ? 1 : ear === 'tuft' || ear === 'tall' ? (t >= 1 ? 4 : t >= 0.75 ? 3 : 2) : t >= 1 ? 2 : 1
+        const x0 = ear === 'small' ? H.x - 1 : ear === 'tall' || ear === 'tuft' ? H.x - 3 : H.x - 2
+        for (let x = x0; x <= H.x; x++)
+          for (let z = 0; z <= 1; z++) {
+            // 바깥 끝이 가장 높고 안쪽으로 갈수록 낮아지는 세모 귀
+            const top = H.y1 + rows - (ear === 'small' ? 0 : Math.floor((H.x - x) * rows / (H.x - x0 + 1)))
+            for (let y = b.headTop(x, z) + 1; y <= top; y++) b.put(s * x, y, z, z === 1 && x > x0 && x < H.x && y > H.y1 && y < top ? 'earIn' : point, 'head', true)
+          }
+        if (t >= 1 && ear !== 'small') b.half(s * (H.x - 0.25), H.y1 + rows + 0.75, 0.5, [0.5, 0.5, 2], point, 'head')
+        if (ear === 'tuft') b.half(s * (H.x - 0.1), H.y1 + rows + 1.6, 0.5, [0.45, t >= 1 ? 2.2 : 1.4, 0.45], 'stripe', 'head') // 귀 끝 긴 털
+      }
+      // 볼털: 어른의 표시. 긴 털 품종은 꼬마 때부터 풍성하다. 털 구름이 있는 품종은 구름이 대신한다.
+      if (!shape.cloud && (t >= 1 || (shape.fur === 'long' && t >= 0.75))) for (const s of [-1, 1]) for (const [dx, dy, dz] of [[0.6, 0.5, 0], [0.9, 1.3, -0.5], [0.5, 2.1, -1]]) b.half(s * (H.x + dx), H.y0 + dy, H.z1 - 1.5 + dz, [1.1, 0.8, 1.4], 'body', 'head')
+      if (shape.cloud) cloud(b, H, t, shape.cloud)
+      if (shape.mane) cloud(b, H, t, { grow: 1.8, growY: 2.4, lift: -2.6, tip: 'body' }) // 메인쿤 갈기
+      if (shape.face === 'flat') {
+        // 납작한 얼굴: 코가 눈 가까이 붙고, 주둥이 양쪽이 동그랗게 부풀어 있다.
+        b.half(0, E.y - 0.55, H.z1 + 0.6, [0.6, 0.4, 0.14], 'nose', 'head')
+        for (const s of [-1, 1]) b.half(s * 0.8, E.y - 1.3, H.z1 + 0.55, [1.5, 1.1, 0.4], 'belly', 'head')
+      } else b.half(0, E.y - 0.75, H.z1 + 0.56, [0.6, 0.4, 0.14], 'nose', 'head') // 작은 분홍 코
+      const zb = size.torso[0][3], hw = size.torso[0][2], fz = size.torso[0][4] + 1
+      if (shape.tail === 'wrap') {
+        // 러시안블루: 엉덩이에서 나와 몸 옆을 돌아 모은 앞발 앞을 감싼다(꼬리를 감고 얌전히 앉은 자세).
+        const L = t >= 1 ? 1 : 0.7
+        tailLine(b, [[1, 1, zb - 1], [hw, 1, zb - 1.5], [hw + 1.2, 1, zb + 1], [hw + 1.2, 1, fz - 1], [hw - 0.5, 1, fz + 1.6], [-2 * L, 1, fz + 1.8], [-3 * L, 1.6, fz + 1.2]], 2, 1, () => 'body')
+        return
+      }
+      // 꼬리: 옆으로 나와 몸 옆에서 위로 길게 솟고 끝이 안쪽으로 말린다. 끝은 머리 아래 끝보다 높지 않다(비율 상한).
+      // 꼬마 꼬리는 짧고, 어른 꼬리는 길게 솟는다. 굵은 꼬리(bushy)는 끝까지 굵고, 어른은 굵기 4다.
+      const k = t >= 1 ? 1.1 : 0.45 + 0.35 * t
+      const lift = Math.min(1, (H.y0 - 1) / (11 * k))
+      const pts = [[1, 1, zb - 1], [hw, 1, zb - 2], [hw + 4 * k, 1, zb], [hw + 6 * k, 1, 1], [hw + 6 * k, 3 * k, 3 * k], [hw + 6 * k, 7 * k, 4 * k], [hw + 5 * k, 10 * k, 4 * k], [hw + 3 * k, 11 * k, 4 * k]]
+      const bushy = shape.tail === 'bushy'
+      tailLine(b, pts.map(([x, y, z]) => [x, Math.max(1, y * lift), z]), bushy ? (t >= 1 ? 4 : 3) : 2, bushy ? (t >= 1 ? 3 : 2) : t >= 1 ? 2 : 1, tailPaint)
+    },
+  }
+}
+
+export const cat = CAT_BREEDS.flatMap((breed) => ['baby', 'little', 'grown'].map((stage) => mammalEntry('cat', stage, breed, features)))

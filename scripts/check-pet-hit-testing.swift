@@ -5,8 +5,8 @@ import SceneKit
 struct PetHitChecks {
     @MainActor static func main() {
         _ = NSApplication.shared
-        // 알 하나와 아기, 꼬마, 어른 두 종의 앉기, 걷기, 잠 자세.
-        precondition(PetSceneController.models.count == 13, "검증 번들에 모델 JSON이 필요합니다")
+        // 번들의 모든 모델(알, 모든 종족과 단계의 앉기, 걷기, 잠 자세). 개수는 종족이 늘면 바뀌므로 고정하지 않는다.
+        precondition(!PetSceneController.models.isEmpty, "검증 번들에 모델 JSON이 필요합니다")
         let controller = PetSceneController()
         let view = PetSCNView(frame: NSRect(x: 0, y: 0, width: 220, height: 180))
         view.scene = controller.scene

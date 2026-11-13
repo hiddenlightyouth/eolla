@@ -1,15 +1,161 @@
 {
   "id": "lizard",
   "class": "reptile",
-  "name": { "ko": "도마뱀", "en": "Lizard" },
-  "models": { "egg": "egg", "baby": "baby", "little": "little", "grown": "grown-{species}" },
+  "name": {
+    "ko": "도마뱀",
+    "en": "Lizard"
+  },
+  "models": {
+    "egg": "egg",
+    "baby": "baby",
+    "little": "little",
+    "grown": "grown-{species}"
+  },
   "species": [
-    { "id": "gecko", "name": { "ko": "볏도마뱀붙이", "en": "Crested Gecko" }, "weight": 1 },
-    { "id": "frilled", "name": { "ko": "목도리도마뱀", "en": "Frilled Lizard" }, "weight": 1 }
+    {
+      "id": "gecko",
+      "name": {
+        "ko": "볏도마뱀붙이",
+        "en": "Crested Gecko"
+      },
+      "weight": 1,
+      "colors": [
+        {
+          "id": "olive",
+          "name": {
+            "ko": "올리브",
+            "en": "Olive"
+          },
+          "coat": {
+            "body": "8C8F5C",
+            "belly": "D3D0A6",
+            "stripe": "B9B583"
+          }
+        },
+        {
+          "id": "flame",
+          "name": {
+            "ko": "주황",
+            "en": "Flame"
+          },
+          "coat": {
+            "body": "C27A45",
+            "belly": "EED2AE",
+            "stripe": "E3A86F"
+          }
+        },
+        {
+          "id": "lemon",
+          "name": {
+            "ko": "노랑",
+            "en": "Lemon"
+          },
+          "coat": {
+            "body": "C9A75A",
+            "belly": "F1E4B8",
+            "stripe": "E6CF8C"
+          }
+        },
+        {
+          "id": "cocoa",
+          "name": {
+            "ko": "초코",
+            "en": "Cocoa"
+          },
+          "coat": {
+            "body": "86654C",
+            "belly": "D9C2A4",
+            "stripe": "B68D69"
+          }
+        },
+        {
+          "id": "sand",
+          "name": {
+            "ko": "모래",
+            "en": "Sand"
+          },
+          "coat": {
+            "body": "BCA07C",
+            "belly": "EDE1C8",
+            "stripe": "DCC6A0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "frilled",
+      "name": {
+        "ko": "목도리도마뱀",
+        "en": "Frilled Lizard"
+      },
+      "weight": 1,
+      "colors": [
+        {
+          "id": "sand",
+          "name": {
+            "ko": "모래",
+            "en": "Sand"
+          },
+          "coat": {
+            "body": "B59872",
+            "belly": "E9DAC0",
+            "stripe": "D9B48A"
+          }
+        },
+        {
+          "id": "rust",
+          "name": {
+            "ko": "적갈",
+            "en": "Rust"
+          },
+          "coat": {
+            "body": "A0644A",
+            "belly": "E3C3A6",
+            "stripe": "CF8A5E"
+          }
+        },
+        {
+          "id": "smoke",
+          "name": {
+            "ko": "잿빛",
+            "en": "Smoke"
+          },
+          "coat": {
+            "body": "8E8A82",
+            "belly": "D8D3CA",
+            "stripe": "B7B0A4"
+          }
+        },
+        {
+          "id": "moss",
+          "name": {
+            "ko": "이끼",
+            "en": "Moss"
+          },
+          "coat": {
+            "body": "7E8559",
+            "belly": "CED0AC",
+            "stripe": "AAB07E"
+          }
+        }
+      ]
+    }
   ],
-  "retired": { "iguana": "frilled", "bearded": "frilled", "komodo": "gecko" },
+  "retired": {
+    "iguana": "frilled",
+    "bearded": "frilled",
+    "komodo": "gecko"
+  },
   "diet": {
-    "eats": ["cricket", "fruit", "greens", "water"],
-    "favorites": { "gecko": "fruit", "frilled": "cricket" }
+    "eats": [
+      "cricket",
+      "fruit",
+      "greens",
+      "water"
+    ],
+    "favorites": {
+      "gecko": "fruit",
+      "frilled": "cricket"
+    }
   }
 }

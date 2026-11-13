@@ -7,8 +7,13 @@ import { walkPose, sleepPose } from './poses.mjs'
 import { addEyelids, addTongue } from './face.mjs'
 import { egg } from './species/egg.mjs'
 import { lizard } from './species/lizard.mjs'
+import { cat } from './species/cat.mjs'
+import { dog } from './species/dog.mjs'
 
-const SPECIES = [...egg, ...lizard]
+const SPECIES = [...egg, ...lizard, ...cat, ...dog]
+
+// 모델에 담는 단계(stage)와 품종 털색(coat). 앱은 단계로 카메라 거리를, 털색으로 칠할 색을 정한다.
+const extraOf = (sp) => ({ ...(sp.stage ? { stage: sp.stage } : {}), ...(sp.coat ? { coat: sp.coat } : {}), ...(sp.quirk ? { quirk: sp.quirk } : {}) })
 
 const models = SPECIES.flatMap(sp => {
   const sit = sp.make(sp.o);
@@ -20,7 +25,7 @@ const models = SPECIES.flatMap(sp => {
     p: [c.x, c.y, c.z], s: c.s, slot: c.slot, part: c.part ?? 'body', ...(c.rot ? { r: c.rot } : {})
   }));
   const model = {
-    id: sp.id, name: sp.name, yaw: sp.yaw ?? 0.5, ...(sp.o.tone ? { tone: sp.o.tone } : {}),
+    id: sp.id, name: sp.name, yaw: sp.yaw ?? 0.5, ...(sp.o.tone ? { tone: sp.o.tone } : {}), ...extraOf(sp),
     pivots: {
       body: [0, 0, 0], head: [0, H.y0, (H.z0 + H.z1) / 2 + lz(H.y0)],
       tail: [0, 1, -4], frill: [0, sp.o.frillY ?? 19, -3 + lz(sp.o.frillY ?? 19)],
@@ -40,11 +45,11 @@ const models = SPECIES.flatMap(sp => {
   const sleep = sleepPose(sp, sit);
   const slept = Object.fromEntries(['head', 'frill', 'dewlap', 'beard'].map(k => [k, sleep.shift(model.pivots[k])]));
   return [model, {
-    id: sp.id + '-walk', name: sp.name, yaw: 1.15, ...(sp.o.tone ? { tone: sp.o.tone } : {}),
+    id: sp.id + '-walk', name: sp.name, yaw: 1.15, ...(sp.o.tone ? { tone: sp.o.tone } : {}), ...extraOf(sp),
     pivots: { body: [0, 0, 0], ...moved, tail: walk.tailPivot, ...walk.legPivots },
     cells: cellsOf(walk.b)
   }, {
-    id: sp.id + '-sleep', name: sp.name, yaw: 0.5, ...(sp.o.tone ? { tone: sp.o.tone } : {}),
+    id: sp.id + '-sleep', name: sp.name, yaw: 0.5, ...(sp.o.tone ? { tone: sp.o.tone } : {}), ...extraOf(sp),
     pivots: { body: [0, 0, 0], ...slept, tail: sleep.tailPivot },
     cells: cellsOf(sleep.b)
   }];
