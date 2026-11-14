@@ -15,7 +15,7 @@ struct HabitatStyle {
     static let window = CGSize(width: 1000, height: 700)
 }
 
-enum PetHomePage { case settings, collection, shop, help }
+enum PetHomePage { case settings, collection, shop, events, help }
 
 struct ContentView: View {
     @EnvironmentObject private var store: PetStore
@@ -27,9 +27,6 @@ struct ContentView: View {
     @State private var confirmingEgg = false
     @State private var editingName = false
     @FocusState private var nameFocused: Bool
-    // 아직 준비 중인 화면(이벤트)을 누르면 잠깐 띄우는 안내.
-    @State private var notice: String?
-    @State private var noticeTask: Task<Void, Never>?
 
     var body: some View {
         ZStack {
@@ -49,17 +46,6 @@ struct ContentView: View {
                 // 함께한 시간, 이름, 상태는 왼쪽 위에 둔다. 이름이 화면에서 가장 큰 글자다(사용자 결정, 2026-11-14).
                 .overlay(alignment: .topLeading) { identity.frame(width: 420, alignment: .leading).padding(.leading, 40).padding(.top, 52) }
                 .overlay(alignment: .top) { header }
-                .overlay(alignment: .top) {
-                    if let notice {
-                        Text(notice).petFont(13, .medium)
-                            .padding(.horizontal, 16).frame(height: 34)
-                            .background(.black.opacity(0.55), in: Capsule())
-                            .overlay { Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1) }
-                            .padding(.top, 72)
-                            .transition(.opacity.combined(with: .offset(y: -6)))
-                            .allowsHitTesting(false)
-                    }
-                }
                 // 다른 화면을 펼친 동안에도 펫 장면은 그대로 두고 가리기만 한다(다시 만들면 동작이 처음부터 시작된다).
                 .opacity(page == nil ? 1 : 0).allowsHitTesting(page == nil).accessibilityHidden(page != nil)
                 .transition(.opacity)
@@ -70,6 +56,7 @@ struct ContentView: View {
                     case .settings: PetSettingsView { self.page = nil }
                     case .collection: PetCollectionView(onShop: { self.page = .shop }) { self.page = nil }
                     case .shop: PetShopView { self.page = nil }
+                    case .events: PetEventsView { self.page = nil }
                     case .help: PetHelpView { self.page = nil }
                     }
                 }
@@ -89,19 +76,7 @@ struct ContentView: View {
         } message: { Text("지금 친구는 도감에 남아요. 바탕화면에는 새로운 알이 놓여요.") }
     }
 
-    // 준비 중 안내를 2초쯤 보였다가 지운다.
-    private func announce(_ text: String) {
-        noticeTask?.cancel()
-        withAnimation(.easeOut(duration: 0.2)) { notice = text }
-        AccessibilityNotification.Announcement(text).post()
-        noticeTask = Task {
-            try? await Task.sleep(for: .seconds(2))
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeIn(duration: 0.3)) { notice = nil }
-        }
-    }
-
-    // 위쪽 줄: 오른쪽에 둥근 유리 버튼 다섯. 이벤트는 아직 화면이 없어 누르면 준비 중 안내만 띄운다(사용자 요청, 2026-11-14). 로고와 앱 이름은 두지 않는다(사용자 결정, 2026-11-12). 온보딩에는 이 줄이 없다.
+    // 위쪽 줄: 오른쪽에 둥근 유리 버튼 다섯. 이벤트 화면은 아직 준비 중 안내만 보여 준다(사용자 요청, 2026-11-14). 로고와 앱 이름은 두지 않는다(사용자 결정, 2026-11-12). 온보딩에는 이 줄이 없다.
     private var header: some View {
         HStack(spacing: 10) {
             Spacer()
@@ -109,7 +84,7 @@ struct ContentView: View {
                 HStack(spacing: 8) {
                     headerButton("square.grid.2x2", "도감") { page = .collection }
                     headerButton("bag", "상점") { page = .shop }
-                    headerButton("gift", "이벤트") { announce(String(localized: "준비 중이에요")) }
+                    headerButton("gift", "이벤트") { page = .events }
                     headerButton("slider.horizontal.3", "설정") { page = .settings }
                     headerButton("questionmark", "도움말") { page = .help }
                 }
@@ -985,6 +960,26 @@ struct PetHelpView: View {
         }
     }
 }
+
+// 이벤트 화면. 아직 내용이 없어 준비 중 안내만 보여 준다(사용자 요청, 2026-11-14).
+struct PetEventsView: View {
+    var onClose: () -> Void = {}
+
+    var body: some View {
+        PetPage(title: "이벤트", width: 640, onClose: onClose) {
+            VStack(spacing: 14) {
+                Image(systemName: "gift").font(.system(size: 30, weight: .medium)).foregroundStyle(HabitatStyle.secondary)
+                    .frame(width: 72, height: 72)
+                    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .accessibilityHidden(true)
+                Text("준비 중인 기능입니다").petFont(16, .semibold).foregroundStyle(HabitatStyle.secondary)
+            }
+            .frame(maxWidth: .infinity).padding(.top, 150)
+        }
+    }
+}
+
+#Preview("이벤트") { PetEventsView().frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
 
 // 창 전체를 쓰는 화면의 틀(설정, 도감, 도움말). 왼쪽 위의 둥근 X나 Esc로 닫고, 내용은 가운데 폭 안에서 위아래로 스크롤한다.
 struct PetPage<Content: View>: View {

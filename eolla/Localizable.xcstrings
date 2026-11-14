@@ -117,22 +117,6 @@
         }
       }
     },
-    "%@에 데려오기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adopt for %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@에 데려오기"
-          }
-        }
-      }
-    },
     "%lld / %lld종" : {
       "localizations" : {
         "en" : {
@@ -3708,22 +3692,6 @@
         }
       }
     },
-    "털색 %lld가지" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld coat colors"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "털색 %lld가지"
-          }
-        }
-      }
-    },
     "톡." : {
       "localizations" : {
         "en" : {
@@ -4288,7 +4256,7 @@
         }
       }
     },
-    "준비 중이에요" : {
+    "준비 중인 기능입니다" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4299,7 +4267,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "준비 중이에요"
+            "value" : "준비 중인 기능입니다"
           }
         }
       }

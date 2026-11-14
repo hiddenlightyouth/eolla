@@ -3,7 +3,7 @@
   "nonRenewingSubscriptions": [],
   "products": [
     {
-      "displayPrice": "0.99",
+      "displayPrice": "990",
       "familyShareable": true,
       "internalID": "6700000001",
       "localizations": [
@@ -23,7 +23,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "0.99",
+      "displayPrice": "1500",
       "familyShareable": true,
       "internalID": "6700000002",
       "localizations": [
@@ -43,7 +43,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "0.99",
+      "displayPrice": "990",
       "familyShareable": true,
       "internalID": "6700000003",
       "localizations": [
@@ -63,7 +63,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "0.99",
+      "displayPrice": "990",
       "familyShareable": true,
       "internalID": "6700000004",
       "localizations": [
@@ -83,7 +83,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "0.99",
+      "displayPrice": "1500",
       "familyShareable": true,
       "internalID": "6700000005",
       "localizations": [
@@ -103,7 +103,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "0.99",
+      "displayPrice": "990",
       "familyShareable": true,
       "internalID": "6700000006",
       "localizations": [
@@ -123,7 +123,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "0.99",
+      "displayPrice": "1500",
       "familyShareable": true,
       "internalID": "6700000007",
       "localizations": [
@@ -143,7 +143,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "0.99",
+      "displayPrice": "1500",
       "familyShareable": true,
       "internalID": "6700000008",
       "localizations": [
@@ -163,7 +163,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "0.99",
+      "displayPrice": "990",
       "familyShareable": true,
       "internalID": "6700000101",
       "localizations": [

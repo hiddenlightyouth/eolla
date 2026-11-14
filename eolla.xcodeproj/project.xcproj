@@ -11,6 +11,7 @@
     ],
   },
   "files": [
+    { "path": "eolla.storekit" },
     { "kind": "folder", "path": "eolla", "target-membership": [ "eolla" ] },
     {
       "kind": "group",

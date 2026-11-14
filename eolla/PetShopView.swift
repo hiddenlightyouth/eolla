@@ -8,6 +8,8 @@ struct PetShopView: View {
     @ObservedObject private var shop = BreedShop.shared
     @State private var offered: PetFamily.Species?
     @State private var restoring = false
+    // 품종을 살 때마다 늘어난다. 폭죽(PetFireworks)이 이 값을 보고 터진다.
+    @State private var cheers = 0
     var onClose: () -> Void = {}
 
     // 유료 품종이 있는 종족과 그 품종들. order는 상점 전체에서 몇 번째 칸인지다.
@@ -81,6 +83,7 @@ struct PetShopView: View {
                 .padding(.top, 32)
             }
         }
+        .overlay { PetFireworks(trigger: cheers) }
         .task {
             // 켤 때 가격을 받지 못했으면(네트워크 없음 등) 상점을 열 때 다시 받는다.
             if shop.products.isEmpty, shop.state != .loading { await shop.loadProducts() }
@@ -101,10 +104,15 @@ struct PetShopView: View {
         if owned {
             action = .init(title: canAdopt ? String(localized: "알 받기") : String(localized: "키우는 친구가 꽉 찼어요"), enabled: canAdopt) { offered = species }
         } else if let price {
-            action = .init(title: String(localized: "\(price)에 데려오기"), enabled: true) {
+            action = .init(title: price, enabled: true) {
                 Task {
-                    // 사자마자 알을 받을지 묻는다. 자리가 없으면 사 두기만 한다.
-                    if await shop.purchase(species.id), canAdopt { offered = species }
+                    guard await shop.purchase(species.id) else { return }
+                    // 사면 폭죽을 터뜨리고, 구경할 틈을 둔 뒤 알을 받을지 묻는다. 자리가 없으면 사 두기만 한다.
+                    if !store.reducedMotion {
+                        cheers += 1
+                        try? await Task.sleep(for: .seconds(1.3))
+                    }
+                    if canAdopt { offered = species }
                 }
             }
         } else {
@@ -113,7 +121,6 @@ struct PetShopView: View {
         return ShopCard(name: PetContent.localized(species.name),
                         modelID: family.modelID(stage: .grown, species: species.id),
                         color: "\(species.id)/\(species.colors?.first?.id ?? "")",
-                        coats: species.colors?.count ?? 0,
                         owned: owned, busy: shop.state == .purchasing(species.id), calm: store.reducedMotion,
                         order: order, action: action)
     }
@@ -131,8 +138,6 @@ private struct ShopCard: View {
     let name: String
     let modelID: String
     let color: String
-    // 이 품종이 가질 수 있는 털색 수.
-    let coats: Int
     let owned: Bool
     let busy: Bool
     let calm: Bool
@@ -154,11 +159,9 @@ private struct ShopCard: View {
                         .padding(8)
                 }
             }
-            VStack(spacing: 4) {
-                Text(name).petFont(15, .semibold).lineLimit(1)
-                Text("털색 \(coats)가지").petFont(12.5).foregroundStyle(HabitatStyle.muted).opacity(coats > 0 ? 1 : 0)
-            }
-            .padding(.top, 8)
+            // 이름만 적는다. 털색 수는 뺐다(사용자 결정, 2026-11-14).
+            Text(name).petFont(15, .semibold).lineLimit(1)
+                .padding(.top, 8)
             Button(action: action.run) {
                 HStack(spacing: 6) {
                     if busy { ProgressView().controlSize(.mini) }
