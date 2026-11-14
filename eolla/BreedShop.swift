@@ -20,15 +20,14 @@ final class BreedShop: ObservableObject {
 
     private static let ownedKey = "BreedShop.owned"
     private var updates: Task<Void, Never>?
+    private var productRequest: Task<Void, Never>?
 
     private init() {
         owned = Set(UserDefaults.standard.stringArray(forKey: Self.ownedKey) ?? [])
     }
 
     // 모든 유료 품종: (종 id, 상품 id)
-    static var catalog: [(species: String, product: String)] {
-        PetContent.families.flatMap { family in family.species.compactMap { item in item.product.map { (item.id, $0) } } }
-    }
+    static let catalog: [(species: String, product: String)] = PetContent.families.flatMap { family in family.species.compactMap { item in item.product.map { (item.id, $0) } } }
 
     // 앱이 켜질 때 한 번 부른다. 다른 기기에서 산 것, 환불, 가족 공유 변경이 오면 바로 반영한다.
     func start() {
@@ -60,6 +59,14 @@ final class BreedShop: ObservableObject {
     }
 
     func loadProducts() async {
+        if let productRequest { await productRequest.value; return }
+        let request = Task { await self.fetchProducts() }
+        productRequest = request
+        await request.value
+        productRequest = nil
+    }
+
+    private func fetchProducts() async {
         let ids = Self.catalog.map(\.product)
         guard !ids.isEmpty else { return }
         state = .loading
@@ -78,6 +85,7 @@ final class BreedShop: ObservableObject {
             guard case .verified(let transaction) = result, transaction.revocationDate == nil else { continue }
             if let species = Self.catalog.first(where: { $0.product == transaction.productID })?.species { ids.insert(species) }
         }
+        guard owned != ids else { return }
         owned = ids
         UserDefaults.standard.set(Array(ids).sorted(), forKey: Self.ownedKey)
     }

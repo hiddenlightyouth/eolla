@@ -88,6 +88,14 @@ private struct MenuBarLabel: View {
                     play(.hop, on: next, after: 0.9)
                 }
             }
+            .onDisappear {
+                player?.cancel()
+                player = nil
+                transition = nil
+                tilt = 0
+                lift = 0
+                cap = 1
+            }
             // 아이콘 종류가 바뀌면 기다림을 새로 시작한다(부화 대기는 더 자주 움찔한다).
             .task(id: shown) {
                 while !Task.isCancelled {
@@ -102,15 +110,22 @@ private struct MenuBarLabel: View {
     private func change(to next: MenuBarIcon, through motion: MenuBarMotion) {
         player?.cancel()
         player = nil
+        transition = nil
+        tilt = 0
+        lift = 0
+        cap = 1
         guard !store.reducedMotion else { icon = next; return }
         player = Task { @MainActor in
+            guard !Task.isCancelled else { return }
             transition = .away
             for step in motion.steps {
+                guard !Task.isCancelled else { return }
                 tilt = step.tilt
                 lift = step.lift
                 cap = step.cap
                 try? await Task.sleep(for: .milliseconds(33))
             }
+            guard !Task.isCancelled else { return }
             transition = nil
             tilt = 0
             lift = 0
@@ -125,13 +140,16 @@ private struct MenuBarLabel: View {
         guard icon != .away, icon != .asleep, !store.reducedMotion, player == nil else { return }
         player = Task { @MainActor in
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            guard !Task.isCancelled else { return }
             // 펫을 들고 있는 동안은 건너뛴다.
             guard store.mood != .held else { player = nil; return }
             for frame in motion.frames {
+                guard !Task.isCancelled else { return }
                 tilt = frame.tilt
                 lift = frame.lift
                 try? await Task.sleep(for: .milliseconds(33))
             }
+            guard !Task.isCancelled else { return }
             tilt = 0
             lift = 0
             player = nil

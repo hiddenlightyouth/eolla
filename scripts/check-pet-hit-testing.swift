@@ -45,6 +45,25 @@ struct PetHitChecks {
         precondition(display.camera.camera!.orthographicScale > fittedScale, "크기 변경 시 구도 갱신")
         display.stopRendering()
         precondition(display.scene.isPaused, "장면 해제 시 렌더링 중지")
+        // 렌더러를 공유해도 색과 그림자 설정이 다음 그림으로 새지 않아야 한다.
+        let portrait = PetPortrait.draw(modelID: "baby", color: "grove")
+        precondition(portrait.size == NSSize(width: 308, height: 220), "도감 그림 크기 유지")
+        precondition(PetPortrait.draw(modelID: "baby", color: "grove") === portrait, "같은 그림 재사용")
+        let otherColor = PetPortrait.draw(modelID: "baby", color: "rose")
+        let silhouette = PetPortrait.draw(modelID: "baby", color: "grove", silhouette: true)
+        precondition(portrait.tiffRepresentation != otherColor.tiffRepresentation, "다른 색은 다른 그림")
+        precondition(portrait.tiffRepresentation != silhouette.tiffRepresentation, "그림자와 실제 색 구분")
+        precondition(PetPortrait.draw(modelID: "baby", color: "grove") === portrait, "다른 그림을 그린 뒤에도 캐시 유지")
+        // 화면 없는 검증용 타이머도 일시 정지 중에는 자세를 갱신하지 않는다.
+        let paused = PetSceneController()
+        paused.update(modelID: "baby", color: "grove", mood: .idle, reduced: false)
+        paused.pause(true)
+        var nodes: [SCNNode] = []
+        paused.scene.rootNode.enumerateChildNodes { node, _ in nodes.append(node) }
+        let transforms = nodes.map(\.transform)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.08))
+        precondition(zip(nodes, transforms).allSatisfy { SCNMatrix4EqualToMatrix4($0.0.transform, $0.1) }, "일시 정지 중 자세 유지")
+        paused.stopRendering()
         var rejectedBoundingBoxPoints = 0
         for model in PetSceneController.models {
             controller.update(modelID: model.id, color: "grove", mood: .idle, reduced: true)

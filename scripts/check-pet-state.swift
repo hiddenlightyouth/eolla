@@ -1,5 +1,15 @@
 import CoreLocation
 import Foundation
+import Combine
+
+private final class CountingDefaults: UserDefaults {
+    nonisolated(unsafe) var habitatWrites = 0
+
+    override func set(_ value: Any?, forKey defaultName: String) {
+        if defaultName == "eolla.habitat.v1" { habitatWrites += 1 }
+        super.set(value, forKey: defaultName)
+    }
+}
 
 @main
 struct PetStateChecks {
@@ -44,7 +54,7 @@ struct PetStateChecks {
         precondition(PetPalette.resolve("sage") == "grove" && PetPalette.resolve("clay") == "ember" && PetPalette.resolve("unknown") == PetPalette.defaultID, "예전 색 이름 이전")
         precondition(EggPhase(activeSeconds: 0) == .calm && EggPhase(activeSeconds: 900) == .cracked && EggPhase(activeSeconds: 1500) == .cracking && EggPhase(activeSeconds: 1800) == .ready, "알 단계 경계")
         let suite = "dev.hidly.eolla.checks.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = CountingDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         // 이전 버전에서 분양받은 알이 30분 전이면 눌러서 깨우는 알이 된다.
         defaults.set(Data(#"{"version":1,"collection":[],"preferences":{"visible":true,"size":1,"reducedMotion":false},"current":{"id":"\#(UUID().uuidString)","species":"gecko","color":"sage","activeSeconds":600,"adoptedAt":0,"isRare":false,"name":"콩이"}}"#.utf8), forKey: "eolla.habitat.v1")
@@ -98,6 +108,25 @@ struct PetStateChecks {
         store.abandon()
         store.adopt()
         precondition(store.current?.modelID == "egg" && store.current?.name?.isEmpty == false, "다시 시작 후 새 분양")
+        // 바뀌지 않은 저장은 생략하고, 설정이 바뀌면 바로 기록한다.
+        store.save(toCloud: false)
+        let writes = defaults.habitatWrites
+        store.save(toCloud: false)
+        store.save(toCloud: false)
+        precondition(defaults.habitatWrites == writes, "같은 기록 중복 저장 생략")
+        store.updatePreferences { $0.positionY = 73 }
+        precondition(defaults.habitatWrites == writes + 1, "설정 변경은 바로 저장")
+        // 성장과 돌봄이 함께 쌓여도 habitat 변경 알림은 한 번이다.
+        store.habitat.current?.hatched = true
+        store.habitat.current?.activeSeconds = PetStage.baby.start + 60
+        try await Task.sleep(for: .milliseconds(20))
+        store.tick()
+        var publications = 0
+        let observation = store.$habitat.dropFirst().sink { _ in publications += 1 }
+        store.save(toCloud: false)
+        precondition(publications == 1, "성장과 돌봄 갱신 묶기")
+        precondition((store.current?.care?.hunger.elapsed ?? 0) > 0, "돌봄 시간 저장 유지")
+        observation.cancel()
         // 여러 친구(docs/feature-friends.md): 나온 친구가 꼬마, 어른이 될 때 문 앞에 알이 하나 찾아오고, 쌓이지 않는다.
         store.habitat.current?.hatched = true
         store.habitat.current?.activeSeconds = PetStage.little.start - 1

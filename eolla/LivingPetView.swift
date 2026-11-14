@@ -35,6 +35,7 @@ struct LivingPetView: View {
                 mood = .happy
                 cheer = Task {
                     try? await Task.sleep(for: .seconds(1.5))
+                    guard !Task.isCancelled else { return }
                     mood = .idle
                 }
             }
@@ -55,9 +56,16 @@ struct PetPortrait: View {
     var fill: CGFloat? = 0.82
     // 칸의 순서. 처음 그릴 때 한 프레임에 몰리지 않게 조금씩 늦춘다.
     var order = 0
-    @State private var image: NSImage?
+    @State private var rendered: (key: String, image: NSImage)?
 
-    private static var cache: [String: NSImage] = [:]
+    // 재생성할 수 있는 그림은 메모리 압박 때 버린다. 비용은 레티나 RGBA 픽셀 기준이다.
+    private static let cache: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.totalCostLimit = 32 * 1024 * 1024
+        cache.countLimit = 64
+        return cache
+    }()
+    private static let renderer = SCNRenderer(device: nil, options: nil)
     private static let size = CGSize(width: 308, height: 220)
 
     private var key: String { Self.key(modelID, color, rare, silhouette, fill) }
@@ -67,41 +75,50 @@ struct PetPortrait: View {
 
     var body: some View {
         ZStack {
-            if let image = image ?? Self.cache[key] {
+            if let image = (rendered?.key == key ? rendered?.image : nil) ?? Self.cache.object(forKey: key as NSString) {
                 Image(nsImage: image).resizable().interpolation(.high).scaledToFit().transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: key) {
-            guard Self.cache[key] == nil else { return }
+            if let cached = Self.cache.object(forKey: key as NSString) {
+                rendered = (key, cached)
+                return
+            }
+            rendered = nil
             try? await Task.sleep(for: .seconds(0.24 + Double(order) * 0.03))
             guard !Task.isCancelled else { return }
             let drawn = Self.draw(modelID: modelID, color: color, rare: rare, silhouette: silhouette, fill: fill)
-            withAnimation(.easeOut(duration: 0.2)) { image = drawn }
+            withAnimation(.easeOut(duration: 0.2)) { rendered = (key, drawn) }
         }
     }
 
     static func draw(modelID: String, color: String, rare: Bool = false, silhouette: Bool = false, fill: CGFloat? = 0.82) -> NSImage {
         let key = key(modelID, color, rare, silhouette, fill)
-        if let ready = cache[key] { return ready }
-        let controller = PetSceneController()
-        controller.displayOnly = true
-        controller.silhouette = silhouette
-        controller.update(modelID: modelID, color: color, mood: .idle, reduced: true, rare: rare)
-        if let fill {
-            controller.fit(aspect: size.width / size.height, fill: fill)
-        } else {
-            controller.frame(scale: PetSceneController.viewScale(modelID), height: modelID == "egg" ? nil : PetSceneController.viewHeight(modelID))
+        if let ready = cache.object(forKey: key as NSString) { return ready }
+        return autoreleasepool {
+            let controller = PetSceneController()
+            controller.displayOnly = true
+            controller.silhouette = silhouette
+            controller.update(modelID: modelID, color: color, mood: .idle, reduced: true, rare: rare)
+            if let fill {
+                controller.fit(aspect: size.width / size.height, fill: fill)
+            } else {
+                controller.frame(scale: PetSceneController.viewScale(modelID), height: modelID == "egg" ? nil : PetSceneController.viewHeight(modelID))
+            }
+            renderer.scene = controller.scene
+            renderer.pointOfView = controller.camera
+            defer {
+                renderer.pointOfView = nil
+                renderer.scene = nil
+            }
+            // 레티나 화면에서도 또렷하게 두 배로 그린다.
+            let pixels = renderer.snapshot(atTime: 0, with: CGSize(width: size.width * 2, height: size.height * 2), antialiasingMode: .multisampling4X)
+            let drawn = NSImage(size: size)
+            pixels.representations.forEach(drawn.addRepresentation)
+            cache.setObject(drawn, forKey: key as NSString, cost: Int(size.width * 2) * Int(size.height * 2) * 4)
+            return drawn
         }
-        let renderer = SCNRenderer(device: nil, options: nil)
-        renderer.scene = controller.scene
-        renderer.pointOfView = controller.camera
-        // 레티나 화면에서도 또렷하게 두 배로 그린다.
-        let pixels = renderer.snapshot(atTime: 0, with: CGSize(width: size.width * 2, height: size.height * 2), antialiasingMode: .multisampling4X)
-        let drawn = NSImage(size: size)
-        pixels.representations.forEach(drawn.addRepresentation)
-        cache[key] = drawn
-        return drawn
     }
 }
 
