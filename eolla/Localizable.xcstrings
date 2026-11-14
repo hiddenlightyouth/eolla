@@ -878,22 +878,6 @@
         }
       }
     },
-    "다른 Mac에서 산 품종을 불러와요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brings back breeds bought on another Mac"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다른 Mac에서 산 품종을 불러와요"
-          }
-        }
-      }
-    },
     "다른 Mac에서도 이어서 키울 수 있어요.\n설정에서 언제든 바꿀 수 있어요." : {
       "localizations" : {
         "en" : {
@@ -4268,6 +4252,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "힘이 나요!"
+          }
+        }
+      }
+    },
+    "구매 내역을 복원합니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restores your purchases"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매 내역을 복원합니다"
+          }
+        }
+      }
+    },
+    "이벤트" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Events"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이벤트"
+          }
+        }
+      }
+    },
+    "준비 중이에요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "준비 중이에요"
           }
         }
       }

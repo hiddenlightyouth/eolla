@@ -10,7 +10,8 @@ struct HabitatStyle {
     static let gold = Color(red: 0.93, green: 0.76, blue: 0.39)
     // 되돌리기 같은 초기화 동작에만 쓰는 붉은색.
     static let danger = Color(red: 0.95, green: 0.42, blue: 0.40)
-    // 관리 창의 크기. 종족이 늘어 도감이 비좁아져 850x610에서 키웠다(사용자 결정, 2026-11-14).
+    // 관리 창의 처음 크기이자 가장 작은 크기. 종족이 늘어 도감이 비좁아져 850x610에서 키웠다(사용자 결정, 2026-11-14).
+    // 창은 이보다 크게 늘릴 수 있고, 늘리면 무대의 펫이 함께 커진다.
     static let window = CGSize(width: 1000, height: 700)
 }
 
@@ -26,6 +27,9 @@ struct ContentView: View {
     @State private var confirmingEgg = false
     @State private var editingName = false
     @FocusState private var nameFocused: Bool
+    // 아직 준비 중인 화면(이벤트)을 누르면 잠깐 띄우는 안내.
+    @State private var notice: String?
+    @State private var noticeTask: Task<Void, Never>?
 
     var body: some View {
         ZStack {
@@ -34,12 +38,28 @@ struct ContentView: View {
             } else {
                 // 창 전체가 무대다(Wallspace의 첫 화면 구도). 펫은 오른쪽에 크게 서고, 이름과 동작은 왼쪽 아래에 모은다.
                 ZStack(alignment: .bottomLeading) {
-                    habitat.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    // 창을 늘리면 무대도 같은 비율로 커진다. 왼쪽 글 묶음(444까지)은 그대로 두고 남은 자리의 가운데에 선다.
+                    GeometryReader { proxy in
+                        let scale = max(1, min((proxy.size.width - 460) / Self.stageSize.width, (proxy.size.height - 140) / Self.stageSize.height))
+                        habitat(scale: scale).frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .padding(.leading, 444).padding(.trailing, 16).padding(.top, 36)
+                    }
                     introduction.frame(width: 320).padding(.leading, 40).padding(.bottom, 48)
                 }
                 // 함께한 시간, 이름, 상태는 왼쪽 위에 둔다. 이름이 화면에서 가장 큰 글자다(사용자 결정, 2026-11-14).
                 .overlay(alignment: .topLeading) { identity.frame(width: 420, alignment: .leading).padding(.leading, 40).padding(.top, 52) }
                 .overlay(alignment: .top) { header }
+                .overlay(alignment: .top) {
+                    if let notice {
+                        Text(notice).petFont(13, .medium)
+                            .padding(.horizontal, 16).frame(height: 34)
+                            .background(.black.opacity(0.55), in: Capsule())
+                            .overlay { Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1) }
+                            .padding(.top, 72)
+                            .transition(.opacity.combined(with: .offset(y: -6)))
+                            .allowsHitTesting(false)
+                    }
+                }
                 // 다른 화면을 펼친 동안에도 펫 장면은 그대로 두고 가리기만 한다(다시 만들면 동작이 처음부터 시작된다).
                 .opacity(page == nil ? 1 : 0).allowsHitTesting(page == nil).accessibilityHidden(page != nil)
                 .transition(.opacity)
@@ -63,13 +83,25 @@ struct ContentView: View {
         .background { HabitatSurface() }
         .containerBackground(.clear, for: .window)
         .preferredColorScheme(.dark)
-        .frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height)
+        .frame(minWidth: HabitatStyle.window.width, maxWidth: .infinity, minHeight: HabitatStyle.window.height, maxHeight: .infinity)
         .confirmationDialog("새로운 알을 맞이할까요?", isPresented: $confirmingEgg, titleVisibility: .visible) {
             Button("새 알 받기") { store.adopt() }
         } message: { Text("지금 친구는 도감에 남아요. 바탕화면에는 새로운 알이 놓여요.") }
     }
 
-    // 위쪽 줄: 오른쪽에 둥근 유리 버튼 셋. 로고와 앱 이름은 두지 않는다(사용자 결정, 2026-11-12). 온보딩에는 이 줄이 없다.
+    // 준비 중 안내를 2초쯤 보였다가 지운다.
+    private func announce(_ text: String) {
+        noticeTask?.cancel()
+        withAnimation(.easeOut(duration: 0.2)) { notice = text }
+        AccessibilityNotification.Announcement(text).post()
+        noticeTask = Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeIn(duration: 0.3)) { notice = nil }
+        }
+    }
+
+    // 위쪽 줄: 오른쪽에 둥근 유리 버튼 다섯. 이벤트는 아직 화면이 없어 누르면 준비 중 안내만 띄운다(사용자 요청, 2026-11-14). 로고와 앱 이름은 두지 않는다(사용자 결정, 2026-11-12). 온보딩에는 이 줄이 없다.
     private var header: some View {
         HStack(spacing: 10) {
             Spacer()
@@ -77,6 +109,7 @@ struct ContentView: View {
                 HStack(spacing: 8) {
                     headerButton("square.grid.2x2", "도감") { page = .collection }
                     headerButton("bag", "상점") { page = .shop }
+                    headerButton("gift", "이벤트") { announce(String(localized: "준비 중이에요")) }
                     headerButton("slider.horizontal.3", "설정") { page = .settings }
                     headerButton("questionmark", "도움말") { page = .help }
                 }
@@ -95,9 +128,9 @@ struct ContentView: View {
     }
 
     // 오른쪽 무대. 메뉴 막대와 같은 옅은 카드와 바닥 빛(PetStageBackground)이고, 단계마다 펫이 차지하는 높이를 키운다.
-    private var habitat: some View {
+    private func habitat(scale: CGFloat) -> some View {
         ZStack {
-            PetStageBackground(warm: store.isEggWaiting || store.hatching || store.growthMoment != nil, cornerRadius: 28, glow: CGSize(width: 340, height: 60), card: false)
+            PetStageBackground(warm: store.isEggWaiting || store.hatching || store.growthMoment != nil, cornerRadius: 28, glow: CGSize(width: 340 * scale, height: 60 * scale), card: false)
             LivingPetView(modelID: store.modelID, color: store.sceneColor,
                           rare: store.current?.isRare ?? false, calm: store.reducedMotion,
                           egg: store.eggPhase, paused: page != nil,
@@ -106,11 +139,10 @@ struct ContentView: View {
                           onEggTap: { store.greet() })
                 .accessibilityLabel(Text(store.name))
         }
-        .frame(width: Self.stageSize.width, height: Self.stageSize.height)
-        .padding(.trailing, 16).padding(.top, 36)
+        .frame(width: Self.stageSize.width * scale, height: Self.stageSize.height * scale)
     }
 
-    // 왼쪽 글 묶음(40에서 360)의 유리 버튼과 겹치지 않는 폭이다. 겹치면 유리가 장면이 그려질 때마다 다시 합성된다.
+    // 가장 작은 창에서의 무대 크기. 왼쪽 글 묶음(40에서 360)의 유리 버튼과 겹치지 않는 폭이다. 겹치면 유리가 장면이 그려질 때마다 다시 합성된다.
     private static let stageSize = CGSize(width: 540, height: 560)
 
     // 왼쪽 위 글 묶음. 함께한 시간(작게), 이름(크게), 지금 모습 한 줄 순서다.
@@ -680,7 +712,7 @@ struct PetSettingsView: View {
                 }
                 line
                 // 앱 심사에 필요한 구매 복원(상점에도 있다). 다른 Mac에서 산 유료 품종을 불러온다.
-                row("구매 복원", detail: "다른 Mac에서 산 품종을 불러와요") {
+                row("구매 복원", detail: "구매 내역을 복원합니다") {
                     Button("복원") { Task { await BreedShop.shared.restore() } }
                 }
             }

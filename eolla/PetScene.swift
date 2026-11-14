@@ -2162,6 +2162,10 @@ final class PetSCNView: SCNView {
     }
 
     func refreshPlaying() {
+        // 화면 주사율에 맞춰 내보내기를 기다리지 않는다. 기다리게 두면 바탕화면 펫과 관리 창처럼 장면 둘이 함께 그려질 때
+        // 렌더 스레드가 다음 drawable을 기다리며 SceneKit 잠금을 쥐고, 프레임마다 자세를 쓰는 메인 스레드가 그 잠금에 막혔다
+        // (sample로 확인, 2026-11-14: 메인 스레드의 20에서 60%가 대기). 그리는 박자는 그대로 display link가 정한다.
+        if let metal = layer as? CAMetalLayer, metal.displaySyncEnabled { metal.displaySyncEnabled = false }
         let shown = window?.occlusionState.contains(.visible) ?? false
         let playing = wantsPlaying && !wantsPause && shown
         if isPlaying != playing { isPlaying = playing }
