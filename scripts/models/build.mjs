@@ -9,11 +9,12 @@ import { egg } from './species/egg.mjs'
 import { lizard } from './species/lizard.mjs'
 import { cat } from './species/cat.mjs'
 import { dog } from './species/dog.mjs'
+import { turtle } from './species/turtle.mjs'
 
-const SPECIES = [...egg, ...lizard, ...cat, ...dog]
+const SPECIES = [...egg, ...lizard, ...cat, ...dog, ...turtle]
 
 // 모델에 담는 단계(stage)와 품종 털색(coat). 앱은 단계로 카메라 거리를, 털색으로 칠할 색을 정한다.
-const extraOf = (sp) => ({ ...(sp.stage ? { stage: sp.stage } : {}), ...(sp.coat ? { coat: sp.coat } : {}), ...(sp.quirk ? { quirk: sp.quirk } : {}) })
+const extraOf = (sp) => ({ ...(sp.stage ? { stage: sp.stage } : {}), ...(sp.coat ? { coat: sp.coat } : {}), ...(sp.quirk ? { quirk: sp.quirk } : {}), ...(sp.gait ? { gait: sp.gait } : {}) })
 
 const models = SPECIES.flatMap(sp => {
   const sit = sp.make(sp.o);
@@ -38,6 +39,11 @@ const models = SPECIES.flatMap(sp => {
     cells: cellsOf(b)
   };
   if (sp.id === 'egg') return [model];
+  // 자기 자세를 직접 만드는 종족(바다거북: 쉬기, 헤엄, 잠). 공용 걷기와 잠 자세를 쓰지 않는다.
+  if (sp.custom) {
+    model.pivots = { ...sp.custom.pivots, crack: [0, 0, 0], crack2: [0, 0, 0], peek: [0, 0, 0] }
+    return [model, ...sp.custom.poses.map(p => ({ id: p.id, name: sp.name, yaw: p.yaw, ...extraOf(sp), pivots: p.pose.pivots, cells: cellsOf(p.pose.b) }))]
+  }
   // 걷기 자세(poses.mjs). 머리 장식의 축은 머리와 같은 만큼 옮긴다.
   const walk = walkPose(sp, sit);
   const moved = Object.fromEntries(['head', 'frill', 'dewlap', 'beard'].map(k => [k, walk.shift(model.pivots[k])]));

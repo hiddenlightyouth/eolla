@@ -49,6 +49,8 @@ function features(size, breed) {
       if (shape.cheeks && z === H.z1 && Math.abs(x) >= 2 && y <= E.y - 1) return 'belly' // 흰 볼
       return undefined
     },
+    // 걷는 몸통: 점박이는 등 뒤쪽 한쪽에 얼룩, 흰 엉덩이 품종(웰시코기)은 엉덩이 아래가 밝다.
+    walkPaint: (x, y, z, w) => (shape.butt && z <= w.z0 + 1 && y <= w.y0 + 2 ? 'belly' : breed.patch && x >= 1 && y >= w.y1 - 1 && z >= w.z0 + 1 && z <= w.z0 + 3 ? 'mark' : undefined),
     torsoPaint: (x, y, z, hw, z0, y1) => (shape.butt && z === z0 && y <= 4 ? 'belly' : breed.patch && z <= z0 + 1 && x >= 1 && y >= y1 - 1 ? 'mark' : undefined), // 점박이 등 얼룩
     parts: (b) => {
       // 주둥이: 기본은 짧고 통통하게, 여우 주둥이는 좁고 길게, 작은 주둥이는 코만 살짝. 아기는 한 칸 위에 둔다.

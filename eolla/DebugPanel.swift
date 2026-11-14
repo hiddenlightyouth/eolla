@@ -377,7 +377,8 @@ struct DebugPanelView: View {
     // 색과 단계는 "보기"의 색 단추와 위 성장 막대로 바꾼다. 일반 사용자 빌드(Release)에는 이 창이 없다.
     private var adminControls: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(PetContent.families, id: \.id) { family in
+            // 숨긴 개발자 전용 종족(바다거북)도 여기서는 고를 수 있다.
+            ForEach(PetContent.allFamilies, id: \.id) { family in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: PetContent.localized(family.name)).font(.system(size: 11, weight: .semibold)).foregroundStyle(HabitatStyle.muted)
                     FlowRow(spacing: 6) {

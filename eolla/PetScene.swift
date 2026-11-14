@@ -150,7 +150,8 @@ struct PetTint {
     }
 
     // 재질 이름. 뒤에 있을수록 겹친 자리에서 위에 그려진다.
-    static let slots = ["body", "belly", "stripe", "mark", "toe", "dark", "earIn", "cheek", "nose", "line", "eye", "tongue", "gold"]
+    // carapace, rim, streak, moss, moss2는 바다거북의 등딱지, 테, 대모 무늬, 이끼다(종족 파일 털색에 있는 색).
+    static let slots = ["body", "belly", "stripe", "mark", "toe", "dark", "earIn", "cheek", "nose", "line", "eye", "tongue", "gold", "carapace", "rim", "streak", "moss", "moss2"]
 
     private static func hsl(_ color: NSColor) -> (CGFloat, CGFloat, CGFloat) {
         let c = color.usingColorSpace(.sRGB) ?? color
@@ -244,6 +245,8 @@ struct VoxelModel: Decodable {
     let coat: [String: String]?
     // 품종 버릇 동작 이름(PetSceneController.playQuirk). 고양이와 강아지만 있다.
     let quirk: String?
+    // 움직이는 방식. "swim"이면 걸을 때 바닥에서 떠올라 지느러미를 저으며 헤엄친다(바다거북). 없으면 네 발로 걷는다.
+    let gait: String?
     let pivots: [String: [Float]]
     let cells: [Cell]
 }
@@ -678,7 +681,7 @@ final class PetSceneController {
             mirrorSide = side
             tuck = 0
         }
-        if turn.scale.x != mirrorSide { turn.scale = SCNVector3(mirrorSide, 1, 1) }
+        if turn.scale.x != mirrorSide { turn.scale = SCNVector3(mirrorSide, 1, 1); recenterWeather() }
     }
 
     // 넘긴 꼬리를 자세 계산 앞에서 되돌리고(untuck) 끝에서 다시 얹는다. 자세 계산은 넘기지 않은 각도를 기준으로 한다.
@@ -727,7 +730,9 @@ final class PetSceneController {
         let asleep = liveMood == .asleep || liveMood == .sleepy || key.hasSuffix("-sleep")
         let busy = mealID != nil
         // 들렸을 때는 네 발 모델을 세운다. 네 발 모델이 있어야 한다.
-        let hanging = held && walkModel
+        // 헤엄치는 종족(바다거북)은 목덜미로 매달리지 않고, 들린 채 공중에서 지느러미를 버둥거린다.
+        let swimmer = Self.model(key)?.gait == "swim"
+        let hanging = held && walkModel && !swimmer
         let upright = hanging
 
         let windowX = view?.window?.frame.origin.x
@@ -810,12 +815,43 @@ final class PetSceneController {
             parts["tail"]?.eulerAngles.y = sin(t * 7) * 0.35
             // 싫다는 듯 가끔 눈을 질끈 감는다.
             parts["eyesClosed"]?.isHidden = Int(t * 2.5) % 4 != 3
+        } else if held && swimmer && walkModel {
+            // 바다거북을 들면 물속처럼 지느러미를 빠르게 저으며 버둥거린다. 몸은 수평 그대로 살짝 흔들린다.
+            wantYaw = restYaw(key) * 0.4 + sin(t * 2.5) * 0.1
+            body.eulerAngles = SCNVector3(-0.08, 0, sin(t * 6) * 0.06)
+            for (index, name) in legs.enumerated() {
+                let front = index < 2, phase: CGFloat = index % 2 == 1 ? .pi : 0
+                parts[name]?.eulerAngles = SCNVector3(0, sin(t * (front ? 11 : 9) + phase) * (front ? 0.35 : 0.25), outward(index) * (front ? 0.25 + sin(t * 11 + phase) * 0.45 : 0.1))
+            }
+            parts["head"]?.eulerAngles = SCNVector3(-0.1, 0, sin(t * 6 + 1) * 0.05)
         } else if held {
             // 네 발 모델이 없는 모습: 앉은 채 팔과 꼬리를 버둥거린다.
             wantYaw = restYaw(key) * 0.4 + sin(t * 2.5) * 0.1
             parts["armL"]?.eulerAngles.z = -(0.9 + sin(t * 17) * 0.45)
             parts["armR"]?.eulerAngles.z = 0.9 + sin(t * 17 + 2) * 0.45
             parts["tail"]?.eulerAngles.y = sin(t * 7) * 0.35
+        } else if walkModel && swimmer {
+            // 헤엄(바다거북): 바닥에서 두 칸쯤 떠올라 위아래로 둥실거리고, 앞 지느러미를 크게 천천히 위아래로 저으며 뒤로 민다.
+            // 뒤 지느러미는 작게 방향을 잡는다. 달릴 때(walking ±2)는 같은 동작을 빠르게 한다.
+            gait += (1 - gait) * min(1, dt * 3)
+            stride += dt * (running ? 7.5 : 4.2) * (0.5 + 0.5 * gait)
+            wantYaw = walkSide * modelYaw
+            for (index, name) in legs.enumerated() {
+                if index < 2 {
+                    // 위로 들었다가(z) 내리며 뒤로 민다(y). 바다거북은 양쪽 앞 지느러미를 함께 젓는다.
+                    parts[name]?.eulerAngles = SCNVector3(0, -outward(index) * cos(stride) * 0.35 * gait, outward(index) * sin(stride) * 0.55 * gait)
+                } else {
+                    parts[name]?.eulerAngles = SCNVector3(0, outward(index) * sin(stride * 0.5) * 0.2 * gait, outward(index) * 0.08 * gait)
+                }
+            }
+            // 지느러미를 내려 밀 때 몸이 조금 솟고, 들 때 가라앉는다. 코끝을 살짝 든다.
+            body.position.y = (2.6 + sin(stride - 0.6) * 0.4) * gait
+            body.eulerAngles.x = -0.07 * gait
+            body.eulerAngles.y = 0
+            body.eulerAngles.z = sin(stride * 0.5) * 0.03 * gait
+            parts["head"]?.eulerAngles = SCNVector3(sin(stride - 0.6) * 0.03 * gait, 0, 0)
+            parts["tail"]?.eulerAngles.y = sin(stride * 0.5) * 0.3 * gait
+            height += body.position.y
         } else if walkModel {
             gait += (1 - gait) * min(1, dt * 7)
             body.eulerAngles.z = 0
@@ -871,8 +907,8 @@ final class PetSceneController {
                 // 스스로 볼 곳을 고른다(attention). 고개 끄덕임은 다른 동작(하품)이 고개를 쓰는 동안은 쉰다.
                 let gaze = attention(now, rest: wantYaw)
                 wantYaw = gaze.yaw
-                // 비가 오면 고개를 조금 숙인 채로 둘러본다.
-                let pitch = gaze.pitch + (liveMood == .rainy ? 0.1 : 0)
+                // 비가 오면 고개를 조금 든 채로 비를 구경하며 둘러본다(숙이면 시무룩해 보였다).
+                let pitch = gaze.pitch + (liveMood == .rainy ? -0.08 : 0)
                 if let head = parts["head"], !head.hasActions { head.eulerAngles.x += (pitch - head.eulerAngles.x) * min(1, dt * 5) }
                 // 몸이 천천히 좌우를 보고 고개를 살짝 갸웃거린다. 고개를 옆으로 돌리지는 않는다(목이 몸에서 떨어져 보인다).
                 wantYaw += sin(t * 0.35) * 0.08
@@ -1144,10 +1180,18 @@ final class PetSceneController {
         guard shownWeather != next else { return }
         shownWeather = next
         guard let next else { effects.stopWeather(); return }
-        let bounds = worldBounds()
+        // 범위는 꼬리를 뺀 머리와 몸으로 잡는다. 꼬리가 한쪽으로 길게 뻗으면 비가 그쪽으로 치우쳤다.
+        let bounds = worldBounds(excludingTail: true)
         effects.weather(next == .rain ? .rain : .snow,
                         centerX: (bounds.minX + bounds.maxX) / 2, floor: bounds.minY,
                         top: bounds.maxY + 6, halfWidth: (bounds.maxX - bounds.minX) / 2 + 4, z: bounds.maxZ + 2)
+    }
+
+    // 자세가 바뀌거나 돌아선 뒤 비와 눈을 몸 가운데로 다시 맞춘다.
+    private func recenterWeather() {
+        guard shownWeather != nil else { return }
+        let bounds = worldBounds(excludingTail: true)
+        effects.recenterWeather((bounds.minX + bounds.maxX) / 2)
     }
 
     private func rebuild(_ id: String) {
@@ -1260,6 +1304,8 @@ final class PetSceneController {
         // 떨어진 꼬리는 새 모델에서도 바로 숨긴다. 다음 프레임까지 기다리면 꼬리가 잠깐 나타났다 사라진다.
         applyTail(CACurrentMediaTime())
         frame(scale: Self.viewScale(id), height: Self.viewHeight(id), animated: arriving)
+        // 자세(앉기, 걷기, 잠)가 바뀌면 몸 가운데도 바뀌므로 비와 눈을 다시 맞춘다.
+        recenterWeather()
     }
 
     private func animate(_ mood: PetMood, reduced: Bool) {
@@ -1272,8 +1318,9 @@ final class PetSceneController {
         if !reduced, !resting, !livePetting { blink() }
         // 들렸을 때의 흔들림과 버둥거림은 프레임 구동(tick)이 그린다.
         if mood == .held { parts["armL"]?.eulerAngles.z = -0.8; parts["armR"]?.eulerAngles.z = 0.8 }
-        // 바깥 날씨: 비와 눈은 펫 둘레에 내리고(알도), 비가 오면 고개를 살짝 숙인다. 움직임 줄이기에서는 효과를 띄우지 않는다.
-        if mood == .rainy { parts["head"]?.eulerAngles.x = 0.1 }
+        // 바깥 날씨: 비와 눈은 펫 둘레에 내리고(알도), 비가 오면 고개를 살짝 들어 비를 구경한다. 움직임 줄이기에서는 효과를 띄우지 않는다.
+        // 예전에는 고개를 숙였는데 시무룩해 보인다는 사용자 의견으로 바꿨다(2026-11-14).
+        if mood == .rainy { parts["head"]?.eulerAngles.x = -0.08 }
         // 움직임 줄이기에서 같이 일할 때는 맥북을 보며 손을 키보드에 올린 채 멈춰 있다.
         if reduced, liveWork != nil { parts["head"]?.eulerAngles.x = 0.08; parts["armL"]?.eulerAngles.z = -0.2; parts["armR"]?.eulerAngles.z = 0.2 }
         guard !reduced else { return }
@@ -1343,7 +1390,7 @@ final class PetSceneController {
     // 무료 고양이는 꾹꾹이, 무료 강아지는 꼬리 흔들기, 유료 품종은 품종마다 다르다. 이름은 모델 JSON의 quirk.
     static let quirkLength: [String: CFTimeInterval] = [
         "knead": 2.6, "wag": 2.0, "slowblink": 2.2, "puff": 1.8, "sweep": 2.4,
-        "flop": 2.8, "bounce": 1.3, "wiggle": 1.6, "beg": 2.2, "spin": 1.1, "blep": 2.0,
+        "flop": 2.8, "bounce": 1.3, "wiggle": 1.6, "beg": 2.2, "spin": 1.1, "blep": 2.0, "bubble": 2.0,
     ]
 
     func playQuirk() {
@@ -1351,6 +1398,16 @@ final class PetSceneController {
         if quirk != nil { endQuirk() }
         quirk = name
         quirkStart = CACurrentMediaTime()
+        // 바다거북의 버릇: 머리 위로 작은 물방울 거품이 보글보글 올라간다.
+        if name == "bubble" { bubbles() }
+    }
+
+    private func bubbles() {
+        let bounds = worldBounds(excludingTail: true)
+        let head = parts["head"].map { $0.convertPosition(SCNVector3Zero, to: sway) }
+        let x = head?.x ?? (bounds.minX + bounds.maxX) / 2
+        let size = min(1.6, max(0.9, (bounds.maxY - bounds.minY) / 9))
+        effects.bubbles(at: SCNVector3(x, bounds.maxY - 0.5, bounds.maxZ + 1), size: size)
     }
 
     private func applyQuirk(_ now: CFTimeInterval, t: CGFloat) {
@@ -1372,6 +1429,9 @@ final class PetSceneController {
             // 꼬리를 붕붕 흔들고 몸이 살짝 따라 흔들린다.
             tail?.eulerAngles.y = sin(t * 20) * 0.5 * ease
             body.eulerAngles.z = sin(t * 20 + 1) * 0.025 * ease
+        case "bubble":
+            // 거품을 따라 고개를 살짝 들었다 내린다.
+            head?.eulerAngles.x = -0.12 * ease
         case "slowblink":
             // 천천히 눈을 감았다 뜨는 고양이 인사. 고개를 살짝 숙이고 꼬리 끝을 톡톡.
             lids?.isHidden = !(p > 0.3 && p < 0.7)
@@ -1497,9 +1557,9 @@ final class PetSceneController {
 
     // 보이는 부위 블록의 장면 기준 범위(화면의 왼쪽, 오른쪽, 아래, 위 끝)와 바닥 가운데 점.
     // 모델을 막 바꾼 직전에는 SCNNode.boundingBox가 아직 0이라 부위마다 도형의 상자를 직접 모은다.
-    private func worldBounds() -> (minX: CGFloat, maxX: CGFloat, minY: CGFloat, maxY: CGFloat, maxZ: CGFloat, floor: SCNVector3) {
+    private func worldBounds(excludingTail: Bool = false) -> (minX: CGFloat, maxX: CGFloat, minY: CGFloat, maxY: CGFloat, maxZ: CGFloat, floor: SCNVector3) {
         var points: [SCNVector3] = []
-        for node in parts.values where !node.isHidden {
+        for (name, node) in parts where !node.isHidden && !(excludingTail && name == "tail") {
             guard let (low, high) = node.geometry?.boundingBox else { continue }
             // 들려서 흔들리는 동안에도 구도가 흔들리지 않게 sway 안쪽 좌표로 잰다(평소에는 장면 좌표와 같다).
             for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { points.append(node.convertPosition(SCNVector3(x, y, z), to: sway)) } } }
@@ -1678,17 +1738,20 @@ final class PetSceneController {
         }
         let ys = points.map(\.y), zs = points.map(\.z), xs = points.map(\.x)
         let floor = ys.min() ?? 0, height = (ys.max() ?? 20) - floor
-        let k = 2.4 * max(0.55, height / 20)
+        // 헤엄치는 종족(바다거북)은 머리가 앞 지느러미보다 훨씬 앞으로 나와 있어 손 앞에 두면 맥북이 머리 밑에 깔린다.
+        // 머리 바로 앞에 작게 놓고, 지느러미는 옆에서 파닥이며 친다(workPose).
+        let swimmer = Self.model(key)?.gait == "swim"
+        let k = swimmer ? 1.1 * max(0.7, height / 9) : 2.4 * max(0.55, height / 20)
         var hands: [SCNVector3] = []
         for name in ["armL", "armR"] {
             guard let arm = parts[name], let (low, high) = arm.geometry?.boundingBox else { continue }
             for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { hands.append(arm.convertPosition(SCNVector3(x, y, z), to: turn)) } } }
         }
-        let reach = hands.isEmpty ? (zs.max() ?? 0) - 2 : (hands.map(\.z).max() ?? 0) + 2.4
+        let reach = swimmer ? (zs.max() ?? 0) + 1.6 * k : hands.isEmpty ? (zs.max() ?? 0) - 2 : (hands.map(\.z).max() ?? 0) + 2.4
         let node = item.node
         // 맥북은 펫이 -x에서 +x를 본다고 두고 만들었다. 펫 모델은 +z를 보므로 돌려서 화면이 펫을 보게 한다.
         node.eulerAngles = SCNVector3(0, -CGFloat.pi / 2, 0)
-        let centerX = hands.isEmpty ? ((xs.min() ?? 0) + (xs.max() ?? 0)) / 2 : ((hands.map(\.x).min() ?? 0) + (hands.map(\.x).max() ?? 0)) / 2
+        let centerX = swimmer ? 0 : hands.isEmpty ? ((xs.min() ?? 0) + (xs.max() ?? 0)) / 2 : ((hands.map(\.x).min() ?? 0) + (hands.map(\.x).max() ?? 0)) / 2
         node.position = SCNVector3(centerX, floor, reach - 0.6 * k)
         turn.addChildNode(node)
         if reduced {
@@ -1761,6 +1824,9 @@ final class PetSceneController {
     // 2. 빨리 치기: 손이 빨라지고 몸이 통통 튄다
     // 3. 생각: 손을 내리고 고개를 갸웃
     // 4. 기지개: 두 팔을 번쩍 들고 눈을 감는다
+    // 바다거북이 자판을 칠 때 앞 지느러미를 앞쪽 안으로 모으는 각도(라디안).
+    private static let flipperFold: CGFloat = -1.05
+
     private func workPose(_ work: PetWork, t: CGFloat, dt: CGFloat, now: CFTimeInterval) {
         let ease = min(1, dt * 14)
         func approach(_ node: SCNNode?, x: CGFloat? = nil, z: CGFloat? = nil) {
@@ -1771,6 +1837,20 @@ final class PetSceneController {
         let head = parts["head"], armL = parts["armL"], armR = parts["armR"]
         parts["eyesClosed"]?.isHidden = work != .stretch && !(Int(t * 10) % 37 == 0)
         switch work {
+        case .typing, .fast where Self.model(key)?.gait == "swim":
+            // 바다거북: 고개를 숙여 화면을 보고, 옆으로 뻗은 앞 지느러미를 안쪽으로 모아 자판 위에 얹은 채 끝만 번갈아 톡톡 친다.
+            // 빨리 칠 때는 파닥파닥 빨라진다.
+            let rate: CGFloat = work == .fast ? 20 : 10, lift: CGFloat = work == .fast ? 0.32 : 0.22
+            if let armL { armL.eulerAngles.y += (Self.flipperFold - armL.eulerAngles.y) * ease }
+            if let armR { armR.eulerAngles.y += (-Self.flipperFold - armR.eulerAngles.y) * ease }
+            armL?.eulerAngles.z = -max(0, sin(t * rate)) * lift
+            armR?.eulerAngles.z = max(0, sin(t * rate + .pi)) * lift
+            approach(head, x: 0.12 + sin(t * rate / 2) * 0.03, z: 0)
+            body.position.y = work == .fast ? abs(sin(t * rate)) * 0.15 : 0
+            if now >= nextScribble {
+                nextScribble = now + (work == .fast ? 0.1 : 0.28)
+                laptop?.scribble()
+            }
         case .typing, .fast:
             let rate: CGFloat = work == .fast ? 22 : 12
             let reach: CGFloat = work == .fast ? 0.38 : 0.3

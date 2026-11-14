@@ -39,12 +39,15 @@ function features(size, breed) {
     tailLinePaint: tailPaint,
     tailKind: shape.tail, // 걷기와 잠 자세의 품종 꼬리(poses.mjs)
     fur: shape.fur,
+    longBody: !!shape.mane, // 메인쿤: 걷는 몸이 다른 고양이보다 두 칸 길다(poses.mjs)
     headPaint: (x, y, z, top) => {
       if (z === H.z1 && Math.abs(x) <= 1 && y <= E.y - 1) return 'belly' // 얼굴 가운데 아래의 밝은 주둥이 자리
       if (breed.striped && top && z >= 0 && (x === 0 || Math.abs(x) === 2)) return 'stripe' // 이마 줄 셋
       if (shape.points && top && z < 0) return 'mark' // 랙돌: 머리 뒤쪽이 살짝 진해진다
       return undefined
     },
+    // 걷는 몸통: 옆구리와 등에 세로 줄무늬(앉은 몸통과 같은 줄무늬 품종만). 마지막 칸은 비워 엉덩이 쪽이 단정하다.
+    walkPaint: (x, y, z, w) => (breed.striped && y > w.y0 && z > w.z0 && z < w.z1 - 1 && (w.z1 - z) % 2 === 0 ? 'stripe' : undefined),
     torsoPaint: (x, y, z, hw, z0) => (breed.striped && (z === z0 || Math.abs(x) === hw) && y % 2 === 0 && y > 1 ? 'stripe' : undefined),
     parts: (b) => {
       for (const s of [-1, 1]) {
