@@ -718,11 +718,9 @@ struct PetSettingsView: View {
 // 도감. 분류와 종족 단위로 나누고, 종족마다 모든 종의 칸을 보여 준다.
 // 만난 종은 가장 최근 친구의 모습, 이름, 만난 날, 몇 번 만났는지를, 아직 만나지 못한 종은 그림자와 물음표를 보여 준다.
 // 지금 친구는 어른이 되어 종이 드러난 뒤부터 "함께하는 중"으로 나온다. 새 종족은 종족 파일만 더하면 여기에 섹션이 생긴다.
-// 세 열의 캐릭터 칸이고 친구마다 독립적으로 움직인다. 유료 품종을 사고 알을 받는 일은 상점(PetShopView)이 맡고, 여기서는 상점으로 가는 길만 둔다.
+// 세 열의 캐릭터 칸이고 친구는 움직이지 않는 그림(PetPortrait)이다. 유료 품종을 사고 알을 받는 일은 상점(PetShopView)이 맡고, 여기서는 상점으로 가는 길만 둔다.
 struct PetCollectionView: View {
     @EnvironmentObject private var store: PetStore
-    // 화면을 연 시각. 칸의 장면을 이 시각부터 차례로 올린다(PetSceneStage).
-    @State private var opened = Date()
     var onShop: () -> Void = {}
     var onClose: () -> Void = {}
 
@@ -730,7 +728,7 @@ struct PetCollectionView: View {
         let species: PetFamily.Species
         let pets: [PetRecord]
         let current: PetRecord?
-        // 도감 전체에서 몇 번째 칸인지. 장면을 올리는 순서다.
+        // 도감 전체에서 몇 번째 칸인지. 그림을 그리는 순서다.
         var order = 0
         var id: String { species.id }
         var shown: PetRecord? { current ?? pets.last }
@@ -790,7 +788,7 @@ struct PetCollectionView: View {
                     SpeciesCard(number: index + 1, speciesName: PetContent.localized(entry.species.name), pet: entry.shown,
                                 hiddenModel: family.modelID(stage: .grown, species: entry.species.id),
                                 together: entry.current != nil, meetings: entry.pets.count, calm: store.reducedMotion,
-                                opened: opened, order: entry.order,
+                                order: entry.order,
                                 shop: entry.species.paid ? onShop : nil)
                 }
             }
@@ -812,7 +810,7 @@ struct PetFamilyHeading: View {
     }
 }
 
-// 도감의 칸 하나. 만난 친구는 움직이고 미발견 종은 그림자와 물음표로 남긴다.
+// 도감의 칸 하나. 만난 친구는 그림으로, 미발견 종은 그림자와 물음표로 남긴다.
 // 포인터를 올리면 살짝 커진다. 움직임 줄이기(calm)에서는 멈춰 있다.
 private struct SpeciesCard: View {
     let number: Int
@@ -822,7 +820,6 @@ private struct SpeciesCard: View {
     let together: Bool
     let meetings: Int
     let calm: Bool
-    let opened: Date
     let order: Int
     // 유료 품종 칸에서 상점으로 가는 동작. 무료 종은 nil이다.
     var shop: (() -> Void)? = nil
@@ -835,16 +832,12 @@ private struct SpeciesCard: View {
         VStack(spacing: 0) {
             ZStack {
                 if let pet {
-                    PetSceneStage(opened: opened, order: order) {
-                        LivingPetView(modelID: pet.modelID, color: pet.sceneColor, rare: pet.isRare, calm: calm, interactive: false, fit: (1.4, 0.82))
-                    }
+                    PetPortrait(modelID: pet.modelID, color: pet.sceneColor, rare: pet.isRare, order: order)
                 } else {
                     Circle().fill(RadialGradient(colors: [.white.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 62))
                         .frame(width: 124, height: 124).offset(y: 6)
                         .opacity(pulse || hovering ? 1 : 0.35)
-                    PetSceneStage(opened: opened, order: order) {
-                        PetSceneView(modelID: hiddenModel, reducedMotion: true, silhouette: true)
-                    }
+                    PetPortrait(modelID: hiddenModel, silhouette: true, fill: nil, order: order)
                     Text(verbatim: "?").petFont(28, .semibold).foregroundStyle(.white.opacity(pulse ? 0.7 : 0.32)).offset(y: -6)
                 }
             }
@@ -855,7 +848,10 @@ private struct SpeciesCard: View {
             }
             .overlay(alignment: .topTrailing) {
                 if shop != nil, pet == nil {
-                    badge("유료 품종", color: HabitatStyle.gold)
+                    // 유료 품종은 글자 대신 돈 기호 하나로 알린다(사용자 결정, 2026-11-14). 원화를 쓰는 곳은 원, 그 밖은 달러 기호다.
+                    Image(systemName: Locale.current.currency?.identifier == "KRW" ? "wonsign.circle.fill" : "dollarsign.circle.fill")
+                        .font(.system(size: 17, weight: .medium)).foregroundStyle(HabitatStyle.gold)
+                        .padding(10).help("유료 품종").accessibilityLabel("유료 품종")
                 } else if together {
                     badge("함께하는 중", color: HabitatStyle.ink)
                 } else if meetings > 1 {
@@ -873,12 +869,15 @@ private struct SpeciesCard: View {
                 } else if let shop {
                     // 유료 품종은 이름을 숨기지 않는다. 상점에서 모습을 볼 수 있다.
                     Text(speciesName).petFont(15, .semibold).foregroundStyle(HabitatStyle.secondary).lineLimit(1)
+                    // 버튼 모양 없이 글자와 꺾쇠만 둔다.
                     Button(action: shop) {
-                        Label("상점에서 보기", systemImage: "bag").petFont(12, .semibold).foregroundStyle(HabitatStyle.ink)
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(HabitatStyle.gold.opacity(0.24), in: Capsule()).contentShape(Capsule())
+                        HStack(spacing: 3) {
+                            Text("상점").petFont(12.5, .medium)
+                            Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                        }
+                        .foregroundStyle(HabitatStyle.muted).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).padding(.top, 2)
+                    .buttonStyle(.plain)
                 } else {
                     Text(verbatim: "???").petFont(15, .semibold).foregroundStyle(HabitatStyle.muted)
                     Text("어떤 친구일까요?").petFont(12.5).foregroundStyle(HabitatStyle.muted.opacity(0.8))

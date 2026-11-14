@@ -8,8 +8,6 @@ struct PetShopView: View {
     @ObservedObject private var shop = BreedShop.shared
     @State private var offered: PetFamily.Species?
     @State private var restoring = false
-    // 화면을 연 시각. 칸의 장면을 이 시각부터 차례로 올린다(PetSceneStage).
-    @State private var opened = Date()
     var onClose: () -> Void = {}
 
     // 유료 품종이 있는 종족과 그 품종들. order는 상점 전체에서 몇 번째 칸인지다.
@@ -32,15 +30,9 @@ struct PetShopView: View {
     var body: some View {
         PetPage(title: "상점", width: 920, onClose: onClose) {
             VStack(alignment: .leading, spacing: 0) {
+                // 안내 글과 자리 수는 두지 않는다(사용자 의견: 무슨 말인지 모르겠다, 2026-11-14). 자리가 없으면 알 받기 버튼이 알려 준다.
                 HStack(spacing: 12) {
-                    Text("한 번 데려온 품종은 언제든 다시 알을 받을 수 있어요.").petFont(14).foregroundStyle(HabitatStyle.secondary)
                     Spacer(minLength: 12)
-                    if store.current != nil {
-                        Text(String(localized: "우리 집 \(store.raisingCount)/\(PetStore.raisingLimit)")).petFont(12.5, .medium).monospacedDigit()
-                            .foregroundStyle(HabitatStyle.secondary)
-                            .padding(.horizontal, 10).padding(.vertical, 5).background(.white.opacity(0.06), in: Capsule())
-                            .help("어른이 되기 전인 친구는 세 마리까지 키울 수 있어요")
-                    }
                     Button {
                         restoring = true
                         Task {
@@ -116,18 +108,19 @@ struct PetShopView: View {
                 }
             }
         } else {
-            action = .init(title: shop.state == .loading ? String(localized: "불러오는 중") : String(localized: "지금은 데려올 수 없어요"), enabled: false) {}
+            action = .init(title: shop.state == .loading ? String(localized: "불러오는 중") : String(localized: "구입할 수 없음"), enabled: false) {}
         }
         return ShopCard(name: PetContent.localized(species.name),
                         modelID: family.modelID(stage: .grown, species: species.id),
                         color: "\(species.id)/\(species.colors?.first?.id ?? "")",
                         coats: species.colors?.count ?? 0,
                         owned: owned, busy: shop.state == .purchasing(species.id), calm: store.reducedMotion,
-                        opened: opened, order: order, action: action)
+                        order: order, action: action)
     }
 }
 
 // 상점의 칸 하나. 다 자란 모습을 숨기지 않고 보여 준다(사고 싶게 만드는 게 목적이다).
+// 움직이는 장면 대신 한 번 그린 그림(PetPortrait)을 쓴다. 큰 품종 아홉을 한꺼번에 움직이면 상점이 심하게 끊겼다(사용자 의견, 2026-11-14).
 private struct ShopCard: View {
     struct Action {
         let title: String
@@ -143,7 +136,6 @@ private struct ShopCard: View {
     let owned: Bool
     let busy: Bool
     let calm: Bool
-    let opened: Date
     let order: Int
     let action: Action
     @State private var hovering = false
@@ -152,10 +144,9 @@ private struct ShopCard: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PetSceneStage(opened: opened, order: order) {
-                LivingPetView(modelID: modelID, color: color, calm: calm, interactive: false, fit: (1.4, 0.82))
-            }
-            .frame(height: 200)
+            PetPortrait(modelID: modelID, color: color, order: order)
+                .frame(height: 200)
+                .accessibilityHidden(true)
             .overlay(alignment: .topTrailing) {
                 if owned {
                     Label("데려온 품종", systemImage: "checkmark").petFont(10, .semibold).foregroundStyle(HabitatStyle.ink)
@@ -175,11 +166,12 @@ private struct ShopCard: View {
                 }
                 .petFont(13, .semibold)
                 // 사는 버튼만 밝은 주요 버튼이고, 산 뒤의 알 받기는 금빛으로 구분한다.
-                .foregroundStyle(owned ? HabitatStyle.ink : Color.black.opacity(0.85))
+                // 누를 수 없을 때는 옅은 바탕에 회색 글자다. 밝은 버튼을 흐리게만 하면 글자가 읽히지 않았다.
+                .foregroundStyle(!action.enabled ? HabitatStyle.secondary : owned ? HabitatStyle.ink : Color.black.opacity(0.85))
                 .frame(maxWidth: .infinity).frame(height: 36).contentShape(Capsule())
-                .background(owned ? AnyShapeStyle(HabitatStyle.gold.opacity(0.28)) : AnyShapeStyle(HabitatStyle.ink), in: Capsule())
+                .background(!action.enabled ? AnyShapeStyle(.white.opacity(0.07)) : owned ? AnyShapeStyle(HabitatStyle.gold.opacity(0.28)) : AnyShapeStyle(HabitatStyle.ink), in: Capsule())
             }
-            .buttonStyle(.plain).disabled(!action.enabled || busy).opacity(action.enabled ? 1 : 0.4)
+            .buttonStyle(.plain).disabled(!action.enabled || busy)
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 16)
         }
         .frame(maxWidth: .infinity)

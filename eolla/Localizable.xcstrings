@@ -523,6 +523,22 @@
         }
       }
     },
+    "구입할 수 없음" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unavailable"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구입할 수 없음"
+          }
+        }
+      }
+    },
     "권한 허용하기" : {
       "localizations" : {
         "en" : {
@@ -1796,22 +1812,6 @@
         }
       }
     },
-    "상점에서 보기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "See in Shop"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "상점에서 보기"
-          }
-        }
-      }
-    },
     "상점을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요." : {
       "localizations" : {
         "en" : {
@@ -2409,22 +2409,6 @@
     },
     "어른" : {
 
-    },
-    "어른이 되기 전인 친구는 세 마리까지 키울 수 있어요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You can raise up to three friends that aren't grown yet"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "어른이 되기 전인 친구는 세 마리까지 키울 수 있어요"
-          }
-        }
-      }
     },
     "어서 와요" : {
       "localizations" : {
@@ -3512,22 +3496,6 @@
         }
       }
     },
-    "지금은 데려올 수 없어요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not available right now"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "지금은 데려올 수 없어요"
-          }
-        }
-      }
-    },
     "창 열기" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3993,22 +3961,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "포유류"
-          }
-        }
-      }
-    },
-    "한 번 데려온 품종은 언제든 다시 알을 받을 수 있어요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Once you adopt a breed, you can get its egg again anytime."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "한 번 데려온 품종은 언제든 다시 알을 받을 수 있어요."
           }
         }
       }
