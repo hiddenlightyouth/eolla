@@ -6,7 +6,7 @@ import StoreKit
 // 디버그 창을 열 수 있는지. Xcode 개발 빌드는 늘 열리고, TestFlight로 설치한 앱은 개발자만 아는 동작을 한 번 해야 열린다
 // (설정의 버전 글자를 Option을 누른 채 7번 클릭). TestFlight는 다른 테스터와도 나누므로 설치 경로만으로는 열지 않는다(사용자 결정, 2026-11-14).
 // App Store판은 이 동작을 해도 열리지 않는다. TestFlight와 App Store는 같은 Release 실행 파일이라,
-// App Store가 서명한 앱 거래 정보(AppTransaction)의 환경으로 가린다. TestFlight는 sandbox, App Store는 production이다.
+// 앱 영수증의 종류(ProductionSandbox)와 App Store가 서명한 앱 거래 정보(AppTransaction)의 환경으로 가린다.
 // 검증에 실패하거나 확인하지 못하면 닫힌 채로 둔다.
 @MainActor
 final class DebugAccess: ObservableObject {
@@ -22,13 +22,24 @@ final class DebugAccess: ObservableObject {
 
     func check() async {
         #if !DEBUG
-        guard case .verified(let transaction)? = try? await AppTransaction.shared, transaction.environment == .sandbox else { return }
+        var sandbox = Self.receiptIsTestFlight
+        if !sandbox, case .verified(let transaction)? = try? await AppTransaction.shared {
+            sandbox = transaction.environment == .sandbox
+        }
+        guard sandbox else { return }
         testFlight = true
         allowed = UserDefaults.standard.bool(forKey: Self.unlockedKey)
         #endif
     }
 
     var canUnlock: Bool { testFlight && !allowed }
+
+    // Mac 앱의 App Store 영수증에는 받은 경로가 적혀 있다. TestFlight는 "ProductionSandbox", App Store는 "Production"이다.
+    // macOS TestFlight에서 AppTransaction 환경이 sandbox로 오지 않아(빌드 17에서 확인) 영수증을 먼저 본다.
+    private static var receiptIsTestFlight: Bool {
+        guard let url = Bundle.main.appStoreReceiptURL, let data = try? Data(contentsOf: url) else { return false }
+        return data.range(of: Data("ProductionSandbox".utf8)) != nil
+    }
 
     // 이 Mac에서 디버그 창을 연다. 다음 실행에도 열린 채로 남는다.
     func unlock() {
