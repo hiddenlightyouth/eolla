@@ -303,7 +303,7 @@ WindowServer의 이벤트 대상 결정 전후에 포인터가 빠르게 경계�
 
 개발 빌드(Xcode)와 TestFlight로 설치한 앱(숨은 동작으로 연 뒤)에서 eolla가 앞에 있을 때(메인 창을 누른 뒤) Cmd+D를 누르면 떠 있는 디버그 패널이 열리고, 다시 누르면 닫힌다. Window 메뉴의 "디버그 모드"로도 연다. 코드는 `eolla/DebugPanel.swift`와 `PetStore`의 debug 함수들이다. 화면 문구는 개발용이라 번역하지 않는다.
 
-개발자가 TestFlight판을 평소 앱처럼 쓰면서 자기 펫을 고를 수 있게(사용자 결정, 2026-11-14) 디버그 창을 Release 실행 파일에도 넣는다. TestFlight와 App Store는 같은 실행 파일이라 설치 경로로 가린다. `DebugAccess.check()`가 App Store가 서명한 `AppTransaction`의 환경을 보고 `sandbox`(TestFlight)인지 가린다. TestFlight는 다른 테스터와도 나누므로 그것만으로는 열지 않고, 설정 맨 아래 버전 글자(`PetSettingsView.version`)를 Option을 누른 채 7번 클릭해야 그 Mac에서 열린다(`debug.unlocked`, 다음 실행에도 남음). 그냥 클릭은 세지 않는다. 코드 입력은 두지 않는다(사용자 결정). App Store판(`production`)이거나 확인하지 못하면 메뉴가 보이지 않고, 디버그 창은 윈도우 메뉴의 자동 항목도 빼 두어(`commandsRemoved`) 열 길이 없다. 디버그로 켠 성장 멈춤과 유료 전부 열기도 App Store판에서는 듣지 않는다. 펫 작업실은 여전히 개발 빌드 전용이다.
+개발자가 TestFlight판을 평소 앱처럼 쓰면서 자기 펫을 고를 수 있게(사용자 결정, 2026-11-14) 디버그 창을 Release 실행 파일에도 넣는다. TestFlight와 App Store는 같은 실행 파일이라 설치 경로로 가린다. `DebugAccess.check()`가 앱 영수증(`_MASReceipt/receipt`)의 종류가 `ProductionSandbox`인지, 또는 App Store가 서명한 `AppTransaction`의 환경이 `sandbox`인지로 TestFlight 설치를 가린다. macOS TestFlight 빌드 17에서 AppTransaction만으로는 알아보지 못해서 영수증을 먼저 본다. TestFlight는 다른 테스터와도 나누므로 그것만으로는 열지 않고, 설정 맨 아래 버전 글자(`PetSettingsView.version`)를 Option을 누른 채 7번 클릭해야 그 Mac에서 열린다(`debug.unlocked`, 다음 실행에도 남음). 그냥 클릭은 세지 않는다. 코드 입력은 두지 않는다(사용자 결정). App Store판(`production`)이거나 확인하지 못하면 메뉴가 보이지 않고, 디버그 창은 윈도우 메뉴의 자동 항목도 빼 두어(`commandsRemoved`) 열 길이 없다. 디버그로 켠 성장 멈춤과 유료 전부 열기도 App Store판에서는 듣지 않는다. 펫 작업실은 여전히 개발 빌드 전용이다.
 
 구성은 많이 쓰는 개발 도구(Unity 인스펙터의 접는 구역, Xcode 디버그 게이지의 색과 막대, 브라우저 개발자 도구의 고정폭 값)를 따른다. 앱과 같은 어두운 유리 배경이다.
 
