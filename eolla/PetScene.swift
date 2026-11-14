@@ -1266,24 +1266,75 @@ final class PetSceneController {
     private var built: [String: [String: SCNNode]] = [:]
     private func templates(for model: VoxelModel) -> [String: SCNNode] {
         if let ready = built[model.id] { return ready }
-        var result: [String: SCNNode] = [:]
+        // 꼭짓점 데이터는 모든 장면이 같이 쓰고(Self.meshes), 장면마다 제 재질만 끼운다.
+        let result = Self.meshes(for: model).mapValues { mesh -> SCNNode in
+            let geometry = SCNGeometry(sources: mesh.sources, elements: mesh.elements)
+            geometry.materials = mesh.slots.map { materials[$0]! }
+            return SCNNode(geometry: geometry)
+        }
+        built[model.id] = result
+        return result
+    }
+
+    // 부위 하나의 블록을 합친 도형. 색 역할(재질)마다 면 묶음 하나다.
+    private struct PartMesh {
+        let sources: [SCNGeometrySource]
+        let elements: [SCNGeometryElement]
+        let slots: [String]
+    }
+
+    // 모델마다 블록 천여 개를 합치는 일은 앱 전체에서 한 번만 한다. 전에는 장면마다 SCNBox를 쌓아 flattenedClone으로 합쳤는데,
+    // 도감처럼 장면이 여럿인 화면을 열 때마다 칸 수만큼 되풀이했고(칸마다 약 10ms), 실제 합치기는 첫 그리기 때 일어나 그동안 화면이 멈췄다(2026-11-14 측정).
+    // 지금은 꼭짓점을 직접 계산해 한 번 만들고 모든 장면이 나눠 쓴다.
+    private static var meshCache: [String: [String: PartMesh]] = [:]
+    private static func meshes(for model: VoxelModel) -> [String: PartMesh] {
+        if let ready = meshCache[model.id] { return ready }
+        var result: [String: PartMesh] = [:]
+        // 블록의 위치와 회전은 SceneKit 노드와 같은 규칙으로 계산해야 하므로 빈 노드에 넣어 변환 행렬을 읽는다.
+        let probe = SCNNode()
         for (part, cells) in Dictionary(grouping: model.cells, by: \.part) {
             let pivot = model.pivots[part] ?? [0, 0, 0]
-            let group = SCNNode()
+            var vertices: [SCNVector3] = [], normals: [SCNVector3] = []
+            var indices: [String: [UInt32]] = [:]
+            var slots: [String] = []
+            vertices.reserveCapacity(cells.count * 24)
+            normals.reserveCapacity(cells.count * 24)
             for cell in cells {
                 // 재질마다 블록을 아주 조금씩 다르게 키운다. 다른 색 블록의 면이 같은 자리에 겹치면(걷기 자세의 다리와 배, 머리 무늬 등)
                 // 어느 면을 그릴지 프레임마다 달라져 크게 볼 때 반짝거렸다. 크기 차이는 화면에서 1픽셀이 안 된다.
-                let grow = CGFloat(PetTint.slots.firstIndex(of: cell.slot) ?? 0) * 0.004
-                let box = SCNBox(width: CGFloat(cell.s[0]) + grow, height: CGFloat(cell.s[1]) + grow, length: CGFloat(cell.s[2]) + grow, chamferRadius: 0)
-                box.materials = [materials[cell.slot]!]
-                let node = SCNNode(geometry: box)
-                node.position = SCNVector3(cell.p[0] - pivot[0], cell.p[1] - pivot[1], cell.p[2] - pivot[2])
-                if let r = cell.r { node.eulerAngles = SCNVector3(r[0], r[1], r[2]) }
-                group.addChildNode(node)
+                let grow = Float(PetTint.slots.firstIndex(of: cell.slot) ?? 0) * 0.004
+                let half = simd_float3(cell.s[0] + grow, cell.s[1] + grow, cell.s[2] + grow) / 2
+                probe.simdPosition = simd_float3(cell.p[0] - pivot[0], cell.p[1] - pivot[1], cell.p[2] - pivot[2])
+                probe.simdEulerAngles = cell.r.map { simd_float3($0[0], $0[1], $0[2]) } ?? .zero
+                let transform = probe.simdTransform
+                if indices[cell.slot] == nil { slots.append(cell.slot) }
+                // 면 여섯 개. 꼭짓점은 바깥에서 볼 때 시계 반대 방향으로 돈다.
+                for axis in 0..<3 {
+                    let u = (axis + 1) % 3, v = (axis + 2) % 3
+                    for sign in [Float(1), -1] {
+                        var normal = simd_float4(repeating: 0)
+                        normal[axis] = sign
+                        let turned = transform * normal
+                        let base = UInt32(vertices.count)
+                        let ring: [(Float, Float)] = sign > 0 ? [(-1, -1), (1, -1), (1, 1), (-1, 1)] : [(-1, 1), (1, 1), (1, -1), (-1, -1)]
+                        for (a, b) in ring {
+                            var corner = simd_float4(0, 0, 0, 1)
+                            corner[axis] = sign * half[axis]
+                            corner[u] = a * half[u]
+                            corner[v] = b * half[v]
+                            let point = transform * corner
+                            vertices.append(SCNVector3(point.x, point.y, point.z))
+                            normals.append(SCNVector3(turned.x, turned.y, turned.z))
+                        }
+                        indices[cell.slot, default: []] += [base, base + 1, base + 2, base, base + 2, base + 3]
+                    }
+                }
             }
-            result[part] = group.flattenedClone()
+            result[part] = PartMesh(sources: [SCNGeometrySource(vertices: vertices), SCNGeometrySource(normals: normals)],
+                                    elements: slots.map { SCNGeometryElement(indices: indices[$0]!, primitiveType: .triangles) },
+                                    slots: slots)
         }
-        built[model.id] = result
+        meshCache[model.id] = result
         return result
     }
 
@@ -2051,7 +2102,8 @@ struct PetSceneView: NSViewRepresentable {
         view.autoenablesDefaultLighting = false
         context.coordinator.displayOnly = displayOnly
         context.coordinator.silhouette = silhouette
-        context.coordinator.frameRateLimit = interaction == nil ? 60 : nil
+        // 도감과 상점의 작은 칸은 여럿이 한꺼번에 움직이므로 초당 30장으로 그린다. 프레임마다 메인 스레드에서 자세를 계산하기 때문이다.
+        context.coordinator.frameRateLimit = interaction == nil ? (displayOnly && !crisp ? 30 : 60) : nil
         if let interaction {
             context.coordinator.roams = true
             context.coordinator.onMealEnd = { [weak interaction] id, shift in interaction?.mealEnded(id, shift: shift) }

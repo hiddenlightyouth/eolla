@@ -42,4 +42,25 @@ struct LivingPetView: View {
     }
 }
 
+// 장면이 여럿인 화면(도감, 상점)에서 칸의 장면을 한꺼번에 만들지 않고 차례로 올린다.
+// 화면이 펼쳐지는 0.22초 동안 SceneKit 뷰 열몇 개를 한 번에 만들면 그 전환이 끊겼다(2026-11-14).
+// opened는 화면을 연 시각, order는 칸의 순서다. 나중에 스크롤로 나타나는 칸은 기다리지 않는다.
+struct PetSceneStage<Content: View>: View {
+    let opened: Date
+    let order: Int
+    @ViewBuilder var content: Content
+    @State private var ready = false
+
+    var body: some View {
+        ZStack { if ready { content.transition(.opacity) } }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .task {
+                let wait = opened.addingTimeInterval(0.26 + Double(order) * 0.045).timeIntervalSinceNow
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.25)) { ready = true }
+            }
+    }
+}
+
 #Preview { LivingPetView(modelID: "baby").frame(width: 320, height: 280) }
