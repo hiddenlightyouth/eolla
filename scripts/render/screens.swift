@@ -31,14 +31,15 @@ struct Screens {
             s.habitat.resting = [PetRecord(species: "gecko", color: "flame", activeSeconds: 20000, name: names[1], hatched: true, family: "lizard"),
                                  PetRecord(species: "cheese", color: "iris", activeSeconds: 900, name: names[0], hatched: false, family: "cat")]
             s.habitat.doorEgg = PetRecord(species: "snow", color: "white", family: "cat") }), size: NSSize(width: 272, height: 400), to: "\(out)/menu-friends.png")
-        shoot(PetOnboardingView().environmentObject(store()).frame(width: 850, height: 540).background { HabitatSurface() }, size: NSSize(width: 850, height: 540), to: "\(out)/onboarding.png", wait: 6)
-        let main = NSSize(width: 850, height: 610)
+        shoot(PetOnboardingView().environmentObject(store()).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() }, size: HabitatStyle.window, to: "\(out)/onboarding.png", wait: 6)
+        let main = HabitatStyle.window
         shoot(ContentView().environmentObject(store { grown($0, "nureong", "blue", names[0], 300000) }), size: main, to: "\(out)/home-adult.png")
         shoot(ContentView().environmentObject(store { grown($0, "gecko", "grove", names[1], 1800); $0.habitat.current?.hatched = false }), size: main, to: "\(out)/home-egg.png")
         shoot(PetSettingsView().environmentObject(store { grown($0, "gecko", "grove", names[1], 5000); $0.habitat.preferences.weather = true; $0.habitat.preferences.places = true }), size: NSSize(width: 440, height: 900), to: "\(out)/settings.png")
         shoot(PetCollectionView().environmentObject(store { s in
             s.habitat.collection = [PetRecord(species: "gecko", color: "rose", activeSeconds: 300000, adoptedAt: Date().addingTimeInterval(-3456000), isRare: true, name: names[0], hatched: true, family: "lizard"), PetRecord(species: "cheese", color: "grove", activeSeconds: 300000, adoptedAt: Date().addingTimeInterval(-1728000), name: names[1], hatched: true, family: "cat")]
-            grown(s, "nureong", "ocean", names[2], 120000) }), size: NSSize(width: 850, height: 610), to: "\(out)/collection.png")
+            grown(s, "nureong", "ocean", names[2], 120000) }), size: main, to: "\(out)/collection.png", wait: 3.5)
+        shoot(PetShopView().environmentObject(store { grown($0, "nureong", "golden", names[2], 120000) }), size: main, to: "\(out)/shop.png", wait: 3.5)
         shoot(PetHelpView(), size: NSSize(width: 440, height: 700), to: "\(out)/help.png")
     }
 }

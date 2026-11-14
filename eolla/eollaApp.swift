@@ -12,7 +12,9 @@ struct eollaApp: App {
             ContentView().environmentObject(delegate.store)
         }
         .windowStyle(.hiddenTitleBar)
-        .windowResizability(.contentSize)
+        // 창 크기를 바꿀 수 있다(사용자 요청, 2026-11-14). 처음 크기가 가장 작은 크기다(HabitatStyle.window).
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: HabitatStyle.window.width, height: HabitatStyle.window.height)
         .defaultLaunchBehavior(delegate.store.current == nil ? .presented : .suppressed)
         .restorationBehavior(.disabled)
         .commands {

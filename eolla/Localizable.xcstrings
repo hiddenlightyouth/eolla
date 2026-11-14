@@ -36,6 +36,38 @@
         }
       }
     },
+    "%@ 데리고 나오기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring out %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 데리고 나오기"
+          }
+        }
+      }
+    },
+    "%@ 알을 받을까요?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get a %@ egg?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 알을 받을까요?"
+          }
+        }
+      }
+    },
     "%@ 잘 먹었어요" : {
       "localizations" : {
         "en" : {
@@ -407,6 +439,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "계속"
+          }
+        }
+      }
+    },
+    "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load your purchases. Please try again in a moment."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "구매 복원" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore Purchases"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매 복원"
+          }
+        }
+      }
+    },
+    "구매를 확인하지 못했어요. 구매 복원을 눌러 주세요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't verify the purchase. Please tap Restore Purchases."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매를 확인하지 못했어요. 구매 복원을 눌러 주세요."
+          }
+        }
+      }
+    },
+    "구매하지 못했어요. 잠시 뒤에 다시 시도해 주세요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't complete the purchase. Please try again in a moment."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매하지 못했어요. 잠시 뒤에 다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "구입할 수 없음" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unavailable"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구입할 수 없음"
           }
         }
       }
@@ -896,6 +1008,22 @@
         }
       }
     },
+    "데려온 품종" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adopted"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데려온 품종"
+          }
+        }
+      }
+    },
     "데이터 출처" : {
       "localizations" : {
         "en" : {
@@ -976,22 +1104,6 @@
         }
       }
     },
-    "동기화를 요청함" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sync requested"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동기화를 요청함"
-          }
-        }
-      }
-    },
     "동기화를 요청하지 못했어요" : {
       "localizations" : {
         "en" : {
@@ -1004,6 +1116,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "동기화를 요청하지 못했어요"
+          }
+        }
+      }
+    },
+    "동기화를 요청함" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync requested"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화를 요청함"
           }
         }
       }
@@ -1198,6 +1326,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "목말라요, 물 주세요"
+          }
+        }
+      }
+    },
+    "문 앞 알 (자리 없음)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Egg at the door (no room)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문 앞 알 (자리 없음)"
+          }
+        }
+      }
+    },
+    "문 앞 알 데려오기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring in the egg at the door"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문 앞 알 데려오기"
           }
         }
       }
@@ -1523,6 +1683,22 @@
         }
       }
     },
+    "복원" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "복원"
+          }
+        }
+      }
+    },
     "분홍" : {
       "localizations" : {
         "en" : {
@@ -1555,6 +1731,22 @@
         }
       }
     },
+    "불러오는 중" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "불러오는 중"
+          }
+        }
+      }
+    },
     "비, 눈, 추위, 더위에 반응해요" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1568,6 +1760,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "비, 눈, 추위, 더위에 반응해요"
+          }
+        }
+      }
+    },
+    "상점" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shop"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "상점"
+          }
+        }
+      }
+    },
+    "상점을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load the shop. Please try again in a moment."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "상점을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."
           }
         }
       }
@@ -1604,22 +1828,6 @@
         }
       }
     },
-    "새로운 알을 맞이할까요?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Welcome a new egg?"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새로운 알을 맞이할까요?"
-          }
-        }
-      }
-    },
     "색" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1633,6 +1841,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "색"
+          }
+        }
+      }
+    },
+    "새로운 알을 맞이할까요?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcome a new egg?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새로운 알을 맞이할까요?"
           }
         }
       }
@@ -1927,22 +2151,6 @@
         }
       }
     },
-    "알" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Egg"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "알"
-          }
-        }
-      }
-    },
     "아까 쓰다듬어 줘서 기분이 좋아요" : {
       "localizations" : {
         "en" : {
@@ -2003,6 +2211,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "안에서 작은 기척이 느껴져요"
+          }
+        }
+      }
+    },
+    "알" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Egg"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알"
+          }
+        }
+      }
+    },
+    "알 받기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get the egg"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알 받기"
           }
         }
       }
@@ -2346,6 +2586,22 @@
         }
       }
     },
+    "우리 집 %lld/%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home %lld/%lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "우리 집 %lld/%lld"
+          }
+        }
+      }
+    },
     "움직임 줄이기" : {
       "localizations" : {
         "en" : {
@@ -2472,6 +2728,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "위치 초기화"
+          }
+        }
+      }
+    },
+    "유료 품종" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premium breed"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유료 품종"
           }
         }
       }
@@ -3094,7 +3366,24 @@
         }
       }
     },
+    "지금 친구는 우리 집에서 쉬어요(어른이면 도감에 남아요). 바탕화면에 새로운 알이 놓여요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your current friend rests at home (or stays in the Collection if grown). A new egg appears on your desktop."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 친구는 우리 집에서 쉬어요(어른이면 도감에 남아요). 바탕화면에 새로운 알이 놓여요."
+          }
+        }
+      }
+    },
     "지금 친구와 성장 기록이 사라져요. 도감에도 남지 않고 되돌릴 수 없어요." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3123,6 +3412,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "지금 친구와 성장 기록이 사라져요. 만난 친구들에도 남지 않고 되돌릴 수 없어요."
+          }
+        }
+      }
+    },
+    "지금 친구와 우리 집 친구들, 문 앞 알, 성장 기록이 사라져요. 도감에도 남지 않고 되돌릴 수 없어요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your current friend, friends at home, the egg at the door, and growth progress will be removed. They won't stay in the Collection and this can't be undone."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 친구와 우리 집 친구들, 문 앞 알, 성장 기록이 사라져요. 도감에도 남지 않고 되돌릴 수 없어요."
           }
         }
       }
@@ -3367,6 +3672,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "키보드를 누른 횟수만 세요. 어떤 키인지는 보지 않아요"
+          }
+        }
+      }
+    },
+    "키우는 친구가 꽉 찼어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No room for another friend"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키우는 친구가 꽉 찼어요"
           }
         }
       }
@@ -3903,306 +4224,50 @@
         }
       }
     },
-    "유료 품종" : {
+    "구매 내역을 복원합니다" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Premium breed"
+            "value" : "Restores your purchases"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "유료 품종"
+            "value" : "구매 내역을 복원합니다"
           }
         }
       }
     },
-    "데려올 수 있어요" : {
+    "이벤트" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ready to adopt"
+            "value" : "Events"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "데려올 수 있어요"
+            "value" : "이벤트"
           }
         }
       }
     },
-    "알 받기" : {
+    "준비 중인 기능입니다" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get the egg"
+            "value" : "Coming soon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "알 받기"
-          }
-        }
-      }
-    },
-    "구매 복원" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restore Purchases"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구매 복원"
-          }
-        }
-      }
-    },
-    "다른 Mac에서 산 품종을 불러와요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brings back breeds bought on another Mac"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다른 Mac에서 산 품종을 불러와요"
-          }
-        }
-      }
-    },
-    "복원" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restore"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "복원"
-          }
-        }
-      }
-    },
-    "상점을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't load the shop. Please try again in a moment."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "상점을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."
-          }
-        }
-      }
-    },
-    "구매를 확인하지 못했어요. 구매 복원을 눌러 주세요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't verify the purchase. Please tap Restore Purchases."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구매를 확인하지 못했어요. 구매 복원을 눌러 주세요."
-          }
-        }
-      }
-    },
-    "구매하지 못했어요. 잠시 뒤에 다시 시도해 주세요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't complete the purchase. Please try again in a moment."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구매하지 못했어요. 잠시 뒤에 다시 시도해 주세요."
-          }
-        }
-      }
-    },
-    "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't load your purchases. Please try again in a moment."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."
-          }
-        }
-      }
-    },
-    "키우는 친구가 꽉 찼어요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No room for another friend"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "키우는 친구가 꽉 찼어요"
-          }
-        }
-      }
-    },
-    "우리 집 %lld/%lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Home %lld/%lld"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "우리 집 %lld/%lld"
-          }
-        }
-      }
-    },
-    "문 앞 알 데려오기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bring in the egg at the door"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "문 앞 알 데려오기"
-          }
-        }
-      }
-    },
-    "문 앞 알 (자리 없음)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Egg at the door (no room)"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "문 앞 알 (자리 없음)"
-          }
-        }
-      }
-    },
-    "지금 친구는 우리 집에서 쉬어요(어른이면 도감에 남아요). 바탕화면에 새로운 알이 놓여요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your current friend rests at home (or stays in the Collection if grown). A new egg appears on your desktop."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "지금 친구는 우리 집에서 쉬어요(어른이면 도감에 남아요). 바탕화면에 새로운 알이 놓여요."
-          }
-        }
-      }
-    },
-    "지금 친구와 우리 집 친구들, 문 앞 알, 성장 기록이 사라져요. 도감에도 남지 않고 되돌릴 수 없어요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your current friend, friends at home, the egg at the door, and growth progress will be removed. They won't stay in the Collection and this can't be undone."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "지금 친구와 우리 집 친구들, 문 앞 알, 성장 기록이 사라져요. 도감에도 남지 않고 되돌릴 수 없어요."
-          }
-        }
-      }
-    },
-    "%@에 데려오기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adopt for %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@에 데려오기"
-          }
-        }
-      }
-    },
-    "%@ 알을 받을까요?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Get a %@ egg?"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 알을 받을까요?"
-          }
-        }
-      }
-    },
-    "%@ 데리고 나오기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bring out %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 데리고 나오기"
+            "value" : "준비 중인 기능입니다"
           }
         }
       }

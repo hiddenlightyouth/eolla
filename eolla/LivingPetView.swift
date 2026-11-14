@@ -1,6 +1,7 @@
 import SwiftUI
+import SceneKit
 
-// 관리 화면과 도감은 바탕화면의 일시적인 행동을 따라 하지 않는다.
+// 관리 화면의 펫은 바탕화면의 일시적인 행동을 따라 하지 않는다. 도감과 상점은 멈춘 그림(PetPortrait)을 쓴다.
 // 가만히 앉아 숨 쉬고, 깜빡이고, 스스로 둘러보다가 가끔 하품이나 기지개를 한다(PetSceneController의 쉬는 동작).
 // 몇 초마다 저절로 폴짝 뛰던 동작은 어색하다는 사용자 의견으로 뺐다. 누를 때만 폴짝 뛰며 반긴다.
 struct LivingPetView: View {
@@ -39,6 +40,68 @@ struct LivingPetView: View {
             }
             .onChange(of: modelID) { cheer?.cancel(); mood = .idle }
             .onDisappear { cheer?.cancel(); mood = .idle }
+    }
+}
+
+// 펫을 한 번만 그려 둔 멈춘 그림. 도감과 상점처럼 모델이 여럿 놓이는 화면은 움직이는 장면 대신 이것을 쓴다(사용자 결정, 2026-11-14).
+// 장면 하나를 만들어 화면 밖에서 그리고 바로 버린다. 그림은 모델과 색마다 기억해 다시 열 때는 그리지 않는다.
+struct PetPortrait: View {
+    let modelID: String
+    var color = PetPalette.defaultID
+    var rare = false
+    // 도감에서 아직 만나지 못한 종의 그림자.
+    var silhouette = false
+    // 펫이 그림 높이에서 차지하는 비율. nil이면 바탕화면과 같은 기본 구도로 그린다(그림자 칸).
+    var fill: CGFloat? = 0.82
+    // 칸의 순서. 처음 그릴 때 한 프레임에 몰리지 않게 조금씩 늦춘다.
+    var order = 0
+    @State private var image: NSImage?
+
+    private static var cache: [String: NSImage] = [:]
+    private static let size = CGSize(width: 308, height: 220)
+
+    private var key: String { Self.key(modelID, color, rare, silhouette, fill) }
+    private static func key(_ modelID: String, _ color: String, _ rare: Bool, _ silhouette: Bool, _ fill: CGFloat?) -> String {
+        "\(modelID)|\(color)|\(rare)|\(silhouette)|\(fill ?? 0)"
+    }
+
+    var body: some View {
+        ZStack {
+            if let image = image ?? Self.cache[key] {
+                Image(nsImage: image).resizable().interpolation(.high).scaledToFit().transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task(id: key) {
+            guard Self.cache[key] == nil else { return }
+            try? await Task.sleep(for: .seconds(0.24 + Double(order) * 0.03))
+            guard !Task.isCancelled else { return }
+            let drawn = Self.draw(modelID: modelID, color: color, rare: rare, silhouette: silhouette, fill: fill)
+            withAnimation(.easeOut(duration: 0.2)) { image = drawn }
+        }
+    }
+
+    static func draw(modelID: String, color: String, rare: Bool = false, silhouette: Bool = false, fill: CGFloat? = 0.82) -> NSImage {
+        let key = key(modelID, color, rare, silhouette, fill)
+        if let ready = cache[key] { return ready }
+        let controller = PetSceneController()
+        controller.displayOnly = true
+        controller.silhouette = silhouette
+        controller.update(modelID: modelID, color: color, mood: .idle, reduced: true, rare: rare)
+        if let fill {
+            controller.fit(aspect: size.width / size.height, fill: fill)
+        } else {
+            controller.frame(scale: PetSceneController.viewScale(modelID), height: modelID == "egg" ? nil : PetSceneController.viewHeight(modelID))
+        }
+        let renderer = SCNRenderer(device: nil, options: nil)
+        renderer.scene = controller.scene
+        renderer.pointOfView = controller.camera
+        // 레티나 화면에서도 또렷하게 두 배로 그린다.
+        let pixels = renderer.snapshot(atTime: 0, with: CGSize(width: size.width * 2, height: size.height * 2), antialiasingMode: .multisampling4X)
+        let drawn = NSImage(size: size)
+        pixels.representations.forEach(drawn.addRepresentation)
+        cache[key] = drawn
+        return drawn
     }
 }
 

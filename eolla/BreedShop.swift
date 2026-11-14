@@ -4,7 +4,7 @@ import Combine
 
 // 유료 품종 상점(StoreKit 2). 품종마다 비소모성 상품 하나이고, 상품 id는 종족 파일의 `product`에 적는다.
 // 산 품종은 App Store 거래(Transaction.currentEntitlements)가 기준이다. 켤 때 거래를 다시 읽기 전까지는 지난번 목록(UserDefaults)으로 버틴다.
-// 무작위 알에서는 유료 품종이 나오지 않고, 산 사람만 도감에서 골라 받는다(docs/eolla-rules.md 7절).
+// 무작위 알에서는 유료 품종이 나오지 않고, 산 사람만 상점(PetShopView)에서 골라 받는다(docs/eolla-rules.md 7절).
 // 개발 중에는 저장소 맨 위의 `eolla.storekit`을 스킴의 StoreKit Configuration으로 골라 실제 결제 없이 시험한다.
 @MainActor
 final class BreedShop: ObservableObject {
@@ -109,7 +109,7 @@ final class BreedShop: ObservableObject {
         return false
     }
 
-    // 구매 복원. 앱 심사에 필요하다(설정과 도감 두 곳에 둔다).
+    // 구매 복원. 앱 심사에 필요하다(설정과 상점 두 곳에 둔다).
     func restore() async {
         do {
             try await AppStore.sync()

@@ -21,6 +21,7 @@
 12. [docs/eolla-rules.md](docs/eolla-rules.md): 얼라 기본 규칙 (정체성, 단계, 종족별 몸, 특징 과장, 얼굴, 색과 무늬, 종족과 품종, 성격, 제작과 검수). 캐릭터나 종족 작업 전에 반드시 읽는다
 13. [docs/redesign-checklist.md](docs/redesign-checklist.md): 새 그림체 반영 점검표 (모델, 단계 이름, 아이콘, 사이트, 피그마, 문서에서 바꿀 곳)
 14. [docs/feature-friends.md](docs/feature-friends.md): 여러 친구 키우기 기획 (바탕화면 한 마리 교대, 나온 친구만 자람, 자리 셋, 새 알이 찾아오는 때)
+15. [docs/app-store-connect-iap.md](docs/app-store-connect-iap.md): App Store Connect 앱 내 구입 등록 (진행 상태, 에이전트가 지킬 것, 제품 ID와 가격과 문구, 계약, 상품 만들기, TestFlight 확인, 심사 제출)
 
 ## 문서 갱신 (필수)
 
