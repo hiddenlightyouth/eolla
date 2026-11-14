@@ -14,6 +14,8 @@ final class PetEffects {
 
     let root = SCNNode()
     private let palette: [SCNMaterial]
+    // 비와 눈을 처음 뿌린 가운데. 펫이 돌아서거나 자세가 바뀌면 recenterWeather가 이 기준에서 옮긴다.
+    private var weatherCenter: CGFloat = 0
 
     init() {
         root.categoryBitMask = Self.effectMask
@@ -89,6 +91,7 @@ final class PetEffects {
     // 방울마다 위치와 빠르기가 달라서 같은 모양이 반복돼 보이지 않는다. 바닥(floor)에 닿으면 사라지고 다시 위에서 떨어진다.
     func weather(_ kind: Weather, centerX: CGFloat, floor: CGFloat, top: CGFloat, halfWidth: CGFloat, z: CGFloat) {
         stopWeather()
+        weatherCenter = centerX
         let holder = SCNNode()
         holder.name = "weather"
         holder.categoryBitMask = Self.effectMask
@@ -118,13 +121,15 @@ final class PetEffects {
                 drop.addChildNode(piece)
             }
             // 칸을 고르게 나눈 뒤 조금씩 흔들어 한쪽에 몰리지 않게 한다.
-            let x = centerX - halfWidth + (2 * halfWidth) * (CGFloat(index) + CGFloat.random(in: 0.2...0.8)) / CGFloat(count)
             let height = top - floor
+            // 빗방울은 떨어지며 왼쪽으로 기운다. 기우는 거리의 절반만큼 오른쪽에서 시작해 펫 높이에서 가운데가 되게 한다(왼쪽으로 치우쳐 보였다, 2026-11-14).
+            let slant = kind == .rain ? height * 0.06 : 0
+            let x = centerX - halfWidth + (2 * halfWidth) * (CGFloat(index) + CGFloat.random(in: 0.2...0.8)) / CGFloat(count) + slant / 2
             let fall: SCNAction
             if kind == .rain {
                 let duration = Double.random(in: 0.45...0.7)
-                fall = .sequence([.move(to: SCNVector3(x, top, z), duration: 0), .unhide(), .moveBy(x: -height * 0.12, y: -height, z: 0, duration: duration), .hide(), .wait(duration: 0.2, withRange: 0.3)])
-                drop.eulerAngles.z = 0.12
+                fall = .sequence([.move(to: SCNVector3(x, top, z), duration: 0), .unhide(), .moveBy(x: -slant, y: -height, z: 0, duration: duration), .hide(), .wait(duration: 0.2, withRange: 0.3)])
+                drop.eulerAngles.z = 0.06
             } else {
                 let duration = Double.random(in: 2.6...3.6)
                 let sway = SCNAction.sequence([.moveBy(x: 0.6, y: 0, z: 0, duration: duration / 4), .moveBy(x: -0.6, y: 0, z: 0, duration: duration / 4)])
@@ -137,6 +142,11 @@ final class PetEffects {
             holder.addChildNode(drop)
             drop.runAction(.sequence([.wait(duration: Double(index) / Double(count) * (kind == .rain ? 0.6 : 3)), .repeatForever(fall)]))
         }
+    }
+
+    // 펫이 돌아서거나 자세가 바뀌어 몸의 가운데가 옮겨 가면 비와 눈도 따라 옮긴다.
+    func recenterWeather(_ centerX: CGFloat) {
+        root.childNode(withName: "weather", recursively: false)?.position.x = centerX - weatherCenter
     }
 
     func stopWeather() {
@@ -159,6 +169,51 @@ final class PetEffects {
         shrink.timingMode = .easeIn
         node.runAction(.sequence([.group([rise, sway, .sequence([grow, .wait(duration: 0.72), shrink])]), .removeFromParentNode()]))
     }
+
+    // 바다거북의 물방울 거품. 작은 블록 거품 다섯이 조금씩 시간 차를 두고 흔들리며 올라가다가 톡 사라진다.
+    // 거품은 연한 하늘색 테두리에 왼쪽 위 한 칸만 하얀 윤기를 둔다(하트처럼 깊이와 조명을 무시해 늘 앞에 보인다).
+    func bubbles(at point: SCNVector3, size: CGFloat = 1) {
+        for i in 0..<5 {
+            let node = Self.bubbleTemplate.clone()
+            let s = size * [0.9, 0.6, 1.1, 0.7, 0.5][i]
+            node.position = SCNVector3(point.x + CGFloat.random(in: -1.2...1.2), point.y, point.z)
+            node.scale = SCNVector3(0.01, 0.01, 0.01)
+            root.addChildNode(node)
+            let rise = SCNAction.moveBy(x: CGFloat.random(in: -0.6...0.6), y: (4.5 + CGFloat(i) * 0.4) * size, z: 0, duration: 1.5)
+            rise.timingMode = .easeOut
+            let wobble = SCNAction.repeat(.sequence([.moveBy(x: 0.25, y: 0, z: 0, duration: 0.25), .moveBy(x: -0.25, y: 0, z: 0, duration: 0.25)]), count: 3)
+            let pop = SCNAction.sequence([.scale(to: s * 1.25, duration: 0.08), .scale(to: 0.01, duration: 0.1)])
+            node.runAction(.sequence([.wait(duration: Double(i) * 0.16), .scale(to: s, duration: 0.15), .group([rise, wobble]), pop, .removeFromParentNode()]))
+        }
+    }
+
+    private static let bubbleTemplate: SCNNode = {
+        let rows = [".XXX.", "XO..X", "X...X", "X...X", ".XXX."]
+        let edge = SCNMaterial(), shine = SCNMaterial(), fill = SCNMaterial()
+        for (material, color) in [(edge, NSColor(srgbRed: 0.55, green: 0.78, blue: 0.98, alpha: 1)), (shine, NSColor.white), (fill, NSColor(srgbRed: 0.85, green: 0.94, blue: 1, alpha: 1))] {
+            material.lightingModel = .constant
+            material.diffuse.contents = color
+            material.readsFromDepthBuffer = false
+            material.writesToDepthBuffer = false
+        }
+        let group = SCNNode()
+        let cell: CGFloat = 0.2
+        for (row, line) in rows.enumerated() {
+            for (column, mark) in line.enumerated() {
+                let inside = mark == "." && row > 0 && row < rows.count - 1 && column > 0 && column < 4
+                guard mark != "." || inside else { continue }
+                let box = SCNBox(width: cell, height: cell, length: 0.06, chamferRadius: 0)
+                box.materials = [mark == "O" ? shine : mark == "X" ? edge : fill]
+                let piece = SCNNode(geometry: box)
+                piece.position = SCNVector3((CGFloat(column) - 2) * cell, (2 - CGFloat(row)) * cell, inside ? -0.01 : 0)
+                piece.categoryBitMask = PetEffects.effectMask
+                piece.renderingOrder = 95
+                group.addChildNode(piece)
+            }
+        }
+        group.categoryBitMask = PetEffects.effectMask
+        return group
+    }()
 
     // 7x6 칸 블록 하트. 왼쪽 위 한 칸은 밝게 해 윤기를 낸다. 한 번 만들어 복제해 쓴다.
     private static let heartTemplate: SCNNode = {

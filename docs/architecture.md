@@ -32,7 +32,7 @@
 | `eolla/PetScene.swift` | 모델 JSON 해석, SceneKit 렌더링, 부위별 동작과 색, 매 프레임 자세를 계산하는 움직임(`tick`, 화면 박자에 맞춘 초당 60번: 방향 돌기, 화면 위치에 따른 방향과 스스로 고르는 시선(정면, 반대쪽, 위, 아래), 정면을 지날 때 꼬리를 몸 뒤로 넘기며 왼쪽 거울상으로 바꾸는 3D 돌기, 걸음과 달리기, 매달리기와 꼬리 떨어지기, 바닥 그림자), 자세 모델 캐시, PetSCNView 표면 hit test |
 | `eolla/DebugPanel.swift` | 디버그 패널과 Cmd+D 명령. 개발 빌드는 늘, TestFlight 설치는 설정의 버전 글자를 Option을 누른 채 7번 클릭한 뒤에만 열린다(`DebugAccess`, 앱 영수증 종류가 ProductionSandbox이거나 AppTransaction 환경이 sandbox일 때). App Store판은 열리지 않는다. 성장 멈춤(`debugHoldGrowth`). 상태 보기, 시간 조절, 반응 재생, 경계 보기. "관리자" 칸: 종(유료 포함) 바로 고르기, 문 앞 알 부르기, 특별 무늬, 유료 전부 열기(`BreedShop.debugUnlockAll`) |
 | `eolla/BreedShop.swift` | 유료 품종 상점(StoreKit 2). 품종마다 비소모성 상품(`dev.hidly.eolla.breed.<종>`), 구매, 복원, 환불 반영(`Transaction.updates`, `currentEntitlements`). 개발 중에는 `eolla.storekit`을 스킴의 StoreKit Configuration으로 골라 시험한다 |
-| `eolla/PetContent.swift` | 종족 데이터 읽기(`PetFamily`, 유료 품종 `product`, 식성 `diet`), 음식 데이터(`PetFood`), 성장 단계(`PetStage`), 종 뽑기와 종 이름, 분류 이름 |
+| `eolla/PetContent.swift` | 종족 데이터 읽기(`PetFamily`, 유료 품종 `product`, 식성 `diet`, 개발자 전용 숨긴 종족 `hidden`: `families`는 보이는 종족만, `allFamilies`는 전부), 음식 데이터(`PetFood`), 성장 단계(`PetStage`), 종 뽑기와 종 이름, 분류 이름 |
 | `eolla/PetWeather.swift` | WeatherKit 현재 날씨 받기(`WeatherWatcher`), 날씨 분류(`PetWeather`), 위치 권한 상태(`LocationAccess`) |
 | `eolla/PetPlaces.swift` | 익숙한 곳 기록(`PlaceBook`, 약 3km 칸별 머문 시간)과 위치 받기(`PlaceWatcher`) |
 | `eolla/PetUI.swift` | 화면 공통 부품: 펫 무대 바탕(`PetStageBackground`), 주요 버튼(`PetPrimaryButton`), 보조 버튼(`PetSoftButton`), 돌보기 줄(`PetCareRow`), 단계별 펫 크기(`stageFill`). 무채색이고 색은 펫에게만 있다 |
@@ -59,6 +59,7 @@
 | `scripts/models/mammal.mjs` | 네 발로 앉는 포유류 공용 몸(둥근 머리, 몸통, 앞다리 armL/armR, 뒷다리, 둥근 발). 고양이와 강아지가 같이 쓴다 |
 | `eolla/Resources/cat.family.json`, `dog.family.json` | 고양이, 강아지 종족 데이터(품종, 모델 이름 규칙, 먹이) |
 | `scripts/friend-rough-draft.mjs` | 코끼리, 거북이 러프 생성기(앱에는 아직 없음) |
+| `scripts/models/species/turtle.mjs`, `eolla/Resources/turtle.family.json` | 사용자 개인 캐릭터 바다거북(대모거북). 숨긴 종족이라 디버그 창에서만 고른다. 쉬기, 헤엄, 잠 자세를 직접 만들고 앱은 헤엄 걸음(`gait: swim`)과 거품 버릇을 쓴다 |
 | `scripts/food-models.mjs` | 음식 블록 모델 생성기 |
 | `scripts/check-pet-hit-testing.swift` | 37개 모델의 표면 판정, 투명 여백, 숨긴 모델, 효과와 먹이의 클릭 제외 검증 |
 | `scripts/fixtures/test-turtle.family.json` | 데이터만으로 새 종족이 들어오는지 확인하는 시험용 종족(앱에는 넣지 않음) |

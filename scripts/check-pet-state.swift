@@ -287,6 +287,11 @@ struct PetStateChecks {
         recovery.save()
         precondition(recovery.storageMessage != nil && recovery.current == nil)
         precondition(defaults.data(forKey: "eolla.habitat.v1") == corrupt, "손상 원본 보존")
-        print("Passed: family data, deferred growth, feeding, weather, places, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, friends at home and door egg, friend swap state, cloud merge of friends, chosen adoption, cloud consent, corrupt data preservation")
+        // 개발자 전용 숨긴 종족(바다거북): 기록은 읽히지만 새 알, 도감 목록에는 나오지 않는다.
+        precondition(PetContent.family(of: "hawksbill")?.id == "turtle" && PetContent.allFamilies.contains { $0.id == "turtle" }, "숨긴 종족도 찾을 수 있어야 함")
+        precondition(!PetContent.families.contains { $0.id == "turtle" }, "숨긴 종족은 보이는 목록에서 빠져야 함")
+        for _ in 0..<200 { precondition(PetContent.drawSpecies(excluding: []) != "hawksbill", "숨긴 종은 새 알로 나오면 안 됨") }
+        precondition(PetSceneController.hasModel("turtle-grown-hawksbill-walk") && PetSceneController.hasModel("turtle-baby-hawksbill-sleep"), "바다거북 자세 모델")
+        print("Passed: family data, deferred growth, feeding, weather, places, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, friends at home and door egg, friend swap state, cloud merge of friends, chosen adoption, cloud consent, corrupt data preservation, hidden turtle")
     }
 }

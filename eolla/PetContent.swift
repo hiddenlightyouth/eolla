@@ -76,6 +76,8 @@ struct PetFamily: Decodable {
     // 저장 데이터를 읽을 때 옮기므로, 없앤 종을 키우던 사람도 친구를 잃지 않는다.
     let retired: [String: String]?
     let diet: Diet?
+    // 개발자 전용 종족(바다거북). 새 알 뽑기, 문 앞 알, 도감, 상점에는 나오지 않고 디버그 창의 관리자 칸에서만 고른다.
+    let hidden: Bool?
 
     // 저장된 종 id를 지금 쓰는 종 id로. 없앤 종이면 이어받을 종을 돌려준다.
     func current(_ species: String) -> String { retired?[species] ?? species }
@@ -139,15 +141,18 @@ struct PetFood: Decodable, Identifiable {
 enum PetContent {
     static let defaultFamily = "lizard"
 
-    static let families: [PetFamily] = {
+    // 번들의 모든 종족(숨긴 종족 포함). 기록을 읽고 모델과 색을 찾을 때 쓴다.
+    static let allFamilies: [PetFamily] = {
         let urls = Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? []
         return urls.filter { $0.lastPathComponent.hasSuffix(".family.json") }
             .compactMap { try? JSONDecoder().decode(PetFamily.self, from: Data(contentsOf: $0)) }
             .sorted { $0.id < $1.id }
     }()
+    // 사용자에게 보이는 종족. 새 알, 도감, 상점은 이것만 쓴다(숨긴 개발자 전용 종족 제외).
+    static let families: [PetFamily] = allFamilies.filter { $0.hidden != true }
 
     static func family(_ id: String?) -> PetFamily? {
-        families.first { $0.id == (id ?? defaultFamily) }
+        allFamilies.first { $0.id == (id ?? defaultFamily) }
     }
 
     // 종 id로 종을 찾는다.
@@ -215,7 +220,7 @@ enum PetContent {
     }
 
     // 종 id로 종족을 찾는다. 종 id는 모든 종족에서 겹치지 않게 짓는다.
-    static func family(of species: String) -> PetFamily? { families.first { $0.contains(species) } }
+    static func family(of species: String) -> PetFamily? { allFamilies.first { $0.contains(species) } }
 
     // 새 알의 종. 아직 만나지 못한 종이 남은 종족 가운데 하나를 같은 확률로 고르고, 그 안에서 비중대로 뽑는다.
     // 종족마다 종 수가 달라도(도마뱀 둘, 고양이 셋) 종족끼리는 같은 확률로 찾아온다.
