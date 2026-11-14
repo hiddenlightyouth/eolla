@@ -3,7 +3,7 @@ import SwiftUI
 import Combine
 import UserNotifications
 
-struct PetRecord: Codable, Identifiable {
+struct PetRecord: Codable, Equatable, Identifiable {
     var id = UUID()
     var species: String
     var color: String = PetPalette.defaultID
@@ -40,7 +40,7 @@ struct PetRecord: Codable, Identifiable {
     var isKnownSpecies: Bool { PetContent.family(family)?.contains(species) == true }
 }
 
-struct PetPreferences: Codable {
+struct PetPreferences: Codable, Equatable {
     var visible = true
     // 바탕화면 펫 크기 배율. 기본 100%이고 설정에서 70~180%로 조절한다.
     var size = 1.0
@@ -64,7 +64,7 @@ struct PetPreferences: Codable {
     var waterReminderHours: Int?
 }
 
-struct SavedHabitat: Codable {
+struct SavedHabitat: Codable, Equatable {
     var version = 1
     var current: PetRecord?
     var collection: [PetRecord] = []
@@ -175,6 +175,7 @@ final class PetStore: ObservableObject {
     private static let placesKey = "eolla.places.v1"
     static let shySeconds: TimeInterval = 900
     private let defaults: UserDefaults
+    private var lastPersistedHabitat: SavedHabitat?
     private var timer: Timer?
     // 실제 앱에서 도는 저장소인지. 검증 프로그램과 미리보기에서는 위치와 알림 권한을 건드리지 않는다.
     private var live = false
@@ -246,8 +247,9 @@ final class PetStore: ObservableObject {
         // 온보딩 중에는 권한을 묻지 않는다. 펫이 있을 때만 시작하고, 첫 분양에서는 adopt가 시작한다.
         if current != nil { startOutside() }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.tick() }
+            MainActor.assumeIsolated { self?.tick() }
         }
+        timer?.tolerance = 0.1
         let distributed = DistributedNotificationCenter.default()
         for (name, locked) in [("com.apple.screenIsLocked", true), ("com.apple.screenIsUnlocked", false)] {
             lockObservers.append(distributed.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] _ in
@@ -874,19 +876,24 @@ final class PetStore: ObservableObject {
 
     // 모아 둔 성장 시간과 머문 시간을 기록에 옮긴다. 친구가 바뀌기 전과 저장하기 전에 부른다.
     private func flushGrowth() {
-        if pendingCare > 0, current != nil {
-            var care = habitat.current?.care ?? PetCareState()
-            care.advance(pendingCare)
-            habitat.current?.care = care
+        if let pet = current {
+            var updated = pet
+            if pendingCare > 0 {
+                var care = pet.care ?? PetCareState()
+                care.advance(pendingCare)
+                updated.care = care
+            }
+            if pendingGrowth > 0 {
+                var seconds = pet.activeSeconds + pendingGrowth
+                // 아직 깨지 않은 알은 30분에서 멈춰 기다린다.
+                if pet.hatched == false { seconds = min(seconds, PetRecord.hatchSeconds) }
+                updated.activeSeconds = seconds
+            }
+            // 성장과 돌봄을 한 번에 알려 관리 화면의 중복 갱신을 줄인다.
+            if updated != pet { habitat.current = updated }
+            if updated.activeSeconds != pet.activeSeconds { eggVisits(from: pet.activeSeconds, to: updated.activeSeconds) }
         }
         pendingCare = 0
-        if pendingGrowth > 0, let pet = current {
-            var seconds = pet.activeSeconds + pendingGrowth
-            // 아직 깨지 않은 알은 30분에서 멈춰 기다린다.
-            if pet.hatched == false { seconds = min(seconds, PetRecord.hatchSeconds) }
-            habitat.current?.activeSeconds = seconds
-            eggVisits(from: pet.activeSeconds, to: seconds)
-        }
         pendingGrowth = 0
         if pendingPlace > 0, let place { places.add(pendingPlace, at: place) }
         pendingPlace = 0
@@ -895,9 +902,15 @@ final class PetStore: ObservableObject {
     func save(toCloud: Bool = true) {
         flushGrowth()
         guard canPersist else { return }
+        let localChanged = lastPersistedHabitat != habitat
+        // 로컬 변경이 없어도 사용자가 요청한 iCloud 전송은 유지한다.
+        guard localChanged || (toCloud && cloudSync && cloud != nil) else { return }
         do {
             let data = try JSONEncoder().encode(habitat)
-            defaults.set(data, forKey: Self.key)
+            if localChanged {
+                defaults.set(data, forKey: Self.key)
+                lastPersistedHabitat = habitat
+            }
             if toCloud, cloudSync, let cloud {
                 cloud.set(data, forKey: Self.key)
                 lastCloudSave = ProcessInfo.processInfo.systemUptime

@@ -71,10 +71,11 @@ final class DesktopPetController {
 
     private func startMouseRouting() {
         guard routingTimer == nil else { return }
-        // 포인터가 가만히 있어도 숨쉬기와 고개 움직임으로 윤곽이 달라진다.
-        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+        // 움직이는 장면은 display link에서 검사한다. 멈춘 장면의 윤곽만 초당 한 번 확인한다.
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshMouseRouting() }
         }
+        timer.tolerance = 0.1
         RunLoop.main.add(timer, forMode: .common)
         routingTimer = timer
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]) { [weak self] _ in

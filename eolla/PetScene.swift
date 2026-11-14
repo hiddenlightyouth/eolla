@@ -513,6 +513,7 @@ final class PetSceneController {
         guard scene.isPaused != paused else { return }
         scene.isPaused = paused
         link?.isPaused = paused
+        driver?.fireDate = paused ? .distantFuture : Date()
         if !paused { lastTick = CACurrentMediaTime() }
     }
 
@@ -522,7 +523,7 @@ final class PetSceneController {
         view = nil
     }
 
-    isolated deinit { link?.invalidate() }
+    isolated deinit { link?.invalidate(); driver?.invalidate() }
 
     private func drive(_ on: Bool) {
         if on, driver == nil, link == nil {
@@ -543,6 +544,7 @@ final class PetSceneController {
                     self.tick()
                 }
             }
+            if scene.isPaused { timer.fireDate = .distantFuture }
             RunLoop.main.add(timer, forMode: .common)
             driver = timer
         } else if !on, driving {
@@ -715,11 +717,15 @@ final class PetSceneController {
     }
 
     private func tick() {
+        guard !scene.isPaused else { return }
         let now = CACurrentMediaTime()
         let dt = CGFloat(min(0.05, now - lastTick))
         lastTick = now
         // 창 이동도 발 동작과 같은 화면 박자에서 갱신한다.
-        (view as? PetSCNView)?.interaction?.advanceWandering()
+        if let interaction = (view as? PetSCNView)?.interaction {
+            interaction.advanceWandering()
+            interaction.refreshMouseRouting()
+        }
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
         defer { SCNTransaction.commit() }

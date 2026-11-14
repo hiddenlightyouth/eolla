@@ -60,6 +60,7 @@ final class PlaceWatcher: NSObject, CLLocationManagerDelegate {
     }
 
     func start() {
+        guard timer == nil else { return }
         switch manager.authorizationStatus {
         case .notDetermined:
             report(nil, .asking)
@@ -73,6 +74,7 @@ final class PlaceWatcher: NSObject, CLLocationManagerDelegate {
         let timer = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
+        timer.tolerance = 30
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
@@ -80,6 +82,7 @@ final class PlaceWatcher: NSObject, CLLocationManagerDelegate {
     func stop() {
         timer?.invalidate()
         timer = nil
+        manager.stopUpdatingLocation()
         report(nil, .off)
     }
 
@@ -91,8 +94,12 @@ final class PlaceWatcher: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
-        let cell = PlaceBook.cell(location)
-        Task { @MainActor [weak self] in self?.report(cell, .ready) }
+        Task { @MainActor [weak self] in
+            guard let self, self.timer != nil else { return }
+            let status = self.manager.authorizationStatus
+            guard status == .authorized || status == .authorizedAlways else { return }
+            self.report(PlaceBook.cell(location), .ready)
+        }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {}

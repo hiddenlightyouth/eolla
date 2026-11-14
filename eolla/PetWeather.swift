@@ -32,6 +32,7 @@ final class WeatherWatcher: NSObject, CLLocationManagerDelegate {
 
     private let manager = CLLocationManager()
     private var timer: Timer?
+    private var fetchTask: Task<Void, Never>?
     private var lastSuccess: Date?
     private let report: (PetWeather?, LocationAccess) -> Void
 
@@ -43,6 +44,7 @@ final class WeatherWatcher: NSObject, CLLocationManagerDelegate {
     }
 
     func start() {
+        guard timer == nil else { return }
         switch manager.authorizationStatus {
         case .notDetermined:
             report(nil, .asking)
@@ -56,6 +58,7 @@ final class WeatherWatcher: NSObject, CLLocationManagerDelegate {
         let timer = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
+        timer.tolerance = 60
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
@@ -63,6 +66,8 @@ final class WeatherWatcher: NSObject, CLLocationManagerDelegate {
     func stop() {
         timer?.invalidate()
         timer = nil
+        fetchTask?.cancel()
+        fetchTask = nil
         manager.stopUpdatingLocation()
         report(nil, .off)
     }
@@ -73,25 +78,40 @@ final class WeatherWatcher: NSObject, CLLocationManagerDelegate {
         manager.requestLocation()
     }
 
+    private var canFetch: Bool {
+        let status = manager.authorizationStatus
+        return timer != nil && (status == .authorized || status == .authorizedAlways)
+    }
+
+    private func beginFetch(_ location: CLLocation) {
+        guard canFetch, fetchTask == nil else { return }
+        fetchTask = Task { [weak self] in await self?.fetch(location) }
+    }
+
     private func fetch(_ location: CLLocation) async {
+        defer { if !Task.isCancelled { fetchTask = nil } }
+        guard !Task.isCancelled, canFetch else { return }
         do {
             let current = try await WeatherService.shared.weather(for: location, including: .current)
+            guard !Task.isCancelled, canFetch else { return }
             lastSuccess = Date()
             let celsius = current.temperature.converted(to: .celsius).value
             report(PetWeather.classify(condition: current.condition.rawValue, celsius: celsius), .ready)
         } catch {
+            guard !Task.isCancelled, canFetch else { return }
             failed()
         }
     }
 
     private func failed() {
+        guard canFetch else { return }
         let stale = lastSuccess.map { Date().timeIntervalSince($0) > Self.staleAfter } ?? true
         if stale { report(nil, .failed) }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
-        Task { @MainActor [weak self] in await self?.fetch(location) }
+        Task { @MainActor [weak self] in self?.beginFetch(location) }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
@@ -103,7 +123,10 @@ final class WeatherWatcher: NSObject, CLLocationManagerDelegate {
         Task { @MainActor [weak self] in
             guard let self, self.timer != nil else { return }
             switch status {
-            case .denied, .restricted: self.report(nil, .denied)
+            case .denied, .restricted:
+                self.fetchTask?.cancel()
+                self.fetchTask = nil
+                self.report(nil, .denied)
             case .authorized, .authorizedAlways: self.refresh()
             default: break
             }
