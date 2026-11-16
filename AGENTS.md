@@ -22,6 +22,7 @@
 13. [docs/redesign-checklist.md](docs/redesign-checklist.md): 새 그림체 반영 점검표 (모델, 단계 이름, 아이콘, 사이트, 피그마, 문서에서 바꿀 곳)
 14. [docs/feature-friends.md](docs/feature-friends.md): 여러 친구 키우기 기획 (바탕화면 한 마리 교대, 나온 친구만 자람, 자리 셋, 새 알이 찾아오는 때)
 15. [docs/app-store-connect-iap.md](docs/app-store-connect-iap.md): App Store Connect 앱 내 구입 등록 (진행 상태, 에이전트가 지킬 것, 제품 ID와 가격과 문구, 계약, 상품 만들기, TestFlight 확인, 심사 제출)
+16. [docs/feature-windows.md](docs/feature-windows.md): Windows판 기획 (결정한 것, 기술 구성, exe 배포, 나중에 만들 Windows 전용 스토어, Mac 앱과의 관계, 정해야 할 것)
 
 ## 문서 갱신 (필수)
 
