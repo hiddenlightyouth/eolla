@@ -262,19 +262,27 @@ struct PetMenuView: View {
             menuAction("water")
             if let water = store.foods(.drink).first { store.feed(water.id) }
         }.disabled(store.foods(.drink).isEmpty || store.meal != nil)
-        // 친구 바꾸기(docs/feature-friends.md): 문 앞에 찾아온 알과 쉬는 친구들. 고르면 그 친구를 바탕화면에 데리고 나온다.
+        // 펫 바꾸기(docs/feature-friends.md 5절). 펫이 있으면 늘 보인다. 지금 나온 펫에 체크, 쉬는 펫과 다 자란 펫을 최근에 나온 순서로 다섯까지,
+        // 문 앞 알이 있으면 "새로운 알 줍기", 마지막에 관리 창의 내 펫 화면으로 가는 "모든 펫 보기…". 한 번 누르면 확인 없이 바로 바꾼다.
         // "우리 집 n/3"은 무슨 뜻인지 바로 알기 어려워 하는 일의 이름으로 바꿨다(사용자 의견, 2026-11-17).
-        // 쉬는 펫은 "이름 데려오기"다. 고르면 그 펫이 바탕화면에 나오고 지금 펫은 쉬러 간다.
-        // 바탕화면에는 한 마리만 나오고, 나온 친구만 자란다. 아직 어른이 아닌 친구는 세 마리까지.
-        if store.current != nil, store.doorEgg != nil || !store.resting.isEmpty {
+        if let current = store.current {
             Divider()
             Section("펫 바꾸기") {
+                Toggle(isOn: .constant(true)) { Text(verbatim: current.name ?? "") }
+                    .disabled(true)
+                    .accessibilityLabel(Text("\(current.name ?? "") 나와 있음"))
+                ForEach(store.recentPets()) { pet in
+                    Button(pet.name ?? "") { menuAction("switch_pet"); store.bringOut(id: pet.id, source: "menu") }
+                        .accessibilityLabel(Text("\(pet.name ?? "") 표시하기"))
+                }
                 if store.doorEgg != nil {
                     Button("새로운 알 줍기") { menuAction("take_door_egg"); store.takeDoorEgg() }
                         .disabled(!store.hasRoom)
                 }
-                ForEach(store.resting) { pet in
-                    Button("\(pet.name ?? "") 표시하기") { menuAction("switch_pet"); store.bringOutResting(pet.id) }
+                Button("모든 펫 보기…") {
+                    menuAction("open_my_pets")
+                    store.homePage = .pets
+                    AppDelegate.shared?.showHome()
                 }
             }
         }

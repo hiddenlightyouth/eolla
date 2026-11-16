@@ -74,7 +74,11 @@ function turtle(stage, pose) {
     // 이마는 완만하게 넘어간다(가파르면 계단 층이 져 울퉁불퉁했다).
     if (y > top) f -= 0.7 * (y - top) + 0.12 * (y - top) ** 2
     if (y < low) f -= 1.0 * (low - y)
-    return f - D.round * (x / E.rx) ** 2
+    // 눈과 볼이 있는 띠는 옆으로도 평평하게 두고 그 바깥만 둥글게 넘긴다. 가운데가 앞으로 나와 있으면 눈 안쪽 절반이 가려져
+    // 눈이 괄호처럼 얇게 보이고 가운데에 코 덩어리가 솟아 보였다(2026-11-14 사용자 의견).
+    const flat = y >= low - 0.5 && y <= top + 0.5 ? D.eyeX + 1 : 0
+    const ax = Math.max(0, Math.abs(x) - flat)
+    return f - D.round * (ax / E.rx) ** 2
   }
   // 머리 바닥은 y = 2에서 평평하게 자른다(맨 아래 한 줄이 가운데만 남으면 혀처럼 보였다).
   const inHead = (x, y, z) => y >= 2 && (x / E.rx) ** 2 + ((y - C.y) / E.ry) ** 2 <= 1 && z <= frontAt(x, y) && (z >= C.z || ((z - C.z) / E.rz) ** 2 + (x / E.rx) ** 2 + ((y - C.y) / E.ry) ** 2 <= 1)

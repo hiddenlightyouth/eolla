@@ -286,7 +286,7 @@ final class PetAnalytics: ObservableObject {
         values["pet_stage"] = store.current?.stage.rawValue ?? "none"
         values["pet_family"] = store.current.map { $0.family ?? PetContent.defaultFamily } ?? "none"
         values["pet_species"] = store.current?.species ?? "none"
-        values["pets_grown"] = "\(store.habitat.collection.count)"
+        values["pets_grown"] = "\(store.grownPets.count + (store.current?.isGrown == true ? 1 : 0))"
         values["pets_raising"] = "\(store.raisingCount)"
         values["door_egg_waiting"] = flag(store.doorEgg != nil)
         if let adopted = store.current?.adoptedAt {

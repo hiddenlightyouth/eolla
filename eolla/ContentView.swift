@@ -15,7 +15,7 @@ struct HabitatStyle {
     static let window = CGSize(width: 1000, height: 700)
 }
 
-enum PetHomePage { case settings, collection, shop, events }
+enum PetHomePage { case settings, collection, shop, events, pets }
 
 struct ContentView: View {
     @EnvironmentObject private var store: PetStore
@@ -58,6 +58,7 @@ struct ContentView: View {
                     case .collection: PetCollectionView(onShop: { self.page = .shop }) { self.page = nil }
                     case .shop: PetShopView { self.page = nil }
                     case .events: PetEventsView { self.page = nil }
+                    case .pets: PetMyPetsView { self.page = nil }
                     }
                 }
                 .transition(.opacity)
@@ -97,6 +98,7 @@ struct ContentView: View {
             }
             PetGlassGroup(spacing: 8) {
                 HStack(spacing: 8) {
+                    headerButton("pawprint", "내 펫") { page = .pets }
                     headerButton("square.grid.2x2", "도감") { page = .collection }
                     headerButton("bag", "상점") { page = .shop }
                     headerButton("gift", "이벤트") { page = .events }
@@ -807,7 +809,7 @@ struct PetSettingsView: View {
         }
         .confirmationDialog("처음부터 다시 시작할까요?", isPresented: $confirmingAbandon, titleVisibility: .visible) {
             Button("다시 시작하기", role: .destructive) { store.abandon(); onClose() }
-        } message: { Text("현재 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 도감에도 남지 않고 되돌릴 수 없어요.") }
+        } message: { Text("자라고 있는 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요.") }
     }
 }
 

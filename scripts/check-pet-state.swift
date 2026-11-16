@@ -163,6 +163,41 @@ struct PetStateChecks {
         store.hatching = true
         store.bringOutResting(store.resting[0].id)
         precondition(!store.hatching && store.meal == nil && !store.isFull, "바꾼 친구에게 앞 친구 상태가 넘어가지 않음")
+        // 펫 바꾸기 개편(docs/feature-friends.md 5절): 다 자란 펫도 다시 데리고 나오고, 한 곳에만 있으며, 자리 셋에 들어가지 않는다.
+        func grownPet(_ species: String = "gecko") -> PetRecord { var pet = PetRecord(species: species, family: "lizard"); pet.hatched = true; pet.activeSeconds = PetStage.grown.start + 100; return pet }
+        let adult = grownPet()
+        store.habitat.collection.append(adult)
+        let slotsBefore = store.raisingCount
+        let speciesBefore = Set(store.habitat.collection.map(\.species))
+        precondition(store.canBringOut(adult.id), "자리가 차 있어도 다 자란 펫은 데리고 나올 수 있음")
+        store.bringOut(id: adult.id, source: "check")
+        precondition(store.current?.id == adult.id && !store.grownPets.contains { $0.id == adult.id } && store.current?.lastOutAt != nil, "다 자란 펫 데리고 나오기와 한 곳에만 있음")
+        precondition(store.raisingCount == slotsBefore, "다 자란 펫은 자리 셋에 들어가지 않음")
+        precondition(Set(store.habitat.collection.map(\.species) + [store.current].compactMap { $0?.isGrown == true ? $0?.species : nil }) == speciesBefore, "데리고 나와도 도감 종 기록(다 자란 나온 펫 포함)은 그대로")
+        let doorBefore = store.doorEgg?.id
+        store.addGrowth(600)
+        precondition(store.doorEgg?.id == doorBefore, "다 자란 펫이 자라도 문 앞 알이 새로 오지 않음")
+        store.bringOut(id: store.resting[0].id, source: "check")
+        precondition(store.grownPets.filter { $0.id == adult.id }.count == 1 && store.current?.id != adult.id, "바꾸면 다 자란 펫은 도감 기록으로 한 번만 돌아감")
+        precondition(store.recentPets(limit: 2).count == 2 && store.recentPets().first?.id == adult.id, "메뉴 막대 최근 순서와 개수")
+        var stranger = grownPet(); stranger.species = "unknown"
+        store.habitat.collection.append(stranger)
+        precondition(!store.canBringOut(stranger.id), "모르는 종의 다 자란 펫은 데리고 나오지 않음")
+        store.habitat.collection.removeAll { $0.id == stranger.id }
+        // iCloud: 한 Mac에서는 데리고 나왔고 다른 Mac에서는 도감 기록에 있으면 겹치지 않고 합친다. 두 Mac이 서로 다른 다 자란 펫을 데리고 나와도 잃지 않는다.
+        var outHere = SavedHabitat(); var outThere = grownPet("frilled")
+        outHere.current = adult; outHere.current?.meals = ["fruit": 2]; outHere.updatedAt = Date()
+        var stored = SavedHabitat(); stored.collection = [adult, outThere]; stored.collection[0].meals = ["cricket": 1]; stored.updatedAt = Date().addingTimeInterval(-60)
+        let joined = PetStore.merged(local: outHere, remote: stored, preferCloud: false)
+        precondition(joined.current?.id == adult.id && !joined.collection.contains { $0.id == adult.id } && joined.current?.meals == ["fruit": 2, "cricket": 1] && joined.collection.contains { $0.id == outThere.id }, "다른 Mac의 도감 기록과 나온 다 자란 펫이 겹치지 않음")
+        outThere.lastOutAt = Date()
+        var otherMac = SavedHabitat(); otherMac.current = outThere; otherMac.collection = [adult]; otherMac.updatedAt = Date().addingTimeInterval(60)
+        let both = PetStore.merged(local: outHere, remote: otherMac, preferCloud: false)
+        precondition(both.current?.id == outThere.id && both.collection.filter { $0.id == adult.id }.count == 1, "두 Mac이 서로 다른 다 자란 펫을 데리고 나와도 잃지 않음")
+        var resetThere = SavedHabitat(); resetThere.resetAt = Date().addingTimeInterval(30); resetThere.updatedAt = resetThere.resetAt
+        precondition(PetStore.merged(local: outHere, remote: resetThere, preferCloud: false).collection.contains { $0.id == adult.id }, "처음부터 다시 해도 다 자란 펫은 남음")
+        var doubled = SavedHabitat(); doubled.collection = [adult, adult]
+        precondition(PetStore.normalized(doubled).collection.count == 1, "이전 버전이 겹쳐 둔 도감 기록 정리")
         // iCloud 합치기: 어느 쪽이 최신이든 키우던 친구는 잃지 않고, 같은 친구가 겹치지 않으며, 처음부터 다시 한 친구는 되살리지 않는다.
         func raising(_ seconds: Double, _ species: String = "gecko") -> PetRecord { var pet = PetRecord(species: species, family: "lizard"); pet.hatched = true; pet.activeSeconds = seconds; return pet }
         var mine = SavedHabitat()
@@ -188,8 +223,12 @@ struct PetStateChecks {
         broken.resting = [PetRecord(species: "unknown", family: "lizard")]
         precondition(!PetStore.isValid(broken) && PetStore.isValid(store.habitat), "우리 집 손상 데이터")
         // 처음부터 다시 하면 모두 비운다.
+        let grownOut = grownPet("frilled")
+        store.habitat.collection.append(grownOut)
+        store.bringOut(id: grownOut.id, source: "check")
         store.abandon()
         precondition(store.resting.isEmpty && store.doorEgg == nil, "다시 시작하면 우리 집도 비움")
+        precondition(store.grownPets.contains { $0.id == grownOut.id }, "다시 시작해도 데리고 나와 있던 다 자란 펫은 남음")
         store.adopt()
         // 온보딩: 미리 뽑은 종과 지은 이름으로 분양한다.
         store.abandon()
@@ -331,6 +370,6 @@ struct PetStateChecks {
         precondition(!PetContent.families.contains { $0.id == "turtle" }, "숨긴 종족은 보이는 목록에서 빠져야 함")
         for _ in 0..<200 { precondition(PetContent.drawSpecies(excluding: []) != "hawksbill", "숨긴 종은 새 알로 나오면 안 됨") }
         precondition(PetSceneController.hasModel("turtle-grown-hawksbill-walk") && PetSceneController.hasModel("turtle-baby-hawksbill-sleep"), "바다거북 자세 모델")
-        print("Passed: family data, deferred growth, feeding, weather, places, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, friends at home and door egg, friend swap state, cloud merge of friends, chosen adoption, cloud consent, corrupt data preservation, hidden turtle")
+        print("Passed: family data, deferred growth, feeding, weather, places, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, friends at home and door egg, friend swap state, cloud merge of friends, chosen adoption, cloud consent, corrupt data preservation, hidden turtle, pet switching")
     }
 }

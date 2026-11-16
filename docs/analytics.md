@@ -88,13 +88,13 @@
 | `app_uptime` | 30분마다, 잠자기, 종료 | 위 표 |
 | `screen_view` | 관리 창 안의 화면 전환 | `screen_name`: home, settings, collection, shop, events |
 | `home_opened` | 관리 창 열기 | `source`: menu_bar, reopen, care_reminder |
-| `menu_bar_action` | 메뉴 막대 항목 | `action`: hide, show, snack, water, take_door_egg, switch_pet, update, quit |
+| `menu_bar_action` | 메뉴 막대 항목 | `action`: hide, show, snack, water, take_door_egg, switch_pet, open_my_pets, update, quit |
 | `tutorial_begin`, `onboarding_step`, `tutorial_complete` | 첫 만남 화면 | `step`, `cloud_choice`, `cloud_sync`, `name_empty` |
 | `pet_adopted` | 새 펫 | petParameters, `source`(onboarding, new_egg, door_egg, shop), `paid`, `first_pet`, `cloud_sync` |
 | `egg_ready` | 알이 30분을 채움 | petParameters |
 | `pet_hatched` | 알을 눌러 깨움 | petParameters |
 | `pet_stage_reached` | 꼬마, 어른이 됨 | petParameters |
-| `door_egg_arrived`, `door_egg_taken`, `pet_switched` | 여러 펫 | `egg_species`, `has_room`, `previous_stage`, `raising` |
+| `door_egg_arrived`, `door_egg_taken`, `pet_switched` | 여러 펫 | `egg_species`, `has_room`, `previous_stage`, `raising`. `pet_switched`는 `grown`(다 자란 펫을 데리고 나왔는지)과 `source`(menu, my_pets)도 남긴다 |
 | `pet_reset` | 처음부터 다시 | petParameters, `resting`, `grown_pets`, `door_egg` |
 | `pet_fed` | 간식 주기, 물 주기 | petParameters, `food`, `kind`, `reaction`(favorite, normal, full), `fullness`, `hydration`, `craving`, `first_favorite` |
 | `pet_greeted`, `pet_petted`, `pet_picked_up` | 클릭, 쓰다듬기, 들기 | `stage`, `mood` |

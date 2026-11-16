@@ -99,40 +99,39 @@ private enum DebugStyle {
 
 struct DebugPanelView: View {
     @EnvironmentObject private var store: PetStore
-    @AppStorage("debug.open.time") private var timeOpen = true
-    @AppStorage("debug.open.play") private var playOpen = true
-    @AppStorage("debug.open.view") private var viewOpen = false
-    @AppStorage("debug.open.admin") private var adminOpen = true
+    // 탭 넷: 상태(성장, 게이지, 시간), 동작(바로 재생), 환경(날씨, 배터리, 먹이와 돌봄), 관리자(종, 색, 잠금). 고른 탭은 다음에도 기억한다.
+    // 예전에는 접는 칸 하나에 이름표 없는 버튼 줄이 열네 줄 쌓여 넘치고 잘렸다(2026-11-14 사용자 의견으로 탭으로 나눔).
+    @AppStorage("debug.tab") private var tab = 0
     @ObservedObject private var shop = BreedShop.shared
     @State private var copied = false
+    private static let tabs = ["상태", "동작", "환경", "관리자"]
 
     var body: some View {
         VStack(spacing: 0) {
             header
+            tabBar
             Rectangle().fill(DebugStyle.line).frame(height: 1)
             if store.current == nil {
                 Text(verbatim: "분양받은 펫이 없어요").foregroundStyle(HabitatStyle.muted).padding(24)
+                Spacer()
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        TimelineView(.periodic(from: .now, by: 1)) { _ in
-                            VStack(alignment: .leading, spacing: 14) {
-                                growth
-                                gauges
-                            }
+                        switch tab {
+                        case 1: playTab
+                        case 2: worldTab
+                        case 3: adminTab
+                        default: statusTab
                         }
-                        fold("관리자", isOpen: $adminOpen, note: "개발 빌드와 TestFlight에서만 열려요") { adminControls }
-                        fold("시간", isOpen: $timeOpen, note: "실제 기록이 바뀌어요") { timeControls }
-                        fold("바로 재생", isOpen: $playOpen) { playControls }
-                        fold("보기", isOpen: $viewOpen) { viewControls }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
                 }
             }
             Rectangle().fill(DebugStyle.line).frame(height: 1)
             footer
         }
-        .frame(width: 380, height: 560)
+        .frame(width: 440, height: 600)
         .font(.system(size: 12))
         .foregroundStyle(HabitatStyle.ink)
         .background { HabitatSurface() }
@@ -141,7 +140,7 @@ struct DebugPanelView: View {
         .onDisappear { DebugPanelState.shared.isOpen = false; store.debugBounds = false; store.debugLive = false }
     }
 
-    // 머리: 작은 실시간 미리보기, 이름, 종과 특별 무늬, 실행 중 표시.
+    // 머리: 작은 미리보기, 이름, 종과 특별 무늬, 실행 중 표시.
     private var header: some View {
         HStack(spacing: 12) {
             PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: true, rare: store.current?.isRare ?? false, egg: store.eggPhase)
@@ -161,7 +160,184 @@ struct DebugPanelView: View {
                 Text(verbatim: "LIVE").font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(HabitatStyle.muted)
             }
         }
-        .padding(14)
+        .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 10)
+    }
+
+    private var tabBar: some View {
+        HStack(spacing: 4) {
+            ForEach(Self.tabs.indices, id: \.self) { i in
+                Button { tab = i } label: {
+                    Text(verbatim: Self.tabs[i]).font(.system(size: 12, weight: tab == i ? .semibold : .regular))
+                        .foregroundStyle(tab == i ? HabitatStyle.ink : HabitatStyle.muted)
+                        .frame(maxWidth: .infinity).frame(height: 26)
+                        .background(tab == i ? DebugStyle.accent.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 7))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(DebugStyle.card, in: RoundedRectangle(cornerRadius: 9))
+        .padding(.horizontal, 14).padding(.bottom, 10)
+    }
+
+    // 상태 탭. 1초마다 바뀌는 값은 이 탭에만 있고, 다시 그리는 타이머도 이 하나뿐이다(예전에는 다섯 군데에서 따로 돌았다).
+    private var statusTab: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                VStack(alignment: .leading, spacing: 14) {
+                    growth
+                    gauges
+                    Text(verbatim: "상태: \(store.statusLine)").font(.system(size: 11, design: .monospaced)).foregroundStyle(HabitatStyle.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            group("시간", note: "실제 기록이 바뀌어요") {
+                ForEach([("+1분", 60.0), ("+10분", 600), ("+1시간", 3600), ("+6시간", 21600)], id: \.0) { item in
+                    pill(item.0) { store.debugAdvance(item.1) }
+                }
+                pill("알 30분 (부화 대기)", tint: DebugStyle.warn) { store.debugSetAge(PetRecord.hatchSeconds, hatched: false) }
+                pill("원래대로", disabled: store.debugBackup == nil) { store.debugRestore() }
+            }
+            group("만난 날") {
+                pill("만남 +1시간") { store.debugMeetEarlier(3600) }
+                pill("만남 +1일") { store.debugMeetEarlier(86400) }
+            }
+        }
+    }
+
+    // 동작 탭: 바로 재생해 보는 동작, 기분, 맥북.
+    private var playTab: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            group("동작") {
+                pill(store.isEggWaiting ? "부화" : "인사") { store.greet() }
+                pill("반짝임") { store.debugCelebrate() }
+                pill(store.isNapping ? "낮잠 깨우기" : "낮잠 재우기") { store.debugNap() }
+                pill("쓰다듬기") { store.debugPet() }
+                pill("메뉴 막대 폴짝") { store.debugHop() }
+                pill("잠금 해제") { store.welcomeBack() }
+            }
+            group("기분") {
+                ForEach(PetMood.allCases, id: \.self) { mood in
+                    Button { store.debugMood(mood) } label: {
+                        HStack(spacing: 5) { Circle().fill(DebugStyle.mood(mood)).frame(width: 6, height: 6); Text(verbatim: mood.rawValue) }
+                            .padding(.horizontal, 9).frame(height: 24)
+                            .background(Capsule().fill(store.mood == mood ? DebugStyle.mood(mood).opacity(0.22) : DebugStyle.card)
+                                .strokeBorder(store.mood == mood ? DebugStyle.mood(mood).opacity(0.6) : DebugStyle.line))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            // 맥북: 타이핑 없이 바로 꺼내 모습마다 본다. "규칙대로"를 누르면 실제 타이핑 규칙으로 돌아간다.
+            group("맥북") {
+                ForEach(PetWork.allCases, id: \.self) { work in
+                    pill(["typing": "맥북 치기", "fast": "빨리", "thinking": "생각", "stretch": "기지개"][work.rawValue] ?? work.rawValue,
+                         tint: store.debugWork == work ? DebugStyle.accent : HabitatStyle.ink) { store.debugWork = work }
+                }
+                pill("규칙대로", disabled: store.debugWork == nil) { store.debugWork = nil }
+            }
+            // 꼬리: 세게 흔들지 않아도 떨어뜨리고, 1분을 기다리지 않고 바로 다시 자라게 한다. 도마뱀만 꼬리가 떨어진다.
+            group("꼬리", note: PetSceneController.tailIsGone ? "꼬리 없음" : nil) {
+                pill("떨어뜨리기", disabled: PetSceneController.tailIsGone || !PetSceneController.shedsTail(store.modelID)) { PetSceneController.debugDropTail(); refreshSoon() }
+                pill("다시 자라기", disabled: !PetSceneController.tailIsGone) { PetSceneController.debugRegrowTail(); refreshSoon() }
+            }
+        }
+    }
+
+    // 환경 탭: 실제 값 대신 흉내 내는 바깥 상황과 먹이, 돌봄.
+    private var worldTab: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            // 다음 날씨 받기(30분마다)가 오면 실제 날씨로 돌아간다.
+            group("날씨") {
+                pill("맑음", tint: store.weather == nil ? DebugStyle.accent : HabitatStyle.ink) { store.debugWeather(nil) }
+                ForEach(PetWeather.allCases, id: \.self) { weather in
+                    pill(["rain": "비", "snow": "눈", "cold": "추움", "hot": "더움"][weather.rawValue] ?? weather.rawValue,
+                         tint: store.weather == weather ? DebugStyle.accent : HabitatStyle.ink) { store.debugWeather(weather) }
+                }
+            }
+            // 위치 권한: 설정 화면의 권한 안내를 실제 권한을 바꾸지 않고 본다. 날씨와 익숙한 곳을 켠 뒤에 쓴다.
+            group("장소와 권한") {
+                pill("낯선 곳") { store.debugShy() }
+                pill("권한 대기") { store.debugLocation(.asking) }
+                pill("권한 거절") { store.debugLocation(.denied) }
+                pill("받기 실패") { store.debugLocation(.failed) }
+                pill("권한 허용") { store.debugLocation(.ready) }
+            }
+            // 25초 뒤 실제 배터리 읽기로 돌아간다.
+            group("배터리") {
+                pill("10%") { store.debugBattery(level: 10, onPower: false) }
+                pill("10% 충전 중") { store.debugBattery(level: 10, onPower: true) }
+                pill("80%") { store.debugBattery(level: 80, onPower: false) }
+            }
+            // 이 펫의 종족이 먹는 음식을 바로 준다. 배부름은 10분 안 간식 횟수이고 비우면 바로 다시 먹는다.
+            group("먹이", note: "간식 \(store.debugSnackCount)/\(PetStore.fullLimit)") {
+                ForEach(store.foods(.snack) + store.foods(.drink)) { food in
+                    pill(food.localizedName) { store.feed(food.id) }
+                }
+                pill("배부름 비우기", tint: DebugStyle.warn) { store.debugResetFull() }
+            }
+            // 돌봄 게이지: 값을 바로 맞춰 게이지, 상태 한 줄(20% 이하), 알림 조건을 본다.
+            group("포만감") {
+                ForEach([100, 50, 15, 0], id: \.self) { level in
+                    pill("\(level)", tint: store.fullnessPercent == level ? DebugStyle.accent : HabitatStyle.ink) { store.debugCare(fullness: level) }
+                }
+            }
+            group("수분") {
+                ForEach([100, 50, 15, 0], id: \.self) { level in
+                    pill("\(level)", tint: store.hydrationPercent == level ? DebugStyle.accent : HabitatStyle.ink) { store.debugCare(hydration: level) }
+                }
+            }
+            // 바로 보내기는 조건을 건너뛰고, 규칙대로는 실제 확인 경로(설정, 잠, 간격)를 그대로 탄다.
+            group("돌봄 알림", note: store.debugNotice.isEmpty ? nil : store.debugNotice) {
+                pill("간식") { store.debugNotify(hunger: true, thirst: false) }
+                pill("물") { store.debugNotify(hunger: false, thirst: true) }
+                pill("둘 다") { store.debugNotify(hunger: true, thirst: true) }
+                pill("규칙대로", tint: DebugStyle.warn) { store.debugCareDue() }
+            }
+        }
+    }
+
+    // 관리자 탭: 원하는 종(유료와 숨긴 종족 포함)과 색을 바로 고르고, 문 앞 알, 특별 무늬, 유료 품종 잠금, 성장 멈춤, 경계 보기를 바꾼다.
+    private var adminTab: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            // 숨긴 개발자 전용 종족(바다거북)도 여기서는 고를 수 있다.
+            ForEach(PetContent.allFamilies, id: \.id) { family in
+                group(PetContent.localized(family.name)) {
+                    ForEach(family.species, id: \.id) { item in
+                        let selected = store.current?.species == item.id
+                        Button { store.debugSetSpecies(item.id) } label: {
+                            Text(verbatim: PetContent.localized(item.name) + (item.paid ? " $" : ""))
+                                .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                                .padding(.horizontal, 8).frame(height: 24)
+                                .background(selected ? DebugStyle.accent.opacity(0.35) : DebugStyle.card, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            // 사용자는 색을 바꿀 수 없다(분양 때 정해짐). 개발 중 색별 모습을 보려고 여기에만 둔다.
+            group("색") {
+                let species = store.current?.species ?? ""
+                ForEach(PetContent.colors(species: species), id: \.id) { item in
+                    Button { store.setColor(item.id) } label: {
+                        Circle().fill(Color(nsColor: PetTint("\(species)/\(item.id)").body)).frame(width: 20, height: 20)
+                            .overlay(Circle().strokeBorder(store.color == item.id ? HabitatStyle.ink : .clear, lineWidth: 1.5))
+                    }
+                    .buttonStyle(.plain).help(Text(verbatim: PetContent.localized(item.name)))
+                }
+            }
+            group("기타") {
+                pill("문 앞 알 부르기") { store.debugDoorEgg() }
+                pill(store.current?.isRare == true ? "특별 무늬 끄기" : "특별 무늬 켜기") { store.debugToggleRare() }
+                pill("설정 기본값으로", tint: DebugStyle.warn) { store.debugResetDefaults() }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle(isOn: $store.debugHoldGrowth) { Text(verbatim: "성장 멈춤 (지금 단계에 머물기)") }
+                Toggle(isOn: $shop.debugUnlockAll) { Text(verbatim: "유료 품종 전부 산 것으로 보기") }
+                Toggle(isOn: $store.debugBounds) { Text(verbatim: "경계 보기 (창 테두리와 부위별 상자)") }
+            }
+            .toggleStyle(.switch).controlSize(.mini)
+        }
     }
 
     // 성장 막대: 다섯 단계를 같은 폭으로 나누고 단계 안의 진행을 채운다. 단계를 누르면 그 시작으로 옮긴다.
@@ -246,194 +422,6 @@ struct DebugPanelView: View {
         }
     }
 
-    private var timeControls: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                ForEach([("+1분", 60.0), ("+10분", 600), ("+1시간", 3600), ("+6시간", 21600)], id: \.0) { item in
-                    pill(item.0) { store.debugAdvance(item.1) }
-                }
-            }
-            HStack(spacing: 6) {
-                pill("알 30분 (부화 대기)", tint: DebugStyle.warn) { store.debugSetAge(PetRecord.hatchSeconds, hatched: false) }
-                Spacer()
-                pill("원래대로", disabled: store.debugBackup == nil) { store.debugRestore() }
-            }
-        }
-    }
-
-    private var playControls: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                pill(store.isEggWaiting ? "부화" : "인사") { store.greet() }
-                pill("반짝임") { store.debugCelebrate() }
-                pill(store.isNapping ? "낮잠 깨우기" : "낮잠 재우기") { store.debugNap() }
-            }
-            // 꼬리: 세게 흔들지 않아도 떨어뜨리고, 1분을 기다리지 않고 바로 다시 자라게 한다. 도마뱀만 꼬리가 떨어진다.
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                HStack(spacing: 6) {
-                    pill("꼬리 떨어뜨리기", disabled: PetSceneController.tailIsGone || !PetSceneController.shedsTail(store.modelID)) { PetSceneController.debugDropTail(); refreshSoon() }
-                    pill("꼬리 다시 자라기", disabled: !PetSceneController.tailIsGone) { PetSceneController.debugRegrowTail(); refreshSoon() }
-                    Text(verbatim: PetSceneController.tailIsGone ? "꼬리 없음" : "꼬리 있음").font(.system(size: 10, design: .monospaced)).foregroundStyle(PetSceneController.tailIsGone ? DebugStyle.warn : HabitatStyle.muted)
-                }
-            }
-            // 기분이 아홉 가지라 한 줄에 다 들어가지 않아 다섯 칸씩 나눈다.
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), alignment: .leading, spacing: 6) {
-                ForEach(PetMood.allCases, id: \.self) { mood in
-                    Button { store.debugMood(mood) } label: {
-                        HStack(spacing: 5) { Circle().fill(DebugStyle.mood(mood)).frame(width: 6, height: 6); Text(verbatim: mood.rawValue) }
-                            .padding(.horizontal, 9).frame(height: 24)
-                            .background(Capsule().fill(store.mood == mood ? DebugStyle.mood(mood).opacity(0.22) : DebugStyle.card)
-                                .strokeBorder(store.mood == mood ? DebugStyle.mood(mood).opacity(0.6) : DebugStyle.line))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            // 맥북: 타이핑 없이 바로 꺼내 모습마다 본다. "규칙대로"를 누르면 실제 타이핑 규칙으로 돌아간다.
-            HStack(spacing: 6) {
-                ForEach(PetWork.allCases, id: \.self) { work in
-                    pill(["typing": "맥북 치기", "fast": "빨리", "thinking": "생각", "stretch": "기지개"][work.rawValue] ?? work.rawValue,
-                         tint: store.debugWork == work ? DebugStyle.accent : HabitatStyle.ink) { store.debugWork = work }
-                }
-                pill("규칙대로", disabled: store.debugWork == nil) { store.debugWork = nil }
-            }
-            HStack(spacing: 6) {
-                pill("메뉴 막대 폴짝") { store.debugHop() }
-                pill("쓰다듬기") { store.debugPet() }
-                pill("잠금 해제") { store.welcomeBack() }
-                Spacer()
-            }
-            // 배터리: 실제 값 대신 흉내 낸다. 25초 뒤 실제 배터리 읽기로 돌아간다.
-            HStack(spacing: 6) {
-                pill("배터리 10%") { store.debugBattery(level: 10, onPower: false) }
-                pill("충전 연결") { store.debugBattery(level: 10, onPower: true) }
-                pill("배터리 80%") { store.debugBattery(level: 80, onPower: false) }
-                Spacer()
-            }
-            // 바깥 날씨: 실제 날씨 대신 골라 본다. 다음 날씨 받기(30분마다)가 오면 실제 날씨로 돌아간다.
-            HStack(spacing: 6) {
-                pill("낯선 곳") { store.debugShy() }
-                pill("맑음") { store.debugWeather(nil) }
-                ForEach(PetWeather.allCases, id: \.self) { weather in
-                    pill(["rain": "비", "snow": "눈", "cold": "추움", "hot": "더움"][weather.rawValue] ?? weather.rawValue,
-                         tint: store.weather == weather ? DebugStyle.accent : HabitatStyle.ink) { store.debugWeather(weather) }
-                }
-            }
-            // 위치 권한: 설정 화면의 권한 안내(대기, 거절, 받기 실패)를 실제 권한을 바꾸지 않고 본다. 날씨와 익숙한 곳을 켠 뒤에 쓴다.
-            HStack(spacing: 6) {
-                pill("권한 대기") { store.debugLocation(.asking) }
-                pill("권한 거절") { store.debugLocation(.denied) }
-                pill("받기 실패") { store.debugLocation(.failed) }
-                pill("권한 허용") { store.debugLocation(.ready) }
-            }
-            // 먹이: 이 펫의 종족이 먹는 음식을 바로 준다. 배부름은 10분 안 간식 횟수이고 비우면 바로 다시 먹는다.
-            HStack(spacing: 6) {
-                ForEach(store.foods(.snack) + store.foods(.drink)) { food in
-                    pill(food.localizedName) { store.feed(food.id) }
-                }
-            }
-            // 돌봄 게이지: 값을 바로 맞춰 게이지, 상태 한 줄(20% 이하), 알림 조건을 본다.
-            HStack(spacing: 6) {
-                Text(verbatim: "포만감").font(.system(size: 11, design: .monospaced)).foregroundStyle(HabitatStyle.muted)
-                ForEach([100, 50, 15, 0], id: \.self) { level in
-                    pill("\(level)", tint: store.fullnessPercent == level ? DebugStyle.accent : HabitatStyle.ink) { store.debugCare(fullness: level) }
-                }
-                Text(verbatim: "수분").font(.system(size: 11, design: .monospaced)).foregroundStyle(HabitatStyle.muted)
-                ForEach([100, 50, 15, 0], id: \.self) { level in
-                    pill("\(level)", tint: store.hydrationPercent == level ? DebugStyle.accent : HabitatStyle.ink) { store.debugCare(hydration: level) }
-                }
-            }
-            // 돌봄 알림: 바로 보내기는 조건을 건너뛰고, 규칙대로는 실제 확인 경로(설정, 잠, 간격)를 그대로 탄다.
-            HStack(spacing: 6) {
-                pill("알림: 간식") { store.debugNotify(hunger: true, thirst: false) }
-                pill("알림: 물") { store.debugNotify(hunger: false, thirst: true) }
-                pill("알림: 둘 다") { store.debugNotify(hunger: true, thirst: true) }
-                pill("규칙대로", tint: DebugStyle.warn) { store.debugCareDue() }
-                Text(verbatim: store.debugNotice).font(.system(size: 10, design: .monospaced)).foregroundStyle(HabitatStyle.muted)
-            }
-            // 함께한 시간 문구와 기본 설정.
-            HStack(spacing: 6) {
-                pill("만남 +1시간") { store.debugMeetEarlier(3600) }
-                pill("만남 +1일") { store.debugMeetEarlier(86400) }
-                pill("설정 기본값으로") { store.debugResetDefaults() }
-                Spacer()
-            }
-            // 관리 화면에 보이는 상태 한 줄.
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                Text(verbatim: "상태: \(store.statusLine)").font(.system(size: 11, design: .monospaced)).foregroundStyle(HabitatStyle.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            HStack(spacing: 6) {
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    Text(verbatim: "간식 \(store.debugSnackCount)/\(PetStore.fullLimit)").font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(store.debugSnackCount >= PetStore.fullLimit ? DebugStyle.warn : HabitatStyle.muted)
-                }
-                pill("배부름 비우기") { store.debugResetFull() }
-                Spacer()
-            }
-        }
-    }
-
-    // 관리자: 원하는 종(유료 포함)을 바로 고르고, 문 앞 알을 부르고, 특별 무늬와 유료 품종 잠금, 성장 멈춤을 바꾼다.
-    // 색과 단계는 "보기"의 색 단추와 위 성장 막대로 바꾼다. 일반 사용자 빌드(Release)에는 이 창이 없다.
-    private var adminControls: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // 숨긴 개발자 전용 종족(바다거북)도 여기서는 고를 수 있다.
-            ForEach(PetContent.allFamilies, id: \.id) { family in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(verbatim: PetContent.localized(family.name)).font(.system(size: 11, weight: .semibold)).foregroundStyle(HabitatStyle.muted)
-                    FlowRow(spacing: 6) {
-                        ForEach(family.species, id: \.id) { item in
-                            let selected = store.current?.species == item.id
-                            Button { store.debugSetSpecies(item.id) } label: {
-                                Text(verbatim: PetContent.localized(item.name) + (item.paid ? " $" : ""))
-                                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
-                                    .padding(.horizontal, 8).padding(.vertical, 4)
-                                    .background(selected ? DebugStyle.accent.opacity(0.35) : DebugStyle.card, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-            HStack(spacing: 6) {
-                pill("문 앞 알 부르기") { store.debugDoorEgg() }
-                pill(store.current?.isRare == true ? "특별 무늬 끄기" : "특별 무늬 켜기") { store.debugToggleRare() }
-            }
-            Toggle(isOn: $shop.debugUnlockAll) { Text(verbatim: "유료 품종 전부 산 것으로 보기") }
-                .toggleStyle(.switch).controlSize(.mini)
-            Toggle(isOn: $store.debugHoldGrowth) { Text(verbatim: "성장 멈춤 (지금 단계에 머물기)") }
-                .toggleStyle(.switch).controlSize(.mini)
-        }
-    }
-
-    private var viewControls: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // 사용자는 색을 바꿀 수 없다(분양 때 정해짐). 개발 중 색별 모습을 보려고 여기에만 둔다.
-            HStack(spacing: 6) {
-                // 지금 종의 색들(털색과 판타지 색).
-                let species = store.current?.species ?? ""
-                ForEach(PetContent.colors(species: species), id: \.id) { item in
-                    Button { store.setColor(item.id) } label: {
-                        Circle().fill(Color(nsColor: PetTint("\(species)/\(item.id)").body)).frame(width: 18, height: 18)
-                            .overlay(Circle().strokeBorder(store.color == item.id ? HabitatStyle.ink : .clear, lineWidth: 1.5))
-                    }
-                    .buttonStyle(.plain).help(Text(verbatim: PetContent.localized(item.name)))
-                }
-            }
-            boundsToggle
-        }
-    }
-
-    private var boundsToggle: some View {
-        Toggle(isOn: $store.debugBounds) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "경계 보기")
-                Text(verbatim: "바탕화면 창 테두리(빨간 점선)와 부위별 상자").font(.system(size: 11)).foregroundStyle(HabitatStyle.muted)
-            }
-        }
-        .toggleStyle(.switch).controlSize(.small)
-    }
-
     private var footer: some View {
         HStack {
             Button {
@@ -451,21 +439,16 @@ struct DebugPanelView: View {
         .padding(.horizontal, 14).frame(height: 36)
     }
 
-    // 접는 구역. 열고 닫은 상태는 다음에도 기억한다.
-    private func fold(_ title: String, isOpen: Binding<Bool>, note: String? = nil, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Button { withAnimation(.easeOut(duration: 0.15)) { isOpen.wrappedValue.toggle() } } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).rotationEffect(.degrees(isOpen.wrappedValue ? 90 : 0))
-                    Text(verbatim: title).font(.system(size: 11, weight: .semibold))
-                    if let note { Text(verbatim: note).font(.system(size: 10)).foregroundStyle(DebugStyle.warn) }
-                    Spacer()
-                }
-                .foregroundStyle(HabitatStyle.secondary).contentShape(Rectangle())
+    // 이름표 붙은 묶음. 버튼이 폭을 넘으면 다음 줄로 넘긴다(FlowRow).
+    private func group(_ title: String, note: String? = nil, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Text(verbatim: title).font(.system(size: 11, weight: .semibold)).foregroundStyle(HabitatStyle.secondary)
+                if let note { Text(verbatim: note).font(.system(size: 10, design: .monospaced)).foregroundStyle(DebugStyle.warn) }
             }
-            .buttonStyle(.plain)
-            if isOpen.wrappedValue { content() }
+            FlowRow(spacing: 6) { content() }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // 한 줄짜리 상태 칸: 왼쪽에 이름, 오른쪽에 값.
@@ -518,7 +501,7 @@ struct DebugPanelView: View {
 }
 
 #Preview("디버그 패널") { DebugPanelView().environmentObject(PetStore(startTimer: false)) }
-// 칩을 가로로 늘어놓다가 폭이 차면 다음 줄로 넘긴다(관리자 칸의 종 목록).
+// 칩을 가로로 늘어놓다가 폭이 차면 다음 줄로 넘긴다(디버그 창의 이름표 묶음).
 struct FlowRow: Layout {
     var spacing: CGFloat = 6
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
