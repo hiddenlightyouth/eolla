@@ -158,6 +158,8 @@ struct PetCareRow: View {
                     .disabled(store.foods(.snack).isEmpty)
                     .opacity(store.isFull ? 0.55 : 1)
                     .help(store.isFull ? "배불러요" : "간식")
+                    // 흐려진 모습만으로는 알 수 없으니 배부른 상태를 말로도 알린다.
+                    .accessibilityValue(store.isFull ? Text("배불러요") : Text(verbatim: ""))
                     if let water = store.foods(.drink).first {
                         PetSoftButton(title: "물", symbol: "drop", height: height) { store.feed(water.id) }
                     }

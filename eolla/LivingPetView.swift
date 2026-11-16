@@ -27,20 +27,26 @@ struct LivingPetView: View {
         PetSceneView(modelID: modelID, color: color, mood: mood, reducedMotion: calm,
                      rare: rare, egg: egg, celebration: celebration, fit: fit, paused: resting, displayOnly: true, crisp: crisp)
             .allowsHitTesting(interactive)
-            .onTapGesture {
-                guard interactive else { return }
-                if modelID == "egg" { onEggTap(); return }
-                celebration += 1
-                guard !calm, mood == .idle else { return }
-                mood = .happy
-                cheer = Task {
-                    try? await Task.sleep(for: .seconds(1.5))
-                    guard !Task.isCancelled else { return }
-                    mood = .idle
-                }
-            }
+            .onTapGesture { tap() }
+            // VoiceOver와 음성 명령에서는 버튼 하나로 보인다. 이름은 부르는 쪽이 accessibilityLabel로 붙인다.
+            .accessibilityElement()
+            .accessibilityAddTraits(interactive ? .isButton : [])
+            .accessibilityAction { tap() }
             .onChange(of: modelID) { cheer?.cancel(); mood = .idle }
             .onDisappear { cheer?.cancel(); mood = .idle }
+    }
+
+    private func tap() {
+        guard interactive else { return }
+        if modelID == "egg" { onEggTap(); return }
+        celebration += 1
+        guard !calm, mood == .idle else { return }
+        mood = .happy
+        cheer = Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            mood = .idle
+        }
     }
 }
 

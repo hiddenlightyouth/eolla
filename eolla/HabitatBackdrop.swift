@@ -28,10 +28,12 @@ private final class HabitatEffectView: NSVisualEffectView {
 
 struct HabitatSurface: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         ZStack {
-            if reduceTransparency {
+            // 투명도 줄이기나 대비 증가를 켜면 뒤 화면이 비치지 않는 불투명한 바탕으로 바꿔 글자 대비를 일정하게 둔다.
+            if reduceTransparency || contrast == .increased {
                 HabitatStyle.paper
             } else {
                 HabitatBackdrop()

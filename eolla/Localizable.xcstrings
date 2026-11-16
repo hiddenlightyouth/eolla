@@ -4271,6 +4271,86 @@
           }
         }
       }
+    },
+    "누르면 알이 깨어나요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press to wake the egg"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "누르면 알이 깨어나요"
+          }
+        }
+      }
+    },
+    "누르면 반겨 줘요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press to say hello"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "누르면 반겨 줘요"
+          }
+        }
+      }
+    },
+    "키보드와 손쉬운 사용" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keyboard and accessibility"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키보드와 손쉬운 사용"
+          }
+        }
+      }
+    },
+    "간식, 물, 숨기기는 메뉴 막대의 알 아이콘과 이 창의 버튼으로도 할 수 있어요. VoiceOver에서는 펫을 눌러 인사해요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snacks, water, and hiding are also in the menu bar egg icon and this window's buttons. With VoiceOver, press the pet to say hello."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "간식, 물, 숨기기는 메뉴 막대의 알 아이콘과 이 창의 버튼으로도 할 수 있어요. VoiceOver에서는 펫을 눌러 인사해요."
+          }
+        }
+      }
+    },
+    "구매 중" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchasing"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매 중"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -417,8 +417,12 @@ struct DesktopPetView: View {
                 .animation(store.reducedMotion ? nil : .spring(duration: 0.35, bounce: 0.4), value: store.isEggWaiting)
                 .animation(store.reducedMotion ? nil : .spring(duration: 0.3, bounce: 0.45), value: store.greeting)
             }
-            .accessibilityLabel(store.isEggWaiting ? Text("알이 깨어나려고 해요") : Text("바탕화면의 작은 친구"))
+            .accessibilityElement()
+            .accessibilityLabel(store.isEggWaiting ? Text("알이 깨어나려고 해요") : Text(verbatim: store.name))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { store.greet() }
             .accessibilityAction(named: store.isEggWaiting ? Text("깨우기") : Text("인사")) { store.greet() }
+            .accessibilityAction(named: Text("잠시 숨기기")) { controller.hide() }
     }
 }
 
