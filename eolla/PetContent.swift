@@ -130,7 +130,8 @@ struct PetFood: Decodable, Identifiable {
         return file.foods
     }()
 
-    static func find(_ id: String) -> PetFood? { all.first { $0.id == id } }
+    private static let index = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    static func find(_ id: String) -> PetFood? { index[id] }
 
     // 종족이 먹는 음식을 종족 파일에 적힌 순서대로 돌려준다.
     static func menu(family: String?, kind: Kind? = nil) -> [PetFood] {
@@ -151,9 +152,15 @@ enum PetContent {
     // 사용자에게 보이는 종족. 새 알, 도감, 상점은 이것만 쓴다(숨긴 개발자 전용 종족 제외).
     static let families: [PetFamily] = allFamilies.filter { $0.hidden != true }
 
-    static func family(_ id: String?) -> PetFamily? {
-        allFamilies.first { $0.id == (id ?? defaultFamily) }
-    }
+    // 모델 이름과 먹이 메뉴를 고를 때마다(돌아다니는 동안에는 매 프레임) 찾으므로 사전으로 둔다.
+    private static let familyIndex = Dictionary(allFamilies.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    private static let speciesIndex: [String: PetFamily] = {
+        var index: [String: PetFamily] = [:]
+        for family in allFamilies { for species in family.species where index[species.id] == nil { index[species.id] = family } }
+        return index
+    }()
+
+    static func family(_ id: String?) -> PetFamily? { familyIndex[id ?? defaultFamily] }
 
     // 종 id로 종을 찾는다.
     static func species(_ id: String) -> PetFamily.Species? { family(of: id)?.species.first { $0.id == id } }
@@ -220,7 +227,7 @@ enum PetContent {
     }
 
     // 종 id로 종족을 찾는다. 종 id는 모든 종족에서 겹치지 않게 짓는다.
-    static func family(of species: String) -> PetFamily? { allFamilies.first { $0.contains(species) } }
+    static func family(of species: String) -> PetFamily? { speciesIndex[species] }
 
     // 새 알의 종. 아직 만나지 못한 종이 남은 종족 가운데 하나를 같은 확률로 고르고, 그 안에서 비중대로 뽑는다.
     // 종족마다 종 수가 달라도(도마뱀 둘, 고양이 셋) 종족끼리는 같은 확률로 찾아온다.
