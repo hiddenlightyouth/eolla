@@ -90,6 +90,19 @@ enum PetMood: String, CaseIterable {
     var roams: Bool { self == .idle || self == .rainy || self == .snowy || self == .cold }
 }
 
+// 관리 화면 이름 밑의 상태 표시 하나(PetStore.statusTags). bright는 부화와 자람처럼 놓치면 아쉬운 순간이다.
+struct PetStatusTag: Hashable {
+    let symbol: String
+    let title: String
+    var bright = false
+
+    init(_ symbol: String, _ title: String, bright: Bool = false) {
+        self.symbol = symbol
+        self.title = title
+        self.bright = bright
+    }
+}
+
 // 먹이 한 번. 장면은 이 값을 받아 음식을 떨어뜨리고, 걸어가 먹고, 반응한 뒤 PetStore.finishMeal을 부른다.
 struct PetMeal: Equatable {
     enum Reaction: String { case favorite, normal, full }
@@ -215,7 +228,7 @@ final class PetStore: ObservableObject {
                 habitat.preferences.size = min(PetPreferences.sizeRange.upperBound, max(PetPreferences.sizeRange.lowerBound, habitat.preferences.size))
             } catch {
                 habitat = SavedHabitat()
-                storageMessage = String(localized: "저장된 친구를 읽지 못했어요. 원본 데이터는 그대로 보관하고 있어요.")
+                storageMessage = String(localized: "저장된 펫을 읽지 못했어요. 원본 데이터는 그대로 보관하고 있어요.")
                 canPersist = false
             }
         } else { habitat = SavedHabitat() }
@@ -354,6 +367,52 @@ final class PetStore: ObservableObject {
         return Self.idleLine(at: Date())
     }
 
+    // 관리 화면 이름 밑의 짧은 상태 표시. 문장 대신 기호와 짧은 낱말 몇 개로 지금 모습을 보여 준다(사용자 결정, 2026-11-17).
+    // 첫째는 지금 하는 일이나 기분, 그 뒤는 배고픔과 목마름이다. 문장(statusLine)은 VoiceOver 알림과 디버그 창에 남는다.
+    var statusTags: [PetStatusTag] {
+        guard let pet = current else { return [] }
+        if !isVisible { return [.init("eye.slash", String(localized: "숨어 있음"))] }
+        if hatching { return [.init("sparkles", String(localized: "부화 중"), bright: true)] }
+        if let phase = eggPhase {
+            switch phase {
+            case .ready: return [.init("hand.tap", String(localized: "깨워 주세요"), bright: true)]
+            case .cracked, .cracking: return [.init("waveform.path", String(localized: "곧 부화"))]
+            default: return [.init("hourglass", String(localized: "알 속에서 자라는 중"))]
+            }
+        }
+        var tags: [PetStatusTag] = []
+        if meal != nil {
+            tags.append(isDrinking ? .init("drop.fill", String(localized: "마시는 중")) : .init("fork.knife", String(localized: "먹는 중")))
+        } else if petting {
+            tags.append(.init("hand.raised.fill", String(localized: "쓰다듬는 중")))
+        } else if growthMoment != nil, mood == .idle || mood == .happy {
+            tags.append(.init("sparkles", String(localized: "다 자람"), bright: true))
+            if let species = PetContent.family(pet.family)?.speciesName(pet.species) { tags.append(.init("pawprint.fill", species, bright: true)) }
+        } else {
+            switch mood {
+            case .happy: tags.append(.init("face.smiling", String(localized: "기분 최고")))
+            case .sleepy:
+                if battery?.isLow == true { tags.append(.init("battery.25percent", String(localized: "배터리 부족"))) }
+                tags.append(.init("powersleep", String(localized: "졸림")))
+            case .asleep: tags.append(.init("moon.zzz.fill", String(localized: "자는 중")))
+            case .warm: tags.append(.init("thermometer.sun.fill", weather == .hot ? String(localized: "더운 날") : String(localized: "Mac이 뜨거움")))
+            case .held: tags.append(.init("hand.raised.fingers.spread", String(localized: "들려 있음")))
+            case .rainy: tags.append(.init("cloud.rain.fill", String(localized: "비 오는 날")))
+            case .snowy: tags.append(.init("snowflake", String(localized: "눈 오는 날")))
+            case .cold: tags.append(.init("thermometer.snowflake", String(localized: "추운 날")))
+            case .shy: tags.append(.init("questionmark.circle", String(localized: "낯선 곳")))
+            case .idle: break
+            }
+        }
+        if fullnessPercent <= Self.needPercent { tags.append(.init("fork.knife", String(localized: "배고픔"))) }
+        if hydrationPercent <= Self.needPercent { tags.append(.init("drop", String(localized: "목마름"))) }
+        if tags.isEmpty {
+            let petted = pettedAt.map { Date().timeIntervalSince($0) < 600 } == true
+            tags.append(petted ? .init("heart.fill", String(localized: "기분 좋음")) : .init("leaf", String(localized: "편안함")))
+        }
+        return tags
+    }
+
     // 종이 드러나는 한 줄. 한국어는 이름과 종 이름의 받침에 맞춰 조사를 고른다(구름은, 턱수염도마뱀이었어요).
     static func revealLine(name: String, species: String) -> String {
         guard Locale.current.language.languageCode?.identifier == "ko" else { return "Meet \(name), the \(species)!" }
@@ -392,18 +451,18 @@ final class PetStore: ObservableObject {
     // 실제 만난 시각부터 지난 시간을 짧은 단위로 표시한다.
     static func togetherLabel(since adopted: Date, now: Date) -> String {
         let minutes = max(0, Int(now.timeIntervalSince(adopted) / 60))
-        if minutes < 1 { return String(localized: "함께한지 1분 미만") }
-        if minutes < 60 { return String(localized: "함께한지 \(minutes)분") }
+        if minutes < 1 { return String(localized: "함께한 지 1분 미만") }
+        if minutes < 60 { return String(localized: "함께한 지 \(minutes)분") }
         let hours = minutes / 60
         if hours < 24 {
             let remainder = minutes % 60
-            return remainder == 0 ? String(localized: "함께한지 \(hours)시간")
-                : String(localized: "함께한지 \(hours)시간 \(remainder)분")
+            return remainder == 0 ? String(localized: "함께한 지 \(hours)시간")
+                : String(localized: "함께한 지 \(hours)시간 \(remainder)분")
         }
         let days = hours / 24
         let remainder = hours % 24
-        return remainder == 0 ? String(localized: "함께한지 \(days)일")
-            : String(localized: "함께한지 \(days)일 \(remainder)시간")
+        return remainder == 0 ? String(localized: "함께한 지 \(days)일")
+            : String(localized: "함께한 지 \(days)일 \(remainder)시간")
     }
     @Published private(set) var cloudSyncFailed = false
     @Published private(set) var cloudStatus: LocalizedStringKey = "자동으로 백업합니다"
@@ -487,7 +546,7 @@ final class PetStore: ObservableObject {
         guard hunger || thirst else { return }
         lastCareAttempt = now
         careRequest = Task { [weak self] in
-            let sent = await PetCareNotifications.shared.send(name: pet.name ?? String(localized: "얼라"), hunger: hunger, thirst: thirst)
+            let sent = await PetCareNotifications.shared.send(name: pet.name ?? String(localized: "Eolla"), hunger: hunger, thirst: thirst)
             guard let self else { return }
             defer { self.careRequest = nil }
             guard sent, self.current?.id == pet.id, self.habitat.preferences.careReminders != false else { return }
@@ -1360,7 +1419,7 @@ final class PetStore: ObservableObject {
 
     // 돌봄 알림을 조건과 상관없이 바로 보낸다. 권한을 아직 답하지 않았으면 먼저 묻는다.
     func debugNotify(hunger: Bool, thirst: Bool) {
-        let name = current?.name ?? String(localized: "얼라")
+        let name = current?.name ?? String(localized: "Eolla")
         debugNotice = "보내는 중"
         Task {
             await PetCareNotifications.shared.authorizeIfNeeded()

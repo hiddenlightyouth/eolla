@@ -2338,7 +2338,7 @@ final class PetSCNView: SCNView {
             // 먹이: 간식은 이 펫의 종족이 먹는 음식을 하위 메뉴로 펼치고, 물은 바로 준다. 알과 먹는 중에는 없거나 꺼진다.
             let snacks = interaction.foods(.snack)
             if !snacks.isEmpty {
-                let item = menu.addItem(withTitle: String(localized: "간식"), action: nil, keyEquivalent: "")
+                let item = menu.addItem(withTitle: String(localized: "간식 주기"), action: nil, keyEquivalent: "")
                 let submenu = NSMenu()
                 for food in snacks {
                     let entry = submenu.addItem(withTitle: food.localizedName, action: #selector(feedPet(_:)), keyEquivalent: "")
@@ -2350,7 +2350,7 @@ final class PetSCNView: SCNView {
                 item.isEnabled = !interaction.isEating
             }
             if let water = interaction.foods(.drink).first {
-                let item = menu.addItem(withTitle: String(localized: "물"), action: #selector(feedPet(_:)), keyEquivalent: "")
+                let item = menu.addItem(withTitle: String(localized: "물 주기"), action: #selector(feedPet(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = water.id
                 item.isEnabled = !interaction.isEating

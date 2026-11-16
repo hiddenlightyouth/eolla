@@ -57,6 +57,23 @@ struct ContentView: View {
 2. 미리보기는 `PreviewProvider` 대신 `#Preview` 매크로를 쓴다.
 3. VoiceOver, 음성 명령, 대비 규칙은 [accessibility.md](accessibility.md)를 따른다. 특히 `Toggle("")`처럼 빈 제목을 쓰지 않고, 글자색에 투명도를 곱하지 않는다.
 
+## 화면 용어
+
+화면 문구는 같은 대상을 늘 같은 말로 부른다(사용자 결정, 2026-11-17). 새 문구를 쓰거나 고치기 전에 이 표를 본다. 코드 이름과 주석, 기획 문서는 예전 말("친구", "우리 집")을 써도 된다.
+
+| 대상 | 쓰는 말 | 쓰지 않는 말 |
+| --- | --- | --- |
+| 사용자가 키우는 캐릭터 | 펫, 현재 펫, 쉬고 있는 펫 | 친구, 지금 친구 |
+| 앱 이름 | Eolla (한국어 화면에서도 영어로) | 얼라 |
+| 새 알 데려오기(문 앞 알, 다 자란 뒤의 알) | 새로운 알, 알 줍기 | 맞이하기, 찾아온 알, 문 앞 알 |
+| 산 유료 품종의 알 | 알 받기 | |
+| 쉬는 펫을 바탕화면에 내기 | 이름 표시하기, 펫 바꾸기 | 데리고 나오기, 우리 집 |
+| 바탕화면에서 감추기 | 잠시 숨기기, 다시 보이기, 숨어 있음 | 쉬는 중(쉬고 있는 펫과 헷갈린다) |
+| 먹이 | 간식 주기, 물 주기 | 간식, 물(메뉴 항목으로 쓸 때) |
+| iCloud | 백업 | 보관(iCloud에 쓸 때) |
+| 방향 | 오른쪽 아래 | 우측 하단 |
+| 함께 지낸 시간 | 함께한 지 n일 | 함께한지 |
+
 ## 다국어
 
 1. 사용자에게 보이는 문구를 추가하거나 바꾸면 `eolla/Localizable.xcstrings`에 같은 키로 `en`과 `ko` 값을 함께 넣는다. 키는 코드에 적은 한국어 문구다.
@@ -66,13 +83,13 @@ struct ContentView: View {
 5. 빠진 번역 찾기: `xcodebuild -exportLocalizations -project eolla.xcodeproj -localizationPath <폴더> -exportLanguage en`으로 xliff를 뽑아 `state="translated"`가 아니거나 한국어가 그대로인 항목을 본다. 권한 문구는 `eolla/InfoPlist.xcstrings`에 있다.
 6. 영어 문구 규칙(macOS 표기 기준, 2026-11-13):
    1. 버튼, 메뉴 항목, 창과 화면 제목은 단어 첫 글자를 대문자로 쓴다(Title Case): Say Hi, Get a New Egg, Show Pet, Hide Pet, Open Eolla, Friends You've Met.
-   2. 설정 항목 이름, 토글, 설명, 상태 한 줄, 도움말 제목은 첫 글자만 대문자로 쓴다: Reduce motion, Reset position, Taking a break, How it grows.
-   3. 앱 이름은 첫 글자를 대문자로 쓴 Eolla다(사용자 결정, 2026-11-13). 폴더, 타깃, 스킴, 번들 ID와 저장 키는 소문자 eolla 그대로다.
+   2. 설정 항목 이름, 토글, 설명, 상태 한 줄과 상태 표시는 첫 글자만 대문자로 쓴다: Reduce motion, Reset position, Taking a break, Low battery.
+   3. 앱 이름은 첫 글자를 대문자로 쓴 Eolla다(사용자 결정, 2026-11-13). 한국어 화면에서도 "얼라"로 옮기지 않고 Eolla로 쓴다(사용자 결정, 2026-11-17). 조사는 "얼라"로 읽은 소리에 맞춘다(Eolla가, Eolla를). 폴더, 타깃, 스킴, 번들 ID와 저장 키는 소문자 eolla 그대로다.
    4. 말투: 짧고 다정하게. please, successfully, 느낌표 남발을 쓰지 않는다. 펫의 말(인사)만 느낌표를 쓴다.
    5. 종 이름과 음식 이름은 메뉴에 그대로 나오므로 Title Case다(Crested Gecko, Fruit Puree). 종이 드러나는 한 줄은 관사가 필요 없게 "Meet Mochi, the Crested Gecko!"로 쓴다.
    6. 펫 이름 무작위 목록은 언어마다 따로 둔다(`PetStore.randomNames`의 키).
 8. 앱 언어 고르기: 설정의 "언어"(시스템 설정 따르기, 한국어, English, `AppLanguage.swift`). macOS 앱별 언어와 같은 자리(이 앱의 `AppleLanguages`)에 저장해 시스템 설정의 언어 및 지역과 늘 같다. 지금 화면 언어와 다르면 다시 열지 묻고, 다시 열기 전에 상태를 저장한다. 언어 이름은 늘 그 언어로 적는다(노션, 텔레그램과 같은 방식).
-7. 영어 화면 확인: 앱을 `-AppleLanguages "(en)"` 인자로 실행하면 영어로 뜬다. 화면 밖 캡처로 메뉴 막대 창, 관리 창, 설정, 도움말, 만난 친구들에서 잘리는 글자가 없는지 본다.
+7. 영어 화면 확인: 앱을 `-AppleLanguages "(en)"` 인자로 실행하면 영어로 뜬다. 화면 밖 캡처로 메뉴 막대 창, 관리 창, 설정, 도감, 상점에서 잘리는 글자가 없는지 본다.
 
 ## 동시성
 

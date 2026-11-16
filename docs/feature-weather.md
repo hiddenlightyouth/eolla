@@ -50,7 +50,7 @@
 
 ## 출처 표시 (필수)
 
-WeatherKit을 쓰는 앱은 Apple Weather 표시와 법적 고지 링크를 보여 줘야 한다(`WeatherService.attribution`). 설정의 날씨 토글 아래와 도움말에 Apple Weather 표시와 "데이터 출처" 링크를 둔다.
+WeatherKit을 쓰는 앱은 Apple Weather 표시와 법적 고지 링크를 보여 줘야 한다(`WeatherService.attribution`). 설정의 날씨 토글 아래에 Apple Weather 표시와 "데이터 출처" 링크를 둔다.
 
 ## 계정과 권한 준비 (윤환이형 계정에서 할 일)
 

@@ -6,14 +6,14 @@ Last reviewed: November 16, 2026, on a real Mac with VoiceOver and Voice Control
 
 ## Supported Features
 
-These match the Accessibility Nutrition Labels on the App Store. "Common tasks" means getting your first egg and naming it, hatching it, giving snacks and water, hiding and showing the pet, changing settings, reading help, buying a breed in the shop, and browsing the collection.
+These match the Accessibility Nutrition Labels on the App Store. "Common tasks" means getting your first egg and naming it, hatching it, giving snacks and water, hiding and showing the pet, changing settings, buying a breed in the shop, and browsing the collection.
 
 | Feature | Supported | Notes |
 | --- | :---: | --- |
 | VoiceOver | Yes | Every common task can be done with VoiceOver from start to finish |
 | Voice Control | Yes | Every action is a named button. Nothing requires dragging or rubbing |
 | Dark Interface | Yes | The app window is always dark |
-| Differentiate Without Color Alone | Yes | Gauges show a percentage, and states are also shown with text or symbols |
+| Differentiate Without Color Alone | Yes | Gauges show a percentage, and states are also shown with text or symbols. In the collection, coats you have met are filled dots and the rest are empty outlines |
 | Sufficient Contrast | Yes | All text meets at least 4.5:1 against the background |
 | Reduced Motion | Yes | Follows the system setting and the app's own Reduce Motion setting |
 | Captions | Not applicable | The app has no video or spoken audio |
@@ -24,12 +24,15 @@ These match the Accessibility Nutrition Labels on the App Store. "Common tasks" 
 1. The pet in the home window and the pet on your desktop are each read as a single button named after your pet. The hint tells you what happens when you press it, such as waking the egg or saying hi.
 2. The desktop pet has named actions: say hi (or wake up for an egg) and hide for a while.
 3. When your pet is hungry or thirsty, the thought bubble is read as text, for example "I'm hungry, snack please."
-4. Fullness and water gauges are read as a name and a percentage.
-5. Moments you might miss without looking, like hatching or growing up, are announced.
-6. The pet's name, onboarding titles and settings sections are headings, so you can jump between them with the rotor.
-7. Shop buttons are read as the breed name and the price, not only the price.
-8. The menu bar icon describes the pet's current state. The menu bar menu is a standard macOS menu.
-9. Decorations such as stage dots, stars, speech bubbles and fireworks are hidden from VoiceOver.
+4. Fullness and water gauges are read as a name and a percentage. The status under the pet's name is read as "Status" followed by each word shown, such as "Sleepy, Hungry".
+5. Collection cards read the coats you have collected, for example "Coats 2/3" and the coat names.
+6. When a grown pet can pick up a new egg, the card's title, description and Pick Up button are read separately.
+7. When a new version is on the App Store, the update button is read as "Update to Version" and the version number.
+8. Moments you might miss without looking, like hatching or growing up, are announced.
+9. The pet's name, onboarding titles and settings sections are headings, so you can jump between them with the rotor.
+10. Shop buttons are read as the breed name and the price, not only the price.
+11. The menu bar icon describes the pet's current state. The menu bar menu is a standard macOS menu.
+12. Decorations such as stage dots, stars, speech bubbles and fireworks are hidden from VoiceOver.
 
 ## Voice Control
 

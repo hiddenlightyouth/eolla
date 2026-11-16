@@ -180,6 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.showHome()
         }
         BreedShop.shared.start()
+        AppUpdate.shared.start()
         Task { await DebugAccess.shared.check() }
         let desktop = DesktopPetController(store: store)
         store.desktop = desktop
@@ -230,8 +231,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 // macOS 기본 메뉴에서 필요한 동작만 제공한다.
 struct PetMenuView: View {
     @EnvironmentObject private var store: PetStore
+    @ObservedObject private var update = AppUpdate.shared
 
     var body: some View {
+        // App Store에 새 버전이 있으면 맨 위에 알린다(AppUpdate).
+        if let version = update.available {
+            Button("새 버전 \(version) 업데이트") { update.openStore() }
+            Divider()
+        }
         Button("Eolla 열기") { AppDelegate.shared?.showHome() }
             .keyboardShortcut("o")
         Button(store.isVisible ? "잠시 숨기기" : "다시 보이기") {
@@ -245,17 +252,19 @@ struct PetMenuView: View {
         Button("물 주기") {
             if let water = store.foods(.drink).first { store.feed(water.id) }
         }.disabled(store.foods(.drink).isEmpty || store.meal != nil)
-        // 우리 집(docs/feature-friends.md): 문 앞에 찾아온 알과 쉬는 친구들. 고르면 그 친구를 바탕화면에 데리고 나온다.
+        // 친구 바꾸기(docs/feature-friends.md): 문 앞에 찾아온 알과 쉬는 친구들. 고르면 그 친구를 바탕화면에 데리고 나온다.
+        // "우리 집 n/3"은 무슨 뜻인지 바로 알기 어려워 하는 일의 이름으로 바꿨다(사용자 의견, 2026-11-17).
+        // 쉬는 펫은 "이름 데려오기"다. 고르면 그 펫이 바탕화면에 나오고 지금 펫은 쉬러 간다.
         // 바탕화면에는 한 마리만 나오고, 나온 친구만 자란다. 아직 어른이 아닌 친구는 세 마리까지.
         if store.current != nil, store.doorEgg != nil || !store.resting.isEmpty {
             Divider()
-            Section(String(localized: "우리 집 \(store.raisingCount)/\(PetStore.raisingLimit)")) {
+            Section("펫 바꾸기") {
                 if store.doorEgg != nil {
-                    Button(store.hasRoom ? "문 앞 알 데려오기" : "문 앞 알 (자리 없음)") { store.takeDoorEgg() }
+                    Button("새로운 알 줍기") { store.takeDoorEgg() }
                         .disabled(!store.hasRoom)
                 }
                 ForEach(store.resting) { pet in
-                    Button(String(localized: "\(pet.name ?? "") 데리고 나오기")) { store.bringOutResting(pet.id) }
+                    Button("\(pet.name ?? "") 표시하기") { store.bringOutResting(pet.id) }
                 }
             }
         }
@@ -280,7 +289,7 @@ struct PetLabView: View {
     var body: some View {
         VStack(spacing: 20) {
             Text("펫 작업실").font(.title2)
-            Text("실제 친구의 성장과 저장 데이터에는 영향을 주지 않아요.").font(.caption).foregroundStyle(.secondary)
+            Text("실제 펫의 성장과 저장 데이터에는 영향을 주지 않아요.").font(.caption).foregroundStyle(.secondary)
             PetSceneView(modelID: model, color: color, mood: mood, reducedMotion: reduced, rare: rare, egg: egg).frame(height: 350)
                 .overlay(alignment: .top) {
                     if model == "egg" && egg == .ready { EggCallBubble(reducedMotion: reduced).padding(.top, 24) }

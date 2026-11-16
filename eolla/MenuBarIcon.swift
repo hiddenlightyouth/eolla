@@ -34,10 +34,10 @@ enum MenuBarIcon: String {
     // VoiceOver가 메뉴 막대에서 지금 상태를 읽는다.
     var accessibilityLabel: String {
         switch self {
-        case .eggReady: String(localized: "얼라, 부화 준비됨")
-        case .away: String(localized: "얼라, 쉬는 중")
-        case .asleep: String(localized: "얼라, 자는 중")
-        case .egg: String(localized: "얼라")
+        case .eggReady: String(localized: "Eolla, 부화 준비됨")
+        case .away: String(localized: "Eolla, 숨어 있음")
+        case .asleep: String(localized: "Eolla, 자는 중")
+        case .egg: String(localized: "Eolla")
         }
     }
 

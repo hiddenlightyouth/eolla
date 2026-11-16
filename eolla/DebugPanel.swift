@@ -111,7 +111,7 @@ struct DebugPanelView: View {
             header
             Rectangle().fill(DebugStyle.line).frame(height: 1)
             if store.current == nil {
-                Text(verbatim: "분양받은 친구가 없어요").foregroundStyle(HabitatStyle.muted).padding(24)
+                Text(verbatim: "분양받은 펫이 없어요").foregroundStyle(HabitatStyle.muted).padding(24)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
