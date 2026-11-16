@@ -1327,18 +1327,18 @@
         }
       }
     },
-    "메뉴 막대의 알 아이콘에서 숨기고 다시 보여요." : {
+    "펫을 우클릭하거나 메뉴 막대의 알 아이콘에서 숨겨요. 다시 보이기는 메뉴 막대에서 해요." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hide or show it from the egg in the menu bar."
+            "value" : "Right-click your pet or use the egg in the menu bar to hide it. Show it again from the menu bar."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "메뉴 막대의 알 아이콘에서 숨기고 다시 보여요."
+            "value" : "펫을 우클릭하거나 메뉴 막대의 알 아이콘에서 숨겨요. 다시 보이기는 메뉴 막대에서 해요."
           }
         }
       }

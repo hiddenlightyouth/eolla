@@ -28,6 +28,11 @@ final class DesktopPetController {
     // 방금 내려놓은 자리. 내려앉는 동안에는 저장하지 않고 조금 뒤에 기록한다.
     private var pendingAnchor: NSPoint?
     private var restUntil = Date().addingTimeInterval(4)
+    // 걷기 속도(초당 pt). 출발할 때 천천히 붙고 도착할 때 줄어든다. 전에는 첫 프레임부터 끝 프레임까지 같은 속도라
+    // 다리가 걸음을 떼기도 전에 몸이 미끄러지고, 도착하면 뚝 멈췄다.
+    private var wanderSpeed: CGFloat = 0
+    // 걷기 자세가 있는 모델인지. 매 프레임 묻으므로 모델 이름이 바뀔 때만 다시 찾는다.
+    private var walkable: (model: String, ok: Bool) = ("", false)
     private var lastWander = ProcessInfo.processInfo.systemUptime
 
     func attach(_ view: PetSCNView) { sceneView = view }
@@ -106,9 +111,15 @@ final class DesktopPetController {
         let elapsed = CGFloat(min(now - lastWander, 0.1))
         lastWander = now
         guard let panel else { return }
-        let free = store.mood.roams && store.meal == nil && store.work == nil && !store.petting && !store.reducedMotion && !store.hatching && pressOrigin == nil && !isTrackingMenu
-            && PetSceneController.hasModel(store.modelID + "-walk")
+        // 값싼 것부터 본다. 모델 이름은 종족 데이터와 문자열을 거쳐 만들어지므로 맨 뒤에서, 바뀌었을 때만 찾는다.
+        var free = pressOrigin == nil && !isTrackingMenu && store.mood.roams && store.meal == nil && store.work == nil && !store.petting && !store.hatching && !store.reducedMotion
+        if free {
+            let model = store.modelID
+            if walkable.model != model { walkable = (model, PetSceneController.hasModel(model + "-walk")) }
+            free = walkable.ok
+        }
         guard free else {
+            wanderSpeed = 0
             // 멈춘 자리에서 그대로 쉰다. 다시 걸을 수 있게 되면 잠깐 숨을 고른 뒤 걷는다.
             wanderTarget = nil
             wanderReturn = nil
@@ -120,20 +131,26 @@ final class DesktopPetController {
         if let target = wanderTarget {
             // 되돌아서는 동안은 제자리에서 몸만 돌린다.
             guard now >= turnUntil else { return }
-            // 걷기는 초당 45pt, 달리기는 110pt(크기 배율 곱)다.
-            let step = (wanderRuns ? 110 : 45) * scale * elapsed
+            // 걷기는 초당 45pt, 달리기는 110pt(크기 배율 곱)다. 0.15초쯤에 걸쳐 그 속도에 붙고(걸음이 커지는 박자와 같다),
+            // 남은 거리가 걸음 몇 개(12pt) 안쪽이면 절반 가까이까지 줄인다.
             let distance = target - wanderOffset
+            let top = (wanderRuns ? 110 : 45) * scale
+            wanderSpeed += (top - wanderSpeed) * min(1, elapsed * 7)
+            let brake = max(0.45, min(1, abs(distance) / (12 * scale)))
+            let step = max(wanderSpeed * brake, 8 * scale) * elapsed
             if abs(distance) <= step, let back = wanderReturn {
                 // 가운데 반대쪽으로 나갔으면 쉬지 않고 돌아서서 되돌아온다. 걸음을 가운데 쪽에서 끝내야 앉은 뒤에 다시 돌아서지 않는다.
                 wanderOffset = target
                 wanderReturn = nil
                 wanderTarget = back
                 turnUntil = now + 0.35
+                wanderSpeed = 0
                 let direction = (back > wanderOffset ? 1 : -1) * (wanderRuns ? 2 : 1)
                 if store.walking != direction { store.walking = direction }
             } else if abs(distance) <= step {
                 wanderOffset = target
                 wanderTarget = nil
+                wanderSpeed = 0
                 store.walking = 0
                 restUntil = Date().addingTimeInterval(.random(in: 6...15))
             } else {

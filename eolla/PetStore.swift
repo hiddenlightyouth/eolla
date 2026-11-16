@@ -250,6 +250,15 @@ final class PetStore: ObservableObject {
             MainActor.assumeIsolated { self?.tick() }
         }
         timer?.tolerance = 0.1
+        observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                let next = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                guard Self.systemReducesMotion != next else { return }
+                Self.systemReducesMotion = next
+                self?.objectWillChange.send()
+                self?.desktop?.sync()
+            }
+        })
         let distributed = DistributedNotificationCenter.default()
         for (name, locked) in [("com.apple.screenIsLocked", true), ("com.apple.screenIsUnlocked", false)] {
             lockObservers.append(distributed.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] _ in
@@ -429,6 +438,9 @@ final class PetStore: ObservableObject {
     var fullnessPercent: Int { 100 - hungerPercent }
     var hydrationPercent: Int { 100 - thirstPercent }
 
+    // 한 번 줄 때 게이지가 차는 양. 한 번에 가득 차지 않고 간식은 세 번(배부름 한도와 같다), 물은 두 번이면 가득 찬다.
+    static let snackFill = 0.35
+    static let drinkFill = 0.5
     // 게이지가 이 값 이하로 떨어지면 배고프거나 목마른 티를 낸다(상태 한 줄, 바탕화면의 생각 풍선).
     static let needPercent = 20
     // 배고프거나 목마를 때 펫이 하는 말. 상태 한 줄과 바탕화면 펫의 VoiceOver 값에 쓴다. 알은 nil이다.
@@ -490,7 +502,10 @@ final class PetStore: ObservableObject {
 
     var cloudSync: Bool { habitat.preferences.cloudSync == true }
     var isVisible: Bool { habitat.preferences.visible }
-    var reducedMotion: Bool { habitat.preferences.reducedMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    var reducedMotion: Bool { habitat.preferences.reducedMotion || Self.systemReducesMotion }
+    // 시스템 설정의 동작 줄이기. 바탕화면 펫이 매 프레임 묻기 때문에 값을 기억해 두고, 시스템 설정이 바뀔 때만 다시 읽는다.
+    // 전에는 바꿔도 다른 변화가 생길 때까지 펫이 알아채지 못했다. 이제 바뀌는 즉시 화면을 다시 맞춘다.
+    private(set) static var systemReducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
     // 아직 만나지 못한 종을 먼저 뽑는다. 지금 친구가 어른이라면 곧 보관될 것이므로 만난 종으로 센다.
     func drawSpecies() -> String {
@@ -727,7 +742,11 @@ final class PetStore: ObservableObject {
         if reaction != .full {
             flushGrowth()
             var care = habitat.current?.care ?? PetCareState()
-            if food.kind == .drink { care.thirst.satisfy() } else { care.hunger.satisfy() }
+            if food.kind == .drink {
+                care.thirst.satisfy(Self.drinkFill, interval: Double(waterReminderHours) * 3600)
+            } else {
+                care.hunger.satisfy(Self.snackFill, interval: Double(snackReminderHours) * 3600)
+            }
             habitat.current?.care = care
             refreshCraving()
             PetCareNotifications.shared.cancel()

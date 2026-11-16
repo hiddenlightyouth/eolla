@@ -187,11 +187,9 @@ final class PetEffects {
         }
     }
 
-    // 생각 풍선 안에 그림이 들어갈 자리(크기 1일 때의 장면 단위).
-    static let thoughtRoom = (width: CGFloat(5.6), height: CGFloat(3.9))
     var hasThought: Bool { root.childNode(withName: "thought", recursively: false) != nil }
 
-    // 배고프거나 목마를 때 머리 위에 뜨는 생각 풍선. 안에 먹고 싶은 음식(item)을 담는다.
+    // 배고프거나 목마를 때 머리 위에 뜨는 생각 풍선. 안에 픽셀 그림(item, thoughtIcon)을 담는다.
     // point는 풍선 맨 아래 가운데다. 머리 쪽에서 톡 커지며 나타나 살짝 떠 있고, stopThought를 부르면 작아지며 사라진다.
     // 풍선은 꼬리 쪽 머리 위에 뜬다. 작은 점이 머리 쪽을 향하도록 왼쪽에 뜰 때는 판을 뒤집는다(mirrored).
     // animated가 아니면(움직임 줄이기) 움직임 없이 그대로 놓는다.
@@ -207,12 +205,14 @@ final class PetEffects {
         plate.name = "plate"
         plate.scale.x = mirrored ? -1 : 1
         pop.addChildNode(plate)
-        // 풍선은 아홉 줄이고 구름은 위 일곱 줄이다. 그림은 구름 가운데(아래에서 5.5칸)에 둔다.
-        item.position = SCNVector3(0, Self.thoughtCell * 5.5, 0.5)
+        // 풍선은 열한 줄이고 구름은 위 아홉 줄이다. 그림은 구름 가운데(아래에서 6.5칸)에 둔다.
+        item.position = SCNVector3(0, Self.thoughtCell * 6.5, 0.5)
         pop.addChildNode(item)
         pop.scale = SCNVector3(size, size, size)
         holder.addChildNode(pop)
         root.addChildNode(holder)
+        thoughtHolder = holder
+        thoughtPlate = plate
         guard animated else { return }
         pop.scale = SCNVector3(0.01, 0.01, 0.01)
         let grow = SCNAction.scale(to: size * 1.12, duration: 0.16)
@@ -223,17 +223,22 @@ final class PetEffects {
     }
 
     // 펫이 고개를 돌리거나 돌아서면 풍선도 머리를 따라간다.
+    // 매 프레임 불리므로 이름으로 찾지 않고 잡아 둔 노드를 쓴다. 값이 같으면 쓰지 않는다.
     func moveThought(x: CGFloat, mirrored: Bool) {
-        guard let holder = root.childNode(withName: "thought", recursively: false) else { return }
-        holder.position.x = x
-        holder.childNode(withName: "plate", recursively: true)?.scale.x = mirrored ? -1 : 1
+        guard let holder = thoughtHolder, holder.parent != nil else { return }
+        if holder.position.x != x { holder.position.x = x }
+        let flip: CGFloat = mirrored ? -1 : 1
+        if let plate = thoughtPlate, plate.scale.x != flip { plate.scale.x = flip }
     }
+    private weak var thoughtHolder: SCNNode?
+    private weak var thoughtPlate: SCNNode?
 
     func stopThought(animated: Bool = false) {
         guard let holder = root.childNode(withName: "thought", recursively: false) else { return }
         guard animated, let pop = holder.childNode(withName: "pop", recursively: false) else { holder.removeFromParentNode(); return }
         // 사라지는 동안 새 풍선과 헷갈리지 않게 이름을 뗀다.
         holder.name = nil
+        thoughtHolder = nil
         pop.removeAllActions()
         let shrink = SCNAction.scale(to: 0.01, duration: 0.16)
         shrink.timingMode = .easeIn
@@ -241,32 +246,94 @@ final class PetEffects {
     }
 
     private static let thoughtCell: CGFloat = 1
-    // 9x9 칸 블록 생각 풍선. 위 일곱 줄이 구름이고 왼쪽 아래에 작은 점 하나가 달린다.
-    // 밝은 바탕화면과 어두운 바탕화면 모두에서 보이도록 청회색 테두리를 둔다. 안은 흰 음식(뼈 간식, 물그릇)도 보이게 연한 하늘색이다. 깊이와 조명을 무시해 늘 앞에 보인다.
+    // 풍선의 반폭과 높이(크기 1일 때의 장면 단위). 장면이 풍선을 화면 안에 두는 데 쓴다.
+    static let thoughtHalf: CGFloat = 5.5
+    static let thoughtHeight: CGFloat = 11
+    // 11x11 칸 블록 생각 풍선. 위 아홉 줄이 구름이고 왼쪽 아래에 작은 점 하나가 달린다.
+    // 밝은 바탕화면과 어두운 바탕화면 모두에서 보이도록 청회색 테두리를 두르고 안은 흰색이다(하늘색이면 먹구름처럼 보였다). 깊이와 조명을 무시해 늘 앞에 보인다.
     private static let thoughtTemplate: SCNNode = {
-        let rows = ["..XXXXX..", ".XFFFFFX.", "XFFFFFFFX", "XFFFFFFFX", "XFFFFFFFX", ".XFFFFFX.", "..XXXXX..", "XX.......", "XX......."]
-        let edge = SCNMaterial(), fill = SCNMaterial()
-        for (material, color) in [(edge, NSColor(srgbRed: 0.42, green: 0.5, blue: 0.64, alpha: 1)), (fill, NSColor(srgbRed: 0.87, green: 0.92, blue: 1, alpha: 1))] {
+        let rows = ["..XXXXXXX..", ".XXFFFFFXX.", "XXFFFFFFFXX", "XFFFFFFFFFX", "XFFFFFFFFFX", "XFFFFFFFFFX", "XXFFFFFFFXX", ".XXFFFFFXX.", "..XXXXXXX..", "XX.........", "XX........."]
+        let node = pixels(rows, colors: ["X": 0x7C8AA6, "F": 0xFFFFFF], cell: thoughtCell, bottom: true)
+        node.renderingOrder = 95
+        return node
+    }()
+
+    enum ThoughtIcon { case food, water }
+
+    // 풍선에 담는 12x12 픽셀 그림. 배고프면 뼈 달린 고기, 목마르면 물방울이다. 종족이나 음식과 상관없이 같은 그림을 써서 한눈에 알아본다.
+    // 입체 먹이 블록을 줄여 담았을 때는 작아서 무엇인지 알아보기 어려웠다(사용자 의견, 2026-11-17).
+    func thoughtIcon(_ icon: ThoughtIcon) -> SCNNode {
+        let item = SCNNode()
+        item.addChildNode((icon == .food ? Self.meatIcon : Self.dropIcon).clone())
+        return item
+    }
+
+    // 뼈 달린 고기: 오른쪽 위에 둥근 살코기, 왼쪽 아래로 뼈가 나온다. K 테두리, M 살, H 윤기, D 그늘, W 뼈, G 뼈 그늘.
+    private static let meatIcon: SCNNode = {
+        let rows = ["......KKKK..",
+                    "....KKHHMMK.",
+                    "...KHHMMMMMK",
+                    "..KHHMMMMMMK",
+                    "..KHMMMMMMDK",
+                    "..KMMMMMMMDK",
+                    "..KMMMMMMDDK",
+                    "..KKMMMDDDK.",
+                    ".KWWKDDDKK..",
+                    "KWKWGKKK....",
+                    "KWWGK.......",
+                    ".KKK........"]
+        let node = pixels(rows, colors: ["K": 0x5A2A1C, "M": 0xC8623C, "H": 0xEE9A66, "D": 0x9C4426, "W": 0xFFF6E4, "G": 0xDCCDB4], cell: 0.5)
+        node.renderingOrder = 97
+        return node
+    }()
+
+    // 물방울: K 테두리, B 물, L 윤기, S 그늘.
+    private static let dropIcon: SCNNode = {
+        let rows = [".....KK.....",
+                    "....KBBK....",
+                    "....KBBK....",
+                    "...KLBBBK...",
+                    "...KLBBBK...",
+                    "..KLLBBBBK..",
+                    "..KLBBBBBK..",
+                    ".KLLBBBBBBK.",
+                    ".KLBBBBBBSK.",
+                    ".KBBBBBBSSK.",
+                    "..KBBBBSSK..",
+                    "...KKKKKK..."]
+        let node = pixels(rows, colors: ["K": 0x245C9E, "B": 0x4FA8F0, "L": 0xCDEBFF, "S": 0x2F86D6], cell: 0.5)
+        node.renderingOrder = 97
+        return node
+    }()
+
+    // 글자 격자를 납작한 픽셀 그림 노드 하나로 만든다. 색마다 재질을 하나씩 두고, 조명과 깊이를 무시해 제 색 그대로 늘 앞에 보인다.
+    // bottom이면 맨 아랫줄이 y 0에서 시작하고, 아니면 그림 가운데가 원점이다.
+    private static func pixels(_ rows: [String], colors: [Character: Int], cell: CGFloat, bottom: Bool = false) -> SCNNode {
+        let materials = colors.mapValues { value in
+            let material = SCNMaterial()
             material.lightingModel = .constant
-            material.diffuse.contents = color
+            material.diffuse.contents = NSColor(srgbRed: CGFloat((value >> 16) & 0xFF) / 255, green: CGFloat((value >> 8) & 0xFF) / 255, blue: CGFloat(value & 0xFF) / 255, alpha: 1)
             material.readsFromDepthBuffer = false
             material.writesToDepthBuffer = false
+            return material
         }
         let group = SCNNode()
+        let width = CGFloat(rows[0].count)
         for (row, line) in rows.enumerated() {
-            for (column, mark) in line.enumerated() where mark != "." {
-                let box = SCNBox(width: thoughtCell, height: thoughtCell, length: 0.06, chamferRadius: 0)
-                box.materials = [mark == "X" ? edge : fill]
+            for (column, mark) in line.enumerated() {
+                guard let material = materials[mark] else { continue }
+                let box = SCNBox(width: cell, height: cell, length: 0.06, chamferRadius: 0)
+                box.materials = [material]
                 let piece = SCNNode(geometry: box)
-                piece.position = SCNVector3((CGFloat(column) - 4) * thoughtCell, (CGFloat(rows.count - 1 - row) + 0.5) * thoughtCell, 0)
+                let y = CGFloat(rows.count - 1 - row) + 0.5 - (bottom ? 0 : CGFloat(rows.count) / 2)
+                piece.position = SCNVector3((CGFloat(column) + 0.5 - width / 2) * cell, y * cell, 0)
                 group.addChildNode(piece)
             }
         }
         let node = group.flattenedClone()
         node.categoryBitMask = effectMask
-        node.renderingOrder = 95
         return node
-    }()
+    }
 
     private static let bubbleTemplate: SCNNode = {
         let rows = [".XXX.", "XO..X", "X...X", "X...X", ".XXX."]
