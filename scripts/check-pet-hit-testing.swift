@@ -31,6 +31,15 @@ struct PetHitChecks {
         precondition(controller.effects.root.childNode(withName: "weather", recursively: false) === snow, "들 때 눈 유지")
         controller.updateWeather(.snow, reduced: true)
         precondition(controller.effects.root.childNode(withName: "weather", recursively: false) == nil, "움직임 줄이기에서 강수 중지")
+        // 배고프거나 목마르면 생각 풍선이 뜬다(움직임 줄이기에서는 그대로 떠 있다). 자는 동안과 원하는 것이 없을 때는 뜨지 않는다.
+        controller.update(modelID: "baby", color: "grove", mood: .idle, reduced: true, craving: ["cricket", "water"])
+        precondition(controller.effects.hasThought, "배고플 때 생각 풍선")
+        controller.update(modelID: "baby", color: "grove", mood: .asleep, reduced: true, craving: ["cricket", "water"])
+        precondition(!controller.effects.hasThought, "자는 동안 생각 풍선 없음")
+        controller.update(modelID: "baby", color: "grove", mood: .idle, reduced: true, craving: ["water"])
+        precondition(controller.effects.hasThought, "깨어나면 생각 풍선")
+        controller.update(modelID: "baby", color: "grove", mood: .idle, reduced: true)
+        precondition(!controller.effects.hasThought, "돌본 뒤 생각 풍선 없음")
         // 관리 화면은 기분만 바뀔 때 카메라 측정을 반복하지 않는다.
         let display = PetSceneController()
         display.displayOnly = true

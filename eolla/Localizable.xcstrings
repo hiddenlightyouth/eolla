@@ -1,9 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {
-
-    },
     "…?" : {
       "localizations" : {
         "en" : {
@@ -394,6 +391,22 @@
         }
       }
     },
+    "간식, 물, 숨기기는 메뉴 막대의 알 아이콘과 이 창의 버튼으로도 할 수 있어요. VoiceOver에서는 펫을 눌러 인사해요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snacks, water, and hiding are also in the menu bar egg icon and this window's buttons. With VoiceOver, press the pet to say hello."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "간식, 물, 숨기기는 메뉴 막대의 알 아이콘과 이 창의 버튼으로도 할 수 있어요. VoiceOver에서는 펫을 눌러 인사해요."
+          }
+        }
+      }
+    },
     "갈색" : {
       "localizations" : {
         "en" : {
@@ -443,6 +456,22 @@
         }
       }
     },
+    "구매 내역을 복원합니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restores your purchases"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매 내역을 복원합니다"
+          }
+        }
+      }
+    },
     "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요." : {
       "localizations" : {
         "en" : {
@@ -471,6 +500,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "구매 복원"
+          }
+        }
+      }
+    },
+    "구매 중" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchasing"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매 중"
           }
         }
       }
@@ -813,6 +858,38 @@
         }
       }
     },
+    "누르면 반겨 줘요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press to say hello"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "누르면 반겨 줘요"
+          }
+        }
+      }
+    },
+    "누르면 알이 깨어나요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press to wake the egg"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "누르면 알이 깨어나요"
+          }
+        }
+      }
+    },
     "눈이 와요! 신나요!" : {
       "localizations" : {
         "en" : {
@@ -1104,22 +1181,6 @@
         }
       }
     },
-    "동기화를 요청하지 못했어요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't request a sync"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동기화를 요청하지 못했어요"
-          }
-        }
-      }
-    },
     "동기화를 요청함" : {
       "localizations" : {
         "en" : {
@@ -1132,6 +1193,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "동기화를 요청함"
+          }
+        }
+      }
+    },
+    "동기화를 요청하지 못했어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't request a sync"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화를 요청하지 못했어요"
           }
         }
       }
@@ -1443,6 +1520,7 @@
       }
     },
     "바탕화면의 작은 친구" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1828,6 +1906,22 @@
         }
       }
     },
+    "새로운 알을 맞이할까요?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcome a new egg?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새로운 알을 맞이할까요?"
+          }
+        }
+      }
+    },
     "색" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1841,22 +1935,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "색"
-          }
-        }
-      }
-    },
-    "새로운 알을 맞이할까요?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Welcome a new egg?"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새로운 알을 맞이할까요?"
           }
         }
       }
@@ -2135,6 +2213,22 @@
         }
       }
     },
+    "알" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Egg"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알"
+          }
+        }
+      }
+    },
     "아기" : {
       "localizations" : {
         "en" : {
@@ -2211,22 +2305,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "안에서 작은 기척이 느껴져요"
-          }
-        }
-      }
-    },
-    "알" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Egg"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "알"
           }
         }
       }
@@ -2894,6 +2972,22 @@
         }
       }
     },
+    "이벤트" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Events"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이벤트"
+          }
+        }
+      }
+    },
     "익숙한 곳 알아보기" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3197,6 +3291,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "주황"
+          }
+        }
+      }
+    },
+    "준비 중인 기능입니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "준비 중인 기능입니다"
           }
         }
       }
@@ -3672,6 +3782,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "키보드를 누른 횟수만 세요. 어떤 키인지는 보지 않아요"
+          }
+        }
+      }
+    },
+    "키보드와 손쉬운 사용" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keyboard and accessibility"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키보드와 손쉬운 사용"
           }
         }
       }
@@ -4220,134 +4346,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "힘이 나요!"
-          }
-        }
-      }
-    },
-    "구매 내역을 복원합니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restores your purchases"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구매 내역을 복원합니다"
-          }
-        }
-      }
-    },
-    "이벤트" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Events"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이벤트"
-          }
-        }
-      }
-    },
-    "준비 중인 기능입니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coming soon"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "준비 중인 기능입니다"
-          }
-        }
-      }
-    },
-    "누르면 알이 깨어나요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Press to wake the egg"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "누르면 알이 깨어나요"
-          }
-        }
-      }
-    },
-    "누르면 반겨 줘요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Press to say hello"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "누르면 반겨 줘요"
-          }
-        }
-      }
-    },
-    "키보드와 손쉬운 사용" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keyboard and accessibility"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "키보드와 손쉬운 사용"
-          }
-        }
-      }
-    },
-    "간식, 물, 숨기기는 메뉴 막대의 알 아이콘과 이 창의 버튼으로도 할 수 있어요. VoiceOver에서는 펫을 눌러 인사해요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Snacks, water, and hiding are also in the menu bar egg icon and this window's buttons. With VoiceOver, press the pet to say hello."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "간식, 물, 숨기기는 메뉴 막대의 알 아이콘과 이 창의 버튼으로도 할 수 있어요. VoiceOver에서는 펫을 눌러 인사해요."
-          }
-        }
-      }
-    },
-    "구매 중" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purchasing"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구매 중"
           }
         }
       }

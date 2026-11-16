@@ -301,9 +301,11 @@ struct PetStateChecks {
         precondition(careStore.snackReminderHours == 4 && careStore.waterReminderHours == 2, "기본 알림 간격")
         careStore.feed(careStore.foods(.drink).first!.id)
         precondition(careStore.thirstPercent == 0 && careStore.hungerPercent == 100, "물은 목마름만 해소")
+        precondition(careStore.craving == [careStore.foods(.snack).first!.id], "배고프면 첫 간식을 떠올림")
         careStore.finishMeal(careStore.meal!.id)
         careStore.feed(careStore.foods(.snack).first!.id)
         precondition(careStore.hungerPercent == 0, "간식은 배고픔 해소")
+        precondition(careStore.craving.isEmpty, "돌본 뒤에는 떠올리는 음식 없음")
         careStore.updatePreferences { $0.snackReminderHours = 6; $0.waterReminderHours = 4; $0.careReminders = true }
         let restoredCare = PetStore(defaults: defaults, startTimer: false)
         precondition(restoredCare.snackReminderHours == 6 && restoredCare.waterReminderHours == 4 && restoredCare.habitat.preferences.careReminders == true, "알림 설정 저장")

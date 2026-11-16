@@ -379,6 +379,14 @@ final class PetSceneController {
     // 쓰다듬기. 받는 동안 눈을 감고 기대며 하트가 떠오른다.
     private var livePetting = false
     private var nextHeart: CFTimeInterval = 0
+    // 배고프거나 목마를 때 떠올리는 음식(PetStore.craving)과 지금 생각 풍선에 담긴 음식.
+    // 풍선은 5초쯤 떠 있다가 사라지고 14에서 22초 뒤에 다시 뜬다. 둘 다 원하면 번갈아 보여 준다.
+    private var craving: [String] = []
+    private var shownThought: String?
+    private var thoughtUntil: CFTimeInterval = 0
+    private var nextThought: CFTimeInterval = 0
+    private var thoughtTurn = 0
+    private var thoughtSize: CGFloat = 1
 
     init() {
         scene.background.contents = NSColor.clear
@@ -746,6 +754,7 @@ final class PetSceneController {
         let swimmer = Self.model(key)?.gait == "swim"
         let hanging = held && walkModel && !swimmer
         let upright = hanging
+        stepThought(now, awake: !busy && !held && !asleep && !walkModel)
 
         let windowX = view?.window?.frame.origin.x
         updateFacing()
@@ -950,6 +959,90 @@ final class PetSceneController {
         effects.heart(at: SCNVector3(x, bounds.maxY + 0.5, bounds.maxZ + 1), size: size)
     }
 
+    // MARK: 생각 풍선
+    // 앉아서 깨어 있을 때만 띄운다. 자거나 걷거나 들리거나 먹거나 쓰다듬는 동안에는 띄우지 않는다.
+    private func stepThought(_ now: CFTimeInterval, awake: Bool) {
+        let can = awake && !craving.isEmpty && key != "egg" && !livePetting
+        if let shown = shownThought {
+            if !can || now >= thoughtUntil || !craving.contains(shown) {
+                hideThought(animated: true)
+                nextThought = now + .random(in: 14...22)
+            } else if let spot = thoughtSpot(size: thoughtSize) {
+                effects.moveThought(x: spot.point.x, mirrored: spot.mirrored)
+            }
+        } else if !can {
+            // 깨어나거나 다 먹은 직후에 바로 뜨지 않게 조금 기다린다.
+            nextThought = max(nextThought, now + 3)
+        } else if now >= nextThought {
+            thoughtTurn += 1
+            if showThought(craving[thoughtTurn % craving.count], animated: true) { thoughtUntil = now + 5 } else { nextThought = now + 20 }
+        }
+    }
+
+    // 움직임 줄이기에서는 프레임 구동이 없다. 원하는 동안 풍선을 움직임 없이 그대로 둔다.
+    private func stillThought() {
+        let can = !craving.isEmpty && mealID == nil && key != "egg" && !key.hasSuffix("-walk") && !key.hasSuffix("-sleep")
+            && liveMood != .held && liveMood != .asleep && liveMood != .sleepy && !livePetting
+        if can, shownThought != craving[0] { showThought(craving[0], animated: false) } else if !can, shownThought != nil { hideThought(animated: false) }
+    }
+
+    @discardableResult
+    private func showThought(_ id: String, animated: Bool) -> Bool {
+        guard let item = thoughtItem(id) else { return false }
+        let bounds = worldBounds()
+        thoughtSize = min(1, max(0.7, (bounds.maxY - bounds.minY) / 20))
+        guard let spot = thoughtSpot(size: thoughtSize) else { return false }
+        effects.thought(item, at: spot.point, size: thoughtSize, mirrored: spot.mirrored, animated: animated)
+        shownThought = id
+        return true
+    }
+
+    private func hideThought(animated: Bool) {
+        effects.stopThought(animated: animated)
+        shownThought = nil
+    }
+
+    // 풍선 맨 아래 가운데가 놓일 자리. 얼굴을 가리지 않게 꼬리 쪽(비어 있는 쪽) 몸 끝에서 머리 위로 뜬다.
+    // 화면 밖으로 나가지 않게 안쪽으로 당긴다. 풍선이 몸 왼쪽에 뜨면 mirrored다.
+    private func thoughtSpot(size: CGFloat) -> (point: SCNVector3, mirrored: Bool)? {
+        guard let lens = camera.camera else { return nil }
+        let whole = worldBounds(), bounds = worldBounds(excludingTail: true)
+        // 꼬리가 몸 밖으로 더 나온 쪽. 꼬리가 없거나 숨었으면 바라보는 쪽의 반대다.
+        let right = whole.maxX - bounds.maxX, left = bounds.minX - whole.minX
+        let side: CGFloat = max(right, left) > 0.5 ? (right >= left ? 1 : -1) : -turn.scale.x
+        let aspect = view.map { $0.bounds.width / max(1, $0.bounds.height) } ?? 1.2
+        let half = lens.orthographicScale * aspect - 4.8 * size
+        let x = min(camera.position.x + half, max(camera.position.x - half, (side > 0 ? bounds.maxX : bounds.minX) + side * 1.5 * size))
+        let y = min(bounds.maxY - 3 * size, camera.position.y + lens.orthographicScale - 9.8 * size)
+        return (SCNVector3(x, y, whole.maxZ + 5), side < 0)
+    }
+
+    // 풍선에 담을 음식 블록. 풍선 안 자리에 맞게 줄이고, 긴 쪽이 옆으로 보이게 돌려 가운데에 둔다.
+    private func thoughtItem(_ id: String) -> SCNNode? {
+        guard let food = PetFood.find(id), let model = FoodModel.all.first(where: { $0.id == food.model }), !model.cells.isEmpty else { return nil }
+        var low = [Float](repeating: .infinity, count: 3), high = [Float](repeating: -.infinity, count: 3)
+        for cell in model.cells {
+            for axis in 0..<3 {
+                low[axis] = min(low[axis], cell.p[axis] - cell.s[axis] / 2)
+                high[axis] = max(high[axis], cell.p[axis] + cell.s[axis] / 2)
+            }
+        }
+        let width = CGFloat(high[0] - low[0]), height = CGFloat(high[1] - low[1]), depth = CGFloat(high[2] - low[2])
+        let yaw: CGFloat = depth > width ? 1.1 : 0.5, tilt: CGFloat = 0.35
+        let across = width * cos(yaw) + depth * sin(yaw)
+        let tall = height * cos(tilt) + (width * sin(yaw) + depth * cos(yaw)) * sin(tilt)
+        let k = min(PetEffects.thoughtRoom.width / across, PetEffects.thoughtRoom.height / tall)
+        let shape = model.node()
+        shape.position = SCNVector3(-CGFloat(low[0] + high[0]) / 2, -CGFloat(low[1] + high[1]) / 2, -CGFloat(low[2] + high[2]) / 2)
+        // 깊이를 무시하는 풍선 판보다 나중에 그려야 판에 덮이지 않는다.
+        shape.renderingOrder = 97
+        let item = SCNNode()
+        item.addChildNode(shape)
+        item.eulerAngles = SCNVector3(tilt, -yaw, 0)
+        item.scale = SCNVector3(k, k, k)
+        return item
+    }
+
     // MARK: 스스로 하는 시선
     // 커서를 따라가지 않고 펫이 스스로 볼 곳을 고른다. 4에서 9초마다 다음 볼 곳을 정하고, 시선을 옮길 때 눈을 한 번 깜빡인다.
     // 1. 보던 쪽(바라보는 쪽 각도의 75%) 40%
@@ -1033,8 +1126,11 @@ final class PetSceneController {
         return Float(bounds.maxX - bounds.minX) / 2
     }
 
-    func update(modelID: String, color: String, mood: PetMood, reduced: Bool, rare: Bool = false, egg: EggPhase? = nil, walking: Int = 0, meal: PetMeal? = nil, work: PetWork? = nil, petting: Bool = false) {
+    func update(modelID: String, color: String, mood: PetMood, reduced: Bool, rare: Bool = false, egg: EggPhase? = nil, walking: Int = 0, meal: PetMeal? = nil, work: PetWork? = nil, petting: Bool = false, craving: [String] = []) {
         paint = (color, rare)
+        if self.craving.isEmpty, !craving.isEmpty { nextThought = CACurrentMediaTime() + 2 }
+        self.craving = craving
+        defer { if !driving { stillThought() } }
         if petting != livePetting {
             livePetting = petting
             // 쓰다듬기가 끝나면 자세와 눈을 다시 맞춘다.
@@ -1209,6 +1305,7 @@ final class PetSceneController {
     private func rebuild(_ id: String) {
         fitted = nil
         effects.clear(preservingWeather: true)
+        shownThought = nil
         if arriving {
             // 열린 알 껍질은 바로 지우지 않고 오므라들며 사라지게 둔다. 새 모델의 방향에 끌려 돌지 않도록 장면 기준으로 옮긴다.
             let shell = body
@@ -2095,6 +2192,8 @@ struct PetSceneView: NSViewRepresentable {
     // 가려져 보이지 않는 동안 그리기를 멈춘다.
     var paused = false
     var weather: PetWeather?
+    // 배고프거나 목마를 때 떠올리는 음식(PetStore.craving). 바탕화면 펫만 생각 풍선으로 보여 준다.
+    var craving: [String] = []
     // 관리 화면과 도감은 앉은 모습만 사용하므로 다른 자세를 미리 만들지 않는다.
     var displayOnly = false
     // displayOnly 장면 가운데 크게 보이는 것만 4배 안티앨리어싱으로 그린다.
@@ -2131,7 +2230,7 @@ struct PetSceneView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: SCNView, context: Context) {
-        context.coordinator.update(modelID: modelID, color: color, mood: mood, reduced: reducedMotion, rare: rare, egg: egg, walking: walking, meal: meal, work: work, petting: petting)
+        context.coordinator.update(modelID: modelID, color: color, mood: mood, reduced: reducedMotion, rare: rare, egg: egg, walking: walking, meal: meal, work: work, petting: petting, craving: craving)
         context.coordinator.updateWeather(weather, reduced: reducedMotion)
         context.coordinator.celebrate(celebration, reduced: reducedMotion)
         // 디버그: 부위별 경계 상자. 클릭 판정이 이 상자가 아니라 실제 블록 표면 기준인지 눈으로 비교한다.

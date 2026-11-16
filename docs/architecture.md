@@ -49,7 +49,7 @@
 | `eolla/Resources/foods.json` | 음식 목록(이름, 간식과 마실 것, 모델 이름) |
 | `eolla/Resources/food-models.json` | 음식 블록 모델 넷(귀뚜라미, 과일 퓨레, 채소, 물그릇). `scripts/food-models.mjs`로 만든다 |
 | `eolla/Resources/lizard.family.json` | 도마뱀 종족 데이터: 분류, 이름, 단계별 모델 규칙, 종 다섯 개와 비중, 식성(먹는 음식과 종마다 좋아하는 음식) |
-| `eolla/PetEffects.swift` | 반짝임, 비와 눈 같은 겹침 효과. 모델과 무관하게 재사용하며 클릭 판정에서 제외. 먹이 블록의 클릭 제외 마스크(`foodMask`)도 여기 둔다 |
+| `eolla/PetEffects.swift` | 반짝임, 비와 눈, 하트, 거품, 배고플 때의 생각 풍선(`thought`) 같은 겹침 효과. 모델과 무관하게 재사용하며 클릭 판정에서 제외. 먹이 블록의 클릭 제외 마스크(`foodMask`)도 여기 둔다 |
 | `eolla/DesktopPetController.swift` | 투명 NSPanel, 표면 기준 마우스 라우팅, 드래그와 화면 안 위치 보정, 놓아 둔 자리 둘레 돌아다니기 |
 | `eolla/Resources/colors.json` | 모든 종 공통 판타지 색(파랑, 보라, 분홍, 청록, 초록, 예전 9색 톤)과 나올 확률. 종별 실제 털색은 각 종족 파일의 `colors` |
 | `eolla/Resources/pet-models.json` | 알, 도마뱀(아기, 꼬마, 어른 두 종), 고양이(무료 셋, 유료 넷)와 강아지(무료 셋, 유료 다섯)의 단계 셋, 앉기, 걷기, 잠 자세, 총 148개 모델. 모델마다 품종 버릇(`quirk`)을 담는다. 모델마다 단계(`stage`)와 품종 털색(`coat`)을 담는다. 눈꺼풀(감은 눈) 부위 포함. 생성물이라 직접 고치지 않는다 |
@@ -201,7 +201,7 @@
 | 로그인 시 자동 실행 | 설정과 시스템 로그인 항목 연결 완료 | 설치한 앱에서 켜기, 끄기, 시스템 승인과 재로그인 후 실행을 실기 확인해야 한다 |
 | 계정과 부가 기능 | Apple 로그인과 CPU 표시 없음 | 계정 보관은 iCloud로 대신한다 |
 | WeatherKit | 코드, 설정, 출처 표시, 위치 권한 완료. App ID의 Capabilities와 App Services 활성화, WeatherKit entitlement 추가, 자동 서명 빌드 완료 | 실제 위치 권한과 날씨 응답을 확인해야 한다. `feature-weather.md` |
-| 배포와 접근성 | 흰 바탕에 보라색 알에서 아기 도마뱀이 내다보는 앱 아이콘 등록(`scripts/make-app-icon.swift`). VoiceOver와 음성 명령 대응, 대비 보완 완료(`accessibility.md`) | VoiceOver와 음성 명령 실기 점검(`accessibility.md`의 실기 점검 순서) 뒤 App Store Connect 표시 필요 |
+| 배포와 접근성 | 흰 바탕에 보라색 알에서 아기 도마뱀이 내다보는 앱 아이콘 등록(`scripts/make-app-icon.swift`). VoiceOver와 음성 명령 대응, 대비 보완 완료(`accessibility.md`) | VoiceOver와 음성 명령 실기 점검 통과(2026-11-16). 화면을 바꾸면 `accessibility.md`의 점검 순서로 다시 확인한다 |
 | 공유 스킴 없음 | 사용자별 스킴은 git 제외 | 다른 환경과 CI는 스킴 자동 생성에 의존 |
 
 ## 2026-11-14 구현 보완
@@ -223,6 +223,7 @@
 4. `PetCareNotifications.swift`는 UserNotifications 로컬 알림, 권한 상태와 알림 클릭 시 창 열기를 담당한다. 원격 푸시나 새 entitlement는 없다. 한 종류의 알림을 보낸 뒤 해당 사용 시간 간격이 다시 지나야 재알림한다. 동시 요청은 하나로 묶는다.
 5. 돌봄 시간은 기존 1초 tick에 누적하고 기존 저장 주기에 옮겨 별도 타이머를 만들지 않는다. 잠자기와 화면 꺼짐, DistributedNotificationCenter의 화면 잠금 이벤트 동안 누적과 알림을 멈춘다. 앱을 종료한 시간은 더하지 않는다.
 6. 날씨 설정의 일반 설명과 현재 날씨 문구는 제거했다. 권한과 오류 안내 및 WeatherKit 출처는 유지한다. 수동 동기화 상태는 "동기화를 요청함"으로 표시한다.
+7. 배고픈 티 내기: 포만감이나 수분이 20% 이하(`PetStore.needPercent`)면 `PetStore.craving`에 원하는 음식 id(종족 메뉴의 첫 간식, 첫 음료)가 담긴다. 1초 tick과 먹이를 준 직후에 갱신한다. 바탕화면 장면만 이 값을 받아(`PetSceneView.craving`) 머리 위에 음식이 담긴 생각 풍선을 5초쯤 띄우고 14에서 22초 뒤 다시 띄운다(`PetSceneController.stepThought`, `PetEffects.thought`). 앉아서 깨어 있을 때만 뜨고, 움직임 줄이기에서는 움직임 없이 그대로 떠 있다(`stillThought`). 성장과 기분에는 영향이 없다. VoiceOver에는 바탕화면 펫의 값(`needLine`)으로 전한다.
 
 함께한 시간은 분양 시각부터 계산한다. 1시간 미만은 분, 하루 미만은 시간과 분, 하루 이상은 일과 시간으로 표시하며 0인 하위 단위는 생략한다. 1분 미만은 "함께한지 1분 미만"이다. 시간 문구만 1분마다 갱신해 3D 장면을 다시 계산하지 않는다.
 
