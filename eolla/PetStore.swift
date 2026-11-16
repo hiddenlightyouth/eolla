@@ -335,10 +335,7 @@ final class PetStore: ObservableObject {
         case .idle: break
         }
         // 게이지가 20% 아래로 떨어지면 먼저 말한다.
-        let hungry = fullnessPercent <= 20, thirsty = hydrationPercent <= 20
-        if hungry, thirsty { return String(localized: "배도 고프고 목도 말라요") }
-        if hungry { return String(localized: "배고파요, 간식 주세요") }
-        if thirsty { return String(localized: "목말라요, 물 주세요") }
+        if let needLine { return needLine }
         if let petted = pettedAt, Date().timeIntervalSince(petted) < 600 { return String(localized: "아까 쓰다듬어 줘서 기분이 좋아요") }
         if let last = lastMeal, Date().timeIntervalSince(last.at) < 900, let food = PetFood.find(last.food) {
             if last.reaction == .full { return String(localized: "배불러서 더는 못 먹어요") }
@@ -431,6 +428,27 @@ final class PetStore: ObservableObject {
 
     var fullnessPercent: Int { 100 - hungerPercent }
     var hydrationPercent: Int { 100 - thirstPercent }
+
+    // 게이지가 이 값 이하로 떨어지면 배고프거나 목마른 티를 낸다(상태 한 줄, 바탕화면의 생각 풍선).
+    static let needPercent = 20
+    // 배고프거나 목마를 때 펫이 하는 말. 상태 한 줄과 바탕화면 펫의 VoiceOver 값에 쓴다. 알은 nil이다.
+    var needLine: String? {
+        guard let pet = current, pet.stage != .egg else { return nil }
+        let hungry = fullnessPercent <= Self.needPercent, thirsty = hydrationPercent <= Self.needPercent
+        if hungry, thirsty { return String(localized: "배도 고프고 목도 말라요") }
+        if hungry { return String(localized: "배고파요, 간식 주세요") }
+        if thirsty { return String(localized: "목말라요, 물 주세요") }
+        return nil
+    }
+    // 지금 떠올리는 음식 id. 배고프면 종족 메뉴의 첫 간식, 목마르면 첫 음료이고 간식이 먼저다.
+    // 좋아하는 음식은 알려 주지 않으므로 늘 메뉴의 첫 음식을 쓴다. 알과 펫이 없을 때는 비어 있다.
+    @Published private(set) var craving: [String] = []
+    private func refreshCraving() {
+        var next: [String] = []
+        if fullnessPercent <= Self.needPercent, let snack = foods(.snack).first { next.append(snack.id) }
+        if hydrationPercent <= Self.needPercent, let drink = foods(.drink).first { next.append(drink.id) }
+        if next != craving { craving = next }
+    }
 
     // 기본으로 켜 둔 바깥 기능을 시작한다: 날씨, 위치 기억하기, 돌봄 알림. 권한을 아직 답하지 않았으면 이때 묻는다.
     private func startOutside() {
@@ -711,6 +729,7 @@ final class PetStore: ObservableObject {
             var care = habitat.current?.care ?? PetCareState()
             if food.kind == .drink { care.thirst.satisfy() } else { care.hunger.satisfy() }
             habitat.current?.care = care
+            refreshCraving()
             PetCareNotifications.shared.cancel()
             if food.kind == .snack { recentSnacks.append(now) }
             habitat.current?.meals = (pet.meals ?? [:]).merging([food.id: 1], uniquingKeysWith: +)
@@ -1004,6 +1023,7 @@ final class PetStore: ObservableObject {
         let elapsed = max(0, min(now - lastTick, 5))
         lastTick = now
         if !sleeping, !sessionLocked, lockedAt == nil, current?.stage != .egg, current != nil { pendingCare += elapsed }
+        refreshCraving()
         checkCareReminder(now)
         // 성장 멈춤은 디버그 창을 열 수 있는 빌드에서만 듣는다. App Store판으로 바꿔 깔면 평소처럼 자란다.
         let growing = !(debugHoldGrowth && DebugAccess.shared.allowed)
@@ -1313,6 +1333,7 @@ final class PetStore: ObservableObject {
             care.thirst.remindedAt = 0
         }
         habitat.current?.care = care
+        refreshCraving()
     }
 
     // 알림 결과를 디버그 패널에 보여 준다.
