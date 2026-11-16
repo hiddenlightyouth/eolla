@@ -175,6 +175,10 @@ private struct ShopCard: View {
                 .background(!action.enabled ? AnyShapeStyle(.white.opacity(0.07)) : owned ? AnyShapeStyle(HabitatStyle.gold.opacity(0.28)) : AnyShapeStyle(HabitatStyle.ink), in: Capsule())
             }
             .buttonStyle(.plain).disabled(!action.enabled || busy)
+            // 버튼 글자가 가격뿐이라 VoiceOver에서는 품종 이름을 앞에 붙인다. 음성 명령은 화면 글자(가격)나 이름으로 부를 수 있다.
+            .accessibilityLabel(Text(verbatim: "\(name), \(action.title)"))
+            .accessibilityInputLabels([Text(verbatim: action.title), Text(verbatim: name)])
+            .accessibilityValue(busy ? Text("구매 중") : Text(verbatim: ""))
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 16)
         }
         .frame(maxWidth: .infinity)

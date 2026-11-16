@@ -15,6 +15,7 @@
 | 타깃(테스트 등) 추가 | `architecture.md`의 한눈에 보기, `AGENTS.md`의 스택 명령 |
 | 펫 모델, 동작, 성장, 저장 및 작업실 변경 | `pet-development.md`의 해당 절과 작업 기록도 갱신 |
 | 알려진 이슈 해결 또는 새로 발견 | `architecture.md`의 알려진 이슈 표 |
+| 손쉬운 사용 지원 상태, 접근성 이름이나 글자색 변경 | `accessibility.md`의 표시 상태, 구현한 것, 대비 |
 | 코드 규칙, 작업 방식 변경 | 이 문서 또는 `AGENTS.md` |
 
 1. 갱신할 때 `architecture.md` 상단의 **마지막 갱신** 줄도 날짜와 한 줄 요약으로 바꾼다.
@@ -26,8 +27,9 @@
 1. `eolla/` 아래에 Swift 파일을 만든다 (동기화 폴더라서 프로젝트 파일 수정은 필요 없다)
 2. 뷰라면 파일 끝에 `#Preview`를 둔다
 3. 새 시스템 권한(네트워크, 파일 쓰기 등)이 필요하면 빌드 설정을 바꾼다
-4. `xcodebuild -project eolla.xcodeproj -scheme eolla -configuration Debug build`로 컴파일 확인
-5. 문서 갱신 ([위 표](#문서-갱신-규칙))
+4. 화면이 있으면 [accessibility.md](accessibility.md)의 "화면을 만들 때 지킬 것"을 확인한다 (버튼 이름, 토글 제목, 장식 숨기기, 글자 대비, 움직임 줄이기)
+5. `xcodebuild -project eolla.xcodeproj -scheme eolla -configuration Debug build`로 컴파일 확인
+6. 문서 갱신 ([위 표](#문서-갱신-규칙))
 
 ## 구조 규칙
 
@@ -53,6 +55,7 @@ struct ContentView: View {
 
 1. 뷰는 `struct`와 `View` 프로토콜로 만든다.
 2. 미리보기는 `PreviewProvider` 대신 `#Preview` 매크로를 쓴다.
+3. VoiceOver, 음성 명령, 대비 규칙은 [accessibility.md](accessibility.md)를 따른다. 특히 `Toggle("")`처럼 빈 제목을 쓰지 않고, 글자색에 투명도를 곱하지 않는다.
 
 ## 다국어
 

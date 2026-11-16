@@ -23,6 +23,7 @@
 14. [docs/feature-friends.md](docs/feature-friends.md): 여러 친구 키우기 기획 (바탕화면 한 마리 교대, 나온 친구만 자람, 자리 셋, 새 알이 찾아오는 때)
 15. [docs/app-store-connect-iap.md](docs/app-store-connect-iap.md): App Store Connect 앱 내 구입 등록 (진행 상태, 에이전트가 지킬 것, 제품 ID와 가격과 문구, 계약, 상품 만들기, TestFlight 확인, 심사 제출)
 16. [docs/feature-windows.md](docs/feature-windows.md): Windows판 기획 (결정한 것, 기술 구성, exe 배포, 나중에 만들 Windows 전용 스토어, Mac 앱과의 관계, 정해야 할 것)
+17. [docs/accessibility.md](docs/accessibility.md): 손쉬운 사용 (App Store Connect 표시 상태, 구현한 것, 대비, 화면을 만들 때 지킬 것, 실기 점검 순서). 화면을 만들거나 바꾸기 전에 읽는다
 
 ## 문서 갱신 (필수)
 
@@ -49,6 +50,7 @@ Swift 5 언어 모드, SwiftUI, Xcode 27.2, macOS 15.0 이상 (외부 패키지 
 2. 기본 액터 격리가 `MainActor`다 (`SWIFT_DEFAULT_ACTOR_ISOLATION`). 백그라운드 작업은 `nonisolated`나 `@concurrent`로 명시한다
 3. 앱 샌드박스와 Hardened Runtime이 켜져 있다. 네트워크, 파일 접근 등 새 권한이 필요하면 빌드 설정의 entitlement를 같이 바꾸고 문서에 적는다
 4. 뷰마다 `#Preview`를 둔다
+5. 화면을 만들거나 바꾸면 [docs/accessibility.md](docs/accessibility.md)의 "화면을 만들 때 지킬 것"을 따른다. VoiceOver, 음성 명령, 충분한 대비를 App Store Connect에 지원한다고 표시하므로 이 셋을 깨뜨리면 안 된다
 
 ## Git
 
