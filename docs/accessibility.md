@@ -2,6 +2,8 @@
 
 App Store Connect의 손쉬운 사용 표시(Accessibility Nutrition Labels)와 맞춰 두는 기준 문서다. 화면을 만들거나 바꿀 때 이 문서의 규칙을 지키고, 지원 상태가 바뀌면 같은 작업 안에서 이 문서를 고친다.
 
+공개용 영어 안내는 `.github/ACCESSIBILITY.md`다(GitHub 저장소의 Accessibility 탭에 보인다). 지원 상태, 대체 조작, 알려진 한계가 바뀌면 그 파일도 같이 고친다.
+
 > 마지막 갱신: 2026-11-16, VoiceOver와 음성 명령 실기 점검 통과(사용자 확인). 여섯 항목 모두 "예"로 표시한다.
 
 ## App Store Connect 표시 상태 (Mac)

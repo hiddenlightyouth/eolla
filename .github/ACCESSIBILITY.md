@@ -1,0 +1,67 @@
+# Accessibility
+
+Eolla should be usable by everyone, including people who use VoiceOver, Voice Control or other accessibility settings on the Mac. This page describes what the app supports today and how to tell us when something doesn't work.
+
+Last reviewed: November 16, 2026, on a real Mac with VoiceOver and Voice Control.
+
+## Supported Features
+
+These match the Accessibility Nutrition Labels on the App Store. "Common tasks" means getting your first egg and naming it, hatching it, giving snacks and water, hiding and showing the pet, changing settings, reading help, buying a breed in the shop, and browsing the collection.
+
+| Feature | Supported | Notes |
+| --- | :---: | --- |
+| VoiceOver | Yes | Every common task can be done with VoiceOver from start to finish |
+| Voice Control | Yes | Every action is a named button. Nothing requires dragging or rubbing |
+| Dark Interface | Yes | The app window is always dark |
+| Differentiate Without Color Alone | Yes | Gauges show a percentage, and states are also shown with text or symbols |
+| Sufficient Contrast | Yes | All text meets at least 4.5:1 against the background |
+| Reduced Motion | Yes | Follows the system setting and the app's own Reduce Motion setting |
+| Captions | Not applicable | The app has no video or spoken audio |
+| Audio Descriptions | Not applicable | The app has no video |
+
+## VoiceOver
+
+1. The pet in the home window and the pet on your desktop are each read as a single button named after your pet. The hint tells you what happens when you press it, such as waking the egg or saying hi.
+2. The desktop pet has named actions: say hi (or wake up for an egg) and hide for a while.
+3. When your pet is hungry or thirsty, the thought bubble is read as text, for example "I'm hungry, snack please."
+4. Fullness and water gauges are read as a name and a percentage.
+5. Moments you might miss without looking, like hatching or growing up, are announced.
+6. The pet's name, onboarding titles and settings sections are headings, so you can jump between them with the rotor.
+7. Shop buttons are read as the breed name and the price, not only the price.
+8. The menu bar icon describes the pet's current state. The menu bar menu is a standard macOS menu.
+9. Decorations such as stage dots, stars, speech bubbles and fireworks are hidden from VoiceOver.
+
+## Voice Control
+
+1. Every button has a visible name you can say. Shop buttons can be called by price or by breed name.
+2. Settings toggles can be called by their row titles even though the label is visually hidden.
+3. "Show numbers" puts a number on every button in the home window, Settings and the shop.
+
+## Things You Can Do Without a Mouse
+
+Some interactions use the mouse, but each has another way:
+
+| Mouse interaction | Alternative |
+| --- | --- |
+| Drag the pet to move it | "Bring Back" in Settings ("I can't find my pet") returns it to the bottom-right corner of the current screen |
+| Right-click for snack, water or hide | Buttons in the home window and the menu bar, and the desktop pet's VoiceOver actions |
+| Rub to pet | Petting is just for fun and is not needed for any task |
+
+## Contrast and Transparency
+
+1. Text uses three colors with contrast ratios of about 15:1, 9:1 and 7:1 against the app background.
+2. The home window lets the desktop show through. If you turn on Reduce Transparency or Increase Contrast in System Settings, it becomes solid.
+
+## Motion
+
+When Reduce Motion is on (in System Settings or in the app's Settings), the desktop pet stops wandering, animations pause or become simple fades, and the purchase fireworks are skipped.
+
+## Known Limitations
+
+1. The pet on the desktop floats in a transparent panel, so it can be harder to find with VoiceOver than the home window. Everything it does is also available from the menu bar.
+
+## Feedback
+
+If something is hard to use, or a part of the app doesn't work with your assistive technology, please [open an issue](https://github.com/hiddenlightyouth/eolla/issues/new/choose) and tell us what you were trying to do, what you're using (for example VoiceOver or Voice Control) and your macOS version.
+
+For developers: the rules for keeping new screens accessible are in [docs/accessibility.md](../docs/accessibility.md) (Korean).
