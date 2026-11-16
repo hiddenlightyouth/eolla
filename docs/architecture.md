@@ -17,7 +17,7 @@
 | 스킴 | `eolla` |
 | 구성 | Debug, Release (기본값 Release) |
 | 번들 ID | `dev.hidly.eolla` |
-| 버전 | `MARKETING_VERSION 1.0`, `CURRENT_PROJECT_VERSION 1` |
+| 버전 | `MARKETING_VERSION 1.1`(2026-11-17 내부 테스트용으로 올림), `CURRENT_PROJECT_VERSION 1` |
 | 외부 의존성 | Firebase Analytics(`firebase-ios-sdk` 13.2.0의 `FirebaseAnalytics`, 사용자 결정 2026-11-17). Swift Package로 넣었다([analytics.md](analytics.md)) |
 | 엔트리 | `eolla/eollaApp.swift` (`@main struct eollaApp`) |
 
