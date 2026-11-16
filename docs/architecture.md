@@ -2,7 +2,7 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신: 2026-11-17, 사용 통계(Firebase Analytics, `PetAnalytics`)를 더했다. 켜 둔 시간을 상태별로 재서 30분마다 보내고, 펫 성장, 먹이, 상점, 설정 변경 같은 이벤트와 사용자 속성을 남긴다. 설정에 개인정보 카드("사용 통계 보내기")를 더했다. Firebase 13.2.0 패키지와 `GoogleService-Info.plist`(프로젝트 `eolla-hidly`)를 넣었다. 설정 파일은 git에 올리지 않고 Xcode Cloud는 `ci_scripts`가 환경 변수로 만든다([analytics.md](analytics.md)).
+> 마지막 갱신: 2026-11-17, 펫 바꾸기 개편(관리 창 "내 펫" 화면, 메뉴 막대 "펫 바꾸기" 늘 보임과 최근 다섯, 다 자란 펫 다시 데리고 나오기, 바꿀 때 줄어들고 튀어나오는 연출, iCloud 겹침 정리). 사용 통계(Firebase Analytics, `PetAnalytics`)를 더했다. 켜 둔 시간을 상태별로 재서 30분마다 보내고, 펫 성장, 먹이, 상점, 설정 변경 같은 이벤트와 사용자 속성을 남긴다. 설정에 개인정보 카드("사용 통계 보내기")를 더했다. Firebase 13.2.0 패키지와 `GoogleService-Info.plist`(프로젝트 `eolla-hidly`)를 넣었다. 설정 파일은 git에 올리지 않고 Xcode Cloud는 `ci_scripts`가 환경 변수로 만든다([analytics.md](analytics.md)). 이전 변경(2026-11-16): 자세가 바뀔 때 머리 자리 이어 주기와 꼬리를 뺀 가운데 맞추기(돌아설 때 옆으로 튀던 것 수정), 이전 변경(2026-11-15): 디버그 창 탭 넷(상태, 동작, 환경, 관리자)과 이름표 묶음, 놓아 둔 자리 둘레에서 위아래로도 돌아다니기(사다리 타듯 등을 보이며 오르내림), 고양이와 강아지 C자 잠 자세, 도감 그림 캐시 제한과 렌더러 재사용, 입력 검사 타이머 통합, 저장과 화면 갱신 중복 감소, 날씨 요청 취소, 상점 조회 중복 방지, 메뉴 막대 애니메이션 취소 보완.
 
 ## 한눈에 보기
 
@@ -33,11 +33,12 @@
 | `eolla/GoogleService-Info.plist` | Firebase 설정 파일(프로젝트 `eolla-hidly`, 번들 ID `dev.hidly.eolla`). 앱 번들에 들어가고 `PetAnalytics`가 이 파일이 있을 때만 Firebase를 켠다. git에 올리지 않는다(`.gitignore`, 나중에 공개할 저장소) |
 | `ci_scripts/ci_pre_xcodebuild.sh` | Xcode Cloud가 빌드 전에 부른다. 비밀 환경 변수 `GOOGLE_SERVICE_INFO_PLIST_BASE64`에서 `GoogleService-Info.plist`를 만든다. 값이 없으면 아카이브를 멈춘다 |
 | `eolla.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` | Swift Package 버전 고정(Firebase 13.2.0과 딸린 패키지). 커밋한다 |
+| `eolla/PetMyPetsView.swift` | 내 펫 화면(관리 창 "내 펫", `PetHomePage.pets`). 자라는 펫(자리 n/3, 문 앞 알, 빈 자리)과 다 자란 펫을 카드로 보여 주고 누르면 바로 데리고 나온다(`PetStore.bringOut(id:source:)`). 다 자란 펫도 다시 데리고 나온다(docs/feature-friends.md 5절) |
 | `eolla/PetShopView.swift` | 상점 화면. 유료 품종을 종족별 칸으로 보여 주고 사기, 산 품종의 알 받기, 구매 복원, 상점 오류와 다시 시도를 맡는다 |
 | `eolla/LivingPetView.swift` | 관리 화면의 독립 동작 펫(`LivingPetView`), 도감과 상점이 쓰는 멈춘 그림(`PetPortrait`, 화면 밖에서 한 번 그려 모델과 색마다 기억, 그림자와 특별 무늬 지원) |
 | `eolla/PetStore.swift` | ObservableObject 상태, 여러 친구(쉬는 친구 `resting`, 문 앞 알 `doorEgg`, 자리 셋, 친구를 바꿀 때 순간 상태 비우기, docs/feature-friends.md), iCloud 합치기(`merged`, 키우던 친구를 잃지 않음, `resetAt`), 저장 검사(`isValid`), 상태 표시(`statusTags`, `PetStatusTag`), 성장 시간, 입력, 발열, 날씨, 장소 반응, 먹이(`feed`, `PetMeal`), Codable 저장 |
 | `eolla/PetScene.swift` | 모델 JSON 해석, SceneKit 렌더링, 부위별 동작과 색, 매 프레임 자세를 계산하는 움직임(`tick`, 화면 박자에 맞춘 초당 60번: 방향 돌기, 화면 위치에 따른 방향과 스스로 고르는 시선(정면, 반대쪽, 위, 아래), 정면을 지날 때 꼬리를 몸 뒤로 넘기며 왼쪽 거울상으로 바꾸는 3D 돌기, 걸음과 달리기, 매달리기와 꼬리 떨어지기(도마뱀만, 모델의 `sheds`), 바닥 그림자), 자세 모델 캐시, PetSCNView 표면 hit test |
-| `eolla/DebugPanel.swift` | 디버그 패널과 Cmd+D 명령. 개발 빌드는 늘, TestFlight 설치는 설정의 버전 글자를 Option을 누른 채 7번 클릭한 뒤에만 열린다(`DebugAccess`, 앱 영수증 종류가 ProductionSandbox이거나 AppTransaction 환경이 sandbox일 때). App Store판은 열리지 않는다. 성장 멈춤(`debugHoldGrowth`). 상태 보기, 시간 조절, 반응 재생, 경계 보기. "관리자" 칸: 종(유료 포함) 바로 고르기, 문 앞 알 부르기, 특별 무늬, 유료 전부 열기(`BreedShop.debugUnlockAll`) |
+| `eolla/DebugPanel.swift` | 디버그 패널과 Cmd+D 명령. 개발 빌드는 늘, TestFlight 설치는 설정의 버전 글자를 Option을 누른 채 7번 클릭한 뒤에만 열린다(`DebugAccess`, 앱 영수증 종류가 ProductionSandbox이거나 AppTransaction 환경이 sandbox일 때). App Store판은 열리지 않는다. 440 x 600 창에 탭 넷(`debug.tab` 기억). 상태(성장 막대, 게이지, 상태 한 줄, 시간 조절, 만난 날), 동작(동작, 기분, 맥북, 꼬리), 환경(날씨, 장소와 권한, 배터리, 먹이, 포만감과 수분, 돌봄 알림), 관리자(종족별 종 바로 고르기, 숨긴 바다거북 포함, 색, 문 앞 알, 특별 무늬, 설정 기본값, 성장 멈춤 `debugHoldGrowth`, 유료 전부 열기 `BreedShop.debugUnlockAll`, 경계 보기). 묶음마다 이름표를 달고 버튼은 `FlowRow`로 줄을 바꾼다. 1초마다 다시 그리는 타이머는 상태 탭에 하나뿐이다 |
 | `eolla/BreedShop.swift` | 유료 품종 상점(StoreKit 2). 품종마다 비소모성 상품(`dev.hidly.eolla.breed.<종>`), 구매, 복원, 환불 반영(`Transaction.updates`, `currentEntitlements`). 화면은 `PetShopView`다. 개발 중에는 `eolla.storekit`을 스킴의 StoreKit Configuration으로 골라 시험한다. 시험용 가격은 털색 셋인 품종 990원, 넷인 품종 1,500원이다(2,000원을 넘기지 않는다, 사용자 결정 2026-11-14). 실제 가격은 App Store Connect에서 같은 값으로 정한다(등록 절차는 [app-store-connect-iap.md](app-store-connect-iap.md)). 스킴에 이 파일이 StoreKit Configuration으로 연결돼 있다 |
 | `eolla/PetContent.swift` | 종족 데이터 읽기(`PetFamily`, 유료 품종 `product`, 식성 `diet`, 개발자 전용 숨긴 종족 `hidden`: `families`는 보이는 종족만, `allFamilies`는 전부), 음식 데이터(`PetFood`), 성장 단계(`PetStage`), 종 뽑기와 종 이름, 분류 이름 |
 | `eolla/PetWeather.swift` | WeatherKit 현재 날씨 받기(`WeatherWatcher`), 날씨 분류(`PetWeather`), 위치 권한 상태(`LocationAccess`) |
@@ -55,7 +56,7 @@
 | `eolla/Resources/food-models.json` | 음식 블록 모델 넷(귀뚜라미, 과일 퓨레, 채소, 물그릇). `scripts/food-models.mjs`로 만든다 |
 | `eolla/Resources/lizard.family.json` | 도마뱀 종족 데이터: 분류, 이름, 단계별 모델 규칙, 종 다섯 개와 비중, 식성(먹는 음식과 종마다 좋아하는 음식) |
 | `eolla/PetEffects.swift` | 반짝임, 비와 눈, 하트, 거품, 배고플 때의 생각 풍선(`thought`) 같은 겹침 효과. 모델과 무관하게 재사용하며 클릭 판정에서 제외. 먹이 블록의 클릭 제외 마스크(`foodMask`)도 여기 둔다 |
-| `eolla/DesktopPetController.swift` | 투명 NSPanel, 표면 기준 마우스 라우팅, 드래그와 화면 안 위치 보정, 놓아 둔 자리 둘레 돌아다니기 |
+| `eolla/DesktopPetController.swift` | 투명 NSPanel, 표면 기준 마우스 라우팅, 드래그와 화면 안 위치 보정, 놓아 둔 자리 둘레 돌아다니기(옆 110pt, 위아래 55pt 안, 위아래 걸음은 `PetStore.walkingUp`) |
 | `eolla/Resources/colors.json` | 모든 종 공통 판타지 색(파랑, 보라, 분홍, 청록, 초록, 예전 9색 톤)과 나올 확률. 종별 실제 털색은 각 종족 파일의 `colors` |
 | `eolla/Resources/pet-models.json` | 알, 도마뱀(아기, 꼬마, 어른 두 종), 고양이(무료 셋, 유료 넷)와 강아지(무료 셋, 유료 다섯)의 단계 셋, 앉기, 걷기, 잠 자세, 총 148개 모델. 모델마다 품종 버릇(`quirk`)을 담는다. 모델마다 단계(`stage`)와 품종 털색(`coat`)을 담는다. 눈꺼풀(감은 눈) 부위 포함. 생성물이라 직접 고치지 않는다 |
 | `scripts/models/build.mjs` | 펫 모델 생성 입구. 종족 파일의 앉은 모델에 걷기와 잠 자세, 감은 눈, 혀를 더해 `pet-models.json`을 쓴다 (`node scripts/models/build.mjs`) |
