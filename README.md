@@ -85,7 +85,7 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 
 ### Privacy
 
-1. No tracking and no data collection.
+1. No tracking and no ads. Anonymous usage statistics (how long Eolla stays open and which features are used) are sent with Firebase Analytics so the app can get better. Your pet's name, your location and what you type are never sent. Turn it off in Settings, Privacy, Share usage statistics.
 2. "Work along" only counts how many keys you press. It never knows which keys.
 3. Location is approximate and only used for weather and familiar places. Both can be turned off.
 
@@ -101,12 +101,13 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 ![StoreKit 2](https://img.shields.io/badge/StoreKit-2-000000?logo=apple&logoColor=white)
 ![WeatherKit](https://img.shields.io/badge/WeatherKit-000000?logo=apple&logoColor=white)
 ![iCloud](https://img.shields.io/badge/iCloud-Key--Value-3693F3?logo=icloud&logoColor=white)
+![Firebase Analytics](https://img.shields.io/badge/Firebase-Analytics-FFCA28?logo=firebase&logoColor=black)
 <br>
 ![macOS](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)
 ![Xcode](https://img.shields.io/badge/Xcode-27-147EFB?logo=xcode&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-model%20generator-339933?logo=nodedotjs&logoColor=white)
 
-No external packages. The app sandbox and Hardened Runtime are on.
+One external package: Firebase Analytics (Swift Package Manager). `GoogleService-Info.plist` is not in the repository. Put your own copy in `eolla/` to send statistics. Without it the app builds and sends nothing. The app sandbox and Hardened Runtime are on.
 
 ---
 
@@ -130,6 +131,7 @@ eolla/
 ├── PetPlaces.swift             # Familiar places
 ├── PetWork.swift               # Work along (key press counter)
 ├── BreedShop.swift             # StoreKit 2
+├── PetAnalytics.swift          # Usage statistics (Firebase Analytics)
 ├── Resources/                  # Family JSON, generated models, foods, colors
 └── Localizable.xcstrings       # English and Korean
 

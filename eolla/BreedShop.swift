@@ -74,6 +74,7 @@ final class BreedShop: ObservableObject {
             products = Dictionary(uniqueKeysWithValues: try await Product.products(for: ids).map { ($0.id, $0) })
             state = .idle
         } catch {
+            PetAnalytics.shared.log("shop_load_failed")
             state = .failed(String(localized: "상점을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."))
         }
     }
@@ -98,20 +99,29 @@ final class BreedShop: ObservableObject {
         guard let product = products[id] else { return false }
         state = .purchasing(species)
         defer { if state == .purchasing(species) { state = .idle } }
+        // 사용 통계: 결제 창을 연 것과 결과. 금액은 Firebase가 거래(logTransaction)에서 읽는다.
+        let event: [String: Any] = ["species": species, "product": id, "price": NSDecimalNumber(decimal: product.price).doubleValue, "owned": owned.count]
+        PetAnalytics.shared.log("purchase_started", event)
         do {
             switch try await product.purchase() {
             case .success(.verified(let transaction)):
+                PetAnalytics.shared.transaction(transaction)
+                PetAnalytics.shared.log("purchase_completed", event)
                 await transaction.finish()
                 await refreshOwned()
                 return true
             case .success(.unverified):
+                PetAnalytics.shared.log("purchase_failed", event.merging(["reason": "unverified"]) { $1 })
                 state = .failed(String(localized: "구매를 확인하지 못했어요. 구매 복원을 눌러 주세요."))
-            case .pending, .userCancelled:
-                break
+            case .pending:
+                PetAnalytics.shared.log("purchase_pending", event)
+            case .userCancelled:
+                PetAnalytics.shared.log("purchase_cancelled", event)
             @unknown default:
                 break
             }
         } catch {
+            PetAnalytics.shared.log("purchase_failed", event.merging(["reason": "error"]) { $1 })
             state = .failed(String(localized: "구매하지 못했어요. 잠시 뒤에 다시 시도해 주세요."))
         }
         return false
@@ -121,7 +131,9 @@ final class BreedShop: ObservableObject {
     func restore() async {
         do {
             try await AppStore.sync()
+            PetAnalytics.shared.log("purchase_restored", ["owned_before": owned.count])
         } catch {
+            PetAnalytics.shared.log("purchase_restore_failed")
             state = .failed(String(localized: "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."))
         }
         await refreshOwned()

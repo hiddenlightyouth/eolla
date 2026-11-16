@@ -52,6 +52,7 @@ final class AppUpdate: ObservableObject {
 
     // App Store 앱의 이 앱 페이지를 연다. 주소를 아직 모르면 업데이트 목록을 연다.
     func openStore() {
+        PetAnalytics.shared.log("update_opened", ["from": Self.current, "to": available ?? ""])
         guard let url = storeURL ?? URL(string: "macappstore://showUpdatesPage") else { return }
         NSWorkspace.shared.open(url)
     }

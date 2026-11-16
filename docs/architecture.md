@@ -2,7 +2,7 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신: 2026-11-17, 도움말 화면을 뺐다. 이름 밑의 상태 한 줄을 기호와 짧은 낱말의 상태 표시(`statusTags`)로 바꿨다. 도감은 몇 번 만났는지 대신 모은 털색 점을 보이고, 도감과 상점 칸의 오른쪽 위 표시를 키웠다(상점은 "구매함"). App Store 새 버전 확인(`AppUpdate`)을 더했다. 다 자란 뒤의 새 알 받기를 알 그림과 설명이 있는 칸으로 바꾸고, 메뉴 막대의 "우리 집"을 "펫 바꾸기"로 바꿨다. 화면 문구를 다시 맞췄다: "친구" 대신 "펫", 새로운 알은 "줍기", 쉬는 펫은 "이름 표시하기", 앱 이름은 한국어 화면에서도 영어 "Eolla"(사용자 결정), "함께한 지" 띄어쓰기, iCloud는 "백업", 방향은 "오른쪽 아래", 우클릭 메뉴는 "간식 주기"와 "물 주기".
+> 마지막 갱신: 2026-11-17, 사용 통계(Firebase Analytics, `PetAnalytics`)를 더했다. 켜 둔 시간을 상태별로 재서 30분마다 보내고, 펫 성장, 먹이, 상점, 설정 변경 같은 이벤트와 사용자 속성을 남긴다. 설정에 개인정보 카드("사용 통계 보내기")를 더했다. Firebase 13.2.0 패키지와 `GoogleService-Info.plist`(프로젝트 `eolla-hidly`)를 넣었다. 설정 파일은 git에 올리지 않고 Xcode Cloud는 `ci_scripts`가 환경 변수로 만든다([analytics.md](analytics.md)).
 
 ## 한눈에 보기
 
@@ -18,7 +18,7 @@
 | 구성 | Debug, Release (기본값 Release) |
 | 번들 ID | `dev.hidly.eolla` |
 | 버전 | `MARKETING_VERSION 1.0`, `CURRENT_PROJECT_VERSION 1` |
-| 외부 의존성 | 없음 |
+| 외부 의존성 | Firebase Analytics(`firebase-ios-sdk` 13.2.0의 `FirebaseAnalytics`, 사용자 결정 2026-11-17). Swift Package로 넣었다([analytics.md](analytics.md)) |
 | 엔트리 | `eolla/eollaApp.swift` (`@main struct eollaApp`) |
 
 ## 구조
@@ -29,6 +29,10 @@
 | `eolla/HabitatBackdrop.swift` | 창 뒤 데스크톱 합성, 어두운 반투명 배경. 투명도 줄이기나 대비 증가를 켜면 불투명한 바탕 |
 | `eolla/ContentView.swift` | 첫 만남과 관리 화면, 상태 표시(`PetStatusTags`), 다 자란 뒤의 새 알 칸, 설정, 도감(털색 점 `CoatDot`), 이벤트, 창 크기(`HabitatStyle.window`), 종족 제목 줄(`PetFamilyHeading`) |
 | `eolla/AppUpdate.swift` | App Store 새 버전 확인. 켤 때와 6시간마다 Apple 공개 조회 API(`itunes.apple.com/lookup`)에 번들 ID만 보내 버전을 견준다. 지금 지역의 App Store를 먼저 보고 없으면 기본 App Store를 본다. 이 Mac의 macOS에서 설치할 수 없는 버전은 알리지 않는다. 새 버전이 있으면 관리 창 위쪽, 메뉴 막대 맨 위, 설정의 버전 아래에 알리고 누르면 App Store 앱의 이 앱 페이지를 연다 |
+| `eolla/PetAnalytics.swift` | 사용 통계(Firebase Analytics). Firebase 패키지와 `GoogleService-Info.plist`가 있을 때만 켜지고, 개발 빌드는 `-FIRDebugEnabled` 인자가 있을 때만 보낸다. 켜 둔 시간을 1분마다 상태별로 모아 30분마다 `app_uptime`으로 보내고, 사용자 속성(펫 단계, 설정 상태 등 23개)과 설정 변경(`setting_changed`)을 남긴다. 광고 신호는 거절한다. 이벤트 목록은 [analytics.md](analytics.md) |
+| `eolla/GoogleService-Info.plist` | Firebase 설정 파일(프로젝트 `eolla-hidly`, 번들 ID `dev.hidly.eolla`). 앱 번들에 들어가고 `PetAnalytics`가 이 파일이 있을 때만 Firebase를 켠다. git에 올리지 않는다(`.gitignore`, 나중에 공개할 저장소) |
+| `ci_scripts/ci_pre_xcodebuild.sh` | Xcode Cloud가 빌드 전에 부른다. 비밀 환경 변수 `GOOGLE_SERVICE_INFO_PLIST_BASE64`에서 `GoogleService-Info.plist`를 만든다. 값이 없으면 아카이브를 멈춘다 |
+| `eolla.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` | Swift Package 버전 고정(Firebase 13.2.0과 딸린 패키지). 커밋한다 |
 | `eolla/PetShopView.swift` | 상점 화면. 유료 품종을 종족별 칸으로 보여 주고 사기, 산 품종의 알 받기, 구매 복원, 상점 오류와 다시 시도를 맡는다 |
 | `eolla/LivingPetView.swift` | 관리 화면의 독립 동작 펫(`LivingPetView`), 도감과 상점이 쓰는 멈춘 그림(`PetPortrait`, 화면 밖에서 한 번 그려 모델과 색마다 기억, 그림자와 특별 무늬 지원) |
 | `eolla/PetStore.swift` | ObservableObject 상태, 여러 친구(쉬는 친구 `resting`, 문 앞 알 `doorEgg`, 자리 셋, 친구를 바꿀 때 순간 상태 비우기, docs/feature-friends.md), iCloud 합치기(`merged`, 키우던 친구를 잃지 않음, `resetAt`), 저장 검사(`isValid`), 상태 표시(`statusTags`, `PetStatusTag`), 성장 시간, 입력, 발열, 날씨, 장소 반응, 먹이(`feed`, `PetMeal`), Codable 저장 |
@@ -44,7 +48,7 @@
 | `eolla/LaunchAtLogin.swift` | 로그인 시 자동 실행 등록과 해제(`SMAppService.mainApp`), 시스템 상태 읽기와 로그인 항목 설정 열기 |
 | `eolla/AppLanguage.swift` | 앱 언어 고르기(시스템 설정 따르기, 한국어, English). 이 앱의 `AppleLanguages`에 저장하고 다시 열어 적용 |
 | `eolla/PetWork.swift` | 맥북 보기 상태(`PetWork`: 치기, 빨리, 생각, 기지개)와 키 누른 횟수만 세는 `TypingMeter`(권한 없음, 어떤 키인지 모름), 맥북 규칙의 숫자. 설정의 같이 일하기(`PetPreferences.workAlong`, 기본 켜짐)를 끄면 횟수도 읽지 않는다 |
-| `eolla/PrivacyInfo.xcprivacy` | 개인정보 매니페스트. 추적 없음, 수집 데이터 없음, 사유 신고 API 둘(UserDefaults `CA92.1`, 시스템 가동 시간 `35F9.1`) |
+| `eolla/PrivacyInfo.xcprivacy` | 개인정보 매니페스트. 추적 없음, 수집 데이터는 제품 상호작용과 구입 내역(분석 용도, 사용자와 연결 안 함), 사유 신고 API 둘(UserDefaults `CA92.1`, 시스템 가동 시간 `35F9.1`) |
 | `eolla/Resources/Fonts/Pretendard-LICENSE.txt` | Pretendard 글꼴의 SIL Open Font License 원문. 앱 번들에 같이 담는다 |
 | `eolla/PetLaptop.swift` | 같이 일할 때 꺼내는 블록 맥북(바닥판, 경첩으로 여닫는 뚜껑, 빛나는 코드 줄, 얼굴을 비추는 화면 빛(방향광. 점광원은 디버그 실행의 Metal 검증에서 멈춰 쓰지 않는다), 뚜껑의 알 스티커) |
 | `eolla/Resources/foods.json` | 음식 목록(이름, 간식과 마실 것, 모델 이름) |
@@ -73,7 +77,7 @@
 | `eolla/InfoPlist.xcstrings` | 앱 이름과 위치 사용 이유 번역. 앱 이름은 한국어와 영어 모두 "Eolla" |
 
 1. 동기화 폴더 아래 Swift와 JSON은 프로젝트 파일을 직접 수정하지 않고 타깃에 포함한다.
-2. 앱은 SwiftUI, AppKit, SceneKit과 Foundation을 사용한다. 외부 패키지와 웹뷰는 없다.
+2. 앱은 SwiftUI, AppKit, SceneKit과 Foundation을 사용한다. 외부 패키지는 사용 통계용 Firebase Analytics 하나이고 웹뷰는 없다.
 3. `PetStore`는 시간과 시스템 입력을 기분으로 바꾼다. `PetSceneController`는 모델 ID, 색, 기분과 움직임 설정만 받는다.
 4. 모든 관리 화면과 바탕화면은 같은 store를 관찰한다. 각 SceneKit 장면은 독립적이다.
 5. 모델의 원본과 확장 방법은 [펫 개발 문서](pet-development.md)를 읽는다.
@@ -84,7 +88,7 @@
 | --- | --- | --- |
 | 온보딩 | `PetOnboardingView` | 펫이 없을 때의 첫 화면. 알 도착, iCloud 보관 동의, 이름 짓기(캡슐 입력란과 주사위). 주요 버튼은 밝은 캡슐(계속, iCloud에 백업, 시작하기), 아래에 단계 점 셋. 단계마다 펫, 제목, 본문, 버튼이 차례로 나타났다가 사라진다 |
 | 관리 | `ContentView`, `LivingPetView` | 오른쪽의 현재 캐릭터는 독립적으로 움직인다. 왼쪽 위에 함께한 시간, 큰 이름(48pt), 상태 표시를 두고 왼쪽 아래에 돌봄 게이지(`PetNeedGauge`)와 돌보기 버튼을 둔다. 상태 표시는 문장이 아니라 기호와 짧은 낱말을 담은 캡슐 몇 개다(`PetStatusTags`, 사용자 결정 2026-11-17). 첫째는 지금 하는 일이나 기분(먹는 중, 졸림, 비 오는 날 등), 그 뒤는 배고픔과 목마름이다. 부화와 다 자람(종 이름 포함)은 밝은 캡슐이다. 다 자라면 왼쪽 아래 맨 밑에 새 알 칸이 나온다: 알 그림(문 앞 알이 있으면 그 색), "새로운 알이 도착했어요!", "현재 펫은 안전하게 보관됩니다"와 알 줍기 버튼. 누르면 "새로운 알을 주울까요?"로 한 번 묻는다. 아직 자라는 펫(쉬는 펫 포함, 다 자란 펫은 세지 않음)이 세 마리면 버튼이 꺼지고 "자라는 펫이 이미 3마리예요"라고 적는다. 상점의 알 받기 버튼도 같은 문구다. 인사 버튼은 없고 알 깨우기는 유지한다. 위쪽 도감, 상점, 이벤트, 설정 버튼은 이름을 함께 표시한다. 도움말은 뺐다(사용자 결정, 2026-11-17). App Store에 새 버전이 있으면 그 왼쪽에 금빛 기호의 "새 버전 업데이트" 버튼이 나온다(`AppUpdate`). 이벤트는 다른 화면처럼 창 전체에 펼쳐지고 아직은 "준비 중인 기능입니다"만 보여 준다(`PetEventsView`). 창은 1000x700이 가장 작은 크기이고 그보다 크게 늘릴 수 있다(`windowResizability(.contentMinSize)`). 무대는 가장 작은 창에서 540x560이고 창을 늘리면 같은 비율로 커진다. 앱 창에는 날씨 입자를 그리지 않는다 |
-| 설정 | `PetSettingsView` | 크기를 바꾸면 붉은 글자의 초기화하기 버튼이 나온다. 함께 일하기, 날씨에 반응하기, 위치 기억하기, 돌봄 알림은 기본 켜짐이다. 움직임 줄이기, 화면 캡처 시 펫 숨기기, 함께 일하기, 날씨에 반응하기의 중복 설명은 제거했다. 위치 기억하기, iCloud에 백업하기, 펫을 잃어버렸어요 문구를 사용한다. iCloud에는 지금 동기화와 오류 시 다시 시도 버튼이 있다. 권한 및 오류 안내는 유지한다. 구매 복원의 설명은 "구매 내역을 복원합니다"다. 맨 아래에 앱 버전을 작게 보인다(TestFlight판에서 디버그 창을 여는 숨은 동작 자리). 새 버전이 있으면 그 아래에 "새 버전이 나왔어요 (버전)"과 업데이트 링크를 둔다. |
+| 설정 | `PetSettingsView` | 크기를 바꾸면 붉은 글자의 초기화하기 버튼이 나온다. 함께 일하기, 날씨에 반응하기, 위치 기억하기, 돌봄 알림은 기본 켜짐이다. 움직임 줄이기, 화면 캡처 시 펫 숨기기, 함께 일하기, 날씨에 반응하기의 중복 설명은 제거했다. 위치 기억하기, iCloud에 백업하기, 펫을 잃어버렸어요 문구를 사용한다. iCloud에는 지금 동기화와 오류 시 다시 시도 버튼이 있다. 권한 및 오류 안내는 유지한다. 구매 복원의 설명은 "구매 내역을 복원합니다"다. 알림 카드와 보관 카드 사이에 개인정보 카드가 있고 "사용 통계 보내기"(기본 켜짐, `PetAnalytics`) 하나를 둔다. Firebase가 든 빌드에서만 보인다. 맨 아래에 앱 버전을 작게 보인다(TestFlight판에서 디버그 창을 여는 숨은 동작 자리). 새 버전이 있으면 그 아래에 "새 버전이 나왔어요 (버전)"과 업데이트 링크를 둔다. |
 | 도감 | `PetCollectionView`, `SpeciesCard` | 세 열의 캐릭터 카드. 만난 종과 미발견 종의 그림자 모두 움직이지 않는 그림(`PetPortrait`)이고 클릭 상호작용은 없다. 종, 이름, 만난 날짜와 함께하는 중 표시를 유지한다. 몇 번 만났는지 숫자 대신 날짜 아래에 털색 점을 둔다(사용자 의견, 2026-11-17). 그 종의 실제 털색마다 점 하나이고 만난 색은 그 색으로 채우고 못 만난 색은 빈 테두리다. 판타지 색은 만났을 때만 덧붙인다. 포인터를 올리면 색 이름이 보인다. 칸 번호(12pt), 함께하는 중 표시(`PetCardBadge`), 유료 돈 기호(22pt)를 키웠다. 미발견 종은 그림자다. 아직 만나지 못한 유료 품종은 그림자에 이름을 적고, 오른쪽 위에 금빛 돈 기호(원화 지역은 원, 그 밖은 달러), 이름 아래에 글자와 꺾쇠뿐인 "상점" 링크를 둔다(사고 받는 일은 상점이 맡는다). 밤하늘 배경과 색 번짐은 제거했다 |
 | 상점 | `PetShopView`, `ShopCard` | 유료 품종이 있는 종족마다 세 열의 칸. 다 자란 모습을 움직이지 않는 그림(`PetPortrait`)으로 보여 주고 이름만 적는다(털색 수는 뺐다). 사지 않은 품종은 가격만 적힌 버튼, 산 품종은 금빛 "알 받기"(자리가 없으면 꺼짐)와 오른쪽 위 "구매함" 표시(`PetCardBadge`)다. 사면 색 블록 폭죽이 터지고(`PetFireworks`, 움직임 줄이기에서는 없음) 자리가 있으면 알을 받을지 묻는다. 위에 구매 복원, 상점을 불러오지 못하면 안내와 다시 시도를 둔다. 가격을 받지 못한 동안은 "구입할 수 없음"으로 버튼이 꺼진다(옅은 바탕에 회색 글자). 안내 글과 우리 집 자리 수는 두지 않는다(사용자 결정) |
 | 메뉴 막대 | `PetMenuView` | macOS 기본 메뉴. 새 버전이 있으면 맨 위에 "새 버전 (버전) 업데이트", 그 아래 Eolla 열기, 잠시 숨기기(숨긴 뒤 다시 보이기), 간식 주기, 물 주기, 펫 바꾸기(문 앞 알이나 쉬는 펫이 있을 때만, "새로운 알 줍기"와 쉬는 펫마다 "이름 표시하기". 자리가 없으면 "새로운 알 줍기"가 꺼진다), 종료를 제공한다. "우리 집 n/3"은 무슨 뜻인지 알기 어렵다는 의견으로 바꿨다(2026-11-17). 간식은 종별 음식 하위 메뉴다. 알과 먹는 중에는 먹이를 비활성화한다. 별도 3D 장면을 만들지 않는다 |
@@ -152,11 +156,11 @@
 | 설정 | 값 | 의미 |
 | --- | --- | --- |
 | `ENABLE_APP_SANDBOX` | YES | 앱 샌드박스 사용 |
-| `ENABLE_OUTGOING_NETWORK_CONNECTIONS` | YES | 바깥 네트워크 연결(WeatherKit, App Store 새 버전 확인) |
+| `ENABLE_OUTGOING_NETWORK_CONNECTIONS` | YES | 바깥 네트워크 연결(WeatherKit, App Store 새 버전 확인, Firebase Analytics) |
 | `ENABLE_RESOURCE_ACCESS_LOCATION` | YES | 위치 권한(날씨, 익숙한 곳). 대략적인 위치만 요청한다 |
 | `INFOPLIST_KEY_NSLocationUsageDescription` | 위치 사용 이유 문구 | 번역은 `InfoPlist.xcstrings`. 날씨와 익숙한 곳 두 용도, 그리고 익숙한 곳을 켜면 대략적인 지역이 이 Mac에 남는다는 점을 적는다. 동작이 바뀌면 문구도 같이 고친다 |
 | `ENABLE_HARDENED_RUNTIME` | YES | 공증 배포 전제 |
-| `CODE_SIGN_ENTITLEMENTS` | eolla/eolla.entitlements | iCloud 키 값 저장소와 WeatherKit 권한 (`com.apple.developer.ubiquity-kvstore-identifier`, `com.apple.developer.weatherkit`) |
+| `CODE_SIGN_ENTITLEMENTS` | eolla/eolla.entitlements | iCloud 키 값 저장소, WeatherKit, 키체인 권한 (`com.apple.developer.ubiquity-kvstore-identifier`, `com.apple.developer.weatherkit`, `keychain-access-groups` = `$(AppIdentifierPrefix)$(CFBundleIdentifier)`). 키체인 권한은 Firebase가 설치 ID를 키체인에 두는 데 필요하다(macOS는 샌드박스 앱도 키체인 공유 권한이 있어야 한다) |
 | `CODE_SIGN_STYLE` | Automatic | 자동 서명 |
 | `DEVELOPMENT_TEAM` | P8M6R4LTDG | 서명 팀 |
 | `GENERATE_INFOPLIST_FILE` | YES | Info.plist를 빌드 설정에서 생성 (별도 파일 없음) |
@@ -185,6 +189,7 @@
 2. Xcode Cloud는 공유 스킴만 인식한다. 스킴은 `eolla.xcodeproj/xcshareddata/xcschemes/eolla.xcscheme`에 있으며 커밋해야 한다.
 3. 빌드 번호(`CFBundleVersion`)는 Xcode Cloud가 빌드마다 자동으로 올린다. 저장소의 `CURRENT_PROJECT_VERSION`은 로컬 아카이브용이다. 버전(`MARKETING_VERSION`)은 직접 올린다.
 4. 서명은 Xcode Cloud의 클라우드 서명을 쓴다. iCloud 권한이 있는 App ID가 개발자 계정에 등록되어 있어야 한다.
+5. 워크플로에 비밀 환경 변수 `GOOGLE_SERVICE_INFO_PLIST_BASE64`가 있어야 아카이브된다(`ci_scripts/ci_pre_xcodebuild.sh`, [analytics.md](analytics.md)의 설정 파일 관리).
 
 ## 알려진 이슈 / 결정 대기
 
@@ -207,6 +212,7 @@
 | 계정과 부가 기능 | Apple 로그인과 CPU 표시 없음 | 계정 보관은 iCloud로 대신한다 |
 | WeatherKit | 코드, 설정, 출처 표시, 위치 권한 완료. App ID의 Capabilities와 App Services 활성화, WeatherKit entitlement 추가, 자동 서명 빌드 완료 | 실제 위치 권한과 날씨 응답을 확인해야 한다. `feature-weather.md` |
 | 배포와 접근성 | 흰 바탕에 보라색 알에서 아기 도마뱀이 내다보는 앱 아이콘 등록(`scripts/make-app-icon.swift`). VoiceOver와 음성 명령 대응, 대비 보완 완료(`accessibility.md`) | VoiceOver와 음성 명령 실기 점검 통과(2026-11-16). 화면을 바꾸면 `accessibility.md`의 점검 순서로 다시 확인한다 |
+| 사용 통계 | 코드, 키체인 권한, 개인정보 매니페스트, Firebase 프로젝트와 `GoogleService-Info.plist`, 패키지 추가와 빌드 완료 | Xcode Cloud 환경 변수 등록, 실제 이벤트 수신 확인, App Store Connect 개인정보 라벨, GA4 맞춤 정의 등록이 남았다([analytics.md](analytics.md)) |
 | 공유 스킴 없음 | 사용자별 스킴은 git 제외 | 다른 환경과 CI는 스킴 자동 생성에 의존 |
 
 ## 2026-11-14 구현 보완

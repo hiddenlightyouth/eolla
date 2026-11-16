@@ -175,9 +175,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         LaunchAtLogin.shared.configureDefault()
+        // 사용 통계는 다른 것보다 먼저 켠다(PetAnalytics). 그 전에 생긴 이벤트는 모아 두었다가 보낸다.
+        PetAnalytics.shared.start(store: store)
+        PetAnalytics.shared.log("app_launch", ["has_pet": store.current != nil, "launched_at_login": LaunchAtLogin.shared.isOn && NSApp.isActive == false])
         PetCareNotifications.shared.onOpen = { [weak self] in
+            PetAnalytics.shared.log("care_reminder_opened")
             self?.store.homePage = nil
-            self?.showHome()
+            self?.showHome(from: "care_reminder")
         }
         BreedShop.shared.start()
         AppUpdate.shared.start()
@@ -207,7 +211,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
     }
 
-    func showHome() {
+    func showHome(from source: String = "menu_bar") {
+        PetAnalytics.shared.log("home_opened", ["source": source])
         if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         openHome?()
         NSApp.activate()
@@ -220,12 +225,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // 켜져 있는 앱을 Finder나 Spotlight에서 다시 실행하면 관리 창을 연다.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if NSApp.windows.contains(where: { $0.isMiniaturized && isAppWindow($0) }) { return true }
-        showHome()
+        showHome(from: "reopen")
         return false
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
-    func applicationWillTerminate(_ notification: Notification) { store.stop() }
+    func applicationWillTerminate(_ notification: Notification) {
+        store.stop()
+        PetAnalytics.shared.stop()
+    }
 }
 
 // macOS 기본 메뉴에서 필요한 동작만 제공한다.
@@ -236,20 +244,22 @@ struct PetMenuView: View {
     var body: some View {
         // App Store에 새 버전이 있으면 맨 위에 알린다(AppUpdate).
         if let version = update.available {
-            Button("새 버전 \(version) 업데이트") { update.openStore() }
+            Button("새 버전 \(version) 업데이트") { menuAction("update"); update.openStore() }
             Divider()
         }
         Button("Eolla 열기") { AppDelegate.shared?.showHome() }
             .keyboardShortcut("o")
         Button(store.isVisible ? "잠시 숨기기" : "다시 보이기") {
+            menuAction(store.isVisible ? "hide" : "show")
             store.updatePreferences { $0.visible.toggle() }
         }.disabled(store.current == nil)
         Menu("간식 주기") {
             ForEach(store.foods(.snack)) { food in
-                Button(food.localizedName) { store.feed(food.id) }
+                Button(food.localizedName) { menuAction("snack"); store.feed(food.id) }
             }
         }.disabled(store.foods(.snack).isEmpty || store.meal != nil)
         Button("물 주기") {
+            menuAction("water")
             if let water = store.foods(.drink).first { store.feed(water.id) }
         }.disabled(store.foods(.drink).isEmpty || store.meal != nil)
         // 친구 바꾸기(docs/feature-friends.md): 문 앞에 찾아온 알과 쉬는 친구들. 고르면 그 친구를 바탕화면에 데리고 나온다.
@@ -260,16 +270,21 @@ struct PetMenuView: View {
             Divider()
             Section("펫 바꾸기") {
                 if store.doorEgg != nil {
-                    Button("새로운 알 줍기") { store.takeDoorEgg() }
+                    Button("새로운 알 줍기") { menuAction("take_door_egg"); store.takeDoorEgg() }
                         .disabled(!store.hasRoom)
                 }
                 ForEach(store.resting) { pet in
-                    Button("\(pet.name ?? "") 표시하기") { store.bringOutResting(pet.id) }
+                    Button("\(pet.name ?? "") 표시하기") { menuAction("switch_pet"); store.bringOutResting(pet.id) }
                 }
             }
         }
         Divider()
-        Button("종료") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        Button("종료") { menuAction("quit"); NSApp.terminate(nil) }.keyboardShortcut("q")
+    }
+
+    // 메뉴 막대에서 무엇을 눌렀는지(사용 통계).
+    private func menuAction(_ action: String) {
+        PetAnalytics.shared.log("menu_bar_action", ["action": action])
     }
 }
 

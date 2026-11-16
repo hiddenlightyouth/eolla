@@ -16,6 +16,8 @@
 | 펫 모델, 동작, 성장, 저장 및 작업실 변경 | `pet-development.md`의 해당 절과 작업 기록도 갱신 |
 | 알려진 이슈 해결 또는 새로 발견 | `architecture.md`의 알려진 이슈 표 |
 | 손쉬운 사용 지원 상태, 접근성 이름이나 글자색 변경 | `accessibility.md`의 표시 상태, 구현한 것, 대비 |
+| 사용 통계 이벤트, 사용자 속성 추가나 변경, 새 사용자 동작 | `analytics.md`의 이벤트 표 (새 동작에는 `PetStore.track`으로 이벤트를 단다) |
+| 의존성, 개인정보 처리(수집, 전송), 공개 기능 목록 변경 | `README.md`의 Features, Privacy, Tech Stack (나중에 공개할 저장소의 첫 화면이다) |
 | 코드 규칙, 작업 방식 변경 | 이 문서 또는 `AGENTS.md` |
 
 1. 갱신할 때 `architecture.md` 상단의 **마지막 갱신** 줄도 날짜와 한 줄 요약으로 바꾼다.

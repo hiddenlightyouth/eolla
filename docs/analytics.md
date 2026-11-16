@@ -1,0 +1,141 @@
+# 사용 통계 (Firebase Analytics)
+
+> 2026-11-17 시작. 사용자 결정: "사람들이 펫을 얼마나 켜 두는지 등 최대한 많이 추적하고 싶다". TelemetryDeck도 검토했지만 사용자가 Firebase Analytics(GA4)를 골랐다(TelemetryDeck에 만든 앱은 쓰지 않는다). 코드는 `eolla/PetAnalytics.swift`다.
+
+## 한눈에 보기
+
+| 항목 | 값 |
+| --- | --- |
+| 서비스 | Firebase Analytics (Google 애널리틱스 4) |
+| Firebase 프로젝트 | `eolla-hidly` |
+| 등록한 앱 | Apple 앱, 번들 ID `dev.hidly.eolla`, 앱 ID `1:311479299548:ios:18dabdb523a23344eaf319` |
+| 설정 파일 | `eolla/GoogleService-Info.plist` (동기화 폴더라 앱 번들의 Resources에 저절로 들어간다). 저장소에 올리지 않는다(`.gitignore`). Xcode Cloud는 `ci_scripts/ci_pre_xcodebuild.sh`가 만든다 |
+| SDK | `firebase-ios-sdk`의 `FirebaseAnalytics` 제품 하나 (Swift Package, Up to Next Major 13.2.0). 함께 받는 패키지 버전은 `eolla.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`에 고정하고 커밋한다(Xcode Cloud가 이 파일로 받는다) |
+| 권한 | 바깥 네트워크(이미 켜짐), 키체인(`keychain-access-groups`) |
+| 켜지는 조건 | SDK와 설정 파일이 둘 다 있을 때. 개발 빌드는 `-FIRDebugEnabled` 인자가 있을 때만 |
+| 끄는 곳 | 설정, 개인정보, 사용 통계 보내기 |
+
+## 진행 상태
+
+| 단계 | 상태 |
+| --- | --- |
+| 코드(이벤트, 사용자 속성, 켜 둔 시간, 설정 토글) | 완료. Firebase가 없어도 빌드된다(`#if canImport(FirebaseAnalytics)`) |
+| 키체인 권한(`keychain-access-groups`) | 완료. macOS의 Firebase는 키체인에 설치 ID를 둔다 |
+| 개인정보 매니페스트 | 완료. 제품 상호작용, 구입 내역(분석 용도, 사용자와 연결 안 함, 추적 안 함) |
+| Firebase 프로젝트와 `GoogleService-Info.plist` | 완료(2026-11-17). 프로젝트 `eolla-hidly`, 파일을 `eolla/`에 넣고 번들에 들어가는 것을 확인했다 |
+| Google 애널리틱스 연결 확인 | 사용자가 할 일. 받은 파일의 `IS_ANALYTICS_ENABLED`가 false다. 요즘 SDK는 이 값을 보지 않지만, Firebase 콘솔의 프로젝트 설정, 통합에서 Google 애널리틱스가 연결돼 있는지 한 번 본다 |
+| Swift Package 추가 | 완료(2026-11-17, 사용자가 Xcode에서 추가). Firebase 13.2.0을 넣은 Debug 빌드 성공 |
+| Xcode Cloud 설정 파일 | 스크립트 완료. 워크플로 비밀 환경 변수 `GOOGLE_SERVICE_INFO_PLIST_BASE64` 등록은 사용자가 할 일(아래 "설정 파일 관리") |
+| App Store Connect 개인정보 라벨과 개인정보처리방침 | 사용자가 할 일 |
+| GA4 맞춤 측정기준과 측정항목 등록 | 사용자가 할 일(아래 표) |
+
+## 처음 켜는 순서
+
+1. [Firebase 콘솔](https://console.firebase.google.com)에서 프로젝트를 만들고 Google 애널리틱스를 켠다.
+2. Apple 앱을 추가한다. 번들 ID는 `dev.hidly.eolla`다. macOS 앱도 Apple(iOS+) 앱으로 등록한다.
+3. 받은 `GoogleService-Info.plist`를 `eolla/` 폴더에 넣는다. 동기화 폴더라 타깃에 저절로 들어간다. 이 파일은 git에 올리지 않는다(아래 "설정 파일 관리").
+4. Xcode에서 File, Add Package Dependencies를 열고 `https://github.com/firebase/firebase-ios-sdk`를 넣는다. 버전은 Up to Next Major(13.x, 2026-11 기준 최신 13.2.0)로 두고, 제품은 `FirebaseAnalytics` 하나만 `eolla` 타깃에 더한다.
+5. 개발 빌드는 스킴 인자 `-FIRDebugEnabled`가 있을 때만 보낸다. Product, Scheme, Edit Scheme, Run, Arguments에 넣고 실행하면 Firebase 콘솔의 DebugView에 몇 초 안에 이벤트가 보인다. 빼면 개발 빌드는 아무것도 보내지 않아 실제 통계가 섞이지 않는다.
+6. TestFlight와 App Store판은 늘 보낸다. 사용자 속성 `build_channel`(debug, testflight, app_store)로 나눠 본다.
+
+## 설정 파일 관리
+
+저장소는 나중에 공개하므로(사용자 결정, 2026-11-17) `GoogleService-Info.plist`는 커밋하지 않는다. 안의 API 키는 앱 번들에도 들어가는 값이지만, 공개 저장소에 올리면 GitHub 비밀 검사에 걸리고 남이 같은 프로젝트로 가짜 이벤트를 보내기 쉬워진다.
+
+1. 로컬: Firebase 콘솔에서 받은 파일을 `eolla/`에 둔다. `.gitignore`가 막는다. 새 Mac에서는 Firebase 콘솔의 프로젝트 설정, 내 앱에서 다시 받는다.
+2. Xcode Cloud: `ci_scripts/ci_pre_xcodebuild.sh`가 xcodebuild 바로 전에 환경 변수 `GOOGLE_SERVICE_INFO_PLIST_BASE64`에서 파일을 만든다. 값이 없으면 아카이브를 멈추고(사용 통계 없이 출시되지 않게), 다른 빌드는 경고만 남긴다.
+3. 환경 변수 등록: 터미널에서 `base64 -i eolla/GoogleService-Info.plist | pbcopy`로 값을 복사한다. App Store Connect의 Xcode Cloud, 워크플로 편집, Environment, Environment Variables에 이름 `GOOGLE_SERVICE_INFO_PLIST_BASE64`로 붙여 넣고 Secret을 켠다. 워크플로가 여럿이면 모두 넣는다.
+4. 파일을 다시 받으면(키 교체 등) 로컬 파일과 환경 변수를 같이 바꾼다.
+5. 공개하기 전에: Google Cloud 콘솔, API 및 서비스, 사용자 인증 정보에서 이 API 키를 Firebase 수집에 필요한 API로만 제한한다. 지금까지 이 파일이 커밋된 적은 없다(2026-11-17 확인).
+
+## 원칙
+
+1. 보내지 않는 것: 펫 이름(길이만 보낸다), 위치 좌표와 칸 이름, 다른 앱 이름, 키 입력 내용, 화면 내용. 날씨는 분류(비, 눈, 추위, 더위)만 보낸다.
+2. 광고 신호는 모두 거절한다(`Analytics.setConsent`, 광고 개인 맞춤 끔). 추적 허용 팝업(ATT)은 필요 없다.
+3. 설정의 개인정보 카드에 "사용 통계 보내기"가 있다(기본 켜짐). 끄면 그 자리에서 수집을 멈추고 모아 둔 켜 둔 시간도 버린다. 선택은 이 Mac의 UserDefaults `eolla.analytics.enabled`에만 둔다. Firebase가 든 빌드에서만 카드가 보인다.
+4. 미리보기처럼 타이머 없이 만든 `PetStore`는 보내지 않는다(`PetStore.track`).
+
+## 켜 둔 시간
+
+메뉴 막대 앱은 거의 앞에 나오지 않아 Firebase가 재는 참여 시간(`user_engagement`)이 실제보다 훨씬 짧다. 그래서 직접 잰다.
+
+1. 1분마다 지금 상태를 보고 그 1분을 상태별로 나눠 담는다. 시스템이 잠든 동안은 세지 않는다(한 번에 1분 반까지만 센다).
+2. 30분이 모이면 `app_uptime` 하나를 보낸다. 잠자기 직전과 종료할 때 남은 시간을 보낸다. 갑자기 꺼지면 UserDefaults `eolla.analytics.uptime`에 남은 값을 다음 실행에 보낸다.
+3. GA4에서 `seconds`를 맞춤 측정항목(단위: 초)으로 등록하면 사람별, 날짜별 켜 둔 시간 합계를 볼 수 있다.
+
+| 값 | 뜻 |
+| --- | --- |
+| `seconds` | 앱이 켜져 있던 시간 |
+| `visible_seconds` | 펫이 바탕화면에 보이던 시간 |
+| `active_seconds` | 사용자가 3분 안에 키보드나 마우스를 쓴 시간 |
+| `asleep_seconds` | 펫이 졸거나 자던 시간 |
+| `working_seconds` | 펫이 같이 일하던(맥북을 꺼낸) 시간 |
+| `eating_seconds` | 먹던 시간 |
+| `shy_seconds` | 낯선 곳에서 낯가리던 시간 |
+| `weather_seconds` | 비, 눈, 추위에 반응하던 시간 |
+| `warm_seconds` | 발열이나 더위로 더워하던 시간 |
+| `hungry_seconds`, `thirsty_seconds` | 게이지가 20% 아래였던 시간 |
+| `egg_seconds` | 알이던 시간 |
+
+## 이벤트
+
+모든 이벤트에 `pet_stage`, `pet_family`가 붙는다(`setDefaultEventParameters`). `petParameters`는 `species`, `family`, `stage`, `color`, `rare`, `active_hours`, `days_since_adopted`다.
+
+| 이벤트 | 언제 | 값 |
+| --- | --- | --- |
+| `app_launch` | 앱 시작 | `has_pet`, `launched_at_login` |
+| `app_quit` | 정상 종료 | |
+| `app_uptime` | 30분마다, 잠자기, 종료 | 위 표 |
+| `screen_view` | 관리 창 안의 화면 전환 | `screen_name`: home, settings, collection, shop, events |
+| `home_opened` | 관리 창 열기 | `source`: menu_bar, reopen, care_reminder |
+| `menu_bar_action` | 메뉴 막대 항목 | `action`: hide, show, snack, water, take_door_egg, switch_pet, update, quit |
+| `tutorial_begin`, `onboarding_step`, `tutorial_complete` | 첫 만남 화면 | `step`, `cloud_choice`, `cloud_sync`, `name_empty` |
+| `pet_adopted` | 새 펫 | petParameters, `source`(onboarding, new_egg, door_egg, shop), `paid`, `first_pet`, `cloud_sync` |
+| `egg_ready` | 알이 30분을 채움 | petParameters |
+| `pet_hatched` | 알을 눌러 깨움 | petParameters |
+| `pet_stage_reached` | 꼬마, 어른이 됨 | petParameters |
+| `door_egg_arrived`, `door_egg_taken`, `pet_switched` | 여러 펫 | `egg_species`, `has_room`, `previous_stage`, `raising` |
+| `pet_reset` | 처음부터 다시 | petParameters, `resting`, `grown_pets`, `door_egg` |
+| `pet_fed` | 간식 주기, 물 주기 | petParameters, `food`, `kind`, `reaction`(favorite, normal, full), `fullness`, `hydration`, `craving`, `first_favorite` |
+| `pet_greeted`, `pet_petted`, `pet_picked_up` | 클릭, 쓰다듬기, 들기 | `stage`, `mood` |
+| `pet_renamed` | 이름 입력을 마침 | petParameters, `name_length` |
+| `care_reminder_sent`, `care_reminder_opened` | 돌봄 알림 | `hunger`, `thirst` |
+| `weather_reaction` | 날씨 분류가 바뀜 | `weather` |
+| `location_access` | 위치 권한 상태가 바뀜 | `feature`(weather, places), `access` |
+| `place_strange`, `place_returned` | 낯선 곳, 익숙한 곳으로 돌아옴 | `known_places`(기억한 칸 수) |
+| `setting_changed` | 설정 값이 바뀜(2초 멈춘 뒤 한 번) | `setting`, `setting_value` |
+| `purchase_started`, `purchase_completed`, `purchase_cancelled`, `purchase_pending`, `purchase_failed` | 상점 결제 | `species`, `product`, `price`, `owned`, `reason` |
+| `purchase`(Firebase 표준) | 결제 성공 | `Analytics.logTransaction`이 금액과 통화를 채운다 |
+| `purchase_restored`, `purchase_restore_failed`, `shop_load_failed` | 복원, 상점 오류 | `owned_before` |
+| `update_opened` | 새 버전 업데이트 누름 | `from`, `to` |
+| `storage_read_failed`, `cloud_quota_exceeded` | 저장 오류 | |
+
+Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engagement`, `app_update`, `os_update`, 나라와 기기, OS 버전, 앱 버전.
+
+## 사용자 속성
+
+25개까지다. 지금 23개다.
+
+`build_channel`, `app_language`, `launch_at_login`, `paid_breeds`, `system_reduce_motion`, `weather_on`, `places_on`, `work_along`, `reduced_motion`, `hide_in_shares`, `cloud_sync`, `care_reminders`, `snack_hours`, `water_hours`, `pet_size`(10% 단위), `pet_visible`, `pet_stage`, `pet_family`, `pet_species`, `pets_grown`, `pets_raising`, `door_egg_waiting`, `days_with_pet`.
+
+## GA4에 등록할 것
+
+이벤트 값은 GA4 관리, 맞춤 정의에 등록해야 보고서에서 쓸 수 있다(등록한 뒤부터 쌓인다).
+
+1. 맞춤 측정항목(이벤트 범위, 단위 초): `seconds`, `visible_seconds`, `active_seconds`, `asleep_seconds`, `working_seconds`.
+2. 맞춤 측정기준(이벤트 범위): `source`, `action`, `food`, `reaction`, `species`, `stage`, `setting`, `setting_value`, `weather`, `screen_name`은 기본 제공.
+3. 맞춤 측정기준(사용자 범위): 위 사용자 속성 중 보고 싶은 것. 처음에는 `build_channel`, `pet_stage`, `pet_family`, `days_with_pet`, `weather_on`, `work_along`.
+4. 더 자세히 보려면 Firebase 콘솔의 프로젝트 설정, 통합에서 BigQuery 내보내기를 켠다(무료 한도 안에서 원본 이벤트를 SQL로 볼 수 있다).
+
+## App Store Connect 개인정보 라벨
+
+1. 수집하는 데이터: 사용 데이터의 제품 상호작용, 구입 항목의 구입 내역, 식별자의 기기 ID(Firebase 설치 ID), 진단은 수집하지 않음.
+2. 셋 모두 용도는 분석, 사용자와 연결되지 않음, 추적에 쓰지 않음.
+3. 개인정보처리방침 URL에 Firebase Analytics로 위 항목을 모은다는 것과 설정에서 끌 수 있다는 것을 적는다.
+
+## 새 이벤트를 더할 때
+
+1. `PetStore` 안에서는 `track(이름, 값)`을, 밖에서는 `PetAnalytics.shared.log`를 쓴다. 이름은 영어 snake_case 40자 이하, 값은 25개 이하, 글자 값은 100자 이하다.
+2. Firebase 예약 이름(`first_open`, `app_update`, `error`, `session_start` 등)과 `firebase_`, `google_`, `ga_` 앞머리는 쓰지 않는다. 값 이름 `value`와 `currency`는 매출 계산에 쓰이므로 피한다.
+3. 사용자가 쓴 글과 위치는 보내지 않는다.
+4. 이 문서의 이벤트 표를 갱신한다.

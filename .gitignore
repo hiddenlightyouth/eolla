@@ -49,6 +49,8 @@ fastlane/test_output
 *.certSigningRequest
 Secrets.xcconfig
 *.local.xcconfig
+# Firebase 설정 파일. 나중에 공개할 저장소라 올리지 않는다. Xcode Cloud는 ci_scripts/ci_pre_xcodebuild.sh가 환경 변수로 만든다
+eolla/GoogleService-Info.plist
 
 # 에디터, 에이전트 로컬 파일
 .vscode/

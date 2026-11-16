@@ -386,6 +386,7 @@ struct PetOnboardingView: View {
             name = PetStore.randomNames.randomElement()!
             if !calm { withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) { floating = true } }
             sequence = Task { await appear() }
+            PetAnalytics.shared.log("tutorial_begin")
         }
         .onDisappear { sequence?.cancel() }
     }
@@ -425,6 +426,7 @@ struct PetOnboardingView: View {
             withAnimation(.easeIn(duration: 0.45)) { reveal = 0 }
             try? await Task.sleep(for: .seconds(0.5))
             guard !Task.isCancelled else { return }
+            PetAnalytics.shared.log("onboarding_step", ["step": next, "cloud_choice": next == 2 ? (keepInCloud ? "icloud" : "this_mac") : "none"])
             step = next
             try? await Task.sleep(for: .seconds(0.1))
             await appear()
@@ -441,6 +443,7 @@ struct PetOnboardingView: View {
             // iCloud에 이미 친구가 있으면 그 친구를 받고, 없으면 새로 분양한다.
             store.setCloudSync(keepInCloud)
             store.adopt(species: species, color: color, name: trimmed.isEmpty ? nil : trimmed)
+            PetAnalytics.shared.log("tutorial_complete", ["cloud_sync": keepInCloud, "name_empty": trimmed.isEmpty])
         }
     }
 }
@@ -496,6 +499,7 @@ struct PetSettingsView: View {
     @ObservedObject private var launchAtLogin = LaunchAtLogin.shared
     @ObservedObject private var careNotifications = PetCareNotifications.shared
     @ObservedObject private var update = AppUpdate.shared
+    @ObservedObject private var analytics = PetAnalytics.shared
     var onClose: () -> Void = {}
     @State private var confirmingAbandon = false
     @ObservedObject private var debugAccess = DebugAccess.shared
@@ -739,6 +743,14 @@ struct PetSettingsView: View {
                     Text("알림을 설정하지 못했어요. 다시 시도해 주세요")
                         .petFont(13).foregroundStyle(HabitatStyle.secondary)
                         .padding(.horizontal, 22).padding(.bottom, 20)
+                }
+            }
+            // 사용 통계(PetAnalytics). Firebase가 들어 있는 빌드에서만 보인다.
+            if PetAnalytics.isAvailable {
+                card("개인정보") {
+                    row("사용 통계 보내기", detail: "켜 둔 시간과 자주 쓰는 기능을 모아 Eolla를 고치는 데 써요. 펫 이름과 위치는 보내지 않아요") {
+                        toggle("사용 통계 보내기", Binding(get: { analytics.enabled }, set: { analytics.setEnabled($0) }))
+                    }
                 }
             }
             card("보관") {

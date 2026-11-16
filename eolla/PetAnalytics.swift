@@ -300,7 +300,7 @@ final class PetAnalytics: ObservableObject {
         let next = currentProperties()
         for (key, value) in next where properties[key] != value {
             if logChanges, properties[key] != nil, Self.settingKeys.contains(key) {
-                log("setting_changed", ["setting": key, "value": value])
+                log("setting_changed", ["setting": key, "setting_value": value])
             }
             #if canImport(FirebaseCore) && canImport(FirebaseAnalytics)
             Analytics.setUserProperty(value, forName: key)
