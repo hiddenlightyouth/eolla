@@ -247,6 +247,8 @@ struct VoxelModel: Decodable {
     let quirk: String?
     // 움직이는 방식. "swim"이면 걸을 때 바닥에서 떠올라 지느러미를 저으며 헤엄친다(바다거북). 없으면 네 발로 걷는다.
     let gait: String?
+    // 들고 세게 흔들면 꼬리가 떨어지는 종족(도마뱀). 없으면 꼬리가 떨어지지 않는다.
+    let sheds: Bool?
     let pivots: [String: [Float]]
     let cells: [Cell]
 }
@@ -469,13 +471,17 @@ final class PetSceneController {
     private let started = CACurrentMediaTime()
     private var shadow: SCNNode?
     private var nextTrail: CFTimeInterval = 0
-    // 꼬리 떨어지기. 한 번 떨어지면 모든 화면의 펫이 꼬리 없이 보이도록 함께 쓴다. 앱을 다시 켜면 돌아온다.
+    // 꼬리 떨어지기. 도마뱀만 떨어진다(모델의 sheds). 한 번 떨어지면 모든 화면의 펫이 꼬리 없이 보이도록 함께 쓴다. 앱을 다시 켜면 돌아온다.
+    // 꼬리가 떨어진 사이에 다른 종족 친구로 바꾸면 그 친구의 꼬리는 그대로 보인다.
     private static var tailGoneAt: CFTimeInterval?
     private static let tailRegrow: CFTimeInterval = 60
     private var shakes: [CFTimeInterval] = []
+    private var shedsTail: Bool { Self.model(key)?.sheds == true }
     // 디버그 패널에서 꼬리를 떨어뜨리거나 바로 다시 자라게 한다.
     private static var dropRequested = false
     static var tailIsGone: Bool { tailGoneAt != nil }
+    // 이 모델의 종족이 꼬리가 떨어지는지(디버그 패널의 버튼을 켜고 끌 때 쓴다).
+    static func shedsTail(_ modelID: String) -> Bool { model(modelID)?.sheds == true }
     #if DEBUG
     static var debugFacing: CGFloat?
     #endif
@@ -568,8 +574,8 @@ final class PetSceneController {
     // 떨어진 꼬리는 숨기고, 다시 자랄 때는 작게 시작해 커진다.
     private func applyTail(_ now: CFTimeInterval) {
         guard let tail = parts["tail"] else { return }
-        guard let gone = Self.tailGoneAt else {
-            if tail.isHidden { tail.isHidden = false }
+        guard shedsTail, let gone = Self.tailGoneAt else {
+            if tail.isHidden { tail.isHidden = false; tail.scale = SCNVector3(1, 1, 1) }
             return
         }
         let grown = CGFloat(now - gone - Self.tailRegrow)
@@ -585,7 +591,7 @@ final class PetSceneController {
 
     // 꼬리가 쏙 빠져 흔든 쪽으로 멀찍이(17칸, 창 안쪽까지) 날아가 떨어지고, 바닥에서 꿈틀대다 사라진다. 가까이 떨어지면 몸에 가려 잘 안 보였다.
     private func dropTail(side: CGFloat) {
-        guard Self.tailGoneAt == nil, let tail = parts["tail"], !tail.isHidden else { return }
+        guard shedsTail, Self.tailGoneAt == nil, let tail = parts["tail"], !tail.isHidden else { return }
         let piece = tail.clone()
         piece.transform = tail.worldTransform
         // 조명은 받되 클릭 판정에서는 빠진다.
@@ -748,7 +754,7 @@ final class PetSceneController {
         // 그냥 끌어 옮기다가 떨어지지 않도록 문턱을 높게 둔다.
         if held, let windowX, let lastWindowX {
             let dx = windowX - lastWindowX
-            if hanging, abs(dx) >= 1500 * max(dt, 1.0 / 240), Self.tailGoneAt == nil {
+            if hanging, shedsTail, abs(dx) >= 1500 * max(dt, 1.0 / 240), Self.tailGoneAt == nil {
                 let side: CGFloat = dx > 0 ? 1 : -1
                 if side != lastShake {
                     lastShake = side

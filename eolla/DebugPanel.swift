@@ -268,10 +268,10 @@ struct DebugPanelView: View {
                 pill("반짝임") { store.debugCelebrate() }
                 pill(store.isNapping ? "낮잠 깨우기" : "낮잠 재우기") { store.debugNap() }
             }
-            // 꼬리: 세게 흔들지 않아도 떨어뜨리고, 1분을 기다리지 않고 바로 다시 자라게 한다.
+            // 꼬리: 세게 흔들지 않아도 떨어뜨리고, 1분을 기다리지 않고 바로 다시 자라게 한다. 도마뱀만 꼬리가 떨어진다.
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 HStack(spacing: 6) {
-                    pill("꼬리 떨어뜨리기", disabled: PetSceneController.tailIsGone) { PetSceneController.debugDropTail(); refreshSoon() }
+                    pill("꼬리 떨어뜨리기", disabled: PetSceneController.tailIsGone || !PetSceneController.shedsTail(store.modelID)) { PetSceneController.debugDropTail(); refreshSoon() }
                     pill("꼬리 다시 자라기", disabled: !PetSceneController.tailIsGone) { PetSceneController.debugRegrowTail(); refreshSoon() }
                     Text(verbatim: PetSceneController.tailIsGone ? "꼬리 없음" : "꼬리 있음").font(.system(size: 10, design: .monospaced)).foregroundStyle(PetSceneController.tailIsGone ? DebugStyle.warn : HabitatStyle.muted)
                 }

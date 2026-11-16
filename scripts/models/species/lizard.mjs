@@ -77,11 +77,12 @@ const GROWN = {
 }
 
 // 어른 종 하나. 종마다 대표 특징을 크게 키운다(비율 상한 안에서).
-const grown = (species, name, o = {}) => ({ id: `grown-${species}`, name, stage: 'grown', o: { ...GROWN, ...o } })
+// sheds: 들고 세게 흔들면 꼬리가 떨어지는 종족(도마뱀만). 다른 종족은 꼬리가 떨어지지 않는다.
+const grown = (species, name, o = {}) => ({ id: `grown-${species}`, name, stage: 'grown', sheds: true, o: { ...GROWN, ...o } })
 
 export const lizard = [
-  { id: 'baby', name: '공통', stage: 'baby', o: BABY },
-  { id: 'little', name: '공통', stage: 'little', o: LITTLE },
+  { id: 'baby', name: '공통', stage: 'baby', sheds: true, o: BABY },
+  { id: 'little', name: '공통', stage: 'little', sheds: true, o: LITTLE },
   // 볏도마뱀붙이: 눈 위에서 시작해 머리 양쪽 위 모서리를 따라 뒤로 이어지는 속눈썹 볏. 등에도 작은 볏 두 줄.
   grown('gecko', '볏도마뱀붙이', {
     parts: (b) => {
