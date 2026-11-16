@@ -101,6 +101,25 @@ extension View {
     }
 }
 
+// 도감과 상점 칸의 오른쪽 위 표시("함께하는 중", "구매함"). 10pt로는 답답해 12pt로 키웠다(사용자 의견, 2026-11-17).
+struct PetCardBadge: View {
+    let title: LocalizedStringKey
+    var symbol = ""
+    var color: Color = HabitatStyle.ink
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if !symbol.isEmpty { Image(systemName: symbol).font(.system(size: 11, weight: .bold)) }
+            Text(title).petFont(12, .semibold)
+        }
+        .foregroundStyle(color)
+        .padding(.horizontal, 11).frame(height: 26)
+        .background(.black.opacity(0.4), in: Capsule())
+        .padding(10)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 // 유리 버튼 묶음. macOS 26 이상에서만 유리끼리 이어지게 묶고, 15에서는 내용만 그대로 둔다.
 struct PetGlassGroup<Content: View>: View {
     var spacing: CGFloat

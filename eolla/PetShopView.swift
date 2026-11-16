@@ -94,7 +94,7 @@ struct PetShopView: View {
                 if let offered { store.adopt(species: offered.id) }
                 onClose()
             }
-        } message: { Text("지금 친구는 우리 집에서 쉬어요(어른이면 도감에 남아요). 바탕화면에 새로운 알이 놓여요.") }
+        } message: { Text("현재 펫은 쉬러 가요(어른이면 도감에 남아요). 메뉴 막대의 펫 바꾸기에서 다시 표시할 수 있어요.") }
     }
 
     private func card(_ family: PetFamily, _ species: PetFamily.Species, order: Int) -> some View {
@@ -102,7 +102,7 @@ struct PetShopView: View {
         let price = shop.price(species.id)
         let action: ShopCard.Action
         if owned {
-            action = .init(title: canAdopt ? String(localized: "알 받기") : String(localized: "키우는 친구가 꽉 찼어요"), enabled: canAdopt) { offered = species }
+            action = .init(title: canAdopt ? String(localized: "알 받기") : String(localized: "자라는 펫이 이미 3마리예요"), enabled: canAdopt) { offered = species }
         } else if let price {
             action = .init(title: price, enabled: true) {
                 Task {
@@ -153,11 +153,7 @@ private struct ShopCard: View {
                 .frame(height: 200)
                 .accessibilityHidden(true)
             .overlay(alignment: .topTrailing) {
-                if owned {
-                    Label("데려온 품종", systemImage: "checkmark").petFont(10, .semibold).foregroundStyle(HabitatStyle.ink)
-                        .padding(.horizontal, 7).padding(.vertical, 3).background(.black.opacity(0.35), in: Capsule())
-                        .padding(8)
-                }
+                if owned { PetCardBadge(title: "구매함", symbol: "checkmark") }
             }
             // 이름만 적는다. 털색 수는 뺐다(사용자 결정, 2026-11-14).
             Text(name).petFont(15, .semibold).lineLimit(1)

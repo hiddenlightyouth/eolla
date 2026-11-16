@@ -14,7 +14,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "얼라"
+            "value" : "Eolla"
           }
         }
       }
@@ -32,7 +32,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "얼라"
+            "value" : "Eolla"
           }
         }
       }
@@ -61,13 +61,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eolla uses your approximate location so your friend can react to the weather and to familiar places. Your exact location is never stored. If you turn on familiar places, only a rough area is kept on this Mac."
+            "value" : "Eolla uses your approximate location so your pet can react to the weather and to familiar places. Your exact location is never stored. If you turn on Remember places, only a rough area is kept on this Mac."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "날씨와 익숙한 곳에 맞춰 친구가 반응하도록 대략적인 위치를 사용해요. 정확한 위치는 저장하지 않고, 익숙한 곳을 켜면 대략적인 지역만 이 Mac에 남겨요."
+            "value" : "날씨와 익숙한 곳에 맞춰 펫이 반응하도록 대략적인 위치를 사용해요. 정확한 위치는 저장하지 않고, 위치 기억하기를 켜면 대략적인 지역만 이 Mac에 남겨요."
           }
         }
       }

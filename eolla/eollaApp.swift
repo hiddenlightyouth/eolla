@@ -175,11 +175,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         LaunchAtLogin.shared.configureDefault()
+        // 사용 통계는 다른 것보다 먼저 켠다(PetAnalytics). 그 전에 생긴 이벤트는 모아 두었다가 보낸다.
+        PetAnalytics.shared.start(store: store)
+        PetAnalytics.shared.log("app_launch", ["has_pet": store.current != nil, "launched_at_login": LaunchAtLogin.shared.isOn && NSApp.isActive == false])
         PetCareNotifications.shared.onOpen = { [weak self] in
+            PetAnalytics.shared.log("care_reminder_opened")
             self?.store.homePage = nil
-            self?.showHome()
+            self?.showHome(from: "care_reminder")
         }
         BreedShop.shared.start()
+        AppUpdate.shared.start()
         Task { await DebugAccess.shared.check() }
         let desktop = DesktopPetController(store: store)
         store.desktop = desktop
@@ -206,7 +211,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
     }
 
-    func showHome() {
+    func showHome(from source: String = "menu_bar") {
+        PetAnalytics.shared.log("home_opened", ["source": source])
         if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         openHome?()
         NSApp.activate()
@@ -219,48 +225,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // 켜져 있는 앱을 Finder나 Spotlight에서 다시 실행하면 관리 창을 연다.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if NSApp.windows.contains(where: { $0.isMiniaturized && isAppWindow($0) }) { return true }
-        showHome()
+        showHome(from: "reopen")
         return false
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
-    func applicationWillTerminate(_ notification: Notification) { store.stop() }
+    func applicationWillTerminate(_ notification: Notification) {
+        store.stop()
+        PetAnalytics.shared.stop()
+    }
 }
 
 // macOS 기본 메뉴에서 필요한 동작만 제공한다.
 struct PetMenuView: View {
     @EnvironmentObject private var store: PetStore
+    @ObservedObject private var update = AppUpdate.shared
 
     var body: some View {
+        // App Store에 새 버전이 있으면 맨 위에 알린다(AppUpdate).
+        if let version = update.available {
+            Button("새 버전 \(version) 업데이트") { menuAction("update"); update.openStore() }
+            Divider()
+        }
         Button("Eolla 열기") { AppDelegate.shared?.showHome() }
             .keyboardShortcut("o")
         Button(store.isVisible ? "잠시 숨기기" : "다시 보이기") {
+            menuAction(store.isVisible ? "hide" : "show")
             store.updatePreferences { $0.visible.toggle() }
         }.disabled(store.current == nil)
         Menu("간식 주기") {
             ForEach(store.foods(.snack)) { food in
-                Button(food.localizedName) { store.feed(food.id) }
+                Button(food.localizedName) { menuAction("snack"); store.feed(food.id) }
             }
         }.disabled(store.foods(.snack).isEmpty || store.meal != nil)
         Button("물 주기") {
+            menuAction("water")
             if let water = store.foods(.drink).first { store.feed(water.id) }
         }.disabled(store.foods(.drink).isEmpty || store.meal != nil)
-        // 우리 집(docs/feature-friends.md): 문 앞에 찾아온 알과 쉬는 친구들. 고르면 그 친구를 바탕화면에 데리고 나온다.
+        // 친구 바꾸기(docs/feature-friends.md): 문 앞에 찾아온 알과 쉬는 친구들. 고르면 그 친구를 바탕화면에 데리고 나온다.
+        // "우리 집 n/3"은 무슨 뜻인지 바로 알기 어려워 하는 일의 이름으로 바꿨다(사용자 의견, 2026-11-17).
+        // 쉬는 펫은 "이름 데려오기"다. 고르면 그 펫이 바탕화면에 나오고 지금 펫은 쉬러 간다.
         // 바탕화면에는 한 마리만 나오고, 나온 친구만 자란다. 아직 어른이 아닌 친구는 세 마리까지.
         if store.current != nil, store.doorEgg != nil || !store.resting.isEmpty {
             Divider()
-            Section(String(localized: "우리 집 \(store.raisingCount)/\(PetStore.raisingLimit)")) {
+            Section("펫 바꾸기") {
                 if store.doorEgg != nil {
-                    Button(store.hasRoom ? "문 앞 알 데려오기" : "문 앞 알 (자리 없음)") { store.takeDoorEgg() }
+                    Button("새로운 알 줍기") { menuAction("take_door_egg"); store.takeDoorEgg() }
                         .disabled(!store.hasRoom)
                 }
                 ForEach(store.resting) { pet in
-                    Button(String(localized: "\(pet.name ?? "") 데리고 나오기")) { store.bringOutResting(pet.id) }
+                    Button("\(pet.name ?? "") 표시하기") { menuAction("switch_pet"); store.bringOutResting(pet.id) }
                 }
             }
         }
         Divider()
-        Button("종료") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        Button("종료") { menuAction("quit"); NSApp.terminate(nil) }.keyboardShortcut("q")
+    }
+
+    // 메뉴 막대에서 무엇을 눌렀는지(사용 통계).
+    private func menuAction(_ action: String) {
+        PetAnalytics.shared.log("menu_bar_action", ["action": action])
     }
 }
 
@@ -280,7 +304,7 @@ struct PetLabView: View {
     var body: some View {
         VStack(spacing: 20) {
             Text("펫 작업실").font(.title2)
-            Text("실제 친구의 성장과 저장 데이터에는 영향을 주지 않아요.").font(.caption).foregroundStyle(.secondary)
+            Text("실제 펫의 성장과 저장 데이터에는 영향을 주지 않아요.").font(.caption).foregroundStyle(.secondary)
             PetSceneView(modelID: model, color: color, mood: mood, reducedMotion: reduced, rare: rare, egg: egg).frame(height: 350)
                 .overlay(alignment: .top) {
                     if model == "egg" && egg == .ready { EggCallBubble(reducedMotion: reduced).padding(.top, 24) }

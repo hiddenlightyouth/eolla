@@ -24,6 +24,7 @@
 15. [docs/app-store-connect-iap.md](docs/app-store-connect-iap.md): App Store Connect 앱 내 구입 등록 (진행 상태, 에이전트가 지킬 것, 제품 ID와 가격과 문구, 계약, 상품 만들기, TestFlight 확인, 심사 제출)
 16. [docs/feature-windows.md](docs/feature-windows.md): Windows판 기획 (결정한 것, 기술 구성, exe 배포, 나중에 만들 Windows 전용 스토어, Mac 앱과의 관계, 정해야 할 것)
 17. [docs/accessibility.md](docs/accessibility.md): 손쉬운 사용 (App Store Connect 표시 상태, 구현한 것, 대비, 화면을 만들 때 지킬 것, 실기 점검 순서). 화면을 만들거나 바꾸기 전에 읽는다
+18. [docs/analytics.md](docs/analytics.md): 사용 통계 (Firebase Analytics 진행 상태, 처음 켜는 순서, 원칙, 켜 둔 시간, 이벤트와 사용자 속성, GA4 등록, 개인정보 라벨). 새 이벤트를 더하거나 사용자 행동을 바꾸면 갱신한다
 
 ## 문서 갱신 (필수)
 
@@ -36,7 +37,7 @@
 
 ## 스택
 
-Swift 5 언어 모드, SwiftUI, Xcode 27.2, macOS 15.0 이상 (외부 패키지 없음). 15보다 새로운 API는 `#available`로 감싸고 대체 모습을 둔다
+Swift 5 언어 모드, SwiftUI, Xcode 27.2, macOS 15.0 이상. 외부 패키지는 사용 통계용 Firebase Analytics 하나만 쓴다(사용자 결정, 2026-11-17). 다른 패키지는 사용자에게 먼저 묻는다. 15보다 새로운 API는 `#available`로 감싸고 대체 모습을 둔다
 
 1. `xcodebuild -project eolla.xcodeproj -scheme eolla -configuration Debug build`: 컴파일 확인
 2. 테스트 타깃이 아직 없다. `xcodebuild test`는 쓸 수 없다
@@ -59,6 +60,7 @@ Swift 5 언어 모드, SwiftUI, Xcode 27.2, macOS 15.0 이상 (외부 패키지 
 3. 커밋 메시지를 쓰거나 제안할 때는 반드시 [docs/commit-convention.md](docs/commit-convention.md)를 따른다
 4. Issue나 PR을 작성하거나 초안을 제안할 때는 [docs/github-convention.md](docs/github-convention.md)를 따른다
 5. 커밋 메시지와 PR 본문에 `Co-Authored-By`나 "Generated with ..." 같은 AI 표기를 절대 넣지 않는다. 에이전트 기본 템플릿에 있어도 제거한다
+6. 저장소는 지금 비공개지만 나중에 공개한다(사용자 결정, 2026-11-17). "비공개라 괜찮다"고 판단하지 않는다. API 키, 서비스 설정 파일(`GoogleService-Info.plist` 등), 인증서, 비밀번호는 커밋하지 않고 `.gitignore`에 넣는다. Xcode Cloud에 필요하면 워크플로 비밀 환경 변수와 `ci_scripts/`로 빌드 때 만든다
 
 ## 작성 규칙 (모든 출력)
 

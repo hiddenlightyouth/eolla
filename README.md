@@ -1,0 +1,209 @@
+<p align="center">
+  <img src="docs/images/readme/icon.png" alt="Eolla app icon" width="128" />
+</p>
+
+<h1 align="center">Eolla</h1>
+
+<p align="center">
+  A little block pet that lives in the corner of your Mac desktop.<br>
+  Leave it running, and it hatches from an egg and grows up next to you.
+</p>
+
+<p align="center">
+  <img src="docs/images/readme/lineup.png" alt="Twelve grown Eolla pets: geckos, cats and dogs made of voxel blocks" width="100%" />
+</p>
+
+---
+
+## What is Eolla?
+
+Eolla is a macOS desktop pet for people who keep their computer on all day. You don't have to play with it. You just leave the app on.
+
+1. An egg arrives. After a while it starts knocking, and you click to hatch it.
+2. While you work, your pet breathes, looks around, wanders near where you put it, and reacts to what your Mac is doing.
+3. The longer the app is on, the more it grows. Its species only becomes clear once it's grown up.
+4. When it's an adult, a new egg arrives for you to pick up, and you start collecting the species you haven't met yet.
+
+It never gets sick and never dies if you forget about it. A busy day is fine.
+
+---
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/readme/home-adult.png" alt="Home window showing a grown dog named Mochi, fullness and water gauges, and Snack, Water and Hide Pet buttons" width="100%" />
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/onboarding.png" alt="Onboarding screen: Your egg has arrived, with a mint green speckled egg" /></td>
+    <td width="50%"><img src="docs/images/readme/home-egg.png" alt="Home window with a cracked egg and a Hatch button" /></td>
+  </tr>
+  <tr>
+    <td align="center">An egg arrives</td>
+    <td align="center">Knock knock, time to hatch</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/collection.png" alt="Collection screen with one discovered cat and silhouettes of species not met yet" /></td>
+    <td width="50%" align="center"><img src="docs/images/readme/work-along.png" alt="A gecko typing on a tiny block MacBook" /></td>
+  </tr>
+  <tr>
+    <td align="center">Collection of pets you've met</td>
+    <td align="center">Working along with you</td>
+  </tr>
+</table>
+
+---
+
+## Growing Up
+
+Age only comes from how long the app has been on. Hiding the pet doesn't stop it from growing, but sleep and quitting the app do.
+
+<p align="center">
+  <img src="docs/images/readme/stages.png" alt="Growth stages of a ginger cat: egg, baby, little, grown, drawn at the same scale" width="100%" />
+</p>
+
+| Egg | Baby | Little | Grown |
+| :---: | :---: | :---: | :---: |
+| About 30 minutes, then it knocks | The same look for the whole family | Signature features start to show | The species is revealed |
+
+---
+
+## Features
+
+1. **Lives on your desktop.** A transparent panel with only the pet on it. Clicks pass through everywhere except the pet itself, so it never gets in the way.
+2. **Reacts to your Mac.** It types on a tiny MacBook while you type, gets hot when your Mac heats up, dozes off when you step away, and hides during screen capture if you want.
+3. **Reacts to the world.** With your permission, it feels the rain, snow and cold through WeatherKit, and acts a little shy in a place it hasn't been before. Only an approximate location is used.
+4. **Snacks and water.** Fullness and water slowly go down. A thought bubble pops up when it's hungry or thirsty, and each species has favorite foods.
+5. **Pet it, pick it up.** Click to say hi, rub to pet, drag to move it somewhere else.
+6. **Up to three growing pets.** Only the pet that's out on the desktop grows. The others rest until you show them again from Switch Pet in the menu bar.
+7. **Collection and shop.** Three families (lizards, cats, dogs) and 17 species. Free species come from random eggs, and special breeds can be bought in the shop.
+8. **Menu bar first.** After the first launch, the window steps aside. Snacks, water, hiding and switching pets are all in the menu bar.
+9. **iCloud backup.** Optional. Without it, everything stays on this Mac. There is no account to sign up for.
+10. **English and Korean.** Follows your system language, or pick one in Settings.
+11. **Accessible.** VoiceOver, Voice Control, sufficient contrast, Reduce Motion and Dark Mode are supported. See [ACCESSIBILITY.md](.github/ACCESSIBILITY.md).
+
+### Privacy
+
+1. No tracking and no ads. Anonymous usage statistics (how long Eolla stays open and which features are used) are sent with Firebase Analytics so the app can get better. Your pet's name, your location and what you type are never sent. Turn it off in Settings, Privacy, Share usage statistics.
+2. "Work along" only counts how many keys you press. It never knows which keys.
+3. Location is approximate and only used for weather and familiar places. Both can be turned off.
+
+---
+
+## Tech Stack
+
+![Swift](https://img.shields.io/badge/Swift-5-F05138?logo=swift&logoColor=white)
+![SwiftUI](https://img.shields.io/badge/SwiftUI-0D96F6?logo=swift&logoColor=white)
+![SceneKit](https://img.shields.io/badge/SceneKit-3D-000000?logo=apple&logoColor=white)
+![AppKit](https://img.shields.io/badge/AppKit-000000?logo=apple&logoColor=white)
+<br>
+![StoreKit 2](https://img.shields.io/badge/StoreKit-2-000000?logo=apple&logoColor=white)
+![WeatherKit](https://img.shields.io/badge/WeatherKit-000000?logo=apple&logoColor=white)
+![iCloud](https://img.shields.io/badge/iCloud-Key--Value-3693F3?logo=icloud&logoColor=white)
+![Firebase Analytics](https://img.shields.io/badge/Firebase-Analytics-FFCA28?logo=firebase&logoColor=black)
+<br>
+![macOS](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)
+![Xcode](https://img.shields.io/badge/Xcode-27-147EFB?logo=xcode&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-model%20generator-339933?logo=nodedotjs&logoColor=white)
+
+One external package: Firebase Analytics (Swift Package Manager). `GoogleService-Info.plist` is not in the repository. Put your own copy in `eolla/` to send statistics. Without it the app builds and sends nothing. The app sandbox and Hardened Runtime are on.
+
+---
+
+## How It Works
+
+1. **App shell** collects signals (heat, idle time, typing, clicks, drags, time of day, weather) and turns them into a pet state.
+2. **Pet renderer** (`PetSceneController`, SceneKit) only receives the model, color, mood and motion settings, and moves the body part by part every frame.
+3. **Species content** is plain JSON. Voxel models are generated by Node scripts in `scripts/models/`, so a new family is a data file, not new app code.
+4. **Storage** keeps your pets in `UserDefaults`, and mirrors them to iCloud key-value storage if you opted in.
+
+```
+eolla/
+├── eollaApp.swift              # Entry point, menu bar, app lifecycle
+├── ContentView.swift           # Onboarding, home, settings, collection
+├── PetShopView.swift           # Shop
+├── DesktopPetController.swift  # Transparent desktop panel, dragging, wandering
+├── PetScene.swift              # SceneKit rendering and per-frame motion
+├── PetStore.swift              # State, growth, feeding, reactions, saving
+├── PetContent.swift            # Families, species, foods, stages
+├── PetWeather.swift            # WeatherKit
+├── PetPlaces.swift             # Familiar places
+├── PetWork.swift               # Work along (key press counter)
+├── BreedShop.swift             # StoreKit 2
+├── PetAnalytics.swift          # Usage statistics (Firebase Analytics)
+├── Resources/                  # Family JSON, generated models, foods, colors
+└── Localizable.xcstrings       # English and Korean
+
+scripts/
+├── models/                     # Voxel model generator (node scripts/models/build.mjs)
+├── render/                     # Renders screens and pets to PNG for docs and Figma
+└── check-*.swift               # Hit testing and state checks
+```
+
+---
+
+## Getting Started
+
+Requires Xcode 27 and macOS 15 or later.
+
+```bash
+git clone https://github.com/hiddenlightyouth/eolla.git
+```
+
+```bash
+cd eolla && open eolla.xcodeproj
+```
+
+Select the `eolla` scheme and press Cmd+R. To check that it compiles from the command line:
+
+```bash
+xcodebuild -project eolla.xcodeproj -scheme eolla -configuration Debug build
+```
+
+To regenerate pet models after editing a family in `scripts/models/species/`:
+
+```bash
+node scripts/models/build.mjs
+```
+
+The shop uses `eolla.storekit` as the scheme's StoreKit configuration, so purchases can be tested locally.
+
+---
+
+## Documentation
+
+Design and development notes live in [`docs/`](docs) (written in Korean).
+
+| Document | About |
+| --- | --- |
+| [architecture.md](docs/architecture.md) | Current structure, screens, build settings, known issues |
+| [planning.md](docs/planning.md) | Core experience, growth and reactions |
+| [eolla-rules.md](docs/eolla-rules.md) | Character rules: stages, faces, colors, species and breeds |
+| [pet-development.md](docs/pet-development.md) | Models, parts, motion and the render tools |
+| [roadmap.md](docs/roadmap.md) | What comes next |
+| [accessibility.md](docs/accessibility.md) | Accessibility rules for building screens |
+
+---
+
+## Team
+
+<table>
+  <tr>
+    <th width="50%"><a href="https://github.com/minsu33">Minsu Baek</a></th>
+    <th width="50%"><a href="https://github.com/yunh03">Yun-Hwan Jeon</a></th>
+  </tr>
+  <tr>
+    <td align="center"><img width="160" alt="Minsu Baek" src="https://avatars.githubusercontent.com/u/257681691?s=200&v=4"></td>
+    <td align="center"><img width="160" alt="Yun-Hwan Jeon" src="https://avatars.githubusercontent.com/u/57185499?s=200&v=4"></td>
+  </tr>
+</table>
+
+---
+
+## Contributing
+
+1. Branch from `develop` and open pull requests into `develop`. `develop` is merged into `main` for release.
+2. Commit messages follow [commit-convention.md](docs/commit-convention.md): `feat:`, `fix:`, `docs:`, `refactor:`, `build:`, `ci:`, `chore:`, `remove:`.
+3. Issue and PR templates are in [`.github/`](.github), and the rules are in [github-convention.md](docs/github-convention.md).
+4. If you change a screen, follow the checklist in [accessibility.md](docs/accessibility.md#화면을-만들-때-지킬-것) so VoiceOver, Voice Control and contrast keep working.
