@@ -221,35 +221,23 @@ struct ContentView: View {
     }
 }
 
-// 이름 밑의 상태 표시. 기호와 짧은 낱말을 옅은 캡슐에 담아 나란히 둔다. 문장은 쓰지 않는다(사용자 결정, 2026-11-17).
+// 이름 밑의 상태 표시. 기호와 캡슐 없이 짧은 낱말만 쉼표로 이어 쓴다(사용자 결정, 2026-11-17). 문장은 쓰지 않는다.
+// 부화와 자람처럼 놓치면 아쉬운 순간(bright)만 밝은 글자로 두고 나머지는 옅게 둔다.
 struct PetStatusTags: View {
     let tags: [PetStatusTag]
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(tags, id: \.self) { tag in
-                Label(tag.title, systemImage: tag.symbol)
-                    .labelStyle(StatusTagLabelStyle())
-                    .petFont(13.5, .semibold)
-                    .foregroundStyle(tag.bright ? Color.black.opacity(0.85) : HabitatStyle.ink)
-                    .padding(.horizontal, 12).frame(height: 30)
-                    .background(tag.bright ? AnyShapeStyle(HabitatStyle.ink) : AnyShapeStyle(.white.opacity(0.08)), in: Capsule())
-                    .transition(.opacity)
-            }
+        tags.enumerated().reduce(Text(verbatim: "")) { line, item in
+            let word = Text(verbatim: item.element.title).foregroundStyle(item.element.bright ? HabitatStyle.ink : HabitatStyle.secondary)
+            return item.offset == 0 ? word : line + Text(verbatim: ", ").foregroundStyle(HabitatStyle.secondary) + word
         }
+        .petFont(15, .semibold)
+        .lineLimit(1)
+        .contentTransition(.opacity)
         .animation(.easeInOut(duration: 0.25), value: tags)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("상태")
         .accessibilityValue(Text(verbatim: tags.map(\.title).joined(separator: ", ")))
-    }
-}
-
-private struct StatusTagLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 6) {
-            configuration.icon.font(.system(size: 12, weight: .semibold))
-            configuration.title.lineLimit(1)
-        }
     }
 }
 
@@ -643,7 +631,7 @@ struct PetSettingsView: View {
 
     private var launchAtLoginRow: some View {
         VStack(alignment: .leading, spacing: 0) {
-            row("로그인 시 자동 실행", detail: "Mac에 로그인하면 Eolla가 함께 켜져요") {
+            row("로그인 시 자동 실행", detail: "Mac이 켜지면 Eolla가 자동으로 실행됩니다.") {
                 toggle("로그인 시 자동 실행", Binding(get: { launchAtLogin.isOn }, set: { launchAtLogin.setEnabled($0) }))
             }
             if launchAtLogin.needsApproval || launchAtLogin.failed {
@@ -750,7 +738,7 @@ struct PetSettingsView: View {
             // 사용 통계(PetAnalytics). Firebase가 들어 있는 빌드에서만 보인다.
             if PetAnalytics.isAvailable {
                 card("개인정보") {
-                    row("사용 통계 보내기", detail: "켜 둔 시간과 자주 쓰는 기능을 모아 Eolla를 고치는 데 써요. 펫 이름과 위치는 보내지 않아요") {
+                    row("사용 통계 보내기", detail: "사용 중 발생한 로그와 오류를 Eolla 개발팀에 전송합니다. 이 옵션을 활성화하여 더 나은 Eolla를 만들어갈 수 있습니다.") {
                         toggle("사용 통계 보내기", Binding(get: { analytics.enabled }, set: { analytics.setEnabled($0) }))
                     }
                 }
@@ -1053,26 +1041,6 @@ private struct SpeciesCard: View {
 #Preview("온보딩") { PetOnboardingView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
 #Preview("설정") { PetSettingsView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
 #Preview("도감") { PetCollectionView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
-// 이벤트 화면. 아직 내용이 없어 준비 중 안내만 보여 준다(사용자 요청, 2026-11-14).
-struct PetEventsView: View {
-    var onClose: () -> Void = {}
-
-    var body: some View {
-        PetPage(title: "이벤트", width: 640, onClose: onClose) {
-            VStack(spacing: 14) {
-                Image(systemName: "gift").font(.system(size: 30, weight: .medium)).foregroundStyle(HabitatStyle.secondary)
-                    .frame(width: 72, height: 72)
-                    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .accessibilityHidden(true)
-                Text("준비 중인 기능입니다").petFont(16, .semibold).foregroundStyle(HabitatStyle.secondary)
-            }
-            .frame(maxWidth: .infinity).padding(.top, 150)
-        }
-    }
-}
-
-#Preview("이벤트") { PetEventsView().frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
-
 // 창 전체를 쓰는 화면의 틀(설정, 도감, 상점, 이벤트). 왼쪽 위의 둥근 X나 Esc로 닫고, 내용은 가운데 폭 안에서 위아래로 스크롤한다.
 struct PetPage<Content: View>: View {
     let title: LocalizedStringKey
