@@ -325,10 +325,10 @@ struct PetLabView: View {
             }
             ScrollView(.horizontal) {
                 HStack {
-                    ForEach(PetSceneController.models, id: \.id) { item in
-                        Button(item.id) { model = item.id }
+                    ForEach(PetSceneController.modelIDs, id: \.self) { id in
+                        Button(id) { model = id }
                             .buttonStyle(.bordered)
-                            .tint(model == item.id ? HabitatStyle.green : .secondary)
+                            .tint(model == id ? HabitatStyle.green : .secondary)
                     }
                 }
             }

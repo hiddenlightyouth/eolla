@@ -16,7 +16,7 @@ struct PetMyPetsView: View {
         PetPage(title: "내 펫", width: 920, onClose: onClose) {
             VStack(alignment: .leading, spacing: 40) {
                 VStack(alignment: .leading, spacing: 14) {
-                    heading("자라는 펫", count: Text("\(store.raisingCount)/\(PetStore.raisingLimit)"))
+                    heading("성장 중", count: Text("\(store.raisingCount)/\(PetStore.raisingLimit)"))
                     LazyVGrid(columns: columns, spacing: 16) {
                         ForEach(Array(raising.enumerated()), id: \.element.id) { index, pet in card(pet, order: index) }
                         if let egg = store.doorEgg { eggCard(egg) }
@@ -24,7 +24,7 @@ struct PetMyPetsView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    heading("다 자란 펫", count: Text("\(grown.count)"))
+                    heading("성장 완료", count: Text("\(grown.count)"))
                     if grown.isEmpty {
                         Text("어른이 된 펫은 여기에 모여요. 언제든 다시 데리고 나올 수 있어요.")
                             .petFont(13).foregroundStyle(HabitatStyle.muted)

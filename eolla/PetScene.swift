@@ -251,6 +251,56 @@ struct VoxelModel: Decodable {
     let sheds: Bool?
     let pivots: [String: [Float]]
     let cells: [Cell]
+
+    // 모델 배열 JSON을 풀지 않고 훑어서 모델마다 바이트 조각으로 나눈다. 이름은 조각 맨 앞의 "id" 값에서 읽는다.
+    // 생성기(scripts/models/build.mjs)는 JSON.stringify로 id를 맨 앞에 쓴다. 다른 순서면 그 조각만 풀어 이름을 얻는다.
+    nonisolated static func split(_ data: Data) -> (order: [String], ranges: [String: Data]) {
+        var spans: [Range<Int>] = []
+        data.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
+            let count = raw.count
+            var depth = 0, start = -1, inString = false, escaped = false
+            var index = -1
+            while index + 1 < count {
+                index += 1
+                let byte = base[index]
+                if inString {
+                    if escaped { escaped = false } else if byte == 0x5C { escaped = true } else if byte == 0x22 { inString = false }
+                    continue
+                }
+                switch byte {
+                case 0x22: inString = true
+                case 0x7B, 0x5B:
+                    if byte == 0x7B, depth == 1 { start = index }
+                    depth += 1
+                case 0x7D, 0x5D:
+                    depth -= 1
+                    if byte == 0x7D, depth == 1, start >= 0 {
+                        spans.append(start..<(index + 1))
+                        start = -1
+                    }
+                default: break
+                }
+            }
+        }
+        struct Head: Decodable { let id: String }
+        let prefix = Array(#"{"id":""#.utf8)
+        var order: [String] = []
+        var ranges: [String: Data] = [:]
+        for span in spans {
+            let slice = data[span]
+            var id: String?
+            if slice.starts(with: prefix), let end = slice.dropFirst(prefix.count).firstIndex(of: 0x22) {
+                id = String(decoding: slice[slice.startIndex + prefix.count..<end], as: UTF8.self)
+            } else {
+                id = (try? JSONDecoder().decode(Head.self, from: slice))?.id
+            }
+            guard let id, ranges[id] == nil else { continue }
+            order.append(id)
+            ranges[id] = slice
+        }
+        return (order, ranges)
+    }
 }
 
 // CADisplayLink는 NSObject 대상과 선택자가 필요하다.
@@ -261,16 +311,25 @@ final class FrameLink: NSObject {
 
 @MainActor
 final class PetSceneController {
-    static let models: [VoxelModel] = {
+    // 모델 파일(pet-models.json, 157개, 약 10MB)은 한 번에 풀지 않는다(앱 최적화, 2026-11-17).
+    // 전에는 처음 쓸 때 모두 풀어서 메인 스레드가 0.4초쯤 멈추고 쓰지 않는 모델까지 메모리에 올렸다.
+    // 이제 파일을 메모리에 비추기만(mapped) 하고, 한 번 훑어 모델마다 바이트 범위와 이름만 적어 둔다. 모델은 처음 찾을 때 그것만 풀어 기억한다.
+    private static let source: (order: [String], ranges: [String: Data]) = {
         guard let url = Bundle.main.url(forResource: "pet-models", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let models = try? JSONDecoder().decode([VoxelModel].self, from: data) else { return [] }
-        return models
+              let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return ([], [:]) }
+        return VoxelModel.split(data)
     }()
-    // 이름으로 바로 찾는다. 돌아다니기와 장면 갱신이 자주 묻는다.
-    private static let modelIndex: [String: VoxelModel] = Dictionary(models.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-    static func model(_ id: String) -> VoxelModel? { modelIndex[id] }
-    static func hasModel(_ id: String) -> Bool { modelIndex[id] != nil }
+    private static var decoded: [String: VoxelModel] = [:]
+    // 모든 모델 이름(파일 순서). 디버그 창의 모델 고르기에 쓴다.
+    static var modelIDs: [String] { source.order }
+    // 이름으로 찾는다. 돌아다니기와 장면 갱신이 자주 묻는다. 처음 한 번만 풀고 그 뒤로는 기억한 것을 준다.
+    static func model(_ id: String) -> VoxelModel? {
+        if let model = decoded[id] { return model }
+        guard let slice = source.ranges[id], let model = try? JSONDecoder().decode(VoxelModel.self, from: slice) else { return nil }
+        decoded[id] = model
+        return model
+    }
+    static func hasModel(_ id: String) -> Bool { source.ranges[id] != nil }
     private static var headrooms: [String: CGFloat] = [:]
 
     // 기본 구도(바탕화면)의 카메라 배율. 클수록 펫이 작게 보인다.

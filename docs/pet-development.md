@@ -62,6 +62,8 @@ xcodebuild -project eolla.xcodeproj -scheme eolla -configuration Debug build
 
 생성기를 고칠 때 모양을 바꾸지 않는 정리라면, 고치기 전과 후의 JSON이 바이트까지 같은지 `cmp`로 확인한다.
 
+앱은 `pet-models.json`을 한 번에 풀지 않는다(2026-11-17). 파일을 메모리에 비추고 한 번 훑어 모델마다 바이트 범위를 적어 둔 뒤(`VoxelModel.split`), `PetSceneController.model(id)`가 처음 찾을 때 그 모델만 풀어 기억한다. 전에는 처음 쓸 때 157개를 모두 풀어 메인 스레드가 0.4초쯤 멈췄다(이제 훑기는 Release 15ms, Debug 90ms). 생성기는 `JSON.stringify`로 모델마다 `id`를 맨 앞에 쓰므로 이 순서를 지킨다(다르면 그 조각만 풀어 이름을 얻어 느려질 뿐 동작은 같다). 모든 모델 이름은 `PetSceneController.modelIDs`다.
+
 `pet-models.json`을 직접 수정하면 재생성할 때 사라진다. 지속할 외형 수정은 모델 정의 파일에서 한다. JS의 `act` 함수는 원본의 행동 의도를 남겨 둔 참고 정보이며 JSON에 들어가지 않는다. 앱의 동작 변경은 Swift에서 한다.
 
 ## 모델 (2026-11-13 기준 13개)
@@ -656,7 +658,7 @@ done
 사용자 요청(전체 최적화, 필요 없는 것 삭제, 날씨 권한 버튼, 도감을 더 신비롭게)으로 했다.
 
 1. 성장 시간: `tick`이 매초 `habitat.current.activeSeconds`와 `places`에 써서 모든 화면이 매초 다시 그려지고 장면마다 `updateNSView`(구도 계산 포함)가 돌았다. 이제 `pendingGrowth`, `pendingPlace`에 모았다가 화면이 달라지는 경계를 넘을 때와 저장할 때만 옮긴다(`flushGrowth`, `milestones`). `greeting = false`도 값이 같으면 쓰지 않는다. 자세한 규칙은 `architecture.md`의 성능 절에 있다. `activeSeconds`를 직접 읽는 새 코드는 저장 사이에 최대 15초 늦은 값을 본다는 점을 기억한다.
-2. 장면: 관리 창에서 다른 화면을 펼치면 가려진 장면을 멈춘다(`paused`). 푹 자는 동안은 초당 30장으로 그린다. 모델 찾기는 사전(`modelIndex`)으로 바꾸고 `headroom`은 한 번만 계산한다.
+2. 장면: 관리 창에서 다른 화면을 펼치면 가려진 장면을 멈춘다(`paused`). 푹 자는 동안은 초당 30장으로 그린다. 모델 찾기는 사전(`modelIndex`, 2026-11-17부터는 필요한 모델만 푸는 `model(id)`)으로 바꾸고 `headroom`은 한 번만 계산한다.
 3. 삭제: 쓰지 않던 `PetStore.togetherMinutes`, `PetSceneController.modelTop`, 코드에서 사라진 번역 문구 다섯 개를 지웠다.
 4. 위치 권한: 설정의 날씨와 익숙한 곳 아래에 안내 칸과 버튼을 둔다(`PetSettingsView.locationNotice`, `PetStore.requestLocation`). 디버그 패널에 권한 대기, 거절, 받기 실패, 허용을 바꿔 보는 버튼을 더했다(`debugLocation`, 실제 권한은 바꾸지 않음).
 5. 도감: 밤하늘 분위기로 바꿨다(`CollectionSky`, `SpeciesCard`). 내용은 `architecture.md`의 화면 표에 있다. 못 만난 종의 그림자 모델과 `silhouette` 재질은 그대로 쓴다.
