@@ -4837,6 +4837,326 @@
           }
         }
       }
+    },
+    "저장된 위치 확인하기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See Saved Places"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장된 위치 확인하기"
+          }
+        }
+      }
+    },
+    "저장된 위치" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved Places"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장된 위치"
+          }
+        }
+      }
+    },
+    "지금 여기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're Here"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 여기"
+          }
+        }
+      }
+    },
+    "익숙한 곳" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Familiar"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "익숙한 곳"
+          }
+        }
+      }
+    },
+    "이름을 찾는 중" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finding name"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름을 찾는 중"
+          }
+        }
+      }
+    },
+    "이름을 알 수 없는 곳" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown place"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름을 알 수 없는 곳"
+          }
+        }
+      }
+    },
+    "1분 미만" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Less than a minute"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1분 미만"
+          }
+        }
+      }
+    },
+    "머문 시간" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time spent"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "머문 시간"
+          }
+        }
+      }
+    },
+    "좌표 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coordinates %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "좌표 %@"
+          }
+        }
+      }
+    },
+    "아직 기억한 위치가 없어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No saved places yet"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 기억한 위치가 없어요"
+          }
+        }
+      }
+    },
+    "Eolla를 켜 두면 10분마다 대략적인 위치를 확인해 기억해요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While Eolla is open, it checks your approximate location every 10 minutes and remembers it."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla를 켜 두면 10분마다 대략적인 위치를 확인해 기억해요."
+          }
+        }
+      }
+    },
+    "약 3km 크기로 뭉갠 대략적인 위치와 그곳에서 Eolla를 켜 둔 시간만 이 Mac에 저장해요. iCloud에는 올리지 않아요. 3시간 넘게 머문 곳은 익숙한 곳이 돼요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only an approximate location, blurred to about 3 km, and how long Eolla was open there are saved on this Mac. Nothing is uploaded to iCloud. Places where you've stayed for more than 3 hours become familiar."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "약 3km 크기로 뭉갠 대략적인 위치와 그곳에서 Eolla를 켜 둔 시간만 이 Mac에 저장해요. iCloud에는 올리지 않아요. 3시간 넘게 머문 곳은 익숙한 곳이 돼요."
+          }
+        }
+      }
+    },
+    "동네 이름은 이 목록을 열 때 대략적인 위치로 Apple에 물어 찾고, 저장하지 않아요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neighborhood names are looked up from Apple using the approximate location when you open this list, and aren't saved."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동네 이름은 이 목록을 열 때 대략적인 위치로 Apple에 물어 찾고, 저장하지 않아요."
+          }
+        }
+      }
+    },
+    "%@ 부근" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Near %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 부근"
+          }
+        }
+      }
+    },
+    "개인정보 처리방침" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy Policy"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개인정보 처리방침"
+          }
+        }
+      }
+    },
+    "이용약관" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terms of Use"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이용약관"
+          }
+        }
+      }
+    },
+    "Mac을 켤 때 함께 시작할까요?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start with your Mac?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac을 켤 때 함께 시작할까요?"
+          }
+        }
+      }
+    },
+    "로그인하면 Eolla가 저절로 열려 펫이 바로 바탕화면에 나와요.\n설정에서 언제든 바꿀 수 있어요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla opens when you log in, so your pet is right on your desktop.\nYou can change this anytime in Settings."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그인하면 Eolla가 저절로 열려 펫이 바로 바탕화면에 나와요.\n설정에서 언제든 바꿀 수 있어요."
+          }
+        }
+      }
+    },
+    "직접 열게요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'll open it"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "직접 열게요"
+          }
+        }
+      }
+    },
+    "자동으로 시작" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Automatically"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동으로 시작"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

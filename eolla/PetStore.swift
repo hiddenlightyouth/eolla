@@ -132,6 +132,13 @@ enum EggPhase: String, CaseIterable {
     }
 }
 
+// 바탕화면 펫의 걷기 상태(PetStore.walking, walkingUp). 바탕화면 펫 화면(DesktopPetView)만 관찰한다.
+@MainActor
+final class DesktopMotion: ObservableObject {
+    @Published var walking = 0
+    @Published var walkingUp = 0
+}
+
 @MainActor
 final class PetStore: ObservableObject {
     // 언어마다 다른 이름 목록을 쓴다. 쉼표로 구분한 한 문자열로 번역한다.
@@ -153,9 +160,17 @@ final class PetStore: ObservableObject {
     // 값이 바뀔 때마다 펫 둘레에 반짝임이 한 번 퍼진다. 단계가 오를 때 같은 축하 연출에 쓴다.
     @Published var celebration = 0
     // 바탕화면에서 걷는 방향. 0이면 서 있고, 1과 -1은 걷기, 2와 -2는 달리기다(오른쪽이 +). DesktopPetController가 정한다.
-    @Published var walking = 0
     // 위아래로 걷는 중(사다리 타듯 등을 보임). 1이면 위로, -1이면 아래로, 0이면 옆 걸음이나 멈춤(DesktopPetController).
-    @Published var walkingUp = 0
+    // 바탕화면 펫만 보는 값이라 따로 발행한다(motion). 여기서 발행하면 걸음을 떼고 멈출 때마다 관리 창, 메뉴 막대, 디버그 창이 모두 다시 계산됐다.
+    let motion = DesktopMotion()
+    var walking: Int {
+        get { motion.walking }
+        set { if motion.walking != newValue { motion.walking = newValue } }
+    }
+    var walkingUp: Int {
+        get { motion.walkingUp }
+        set { if motion.walkingUp != newValue { motion.walkingUp = newValue } }
+    }
     // 쓰다듬기. 펫 위에서 커서를 좌우로 문지르면 켜지고, 문지르기를 멈추면 0.9초 뒤 꺼진다(rub).
     @Published private(set) var petting = false
     private var rubLastX: CGFloat?
@@ -827,6 +842,20 @@ final class PetStore: ObservableObject {
         }
         weatherWatcher?.start()
         placeWatcher?.start()
+    }
+
+    // 설정의 "저장된 위치" 목록. 오래 머문 곳부터, 아직 저장하지 않은 지금 칸의 시간까지 더해 보여 준다.
+    var savedPlaces: [SavedPlace] {
+        var seconds = places.seconds
+        if pendingPlace > 0, let place { seconds[place, default: 0] += pendingPlace }
+        return seconds
+            .map { SavedPlace(id: $0.key, seconds: $0.value, here: $0.key == place, familiar: $0.value >= PlaceBook.familiarSeconds) }
+            .sorted { $0.seconds == $1.seconds ? $0.id < $1.id : $0.seconds > $1.seconds }
+    }
+
+    // 저장된 위치 목록을 열었을 때. 칸 이름은 보내지 않고 기억한 칸 수만 남긴다.
+    func viewedPlaces() {
+        track("places_viewed", ["known_places": places.seconds.count])
     }
 
     func forgetPlaces() {

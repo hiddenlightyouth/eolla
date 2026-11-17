@@ -178,7 +178,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        LaunchAtLogin.shared.configureDefault()
         // 사용 통계는 다른 것보다 먼저 켠다(PetAnalytics). 그 전에 생긴 이벤트는 모아 두었다가 보낸다.
         PetAnalytics.shared.start(store: store)
         PetAnalytics.shared.log("app_launch", ["has_pet": store.current != nil, "launched_at_login": LaunchAtLogin.shared.isOn && NSApp.isActive == false])
@@ -213,8 +212,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let open = NSApp.windows.contains { $0 !== closing && isAppWindow($0) }
         let policy: NSApplication.ActivationPolicy = open ? .regular : .accessory
         if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
-        // 창이 모두 닫히면 도감과 상점이 풀어 둔 모델을 비운다.
-        if !open { PetSceneController.trimCaches(keeping: store.modelID) }
+        // 창이 모두 닫히면 도감과 상점이 풀어 둔 모델과 그림을 그리던 렌더러를 비운다. 그려 둔 그림(NSCache)은 남겨 다시 열 때 바로 보인다.
+        if !open {
+            PetSceneController.trimCaches(keeping: store.modelID)
+            PetPortrait.releaseRenderer()
+        }
     }
 
     func showHome(from source: String = "menu_bar") {

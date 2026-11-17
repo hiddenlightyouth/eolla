@@ -3,22 +3,20 @@ import AppKit
 import Combine
 import StoreKit
 
-// 디버그 창을 열 수 있는지. Xcode 개발 빌드는 늘 열리고, TestFlight로 설치한 앱은 개발자만 아는 동작을 한 번 해야 열린다
-// (설정의 버전 글자를 Option을 누른 채 7번 클릭). TestFlight는 다른 테스터와도 나누므로 설치 경로만으로는 열지 않는다(사용자 결정, 2026-11-14).
-// App Store판은 이 동작을 해도 열리지 않는다. TestFlight와 App Store는 같은 Release 실행 파일이라,
-// 앱 영수증의 종류(ProductionSandbox)와 App Store가 서명한 앱 거래 정보(AppTransaction)의 환경으로 가린다.
-// 검증에 실패하거나 확인하지 못하면 닫힌 채로 둔다.
+// 디버그 창을 열 수 있는지. Xcode 개발 빌드(DEBUG)에서만 열린다.
+// 예전에는 TestFlight판에서 설정의 버전 글자를 Option을 누른 채 7번 눌러 열었지만, App 심사도 sandbox 환경이라
+// 심사 빌드에서 숨은 기능(유료 품종 모두 열기 포함)이 열릴 수 있어 뺐다(App Store 심사 지침 2.3.1, 사용자 결정 2026-11-17).
+// TestFlight로 설치했는지는 사용 통계의 빌드 경로(build_channel)를 나누는 데만 쓴다.
 @MainActor
 final class DebugAccess: ObservableObject {
     static let shared = DebugAccess()
     #if DEBUG
-    @Published private(set) var allowed = true
+    let allowed = true
     #else
-    @Published private(set) var allowed = false
+    let allowed = false
     #endif
-    // TestFlight로 설치한 앱인지. 이때만 설정의 버전 글자로 디버그 창을 연다.
+    // TestFlight로 설치한 앱인지.
     @Published private(set) var testFlight = false
-    private static let unlockedKey = "debug.unlocked"
 
     func check() async {
         #if !DEBUG
@@ -26,13 +24,9 @@ final class DebugAccess: ObservableObject {
         if !sandbox, case .verified(let transaction)? = try? await AppTransaction.shared {
             sandbox = transaction.environment == .sandbox
         }
-        guard sandbox else { return }
-        testFlight = true
-        allowed = UserDefaults.standard.bool(forKey: Self.unlockedKey)
+        testFlight = sandbox
         #endif
     }
-
-    var canUnlock: Bool { testFlight && !allowed }
 
     // Mac 앱의 App Store 영수증에는 받은 경로가 적혀 있다. TestFlight는 "ProductionSandbox", App Store는 "Production"이다.
     // macOS TestFlight에서 AppTransaction 환경이 sandbox로 오지 않아(빌드 17에서 확인) 영수증을 먼저 본다.
@@ -40,16 +34,9 @@ final class DebugAccess: ObservableObject {
         guard let url = Bundle.main.appStoreReceiptURL, let data = try? Data(contentsOf: url) else { return false }
         return data.range(of: Data("ProductionSandbox".utf8)) != nil
     }
-
-    // 이 Mac에서 디버그 창을 연다. 다음 실행에도 열린 채로 남는다.
-    func unlock() {
-        guard testFlight else { return }
-        UserDefaults.standard.set(true, forKey: Self.unlockedKey)
-        allowed = true
-    }
 }
 
-// Cmd+D로 여닫는 디버그 패널. 개발 빌드와 TestFlight에서만 열리고(DebugAccess), 화면 문구는 번역하지 않는다(verbatim).
+// Cmd+D로 여닫는 디버그 패널. 개발 빌드에서만 열리고(DebugAccess), 화면 문구는 번역하지 않는다(verbatim).
 // 구성은 많이 쓰는 개발 도구를 따른다: 접는 구역(Unity 인스펙터), 색과 막대로 보는 상태(Xcode 디버그 게이지),
 // 고정폭 숫자, 위험한 조작의 되돌리기, 상태 복사(버그 제보용).
 @MainActor

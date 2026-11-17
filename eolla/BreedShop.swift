@@ -49,7 +49,7 @@ final class BreedShop: ObservableObject {
         return owned.contains(species)
     }
 
-    // 관리자(디버그 창): 유료 품종을 모두 산 것으로 본다. 실제 결제와 거래 기록은 건드리지 않는다. 개발 빌드와 TestFlight에서만 듣는다.
+    // 관리자(디버그 창): 유료 품종을 모두 산 것으로 본다. 실제 결제와 거래 기록은 건드리지 않는다. 개발 빌드에서만 듣는다(DebugAccess).
     @Published var debugUnlockAll = UserDefaults.standard.bool(forKey: "debug.unlockAll") {
         didSet { UserDefaults.standard.set(debugUnlockAll, forKey: "debug.unlockAll") }
     }

@@ -310,7 +310,7 @@ WindowServer의 이벤트 대상 결정 전후에 포인터가 빠르게 경계�
 
 개발 빌드(Xcode)와 TestFlight로 설치한 앱(숨은 동작으로 연 뒤)에서 eolla가 앞에 있을 때(메인 창을 누른 뒤) Cmd+D를 누르면 떠 있는 디버그 패널이 열리고, 다시 누르면 닫힌다. Window 메뉴의 "디버그 모드"로도 연다. 코드는 `eolla/DebugPanel.swift`와 `PetStore`의 debug 함수들이다. 화면 문구는 개발용이라 번역하지 않는다.
 
-개발자가 TestFlight판을 평소 앱처럼 쓰면서 자기 펫을 고를 수 있게(사용자 결정, 2026-11-14) 디버그 창을 Release 실행 파일에도 넣는다. TestFlight와 App Store는 같은 실행 파일이라 설치 경로로 가린다. `DebugAccess.check()`가 앱 영수증(`_MASReceipt/receipt`)의 종류가 `ProductionSandbox`인지, 또는 App Store가 서명한 `AppTransaction`의 환경이 `sandbox`인지로 TestFlight 설치를 가린다. macOS TestFlight 빌드 17에서 AppTransaction만으로는 알아보지 못해서 영수증을 먼저 본다. TestFlight는 다른 테스터와도 나누므로 그것만으로는 열지 않고, 설정 맨 아래 버전 글자(`PetSettingsView.version`)를 Option을 누른 채 7번 클릭해야 그 Mac에서 열린다(`debug.unlocked`, 다음 실행에도 남음). 그냥 클릭은 세지 않는다. 코드 입력은 두지 않는다(사용자 결정). App Store판(`production`)이거나 확인하지 못하면 메뉴가 보이지 않고, 디버그 창은 윈도우 메뉴의 자동 항목도 빼 두어(`commandsRemoved`) 열 길이 없다. 디버그로 켠 성장 멈춤과 유료 전부 열기도 App Store판에서는 듣지 않는다. 펫 작업실은 여전히 개발 빌드 전용이다.
+개발자가 TestFlight판을 평소 앱처럼 쓰면서 자기 펫을 고를 수 있게(사용자 결정, 2026-11-14) 디버그 창을 Release 실행 파일에도 넣는다. TestFlight와 App Store는 같은 실행 파일이라 설치 경로로 가린다. `DebugAccess.check()`가 앱 영수증(`_MASReceipt/receipt`)의 종류가 `ProductionSandbox`인지, 또는 App Store가 서명한 `AppTransaction`의 환경이 `sandbox`인지로 TestFlight 설치를 가린다. macOS TestFlight 빌드 17에서 AppTransaction만으로는 알아보지 못해서 영수증을 먼저 본다. TestFlight는 다른 테스터와도 나누므로 그것만으로는 열지 않고, 설정 맨 아래 버전 글자를 Option을 누른 채 7번 클릭해야 그 Mac에서 열렸다. 2026-11-17에 이 숨은 동작을 뺐다. App 심사 빌드도 sandbox 환경이라 심사원 Mac에서 유료 전부 열기까지 열릴 수 있고, 숨은 기능은 심사 지침 2.3.1에 걸린다(사용자 결정). 지금 디버그 창은 개발 빌드(DEBUG)에서만 열리고, TestFlight 판별은 사용 통계의 `build_channel`에만 쓴다. 아래 문장은 그 전의 기록이다. App Store판(`production`)이거나 확인하지 못하면 메뉴가 보이지 않고, 디버그 창은 윈도우 메뉴의 자동 항목도 빼 두어(`commandsRemoved`) 열 길이 없다. 디버그로 켠 성장 멈춤과 유료 전부 열기도 App Store판에서는 듣지 않는다. 펫 작업실은 여전히 개발 빌드 전용이다.
 
 구성은 많이 쓰는 개발 도구(Unity 인스펙터의 접는 구역, Xcode 디버그 게이지의 색과 막대, 브라우저 개발자 도구의 고정폭 값)를 따른다. 앱과 같은 어두운 유리 배경이다.
 
@@ -982,6 +982,16 @@ done
 7. 돌아다니기 가감속: 전에는 첫 프레임부터 같은 속도로 미끄러지고 도착하면 뚝 멈췄다. 이제 0.15초쯤에 걸쳐 속도가 붙고(걸음이 커지는 박자와 같다), 남은 거리가 12pt 안쪽이면 절반 가까이까지 줄인다(`DesktopPetController.wanderSpeed`). 돌아설 때도 다시 천천히 출발한다.
 8. 시스템 설정의 동작 줄이기를 바꾸면 바로 반영한다. 전에는 다른 변화가 생길 때까지 펫이 알아채지 못했다.
 9. 검증: Debug 빌드, 상태 검사 전체, 표면 판정 157개 모델 통과. 먹기 걸음(도마뱀, 바다거북)과 생각 풍선을 다시 렌더링해 같은 모습인지 확인했다. 실제 바탕화면에서의 우클릭, 돌아다니기 가감속의 느낌, 프레임 시간 전후 수치는 직접 보거나 재지 않았다.
+
+### 2026-11-17 앱 최적화 2차(실행 중인 앱 측정)
+
+1. 측정: 이 Mac에서 2시간 47분째 돌던 설치 앱(빌드 29)을 `top`, `sample`(8초), `footprint`로 재었다. 쉬는 바탕화면 펫 하나에 CPU 6에서 7%, 메모리 189 MB(그래픽 105 MB, 관리 창이 뒤에 열려 있어 무대의 4배 안티앨리어싱 버퍼 포함)였다. 관리 창 무대는 앱이 뒤에 있어 멈춰 있었고, 렌더 큐는 바탕화면 펫 하나뿐이었다.
+2. 찾은 것: 프레임 구동(`tick`)이 부르는 `refreshMouseRouting`이 매 프레임 `panel.ignoresMouseEvents`에 같은 값을 넣었다. AppKit은 그때마다 창 서버에 창 태그를 보내고 CA 트랜잭션에 펜스를 엮었다. 메인 스레드가 일한 표본 142개 가운데 86개가 창 태그 쓰기와 그 뒤의 CA 트랜잭션 처리였다(트랜잭션 처리에는 다른 변경분도 섞여 있다). 다른 앱 위에서 마우스를 움직일 때(전역 이동 감시)도 이벤트마다 같은 일이 생겼다.
+3. 고친 것: 값이 바뀔 때만 쓴다(`DesktopPetController.passThrough`). 같은 값을 초당 30번 쓰는 시험 프로그램이 CPU 1.3%, 바뀔 때만 쓰면 0.1%였다(창 서버 쪽 비용은 따로 재지 않았다).
+4. 걷기 방향을 `DesktopMotion`(`PetStore.motion`)으로 옮겼다. 바탕화면 펫 화면만 관찰해서, 걸음마다 관리 창, 메뉴 막대, 디버그 창이 다시 계산되지 않는다. `store.walking`, `store.walkingUp`은 그대로 쓴다.
+5. 장면이 다른 펫이나 다음 단계로 바뀌면 앞 모델의 부위 도형(`built`)을 버린다(`samePet`). 도감 그림 렌더러는 관리 창이 모두 닫히면 놓아 준다(`PetPortrait.releaseRenderer`).
+6. 프레임 구동에서 그림자와 몸의 위치, 크기, 투명도는 값이 다를 때만 쓴다(`place`, `resize`). 놓은 뒤 0으로 다가가던 `lift`, `rise`, `raise`는 아주 작아지면 0으로 맞춘다.
+7. 검증: Debug와 Release 빌드 성공, 상태 검사 전체와 표면 판정 전체 모델 통과. 고친 앱을 실제로 켜서 CPU를 다시 재지는 않았다(설치 앱이 같은 저장소로 돌고 있어 두 번째 사본을 켜지 않았다). 다음 실기에서 `top -pid`로 쉬는 동안의 CPU를 견주어 본다.
 
 ## 그림 도구 (scripts/render)
 

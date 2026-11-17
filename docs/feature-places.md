@@ -21,6 +21,16 @@
 4. 다른 칸에 있다가 익숙한 곳으로 돌아오면 반짝임과 함께 반긴다.
 5. 칸은 50개까지만 기억하고 넘치면 가장 짧게 머문 곳부터 잊는다. 설정의 "기억한 장소 지우기"로 모두 지운다.
 6. 기분 순서: 클릭과 끌기, 컴퓨터 발열, 잠, 낯선 곳, 바깥 날씨.
+7. 설정의 "저장된 위치 확인하기"(위치 기억하기 토글 아래 작은 글자 버튼, 사용자 요청 2026-11-17)로 기억한 칸과 머문 시간을 본다. 아래 "저장된 위치 목록"을 본다.
+
+## 저장된 위치 목록
+
+1. 위치 기억하기가 켜져 있을 때 토글 아래에 "저장된 위치 확인하기"가 보인다. 기억한 칸이 있으면 옆에 "기억한 장소 지우기"가 함께 있다. 누르면 설정 창 안에서 "저장된 위치" 화면으로 바뀌고 닫으면 설정으로 돌아온다(이벤트 화면과 같은 방식).
+2. 한 줄에 칸 하나. 오래 머문 곳부터 놓고, 아직 저장하지 않은 지금 칸의 시간(1분마다 저장)까지 더해 보여 준다(`PetStore.savedPlaces`).
+3. 줄마다 동네 이름("서울특별시 주자동 부근"), 지금 칸이면 "지금 여기", 3시간 넘게 머문 칸이면 "익숙한 곳" 표시, 칸 좌표(약 3km로 뭉갠 값), 머문 시간("3시간 20분", 하루가 넘으면 "1일 1시간", 1분 미만은 "1분 미만")을 보인다.
+4. 동네 이름은 칸 가운데 점이라 정확한 곳처럼 보이지 않게 "부근"을 붙인다(사용자 결정, 2026-11-17).
+5. 동네 이름은 목록을 열었을 때만 칸 가운데 좌표로 Apple의 주소 찾기(`CLGeocoder`)에 묻는다. 한 번에 하나씩 차례로 묻고, 앱이 켜져 있는 동안만 기억하며 저장하지 않는다. 실패하면 멈추고 다음에 열 때 다시 묻는다. 찾지 못하면 "이름을 알 수 없는 곳"이다. macOS 26에서 `MKReverseGeocodingRequest`로 바뀌었지만 배포 대상이 15라 `CLGeocoder`를 쓴다.
+6. 열 때 사용 통계 `places_viewed`(기억한 칸 수만)를 남긴다. 칸 이름과 동네 이름은 보내지 않는다.
 
 ## 모습
 
@@ -28,8 +38,9 @@
 
 ## 코드
 
-1. `eolla/PetPlaces.swift`: `PlaceBook`(칸과 머문 시간), `PlaceWatcher`(위치 받기).
-2. `PetStore`: `setPlaces`, `forgetPlaces`, `arrive(at:)`, 저장 키 `eolla.places.v1`(UserDefaults, 이 Mac만).
+1. `eolla/PetPlaces.swift`: `PlaceBook`(칸과 머문 시간, 칸 좌표 `location`, 머문 시간 글자 `stayLabel`), `SavedPlace`(목록 한 줄), `PlaceNames`(동네 이름 찾기), `PlaceWatcher`(위치 받기).
+2. `PetStore`: `setPlaces`, `forgetPlaces`, `arrive(at:)`, `savedPlaces`, `viewedPlaces`, 저장 키 `eolla.places.v1`(UserDefaults, 이 Mac만).
+4. `eolla/PetSavedPlacesView.swift`: 저장된 위치 화면(`PetSavedPlacesView`). 설정(`PetSettingsView.showingPlaces`)에서 연다.
 3. 디버그 패널의 "낯선 곳"으로 바로 낯가림을 켜고 끈다.
 
 ## 나중에

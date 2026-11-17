@@ -3,10 +3,11 @@ import Foundation
 import ServiceManagement
 
 // 로그인 항목은 이 Mac의 시스템 설정을 기준으로 읽는다. 펫 저장이나 iCloud에 넣지 않는다.
+// 사용자가 고르기 전에는 등록하지 않는다. 온보딩의 "Mac을 켤 때 함께 시작할까요?"와 설정의 토글에서만 켠다
+// (App Store 심사 지침 2.4.5(iii), 사용자 결정 2026-11-17. 예전에는 첫 실행에 저절로 등록했다).
 @MainActor
 final class LaunchAtLogin: ObservableObject {
     static let shared = LaunchAtLogin()
-    private static let configuredKey = "eolla.launchAtLogin.configured"
 
     @Published private(set) var status = SMAppService.mainApp.status
     @Published private(set) var failed = false
@@ -14,21 +15,11 @@ final class LaunchAtLogin: ObservableObject {
     var isOn: Bool { status == .enabled || status == .requiresApproval }
     var needsApproval: Bool { status == .requiresApproval }
 
-    // 최초 실행에만 기본 등록한다. 실패해도 반복 등록하지 않고 설정에서 다시 시도하게 한다.
-    func configureDefault() {
-        guard !UserDefaults.standard.bool(forKey: Self.configuredKey) else { return }
-        UserDefaults.standard.set(true, forKey: Self.configuredKey)
-        refresh()
-        guard status == .notRegistered else { return }
-        setEnabled(true)
-    }
-
     func refresh() {
         status = SMAppService.mainApp.status
     }
 
     func setEnabled(_ enabled: Bool) {
-        UserDefaults.standard.set(true, forKey: Self.configuredKey)
         failed = false
         refresh()
         guard enabled != isOn else { return }

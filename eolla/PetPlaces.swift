@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import Combine
 
 // 익숙한 곳과 낯선 곳(피드백 4번). 위치를 약 3km 칸으로 뭉개서, 칸마다 함께 머문 시간만 이 Mac에 저장한다.
 // 정확한 좌표나 이동 기록은 남기지 않고 iCloud에도 올리지 않는다. docs/feature-places.md
@@ -36,10 +37,95 @@ struct PlaceBook: Codable {
     // 익숙한 곳이 하나라도 있어야 낯선 곳을 가린다. 처음 쓰는 날은 어디든 낯가리지 않는다.
     var hasHome: Bool { seconds.values.contains { $0 >= Self.familiarSeconds } }
 
+    // 칸 이름의 가운데 좌표. 설정의 "저장된 위치"에서 이름을 찾을 때 쓴다.
+    static func location(_ cell: String) -> CLLocation? {
+        let parts = cell.split(separator: ",").compactMap { Double($0) }
+        guard parts.count == 2 else { return nil }
+        return CLLocation(latitude: parts[0], longitude: parts[1])
+    }
+
+    // 머문 시간을 가장 큰 단위 둘까지 적는다("3시간 20분", "2 days, 4 hours"). 1분 미만은 따로 적는다.
+    static func stayLabel(_ seconds: Double) -> String {
+        guard seconds >= 60 else { return String(localized: "1분 미만") }
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = seconds >= 86400 ? [.day, .hour] : [.hour, .minute]
+        formatter.unitsStyle = .full
+        formatter.maximumUnitCount = 2
+        var calendar = Calendar.current
+        calendar.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "ko")
+        formatter.calendar = calendar
+        return formatter.string(from: seconds) ?? ""
+    }
+
     mutating func add(_ elapsed: Double, at cell: String) {
         seconds[cell, default: 0] += elapsed
         // 칸이 너무 많아지면 가장 짧게 머문 곳부터 잊는다.
         if seconds.count > Self.limit, let least = seconds.min(by: { $0.value < $1.value })?.key { seconds[least] = nil }
+    }
+}
+
+// 설정의 "저장된 위치" 목록 한 줄. id는 칸 이름이다.
+struct SavedPlace: Identifiable, Equatable {
+    let id: String
+    let seconds: Double
+    let here: Bool
+    let familiar: Bool
+}
+
+// 저장된 위치의 동네 이름(설정의 "저장된 위치 확인하기", 사용자 요청 2026-11-17).
+// 칸의 가운데 좌표(약 3km로 뭉갠 값)로 Apple의 주소 찾기에 묻는다. 목록을 열었을 때만 묻고, 이름은 앱이 켜져 있는 동안만 기억하며 저장하지 않는다.
+// 한 번에 하나씩 차례로 묻는다(Apple은 잦은 요청을 막는다). 실패하면 멈추고 다음에 목록을 열 때 다시 묻는다.
+@MainActor
+final class PlaceNames: ObservableObject {
+    static let shared = PlaceNames()
+    @Published private(set) var names: [String: String] = [:]
+    // 이름이 없는 곳(바다 위 등). 다시 묻지 않는다.
+    @Published private(set) var nameless: Set<String> = []
+    @Published private(set) var looking = false
+    private let geocoder = CLGeocoder()
+    private var task: Task<Void, Never>?
+
+    func lookUp(_ cells: [String]) {
+        guard task == nil else { return }
+        let todo = cells.filter { names[$0] == nil && !nameless.contains($0) }
+        guard !todo.isEmpty else { return }
+        looking = true
+        task = Task { [weak self] in
+            for cell in todo {
+                guard let self, !Task.isCancelled else { break }
+                guard let location = PlaceBook.location(cell) else { self.nameless.insert(cell); continue }
+                guard let name = await self.name(of: location) else { break }
+                if name.isEmpty { self.nameless.insert(cell) } else { self.names[cell] = name }
+            }
+            self?.looking = false
+            self?.task = nil
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+        geocoder.cancelGeocode()
+        task = nil
+        looking = false
+    }
+
+    // 동네 이름. 찾았지만 이름이 없으면 빈 문자열, 요청이 실패하면 nil이다.
+    private func name(of location: CLLocation) async -> String? {
+        let locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "ko")
+        return await withCheckedContinuation { continuation in
+            geocoder.reverseGeocodeLocation(location, preferredLocale: locale) { placemarks, error in
+                guard error == nil || (error as? CLError)?.code == .geocodeFoundNoResult else { continuation.resume(returning: nil); return }
+                guard let mark = placemarks?.first else { continuation.resume(returning: ""); return }
+                // 큰 지역부터 작은 지역 순서로, 같은 이름은 한 번만 적는다(서울특별시 중구, Cupertino, California).
+                var parts: [String] = []
+                for part in [mark.administrativeArea, mark.locality, mark.subLocality] {
+                    if let part, !part.isEmpty, !parts.contains(part) { parts.append(part) }
+                }
+                if parts.isEmpty, let country = mark.country { parts.append(country) }
+                let korean = locale.identifier.hasPrefix("ko")
+                continuation.resume(returning: (korean ? parts : parts.reversed()).joined(separator: korean ? " " : ", "))
+            }
+        }
     }
 }
 

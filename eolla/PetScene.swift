@@ -794,9 +794,20 @@ final class PetSceneController {
         }
         guard let shadow else { return }
         let k = max(0.35, 1 - height / 20)
-        shadow.position = SCNVector3(sway.position.x + turn.position.x, -0.4, -40)
-        shadow.scale = SCNVector3(shadowHalf * k, 1.5 * k, 1)
-        shadow.opacity = hidden ? 0 : (faint ? 0.1 : 0.28) * k
+        Self.place(shadow, at: SCNVector3(sway.position.x + turn.position.x, -0.4, -40))
+        Self.resize(shadow, to: SCNVector3(shadowHalf * k, 1.5 * k, 1))
+        let opacity = hidden ? 0 : (faint ? 0.1 : 0.28) * k
+        if shadow.opacity != opacity { shadow.opacity = opacity }
+    }
+
+    // 프레임 구동에서 같은 값은 다시 쓰지 않는다. 쉬는 동안 그림자와 몸의 위치, 크기는 그대로인데
+    // 매 프레임 다시 넣어 장면 변경 알림만 늘었다(출시 전 점검, 2026-11-17).
+    private static func place(_ node: SCNNode, at position: SCNVector3) {
+        if !SCNVector3EqualToVector3(node.position, position) { node.position = position }
+    }
+
+    private static func resize(_ node: SCNNode, to scale: SCNVector3) {
+        if !SCNVector3EqualToVector3(node.scale, scale) { node.scale = scale }
     }
 
     // 앉거나 잘 때의 방향. 모델은 오른쪽을 보고 만들어져 있어서 왼쪽을 볼 때는 yaw를 반대로 돌린다.
@@ -919,12 +930,18 @@ final class PetSceneController {
         if held, !wasHeld { shakes = []; lastShake = 0 }
         wasHeld = held
         lift += ((held && !walkModel ? 0.8 : 0) - lift) * min(1, dt * (held ? 16 : 12))
+        // 다 내려온 값은 0으로 맞춘다. 0에 끝없이 다가가기만 하면 쉬는 동안에도 몸 위치가 매 프레임 조금씩 바뀌어 다시 써졌다.
+        if !held, abs(lift) < 0.0005 { lift = 0 }
         // 세운 몸 전체가 화면 가운데(카메라 높이 10)에 오도록 들어 올린다.
         // 세우면 머리가 앞 끝보다 6칸쯤 더 올라간다. 꼬리는 뒤 끝까지 내려간 뒤 등 쪽으로 말린다.
         // 사다리 오르기는 들 때보다 천천히 몸을 세운다. 들 때 빠르기로 세우면 한 프레임에 머리가 5칸씩 튀었다(2026-11-16).
         let standRate: CGFloat = climbing ? 0.3 : 1
         rise += ((upright ? 1 : 0) - rise) * min(1, dt * 14 * standRate)
         raise += ((upright ? 10 - (modelFront + 6 + modelBack) / 2 : 0) - raise) * min(1, dt * 12 * standRate)
+        if !upright {
+            if abs(rise) < 0.0005 { rise = 0 }
+            if abs(raise) < 0.0005 { raise = 0 }
+        }
 
         // 눌렸다 펴지기: 자세 모델이 바뀐 직후와 놓은 직후.
         let settle = pow(1 - min(1, CGFloat(now - poseAt) / 0.2), 2)
@@ -935,9 +952,9 @@ final class PetSceneController {
         let settleSwap = exp(-dt / 0.09)
         swapOffset = SCNVector3(swapOffset.x * settleSwap, swapOffset.y * settleSwap, 0)
         if abs(swapOffset.x) + abs(swapOffset.y) < 0.01 { swapOffset = SCNVector3Zero }
-        sway.position = SCNVector3(swapOffset.x, raise + lift + swapOffset.y, 0)
+        Self.place(sway, at: SCNVector3(swapOffset.x, raise + lift + swapOffset.y, 0))
         let heart = 1 + 0.045 * Self.beat(now - heartAt)
-        sway.scale = SCNVector3((1 + (1 - squash) * 0.5) * heart, squash * heart, (1 + (1 - squash) * 0.5) * heart)
+        Self.resize(sway, to: SCNVector3((1 + (1 - squash) * 0.5) * heart, squash * heart, (1 + (1 - squash) * 0.5) * heart))
         if Self.dropRequested, roams {
             Self.dropRequested = false
             dropTail(side: Bool.random() ? 1 : -1)
@@ -1585,6 +1602,10 @@ final class PetSceneController {
         }
         gait = 0
         stride = 0
+        // 다른 펫이나 다음 단계로 바뀌면 앞 모델의 부위 도형을 버린다. 바탕화면 장면은 앱이 끝날 때까지 살아 있어서,
+        // 버리지 않으면 자라거나 펫을 바꿀 때마다 본 모델의 도형과 그래픽 메모리가 쌓였다(출시 전 점검, 2026-11-17).
+        let base = id.replacingOccurrences(of: "-walk", with: "").replacingOccurrences(of: "-sleep", with: "")
+        if built.keys.contains(where: { !Self.samePet($0, base) }) { built = built.filter { Self.samePet($0.key, base) } }
         for (part, template) in templates(for: model) {
             let pivot = model.pivots[part] ?? [0, 0, 0]
             let merged = template.clone()
@@ -1596,7 +1617,6 @@ final class PetSceneController {
         // 바탕화면과 작업실은 앉기, 걷기, 잠 모델을 미리 만들고 그래픽 메모리에도 올려 둔다.
         // 들거나 놓는 순간의 끊김을 줄인다. 관리 화면과 도감은 사용하지 않는 자세를 준비하지 않는다.
         if driving, !silhouette, !displayOnly {
-            let base = id.replacingOccurrences(of: "-walk", with: "").replacingOccurrences(of: "-sleep", with: "")
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 var fresh: [SCNNode] = []
@@ -1624,6 +1644,8 @@ final class PetSceneController {
     // 모델의 부위별 블록을 합친 노드. 같은 부위의 블록을 합쳐 렌더링 호출을 줄이고 관절 축은 보존한다.
     // 한 번 만든 모델은 기억해 두고 복제해 쓴다(자세가 바뀔 때마다 블록 수천 개를 다시 쌓으면 프레임이 끊긴다).
     private var built: [String: [String: SCNNode]] = [:]
+    // 같은 펫의 자세 모델인지(앉기, 걷기, 잠).
+    private static func samePet(_ id: String, _ base: String) -> Bool { id == base || id == base + "-walk" || id == base + "-sleep" }
     private func templates(for model: VoxelModel) -> [String: SCNNode] {
         if let ready = built[model.id] { return ready }
         // 꼭짓점 데이터는 모든 장면이 같이 쓰고(Self.meshes), 장면마다 제 재질만 끼운다.
