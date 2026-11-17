@@ -178,7 +178,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        LaunchAtLogin.shared.configureDefault()
         // 사용 통계는 다른 것보다 먼저 켠다(PetAnalytics). 그 전에 생긴 이벤트는 모아 두었다가 보낸다.
         PetAnalytics.shared.start(store: store)
         PetAnalytics.shared.log("app_launch", ["has_pet": store.current != nil, "launched_at_login": LaunchAtLogin.shared.isOn && NSApp.isActive == false])

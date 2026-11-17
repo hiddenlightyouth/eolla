@@ -318,6 +318,8 @@ struct PetOnboardingView: View {
     @State private var color = PetPalette.defaultID
     @State private var name = ""
     @State private var keepInCloud = false
+    // 로그인 시 자동 실행은 온보딩에서 물어 고른 사람만 등록한다(App Store 심사 2.4.5, 사용자 결정 2026-11-17).
+    @State private var launchAtLogin = false
     @State private var sequence: Task<Void, Never>?
     @FocusState private var nameFocused: Bool
     // 첫 만남은 보여 주기보다 만지게 한다(연출 1번, 2026-11-17 사용자 결정). 알은 단계가 바뀌어도 사라지지 않고,
@@ -356,7 +358,7 @@ struct PetOnboardingView: View {
                 .accessibilityAddTraits(.isHeader)
                 .modifier(Reveal(shown: reveal >= 2, calm: calm))
             Group {
-                if step == 2 {
+                if step == Self.nameStep {
                     // 이름 입력: 옅은 캡슐 안에 가운데 정렬 이름과, 오른쪽 안쪽에 다른 이름을 뽑는 주사위.
                     ZStack(alignment: .trailing) {
                         TextField("이름", text: $name)
@@ -393,17 +395,23 @@ struct PetOnboardingView: View {
                         PetPrimaryButton(title: "iCloud에 백업", symbol: "icloud", height: 40) { keepInCloud = true; go(to: 2) }
                     }
                     .frame(width: 300).disabled(reveal < 4)
+                } else if step == 2 {
+                    HStack(spacing: 10) {
+                        PetSoftButton(title: "직접 열게요", symbol: "hand.point.up.left", height: 40) { launchAtLogin = false; go(to: 3) }
+                        PetPrimaryButton(title: "자동으로 시작", symbol: "power", height: 40) { launchAtLogin = true; go(to: 3) }
+                    }
+                    .frame(width: 320).disabled(reveal < 4)
                 } else {
-                    PetPrimaryButton(title: step == 2 ? "시작하기" : "계속", height: 40) { step == 2 ? finish() : go(to: step + 1) }
+                    PetPrimaryButton(title: step == Self.nameStep ? "시작하기" : "계속", height: 40) { step == Self.nameStep ? finish() : go(to: step + 1) }
                         .frame(width: 200).keyboardShortcut(.defaultAction)
                         .disabled(reveal < 4)
                 }
             }
             .frame(height: 44)
             .modifier(Reveal(shown: reveal >= 4, calm: calm))
-            // 지금 몇 번째 단계인지 알려 주는 점 셋.
+            // 지금 몇 번째 단계인지 알려 주는 점.
             HStack(spacing: 6) {
-                ForEach(0..<3, id: \.self) { index in
+                ForEach(0...Self.nameStep, id: \.self) { index in
                     Capsule().fill(index == step ? HabitatStyle.ink : HabitatStyle.ink.opacity(0.2)).frame(width: index == step ? 16 : 6, height: 6)
                 }
             }
@@ -438,10 +446,14 @@ struct PetOnboardingView: View {
         .onDisappear { sequence?.cancel() }
     }
 
+    // 알 도착, iCloud, 로그인 시 자동 실행, 이름 순서다. 이름이 마지막 단계다.
+    private static let nameStep = 3
+
     private var title: LocalizedStringKey {
         switch step {
         case 0: "알이 도착했어요"
         case 1: "iCloud에 백업할까요?"
+        case 2: "Mac을 켤 때 함께 시작할까요?"
         default: "이름을 지어 주세요"
         }
     }
@@ -449,6 +461,7 @@ struct PetOnboardingView: View {
     private var detail: LocalizedStringKey {
         switch step {
         case 0: "안에서 작은 기척이 느껴져요"
+        case 2: "로그인하면 Eolla가 저절로 열려 펫이 바로 바탕화면에 나와요.\n설정에서 언제든 바꿀 수 있어요."
         default: "다른 Mac에서도 이어서 키울 수 있어요.\n설정에서 언제든 바꿀 수 있어요."
         }
     }
@@ -466,7 +479,7 @@ struct PetOnboardingView: View {
             let pause = stage == 1 ? 0.7 : step == 0 && stage == 2 ? 1.4 : step == 0 && stage == 3 ? 1.0 : 0.4
             try? await Task.sleep(for: .seconds(pause))
         }
-        if step == 2 { nameFocused = true }
+        if step == Self.nameStep { nameFocused = true }
     }
 
     // 지금 단계를 모두 지운 뒤 다음 단계를 드러낸다. 모델은 보이지 않는 사이에 바뀐다.
@@ -476,7 +489,8 @@ struct PetOnboardingView: View {
             withAnimation(.easeIn(duration: 0.45)) { reveal = 0 }
             try? await Task.sleep(for: .seconds(0.5))
             guard !Task.isCancelled else { return }
-            PetAnalytics.shared.log("onboarding_step", ["step": next, "cloud_choice": next == 2 ? (keepInCloud ? "icloud" : "this_mac") : "none"])
+            PetAnalytics.shared.log("onboarding_step", ["step": next, "cloud_choice": next == 2 ? (keepInCloud ? "icloud" : "this_mac") : "none",
+                                                        "login_choice": next == 3 ? (launchAtLogin ? "on" : "off") : "none"])
             step = next
             try? await Task.sleep(for: .seconds(0.1))
             await appear()
@@ -492,8 +506,9 @@ struct PetOnboardingView: View {
             try? await Task.sleep(for: .seconds(0.65))
             // iCloud에 이미 친구가 있으면 그 친구를 받고, 없으면 새로 분양한다.
             store.setCloudSync(keepInCloud)
+            if launchAtLogin { LaunchAtLogin.shared.setEnabled(true) }
             store.adopt(species: species, color: color, name: trimmed.isEmpty ? nil : trimmed)
-            PetAnalytics.shared.log("tutorial_complete", ["cloud_sync": keepInCloud, "name_empty": trimmed.isEmpty])
+            PetAnalytics.shared.log("tutorial_complete", ["cloud_sync": keepInCloud, "launch_at_login": launchAtLogin, "name_empty": trimmed.isEmpty])
             // 바탕화면 구석에 나타난 알이 한 번 콩닥해 어디에 왔는지 알린다.
             try? await Task.sleep(for: .seconds(0.8))
             store.welcome()
@@ -560,13 +575,12 @@ struct PetSettingsView: View {
     @ObservedObject private var analytics = PetAnalytics.shared
     var onClose: () -> Void = {}
     @State private var confirmingAbandon = false
-    @ObservedObject private var debugAccess = DebugAccess.shared
-    @State private var versionTaps = 0
-    @Environment(\.openWindow) private var openWindow
     @State private var language = AppLanguage.chosen
     @State private var confirmingRelaunch = false
     @State private var weatherMark: URL?
     @State private var weatherLegal = URL(string: "https://weatherkit.apple.com/legal-attribution.html")!
+    static let privacyPolicy = URL(string: "https://eolla.hidly.dev/privacy/")!
+    static let terms = URL(string: "https://eolla.hidly.dev/terms/")!
     // 저장된 위치 목록. 이벤트 화면처럼 같은 창 안에서 바꿔 보여 주고, 닫으면 설정으로 돌아온다.
     @State private var showingPlaces = false
 
@@ -821,13 +835,22 @@ struct PetSettingsView: View {
                         .padding(.horizontal, 22).padding(.bottom, 20)
                 }
             }
-            // 사용 통계(PetAnalytics). Firebase가 들어 있는 빌드에서만 보인다.
-            if PetAnalytics.isAvailable {
-                card("개인정보") {
+            // 개인정보: 사용 통계(PetAnalytics, Firebase가 들어 있는 빌드에서만)와 개인정보 처리방침, 이용약관 링크.
+            // 처리방침은 앱 안에서 쉽게 찾을 수 있어야 한다(App Store 심사 지침 5.1.1(i), 사용자 결정 2026-11-17).
+            card("개인정보") {
+                if PetAnalytics.isAvailable {
                     row("사용 통계 보내기", detail: "사용 중 발생한 로그와 오류를 Eolla 개발팀에 전송합니다. 이 옵션을 활성화하여 더 나은 Eolla를 만들어갈 수 있습니다.") {
                         toggle("사용 통계 보내기", Binding(get: { analytics.enabled }, set: { analytics.setEnabled($0) }))
                     }
+                    line
                 }
+                HStack(spacing: 16) {
+                    Link("개인정보 처리방침", destination: Self.privacyPolicy).petPointer()
+                    Link("이용약관", destination: Self.terms).petPointer()
+                    Spacer(minLength: 0)
+                }
+                .petFont(13)
+                .padding(.horizontal, 22).padding(.vertical, 16)
             }
             card("보관") {
                 row("iCloud에 백업하기", detail: "지금까지 키운 펫과 정보를 이 Mac과 iCloud에 저장합니다") {
@@ -852,20 +875,10 @@ struct PetSettingsView: View {
             Button("처음부터 다시", role: .destructive) { confirmingAbandon = true }
                 .buttonStyle(.plain).petPointer().petFont(14, .medium).foregroundStyle(HabitatStyle.muted)
                 .frame(maxWidth: .infinity).disabled(store.current == nil)
-            // 앱 버전. TestFlight판에서는 Option을 누른 채 7번 클릭하면 디버그 창이 열린다(DebugAccess). 그냥 클릭은 세지 않는다.
+            // 앱 버전. 숨은 동작은 두지 않는다(App Store 심사 지침 2.3.1, DebugAccess).
             Text(verbatim: Self.version)
                 .petFont(11).foregroundStyle(HabitatStyle.muted)
                 .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    guard debugAccess.canUnlock, NSEvent.modifierFlags.contains(.option) else { versionTaps = 0; return }
-                    versionTaps += 1
-                    if versionTaps >= 7 {
-                        versionTaps = 0
-                        debugAccess.unlock()
-                        openWindow(id: "debug")
-                    }
-                }
             if let version = update.available {
                 HStack(spacing: 8) {
                     Text("새 버전이 나왔어요 (\(version))").foregroundStyle(HabitatStyle.secondary)

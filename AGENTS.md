@@ -25,6 +25,7 @@
 16. [docs/feature-windows.md](docs/feature-windows.md): Windows판 기획 (결정한 것, 기술 구성, exe 배포, 나중에 만들 Windows 전용 스토어, Mac 앱과의 관계, 정해야 할 것)
 17. [docs/accessibility.md](docs/accessibility.md): 손쉬운 사용 (App Store Connect 표시 상태, 구현한 것, 대비, 화면을 만들 때 지킬 것, 실기 점검 순서). 화면을 만들거나 바꾸기 전에 읽는다
 18. [docs/analytics.md](docs/analytics.md): 사용 통계 (Firebase Analytics 진행 상태, 처음 켜는 순서, 원칙, 켜 둔 시간, 이벤트와 사용자 속성, GA4 등록, 개인정보 라벨). 새 이벤트를 더하거나 사용자 행동을 바꾸면 갱신한다
+19. [docs/app-review.md](docs/app-review.md): App Store 심사 준비 (고친 것, 남은 일, 심사 메모 초안, 문제없음으로 확인한 것, 새 기능을 만들 때 지킬 것). 권한, 개인정보, 결제, 숨은 기능에 닿는 작업 전에 읽는다
 
 ## 문서 갱신 (필수)
 

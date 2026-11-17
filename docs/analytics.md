@@ -27,7 +27,7 @@
 | Google 애널리틱스 연결 확인 | 사용자가 할 일. 받은 파일의 `IS_ANALYTICS_ENABLED`가 false다. 요즘 SDK는 이 값을 보지 않지만, Firebase 콘솔의 프로젝트 설정, 통합에서 Google 애널리틱스가 연결돼 있는지 한 번 본다 |
 | Swift Package 추가 | 완료(2026-11-17, 사용자가 Xcode에서 추가). Firebase 13.2.0을 넣은 Debug 빌드 성공 |
 | Xcode Cloud 설정 파일 | 스크립트 완료. 워크플로 비밀 환경 변수 `GOOGLE_SERVICE_INFO_PLIST_BASE64` 등록은 사용자가 할 일(아래 "설정 파일 관리") |
-| App Store Connect 개인정보 라벨과 개인정보처리방침 | 사용자가 할 일 |
+| App Store Connect 개인정보 라벨과 개인정보처리방침 | 처리방침 갱신 완료(2026-11-17, eolla-intro). App Store Connect 라벨 입력은 사용자가 할 일(아래 "App Store Connect 개인정보 라벨") |
 | GA4 맞춤 측정기준과 측정항목 등록 | 사용자가 할 일(아래 표) |
 
 ## 처음 켜는 순서
@@ -100,7 +100,7 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `screen_view` | 관리 창 안의 화면 전환 | `screen_name`: home, settings, collection, shop, events |
 | `home_opened` | 관리 창 열기 | `source`: menu_bar, reopen, care_reminder |
 | `menu_bar_action` | 메뉴 막대 항목 | `action`: hide, show, snack, water, update, quit. 펫 바꾸기는 메뉴 막대에서 뺐다(2026-11-17) |
-| `tutorial_begin`, `onboarding_step`, `tutorial_complete` | 첫 만남 화면 | `step`, `cloud_choice`, `cloud_sync`, `name_empty` |
+| `tutorial_begin`, `onboarding_step`, `tutorial_complete` | 첫 만남 화면(단계 0 알, 1 iCloud, 2 자동 실행, 3 이름) | `step`, `cloud_choice`, `login_choice`(on, off, none), `cloud_sync`, `launch_at_login`, `name_empty` |
 | `pet_adopted` | 새 펫 | petParameters, `source`(onboarding, new_egg, door_egg, shop), `paid`, `first_pet`, `cloud_sync` |
 | `egg_ready` | 알이 30분을 채움 | petParameters |
 | `pet_hatched` | 알을 눌러 깨움 | petParameters |
@@ -145,9 +145,11 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 
 ## App Store Connect 개인정보 라벨
 
-1. 수집하는 데이터: 사용 데이터의 제품 상호작용, 구입 항목의 구입 내역, 식별자의 기기 ID(Firebase 설치 ID), 진단의 충돌 데이터, 성능 데이터, 기타 진단 데이터(2026-11-17 오류 보고를 더하며 진단이 생김).
-2. 제품 상호작용, 구입 내역, 기기 ID의 용도는 분석이고, 진단 셋의 용도는 앱 기능(충돌과 성능 문제 줄이기)이다. 모두 사용자와 연결되지 않음, 추적에 쓰지 않음.
-3. 개인정보처리방침 URL에 Firebase Analytics로 위 항목(사용 기록과 오류)을 모은다는 것과 설정에서 끌 수 있다는 것을 적는다.
+1. 수집하는 데이터: 사용 데이터의 제품 상호작용, 구입 항목의 구입 내역, 식별자의 기기 ID(Firebase 앱 인스턴스 ID), 위치의 대략적인 위치, 진단의 충돌 데이터, 성능 데이터, 기타 진단 데이터(2026-11-17 오류 보고를 더하며 진단이 생김).
+2. 제품 상호작용, 구입 내역, 기기 ID, 대략적인 위치의 용도는 분석이고, 진단 셋의 용도는 앱 기능(충돌과 성능 문제 줄이기)이다. 모두 사용자와 연결되지 않음, 추적에 쓰지 않음.
+3. 대략적인 위치를 넣는 이유: 앱은 위치를 보내지 않지만 Google 문서에 "Analytics derives general location data from users' masked IP addresses"라고 되어 있다. 적게 신고하는 쪽이 심사에서 위험하므로 넣는다(2026-11-17 결정). 앱의 위치 기능(날씨, 익숙한 곳, 동네 이름)은 Apple이 처리하거나 이 Mac에만 남으므로 따로 넣지 않는다.
+4. 개인정보 매니페스트(`eolla/PrivacyInfo.xcprivacy`)도 위 일곱 가지와 같게 둔다. Firebase Analytics SDK는 자체 매니페스트에 수집 항목을 적지 않는다.
+5. 개인정보처리방침(https://eolla.hidly.dev/privacy/, eolla-intro 저장소의 `src/i18n/en.ts` `legal`)의 "Usage statistics and error reports" 절에 보내는 것과 보내지 않는 것, 끄는 법을 적었다(2026-11-17). 이벤트나 보내는 값이 바뀌면 그 절도 같이 고친다. 앱 설정의 개인정보 카드에 이 주소로 가는 링크가 있다.
 
 ## 새 이벤트를 더할 때
 

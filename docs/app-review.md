@@ -1,0 +1,60 @@
+# App Store 심사 준비
+
+App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남은 일, 심사 메모 초안이다. 새 기능이 아래 "새 기능을 만들 때 지킬 것"에 걸리면 같은 작업 안에서 이 문서를 고친다.
+
+> 마지막 갱신: 2026-11-17, 처음 작성. 코드, 빌드한 Info.plist, 개인정보 매니페스트, 소개 사이트의 개인정보 처리방침을 보고 점검했다.
+
+## 고친 것
+
+| 번호 | 위험 | 심사 지침 | 한 일 |
+| --- | --- | --- | --- |
+| 1 | 개인정보 처리방침에 "no analytics"라고 적혀 있었는데 앱은 Firebase로 사용 통계와 오류를 보낸다 | 5.1.1, 5.1.2 | eolla-intro 저장소의 처리방침을 고쳤다(`src/i18n/en.ts` `legal`, 커밋 `218e57d`, develop에 푸시). "Usage statistics and error reports" 절, 동네 이름 찾기, 업데이트 확인을 더했다 |
+| 2 | 앱 안에 개인정보 처리방침 링크가 없었다 | 5.1.1(i) | 설정의 개인정보 카드에 "개인정보 처리방침", "이용약관" 링크를 늘 보이게 두었다(`PetSettingsView.privacyPolicy`, `terms`) |
+| 3 | 첫 실행에 로그인 시 자동 실행을 묻지 않고 등록했다(`configureDefault`) | 2.4.5(iii) | 온보딩에 "Mac을 켤 때 함께 시작할까요?" 단계를 넣고 "자동으로 시작"을 고른 사람만 등록한다. 첫 실행 자동 등록 코드는 지웠다 |
+| 5 | 심사 빌드도 sandbox 환경이라 숨은 디버그 열기(설정의 버전 글자를 Option과 함께 7번 클릭)와 유료 전부 열기가 심사원 Mac에서 열릴 수 있었다 | 2.3.1 | 숨은 동작을 뺐다. 디버그 창은 개발 빌드(DEBUG)에서만 열린다(`DebugAccess.allowed`) |
+| 6 | 개인정보 라벨(기기 ID)과 매니페스트가 달랐고, Firebase가 IP로 대략적인 지역을 알아내는 것을 신고하지 않았다 | 5.1.2 | 매니페스트에 기기 ID와 대략적인 위치(분석, 연결 안 됨, 추적 아님)를 더했다. App Store Connect 라벨 값은 [analytics.md](analytics.md)의 "App Store Connect 개인정보 라벨"에 있다 |
+
+## 남은 일
+
+1. 인앱 구입 상품 등록(4번, 사용자 대기 중): 유료 앱 계약과 상품 9개를 등록하기 전에 제출하면 상점에 가격이 안 뜨고 "상점을 불러오지 못했어요"만 보여 2.1(완성도)로 반려된다. 순서는 [app-store-connect-iap.md](app-store-connect-iap.md). 상품은 앱 버전과 함께 심사에 올린다.
+2. App Store Connect 개인정보 라벨 입력: [analytics.md](analytics.md)의 일곱 가지 값을 넣는다(사용자).
+3. App Store Connect 메타데이터의 개인정보 처리방침 URL에 https://eolla.hidly.dev/privacy/ 를 넣는다. 지원 URL도 넣는다(사용자).
+4. 소개 사이트 배포 확인: eolla-intro는 develop에 푸시했다. Cloudflare가 어느 브랜치를 배포하는지 아직 정해지지 않았다(eolla-intro `docs/architecture.md` 알려진 이슈). 심사 제출 전에 https://eolla.hidly.dev/privacy/ 에 "Usage statistics and error reports" 절이 보이는지 확인한다.
+5. 실기 확인: 새 Mac 계정(또는 앱 데이터를 지운 상태)에서 온보딩의 자동 실행 단계가 보이는지, "직접 열게요"를 고르면 로그인 항목에 없는지, "자동으로 시작"을 고르면 시스템 설정의 로그인 항목에 Eolla가 생기는지 본다.
+6. 심사 메모를 아래 초안으로 넣는다.
+
+## 심사 메모 초안
+
+App Store Connect의 앱 심사 정보, 메모에 영어로 넣는다. 기능이 바뀌면 같이 고친다.
+
+```
+Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desktop.
+
+1. On first launch an onboarding window appears: tap the egg, choose iCloud backup or This Mac only, choose whether Eolla starts at login (off unless you pick Start Automatically), then name the pet.
+2. After that, the pet appears in the lower corner of the desktop. Click the menu bar icon and choose Open Eolla for the main window, which has My Pets, Collection, Shop, Events and Settings. Quit is in the same menu (Cmd+Q).
+3. In-app purchases: open Shop from the main window, tap the price button on a breed, then adopt its egg from the same card. Restore Purchases is in Shop and Settings.
+4. "Work together" (Settings) counts only how many keys were pressed, using the system's cumulative key-down counter (CGEventSource.counterForEventType). It never reads which keys and asks for no Input Monitoring or Accessibility permission.
+5. Location is requested as approximate only, for weather (WeatherKit) and for telling familiar places from new ones. Familiar places stay on the Mac. Settings, See Saved Places shows them and looks up neighborhood names from Apple only while the list is open.
+6. Anonymous usage statistics (Firebase Analytics) can be turned off in Settings, Privacy. The privacy policy is linked there.
+```
+
+## 문제없음으로 확인한 것
+
+1. 샌드박스와 Hardened Runtime이 켜져 있고, 쓰는 권한은 바깥 네트워크와 위치뿐이다. 임시 예외 entitlement가 없다.
+2. 비공개 API(선택자 문자열 호출, `dlopen`, CGS 함수, 밑줄 키)를 쓰지 않는다.
+3. 가격은 StoreKit의 `displayPrice`로만 보인다. 구매 복원이 설정과 상점 두 곳에 있다.
+4. 유료 품종은 골라서 사는 비소모성 상품이다. 무작위 알에서는 유료 품종이 나오지 않으므로 확률 공개(3.1.1의 무작위 아이템) 대상이 아니다.
+5. 업데이트는 App Store로만 한다(`AppUpdate`, 번들 ID만 보내는 공개 조회 API). 스스로 내려받아 설치하지 않는다(2.4.5(vii)).
+6. Apple 날씨 출처 표시와 법적 고지 링크가 설정에 있다.
+7. 위치 권한 문구(`NSLocationUsageDescription`)가 한국어와 영어로 있다. 알림과 위치 권한은 펫이 생긴 뒤에 묻는다.
+8. 암호화 신고 `ITSAppUsesNonExemptEncryption`이 NO다(HTTPS만 쓴다).
+9. 첫 실행에는 보통 앱처럼 온보딩 창이 뜨고, 메뉴 막대 메뉴에 종료(Cmd+Q)가 있다.
+10. 키 입력은 횟수만 센다(`PetWork`). 권한을 묻지 않으므로 키로거로 보일 일은 없지만 심사 메모에 적는다.
+
+## 새 기능을 만들 때 지킬 것
+
+1. 사용자가 고르기 전에 로그인 항목, 알림, 위치처럼 시스템에 남는 것을 켜지 않는다(2.4.5(iii), 5.1.1).
+2. 앱이 보내거나 저장하는 정보가 바뀌면 같은 작업 안에서 [analytics.md](analytics.md)의 라벨, `PrivacyInfo.xcprivacy`, README Privacy, eolla-intro의 처리방침을 함께 고친다.
+3. 숨은 동작, 몰래 여는 메뉴, 원격으로 켜는 기능을 두지 않는다(2.3.1). 개발용 도구는 `#if DEBUG` 안에 둔다.
+4. 유료 콘텐츠는 StoreKit으로만 판다. 무작위로 유료 콘텐츠를 주게 되면 확률을 먼저 보여 준다(3.1.1).
+5. 새 권한이나 entitlement가 필요하면 권한 문구를 한국어와 영어로 쓰고 이 문서의 "문제없음으로 확인한 것"을 고친다.
