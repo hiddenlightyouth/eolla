@@ -79,7 +79,7 @@ struct ContentView: View {
 
 ## 다국어
 
-1. 사용자에게 보이는 문구를 추가하거나 바꾸면 `eolla/Localizable.xcstrings`에 같은 키로 `en`과 `ko` 값을 함께 넣는다. 키는 코드에 적은 한국어 문구다.
+1. 사용자에게 보이는 문구를 추가하거나 바꾸면 `eolla/Localizable.xcstrings`에 같은 키로 `en`, `ko`, `ja`, `zh-Hans` 값을 함께 넣는다. 키는 코드에 적은 한국어 문구다. 형식 지정자가 둘 이상이면 `ja`와 `zh-Hans`도 `%1$lld`처럼 순서를 적는다. 일본어와 중국어에는 복수형이 없어 영어의 plural 변형 대신 한 문장으로 쓴다.
 2. `Text`, `Button`, `.help` 등에 문자열 리터럴을 직접 쓰면 자동으로 번역된다. `String` 변수로 넘기면 번역되지 않으므로 `String(localized:)`, `LocalizedStringKey`나 `LocalizedStringResource`를 쓴다.
 3. 번역하면 안 되는 글자(로고 등)는 `Text(verbatim:)`을 쓴다.
 4. 빌드한 뒤 DerivedData의 `*.stringsdata`에서 추출된 키를 확인할 수 있다. 카탈로그에 없는 키는 영어 환경에서도 한국어로 보인다.
@@ -91,8 +91,9 @@ struct ContentView: View {
    4. 말투: 짧고 다정하게. please, successfully, 느낌표 남발을 쓰지 않는다. 펫의 말(인사)만 느낌표를 쓴다.
    5. 종 이름과 음식 이름은 메뉴에 그대로 나오므로 Title Case다(Crested Gecko, Fruit Puree). 종이 드러나는 한 줄은 관사가 필요 없게 "Meet Mochi, the Crested Gecko!"로 쓴다.
    6. 펫 이름 무작위 목록은 언어마다 따로 둔다(`PetStore.randomNames`의 키).
-8. 앱 언어 고르기: 설정의 "언어"(시스템 설정 따르기, 한국어, English, `AppLanguage.swift`). macOS 앱별 언어와 같은 자리(이 앱의 `AppleLanguages`)에 저장해 시스템 설정의 언어 및 지역과 늘 같다. 지금 화면 언어와 다르면 다시 열지 묻고, 다시 열기 전에 상태를 저장한다. 언어 이름은 늘 그 언어로 적는다(노션, 텔레그램과 같은 방식).
-7. 영어 화면 확인: 앱을 `-AppleLanguages "(en)"` 인자로 실행하면 영어로 뜬다. 화면 밖 캡처로 메뉴 막대 창, 관리 창, 설정, 도감, 상점에서 잘리는 글자가 없는지 본다.
+8. 앱 언어 고르기: 설정의 "언어"(시스템 설정 따르기, 한국어, English, 日本語, 简体中文, `AppLanguage.swift`). 언어를 더하려면 `AppLanguage`에 case를 더하고(rawValue는 lproj 이름), 두 카탈로그와 콘텐츠 JSON의 `name`에 같은 키로 번역을 넣는다. macOS 앱별 언어와 같은 자리(이 앱의 `AppleLanguages`)에 저장해 시스템 설정의 언어 및 지역과 늘 같다. 지금 화면 언어와 다르면 다시 열지 묻고, 다시 열기 전에 상태를 저장한다. 언어 이름은 늘 그 언어로 적는다(노션, 텔레그램과 같은 방식).
+7. 영어 화면 확인: 앱을 `-AppleLanguages "(en)"` 인자로 실행하면 영어로 뜬다(일본어는 `"(ja)"`, 중국어는 `"(zh-Hans)"`). 화면 밖 캡처로 메뉴 막대 창, 관리 창, 설정, 도감, 상점에서 잘리는 글자가 없는지 본다.
+9. 일본어와 중국어 문구 규칙(2026-11-18): 펫의 말은 한국어 해요체처럼 다정하게 쓴다(일본어는 です와 ます, 중국어는 구어체). 단계 이름은 일본어 タマゴ, あかちゃん, チビ, おとな, 중국어 蛋, 宝宝, 小家伙, 成年이다([eolla-rules.md](eolla-rules.md) 2절). macOS 용어는 그 언어의 시스템 설정 표기를 따른다(움직임 줄이기는 視差効果を減らす, 减弱动态效果). 가운데점(U+30FB 포함)은 쓰지 않는다.
 
 ## 동시성
 

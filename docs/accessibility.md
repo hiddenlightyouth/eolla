@@ -58,7 +58,7 @@ Apple 기준은 "그 기능만으로 앱의 일반적인 작업을 끝까지 할
 6. 색이나 흐림만으로 상태를 알리지 않는다. 글자, 기호나 `accessibilityValue`를 같이 둔다.
 7. 글자색에 투명도를 곱하지 않고 `HabitatStyle`의 세 글자색을 쓴다. 새 색을 쓰면 `paper` 바탕에서 4.5:1(18pt 이상이나 14pt 굵은 글자는 3:1)을 넘는지 계산해 이 문서에 적는다.
 8. 움직임은 `store.reducedMotion`을 보고 멈추거나 투명도 변화로 바꾼다.
-9. 새 접근성 문구도 `Localizable.xcstrings`에 `en`과 `ko`를 같이 넣는다.
+9. 새 접근성 문구도 `Localizable.xcstrings`에 `en`, `ko`, `ja`, `zh-Hans`를 같이 넣는다.
 
 ## 실기 점검 순서
 

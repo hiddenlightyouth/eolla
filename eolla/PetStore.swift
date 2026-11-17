@@ -493,7 +493,12 @@ final class PetStore: ObservableObject {
 
     // 종이 드러나는 한 줄. 한국어는 이름과 종 이름의 받침에 맞춰 조사를 고른다(구름은, 턱수염도마뱀이었어요).
     static func revealLine(name: String, species: String) -> String {
-        guard Locale.current.language.languageCode?.identifier == "ko" else { return "Meet \(name), the \(species)!" }
+        switch AppLanguage.running {
+        case .ja: return "\(name)は\(species)でした！"
+        case .zhHans: return "原来\(name)是\(species)！"
+        case .ko: break
+        default: return "Meet \(name), the \(species)!"
+        }
         func hasBatchim(_ word: String) -> Bool {
             guard let last = word.unicodeScalars.last?.value, (0xAC00...0xD7A3).contains(last) else { return false }
             return (last - 0xAC00) % 28 != 0

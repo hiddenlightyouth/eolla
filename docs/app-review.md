@@ -46,7 +46,7 @@ Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desk
 4. 유료 품종은 골라서 사는 비소모성 상품이다. 무작위 알에서는 유료 품종이 나오지 않으므로 확률 공개(3.1.1의 무작위 아이템) 대상이 아니다.
 5. 업데이트는 App Store로만 한다(`AppUpdate`, 번들 ID만 보내는 공개 조회 API). 스스로 내려받아 설치하지 않는다(2.4.5(vii)).
 6. Apple 날씨 출처 표시와 법적 고지 링크가 설정에 있다.
-7. 위치 권한 문구(`NSLocationUsageDescription`)가 한국어와 영어로 있다. 알림과 위치 권한은 펫이 생긴 뒤에 묻는다.
+7. 위치 권한 문구(`NSLocationUsageDescription`)가 한국어, 영어, 일본어, 중국어 간체로 있다. 알림과 위치 권한은 펫이 생긴 뒤에 묻는다.
 8. 암호화 신고 `ITSAppUsesNonExemptEncryption`이 NO다(HTTPS만 쓴다).
 9. 첫 실행에는 보통 앱처럼 온보딩 창이 뜨고, 메뉴 막대 메뉴에 종료(Cmd+Q)가 있다.
 10. 키 입력은 횟수만 센다(`PetWork`). 권한을 묻지 않으므로 키로거로 보일 일은 없지만 심사 메모에 적는다.
@@ -57,4 +57,4 @@ Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desk
 2. 앱이 보내거나 저장하는 정보가 바뀌면 같은 작업 안에서 [analytics.md](analytics.md)의 라벨, `PrivacyInfo.xcprivacy`, README Privacy, eolla-intro의 처리방침을 함께 고친다.
 3. 숨은 동작, 몰래 여는 메뉴, 원격으로 켜는 기능을 두지 않는다(2.3.1). 개발용 도구는 `#if DEBUG` 안에 둔다.
 4. 유료 콘텐츠는 StoreKit으로만 판다. 무작위로 유료 콘텐츠를 주게 되면 확률을 먼저 보여 준다(3.1.1).
-5. 새 권한이나 entitlement가 필요하면 권한 문구를 한국어와 영어로 쓰고 이 문서의 "문제없음으로 확인한 것"을 고친다.
+5. 새 권한이나 entitlement가 필요하면 권한 문구를 지원하는 네 언어(한국어, 영어, 일본어, 중국어 간체)로 쓰고 이 문서의 "문제없음으로 확인한 것"을 고친다.

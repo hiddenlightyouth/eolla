@@ -247,9 +247,8 @@ enum PetContent {
         }
     }
 
-    // 지금 언어의 이름. 없으면 영어, 그것도 없으면 아무 이름이나.
+    // 지금 화면 언어의 이름. 키는 AppLanguage의 rawValue(ko, en, ja, zh-Hans)다. 없으면 영어, 그것도 없으면 아무 이름이나.
     static func localized(_ names: [String: String]) -> String {
-        let language = Locale.current.language.languageCode?.identifier ?? "en"
-        return names[language] ?? names["en"] ?? names.values.first ?? ""
+        names[AppLanguage.running.rawValue] ?? names["en"] ?? names.values.first ?? ""
     }
 }
