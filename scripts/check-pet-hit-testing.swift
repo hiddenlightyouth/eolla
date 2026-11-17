@@ -6,7 +6,7 @@ struct PetHitChecks {
     @MainActor static func main() {
         _ = NSApplication.shared
         // 번들의 모든 모델(알, 모든 종족과 단계의 앉기, 걷기, 잠 자세). 개수는 종족이 늘면 바뀌므로 고정하지 않는다.
-        precondition(!PetSceneController.models.isEmpty, "검증 번들에 모델 JSON이 필요합니다")
+        precondition(!PetSceneController.modelIDs.isEmpty, "검증 번들에 모델 JSON이 필요합니다")
         let controller = PetSceneController()
         let view = PetSCNView(frame: NSRect(x: 0, y: 0, width: 220, height: 180))
         view.scene = controller.scene
@@ -31,15 +31,16 @@ struct PetHitChecks {
         precondition(controller.effects.root.childNode(withName: "weather", recursively: false) === snow, "들 때 눈 유지")
         controller.updateWeather(.snow, reduced: true)
         precondition(controller.effects.root.childNode(withName: "weather", recursively: false) == nil, "움직임 줄이기에서 강수 중지")
-        // 배고프거나 목마르면 생각 풍선이 뜬다(움직임 줄이기에서는 그대로 떠 있다). 자는 동안과 원하는 것이 없을 때는 뜨지 않는다.
+        // 배고프거나 목마르면 생각 풍선이 뜨고 눈꼬리가 처진 시무룩한 눈(eyesDroop)이 된다(움직임 줄이기에서는 그대로 떠 있다). 자는 동안과 원하는 것이 없을 때는 아니다.
+        func drooping() -> Bool { controller.scene.rootNode.childNode(withName: "eyesDroop", recursively: true)?.isHidden == false }
         controller.update(modelID: "baby", color: "grove", mood: .idle, reduced: true, craving: ["cricket", "water"])
-        precondition(controller.effects.hasThought, "배고플 때 생각 풍선")
+        precondition(controller.effects.hasThought && drooping(), "배고플 때 생각 풍선과 시무룩한 눈")
         controller.update(modelID: "baby", color: "grove", mood: .asleep, reduced: true, craving: ["cricket", "water"])
-        precondition(!controller.effects.hasThought, "자는 동안 생각 풍선 없음")
+        precondition(!controller.effects.hasThought && !drooping(), "자는 동안 생각 풍선과 시무룩한 눈 없음")
         controller.update(modelID: "baby", color: "grove", mood: .idle, reduced: true, craving: ["water"])
-        precondition(controller.effects.hasThought, "깨어나면 생각 풍선")
+        precondition(controller.effects.hasThought && drooping(), "깨어나면 다시 생각 풍선과 시무룩한 눈")
         controller.update(modelID: "baby", color: "grove", mood: .idle, reduced: true)
-        precondition(!controller.effects.hasThought, "돌본 뒤 생각 풍선 없음")
+        precondition(!controller.effects.hasThought && !drooping(), "돌본 뒤 생각 풍선과 시무룩한 눈 없음")
         // 관리 화면은 기분만 바뀔 때 카메라 측정을 반복하지 않는다.
         let display = PetSceneController()
         display.displayOnly = true
@@ -74,7 +75,7 @@ struct PetHitChecks {
         precondition(zip(nodes, transforms).allSatisfy { SCNMatrix4EqualToMatrix4($0.0.transform, $0.1) }, "일시 정지 중 자세 유지")
         paused.stopRendering()
         var rejectedBoundingBoxPoints = 0
-        for model in PetSceneController.models {
+        for model in PetSceneController.modelIDs.compactMap(PetSceneController.model) {
             controller.update(modelID: model.id, color: "grove", mood: .idle, reduced: true)
             _ = view.snapshot()
             var hits = 0

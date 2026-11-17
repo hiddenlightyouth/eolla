@@ -58,6 +58,7 @@ struct ContentView: View {
 1. 뷰는 `struct`와 `View` 프로토콜로 만든다.
 2. 미리보기는 `PreviewProvider` 대신 `#Preview` 매크로를 쓴다.
 3. VoiceOver, 음성 명령, 대비 규칙은 [accessibility.md](accessibility.md)를 따른다. 특히 `Toggle("")`처럼 빈 제목을 쓰지 않고, 글자색에 투명도를 곱하지 않는다.
+4. 누를 수 있는 곳(버튼, 링크, 카드, 스위치, 메뉴)에는 손가락 커서를 붙인다(웹의 `cursor: pointer`, 사용자 결정 2026-11-17). 버튼에는 `.petPointer()`(`PetUI.swift`)를 `.buttonStyle` 바로 뒤, `.disabled`보다 앞에 붙여 꺼진 버튼에서는 화살표가 되게 한다. `PetPrimaryButton`, `PetSoftButton`, 간식 메뉴는 부품 안에 이미 붙어 있다. 메뉴 막대 메뉴와 확인 창의 시스템 버튼은 macOS 기본을 따른다.
 
 ## 화면 용어
 

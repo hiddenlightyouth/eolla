@@ -49,7 +49,7 @@ struct PetShopView: View {
                         .petFont(12.5, .medium).foregroundStyle(HabitatStyle.ink)
                         .padding(.horizontal, 12).frame(height: 28).contentShape(Capsule())
                     }
-                    .buttonStyle(.plain).background(.white.opacity(0.08), in: Capsule()).disabled(restoring)
+                    .buttonStyle(.plain).petPointer().background(.white.opacity(0.08), in: Capsule()).disabled(restoring)
                 }
                 if case .failed(let message) = shop.state {
                     HStack(spacing: 10) {
@@ -62,7 +62,7 @@ struct PetShopView: View {
                                 await shop.refreshOwned()
                             }
                         }
-                        .buttonStyle(.link).petFont(13)
+                        .buttonStyle(.link).petPointer().petFont(13)
                     }
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -94,7 +94,7 @@ struct PetShopView: View {
                 if let offered { store.adopt(species: offered.id) }
                 onClose()
             }
-        } message: { Text("현재 펫은 쉬러 가요(어른이면 도감에 남아요). 메뉴 막대의 펫 바꾸기에서 다시 표시할 수 있어요.") }
+        } message: { Text("현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 다시 데리고 나올 수 있어요.") }
     }
 
     private func card(_ family: PetFamily, _ species: PetFamily.Species, order: Int) -> some View {
@@ -170,7 +170,7 @@ private struct ShopCard: View {
                 .frame(maxWidth: .infinity).frame(height: 36).contentShape(Capsule())
                 .background(!action.enabled ? AnyShapeStyle(.white.opacity(0.07)) : owned ? AnyShapeStyle(HabitatStyle.gold.opacity(0.28)) : AnyShapeStyle(HabitatStyle.ink), in: Capsule())
             }
-            .buttonStyle(.plain).disabled(!action.enabled || busy)
+            .buttonStyle(.plain).petPointer().disabled(!action.enabled || busy)
             // 버튼 글자가 가격뿐이라 VoiceOver에서는 품종 이름을 앞에 붙인다. 음성 명령은 화면 글자(가격)나 이름으로 부를 수 있다.
             .accessibilityLabel(Text(verbatim: "\(name), \(action.title)"))
             .accessibilityInputLabels([Text(verbatim: action.title), Text(verbatim: name)])

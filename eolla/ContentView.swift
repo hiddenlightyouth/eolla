@@ -47,6 +47,7 @@ struct ContentView: View {
                 // 함께한 시간, 이름, 상태는 왼쪽 위에 둔다. 이름이 화면에서 가장 큰 글자다(사용자 결정, 2026-11-14).
                 .overlay(alignment: .topLeading) { identity.frame(width: 420, alignment: .leading).padding(.leading, 40).padding(.top, 52) }
                 .overlay(alignment: .top) { header }
+                .overlay(alignment: .bottomTrailing) { links }
                 // 다른 화면을 펼친 동안에도 펫 장면은 그대로 두고 가리기만 한다(다시 만들면 동작이 처음부터 시작된다).
                 .opacity(page == nil ? 1 : 0).allowsHitTesting(page == nil).accessibilityHidden(page != nil)
                 .transition(.opacity)
@@ -90,23 +91,49 @@ struct ContentView: View {
                     }
                     .padding(.horizontal, 16).frame(height: 40).contentShape(Capsule())
                 }
-                .buttonStyle(.plain).petGlass(in: Capsule())
+                .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
                 .help(Text("새 버전 \(version) 업데이트"))
                 .accessibilityLabel(Text("새 버전 \(version) 업데이트"))
                 .accessibilityInputLabels([Text("새 버전 업데이트"), Text("업데이트")])
                 .transition(.opacity)
             }
-            PetGlassGroup(spacing: 8) {
-                HStack(spacing: 8) {
-                    headerButton("pawprint", "내 펫") { page = .pets }
-                    headerButton("square.grid.2x2", "도감") { page = .collection }
-                    headerButton("bag", "상점") { page = .shop }
-                    headerButton("gift", "이벤트") { page = .events }
-                    headerButton("slider.horizontal.3", "설정") { page = .settings }
-                }
+            HStack(spacing: 8) {
+                headerButton("pawprint", "내 펫") { page = .pets }
+                headerButton("square.grid.2x2", "도감") { page = .collection }
+                headerButton("bag", "상점") { page = .shop }
+                headerButton("gift", "이벤트") { page = .events }
+                headerButton("slider.horizontal.3", "설정") { page = .settings }
+                shareButton
             }
         }
         .padding(.horizontal, 40).padding(.top, 20)
+    }
+
+    // 버튼 줄 맨 오른쪽의 둥근 공유 버튼(사용자 요청, 2026-11-17). Eolla 홈페이지 주소를 macOS 공유 메뉴로 보낸다.
+    // 할 일: App Store에 출시하면 공유 주소를 App Store의 이 앱 페이지(https://apps.apple.com/app/id<앱 번호>)로 바꾼다(사용자 결정, 2026-11-17).
+    private var shareButton: some View {
+        ShareLink(item: Self.homepage,
+                  subject: Text("Eolla"),
+                  message: Text("바탕화면에서 함께 자라는 펫, Eolla")) {
+            Image(systemName: "square.and.arrow.up").font(.system(size: 14, weight: .semibold))
+                .frame(width: 40, height: 40).contentShape(Circle())
+        }
+        .buttonStyle(.plain).petPointer().petGlass(in: Circle())
+        .help("공유하기").accessibilityLabel("공유하기")
+        .accessibilityInputLabels([Text("공유하기"), Text("공유")])
+    }
+
+    static let homepage = URL(string: "https://eolla.hidly.dev/")!
+    static let developerPage = URL(string: "https://hidly.dev/")!
+
+    // 오른쪽 아래 구석의 작은 글자 링크 둘(사용자 요청, 2026-11-17). 펫보다 눈에 띄지 않게 옅은 글자로 둔다.
+    private var links: some View {
+        HStack(spacing: 18) {
+            Link("개발자 소개", destination: Self.developerPage).petPointer()
+            Link("Eolla 소개", destination: Self.homepage).petPointer()
+        }
+        .petFont(12, .medium).foregroundStyle(HabitatStyle.muted)
+        .padding(.trailing, 40).padding(.bottom, 24)
     }
 
     private func headerButton(_ symbol: String, _ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
@@ -114,7 +141,7 @@ struct ContentView: View {
             Label(title, systemImage: symbol).petFont(13, .medium)
                 .padding(.horizontal, 16).frame(height: 40).contentShape(Capsule())
         }
-        .buttonStyle(.plain).petGlass(in: Capsule())
+        .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
         .help(title).accessibilityLabel(title)
     }
 
@@ -252,7 +279,9 @@ struct PetNeedGauge: View {
         HStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(HabitatStyle.secondary)
                 .frame(width: 18)
-            Text(title).petFont(12.5, .semibold).foregroundStyle(HabitatStyle.ink).frame(width: 46, alignment: .leading)
+            // 영어 이름(Fullness)이 한국어보다 길어 이름 칸을 넓힌다. 두 줄로 꺾이지 않게 한 줄로 둔다.
+            Text(title).petFont(12.5, .semibold).foregroundStyle(HabitatStyle.ink).lineLimit(1)
+                .frame(width: PetFont.system ? 60 : 46, alignment: .leading)
             HStack(spacing: 3) {
                 ForEach(0..<10, id: \.self) { index in
                     // 마지막 칸은 남은 만큼만 채운다.
@@ -291,6 +320,12 @@ struct PetOnboardingView: View {
     @State private var keepInCloud = false
     @State private var sequence: Task<Void, Never>?
     @FocusState private var nameFocused: Bool
+    // 첫 만남은 보여 주기보다 만지게 한다(연출 1번, 2026-11-17 사용자 결정). 알은 단계가 바뀌어도 사라지지 않고,
+    // 포인터 쪽으로 몸을 기울이며, 누르거나 이름을 칠 때 콩닥 뛴다.
+    @State private var eggShown = false
+    @State private var eggRect = CGRect.zero
+    @State private var lean = CGPoint.zero
+    @State private var heartbeats = 0
 
     private var calm: Bool { store.reducedMotion }
 
@@ -298,17 +333,21 @@ struct PetOnboardingView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             // 다 자란 모습은 미리 보여 주지 않는다. 자라면서 알아가는 것이 가장 큰 놀라움이다.
-            PetSceneView(modelID: "egg", color: color, mood: step == 0 && reveal >= 3 ? .happy : .idle, reducedMotion: calm, closeUp: true)
+            PetSceneView(modelID: "egg", color: color, mood: step == 0 && reveal >= 3 ? .happy : .idle, reducedMotion: calm, closeUp: true, lean: lean, heartbeats: heartbeats)
                 .frame(width: 320, height: 264)
+                .contentShape(Rectangle())
+                .onTapGesture { heartbeats += 1 }
+                .petPointer()
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("onboarding")) } action: { eggRect = $0 }
                 // 메뉴 막대와 관리 창의 무대처럼 바닥에 옅은 빛을 깐다.
                 .background(alignment: .bottom) {
                     Ellipse().fill(RadialGradient(colors: [.white.opacity(0.08), .clear], center: .center, startRadius: 0, endRadius: 110))
                         .frame(width: 220, height: 36).padding(.bottom, 14)
                 }
-                .opacity(reveal >= 1 ? 1 : 0)
-                .scaleEffect(reveal >= 1 || calm ? 1 : 0.96)
-                // 알은 처음에 위에서 내려앉고, 다음 단계부터는 살짝 떠오른다.
-                .offset(y: reveal >= 1 || calm ? 0 : (step == 0 ? -72 : 12))
+                .opacity(eggShown ? 1 : 0)
+                .scaleEffect(eggShown || calm ? 1 : 0.96)
+                // 알은 처음에 한 번 내려앉고, 단계가 바뀌어도 그 자리에 남는다.
+                .offset(y: eggShown || calm ? 0 : -72)
                 .offset(y: calm ? 0 : (floating ? -5 : 5))
                 .accessibilityLabel("작은 점무늬 알")
             Text(title)
@@ -325,12 +364,16 @@ struct PetOnboardingView: View {
                             .petFont(18, .semibold)
                             .padding(.horizontal, 44).frame(width: 260, height: 46)
                             .focused($nameFocused)
-                            .onChange(of: name) { _, value in name = String(value.prefix(PetStore.nameLimit)) }
+                            .onChange(of: name) { old, value in
+                                name = String(value.prefix(PetStore.nameLimit))
+                                // 이름을 칠 때마다 알이 콩닥 반응한다.
+                                if value != old { heartbeats += 1 }
+                            }
                             .accessibilityLabel("펫 이름")
                         Button { withAnimation(.easeInOut(duration: 0.25)) { name = PetStore.randomNames.randomElement()! } } label: {
                             Image(systemName: "dice").font(.system(size: 15)).foregroundStyle(HabitatStyle.secondary).frame(width: 34, height: 34).contentShape(Circle())
                         }
-                        .buttonStyle(.plain).padding(.trailing, 6).help("다른 이름").accessibilityLabel("다른 이름")
+                        .buttonStyle(.plain).petPointer().padding(.trailing, 6).help("다른 이름").accessibilityLabel("다른 이름")
                     }
                     .background(.white.opacity(0.07), in: Capsule())
                 } else {
@@ -370,6 +413,20 @@ struct PetOnboardingView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.bottom, 24)
+        // 창 어디에 포인터가 있든 알이 그쪽으로 몸을 기울인다. 포인터가 창을 떠나면 바로 선다.
+        .coordinateSpace(.named("onboarding"))
+        .onContinuousHover(coordinateSpace: .named("onboarding")) { phase in
+            guard !calm, eggRect.width > 0 else { return }
+            switch phase {
+            case .active(let point):
+                let clamp: (CGFloat) -> CGFloat = { max(-1, min(1, $0)) }
+                let next = CGPoint(x: clamp((point.x - eggRect.midX) / 320), y: clamp((point.y - eggRect.midY) / 260))
+                // 조금 움직일 때마다 바꾸면 이름 입력 중에도 화면 전체가 다시 계산된다. 눈에 띄는 만큼 움직였을 때만 바꾼다(알은 그 사이를 부드럽게 따라간다).
+                if abs(next.x - lean.x) + abs(next.y - lean.y) > 0.06 { lean = next }
+            case .ended:
+                lean = .zero
+            }
+        }
         .onAppear {
             species = store.drawSpecies()
             color = PetContent.randomColor(species: species)
@@ -401,7 +458,10 @@ struct PetOnboardingView: View {
         for stage in 1...4 {
             guard !Task.isCancelled else { return }
             let arriving = step == 0 && stage == 1 && !calm
-            withAnimation(arriving ? .spring(response: 0.7, dampingFraction: 0.55) : .easeOut(duration: stage == 1 ? 1.1 : 0.8)) { reveal = stage }
+            withAnimation(arriving ? .spring(response: 0.7, dampingFraction: 0.55) : .easeOut(duration: stage == 1 ? 1.1 : 0.8)) {
+                reveal = stage
+                if stage == 1 { eggShown = true }
+            }
             // 알 도착에서는 제목을 읽을 틈을 둔 뒤 기척 문구와 알의 움직임이 함께 나온다.
             let pause = stage == 1 ? 0.7 : step == 0 && stage == 2 ? 1.4 : step == 0 && stage == 3 ? 1.0 : 0.4
             try? await Task.sleep(for: .seconds(pause))
@@ -428,12 +488,15 @@ struct PetOnboardingView: View {
         sequence?.cancel()
         sequence = Task {
             nameFocused = false
-            withAnimation(.easeIn(duration: 0.6)) { reveal = 0 }
+            withAnimation(.easeIn(duration: 0.6)) { reveal = 0; eggShown = false }
             try? await Task.sleep(for: .seconds(0.65))
             // iCloud에 이미 친구가 있으면 그 친구를 받고, 없으면 새로 분양한다.
             store.setCloudSync(keepInCloud)
             store.adopt(species: species, color: color, name: trimmed.isEmpty ? nil : trimmed)
             PetAnalytics.shared.log("tutorial_complete", ["cloud_sync": keepInCloud, "name_empty": trimmed.isEmpty])
+            // 바탕화면 구석에 나타난 알이 한 번 콩닥해 어디에 왔는지 알린다.
+            try? await Task.sleep(for: .seconds(0.8))
+            store.welcome()
         }
     }
 }
@@ -459,14 +522,19 @@ extension ContentView {
                     .textFieldStyle(.plain).focused($nameFocused)
                     .onSubmit { finishNaming() }
                     .onChange(of: nameFocused) { _, focused in if !focused { finishNaming() } }
-                    .onAppear { nameFocused = true }
+                    // 입력란이 막 생긴 순간에는 아직 창의 입력 대상이 될 수 없어 바로 잡으면 커서가 오지 않았다(다시 눌러야 했다).
+                    // 한 박자 뒤에 잡아서 연필을 한 번만 눌러도 바로 쓸 수 있게 한다.
+                    .task {
+                        try? await Task.sleep(for: .milliseconds(60))
+                        nameFocused = true
+                    }
                     .accessibilityLabel("펫 이름")
             } else {
                 Text(store.name).lineLimit(1).accessibilityAddTraits(.isHeader)
                 Button { editingName = true } label: {
                     Image(systemName: "pencil").font(.system(size: 16)).foregroundStyle(HabitatStyle.muted).frame(width: 28, height: 28)
                 }
-                .buttonStyle(.plain).help("이름 바꾸기").accessibilityLabel("이름 바꾸기")
+                .buttonStyle(.plain).petPointer().help("이름 바꾸기").accessibilityLabel("이름 바꾸기")
             }
         }
         .petFont(48, .bold).frame(height: 60)
@@ -515,7 +583,7 @@ struct PetSettingsView: View {
 
     // 제목은 화면에서 숨기고(행 왼쪽에 이미 있다) VoiceOver와 음성 명령에서 부르는 이름으로만 쓴다.
     private func toggle(_ title: LocalizedStringKey, _ isOn: Binding<Bool>) -> some View {
-        Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch)
+        Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch).petPointer()
     }
 
     // 묶음 카드: 옅은 바탕에 행 사이를 가는 선으로 나눈다.
@@ -565,7 +633,7 @@ struct PetSettingsView: View {
                     if store.weatherAccess == .failed {
                         HStack(spacing: 8) {
                             Text("지금은 날씨를 받지 못하고 있어요")
-                            Button("다시 시도") { store.requestLocation() }.buttonStyle(.link)
+                            Button("다시 시도") { store.requestLocation() }.buttonStyle(.link).petPointer()
                         }
                     }
                     HStack(spacing: 6) {
@@ -575,7 +643,7 @@ struct PetSettingsView: View {
                         } else {
                             Text(verbatim: "\u{F8FF} Weather").petFont(11, .medium)
                         }
-                        Link("데이터 출처", destination: weatherLegal).petFont(11)
+                        Link("데이터 출처", destination: weatherLegal).petPointer().petFont(11)
                     }
                 }
                 .petFont(13).foregroundStyle(HabitatStyle.muted)
@@ -602,7 +670,7 @@ struct PetSettingsView: View {
                     locationNotice(denied: store.placeAccess == .denied)
                 }
                 if !store.places.seconds.isEmpty {
-                    Button("기억한 장소 지우기") { store.forgetPlaces() }.buttonStyle(.link)
+                    Button("기억한 장소 지우기") { store.forgetPlaces() }.buttonStyle(.link).petPointer()
                         .petFont(13).foregroundStyle(HabitatStyle.muted)
                         .padding(.horizontal, 22).padding(.top, -8).padding(.bottom, 20)
                 }
@@ -621,7 +689,7 @@ struct PetSettingsView: View {
             })) {
                 ForEach(AppLanguage.allCases) { option in Text(verbatim: option.title).tag(option) }
             }
-            .labelsHidden().pickerStyle(.menu).fixedSize()
+            .labelsHidden().pickerStyle(.menu).fixedSize().petPointer()
         }
         .confirmationDialog("언어를 바꾸려면 Eolla를 다시 열어야 해요", isPresented: $confirmingRelaunch, titleVisibility: .visible) {
             Button("지금 다시 열기") { AppLanguage.relaunch(saving: store) }
@@ -641,7 +709,7 @@ struct PetSettingsView: View {
                     } else {
                         Text("자동 실행 설정을 바꾸지 못했어요. 다시 시도하거나 로그인 항목을 확인해 주세요.")
                     }
-                    Button("로그인 항목 열기") { launchAtLogin.openSettings() }.buttonStyle(.link)
+                    Button("로그인 항목 열기") { launchAtLogin.openSettings() }.buttonStyle(.link).petPointer()
                 }
                 .petFont(13).foregroundStyle(HabitatStyle.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -665,16 +733,17 @@ struct PetSettingsView: View {
                         // 같은 줄의 뷰 구성이 바뀌면 TestFlight 빌드에서 창의 제약 갱신 예외로 앱이 꺼졌다(2026-11-14 충돌 기록).
                         let resized = abs(store.habitat.preferences.size - 1) > 0.001
                         Button("초기화하기") { store.updatePreferences { $0.size = 1 } }
-                            .buttonStyle(.plain).petFont(12, .medium).foregroundStyle(HabitatStyle.danger)
+                            .buttonStyle(.plain).petPointer().petFont(12, .medium).foregroundStyle(HabitatStyle.danger)
                             .opacity(resized ? 1 : 0).disabled(!resized).accessibilityHidden(!resized)
                         Spacer()
                         Text("\(Int(store.habitat.preferences.size * 100))%").petFont(14).monospacedDigit().foregroundStyle(HabitatStyle.muted)
                     }
+                    // 슬라이더 양 끝의 작은 발자국과 큰 발자국(사용자 요청, 2026-11-17). 꾸밈이라 VoiceOver에서는 숨긴다.
                     HStack(spacing: 10) {
-                        Image(systemName: "square.fill").font(.system(size: 7)).foregroundStyle(HabitatStyle.muted)
+                        Image(systemName: "pawprint.fill").font(.system(size: 9)).foregroundStyle(HabitatStyle.muted).accessibilityHidden(true)
                         Slider(value: Binding(get: { store.habitat.preferences.size }, set: { value in store.updatePreferences { $0.size = value } }), in: PetPreferences.sizeRange).tint(HabitatStyle.ink)
                             .accessibilityLabel("펫 크기")
-                        Image(systemName: "square.fill").font(.system(size: 13)).foregroundStyle(HabitatStyle.muted)
+                        Image(systemName: "pawprint.fill").font(.system(size: 15)).foregroundStyle(HabitatStyle.muted).accessibilityHidden(true)
                     }
                 }
                 .padding(.horizontal, 22).padding(.vertical, 20)
@@ -715,7 +784,7 @@ struct PetSettingsView: View {
                         store.updatePreferences { $0.snackReminderHours = value }
                     })) {
                         ForEach([2, 4, 6, 8], id: \.self) { hours in Text("\(hours)시간").tag(hours) }
-                    }.labelsHidden().fixedSize()
+                    }.labelsHidden().fixedSize().petPointer()
                 }
                 line
                 row("물 알림 간격") {
@@ -723,7 +792,7 @@ struct PetSettingsView: View {
                         store.updatePreferences { $0.waterReminderHours = value }
                     })) {
                         ForEach([1, 2, 4, 6], id: \.self) { hours in Text("\(hours)시간").tag(hours) }
-                    }.labelsHidden().fixedSize()
+                    }.labelsHidden().fixedSize().petPointer()
                 }
                 if careNotifications.denied {
                     Text("시스템 설정의 알림에서 Eolla 알림을 허용해 주세요")
@@ -750,21 +819,21 @@ struct PetSettingsView: View {
                 line
                 if store.cloudSync {
                     row("동기화", detail: store.cloudStatus) {
-                        Button(store.cloudSyncFailed ? "다시 시도" : "지금 동기화") { store.syncCloudNow() }
+                        Button(store.cloudSyncFailed ? "다시 시도" : "지금 동기화") { store.syncCloudNow() }.petPointer()
                     }
                     line
                 }
                 row("펫을 잃어버렸어요", detail: "펫을 현재 화면의 오른쪽 아래로 불러옵니다") {
-                    Button("불러오기") { store.desktop?.resetPosition() }.disabled(store.current == nil)
+                    Button("불러오기") { store.desktop?.resetPosition() }.petPointer().disabled(store.current == nil)
                 }
                 line
                 // 앱 심사에 필요한 구매 복원(상점에도 있다). 다른 Mac에서 산 유료 품종을 불러온다.
                 row("구매 복원", detail: "구매 내역을 복원합니다") {
-                    Button("복원") { Task { await BreedShop.shared.restore() } }
+                    Button("복원") { Task { await BreedShop.shared.restore() } }.petPointer()
                 }
             }
             Button("처음부터 다시", role: .destructive) { confirmingAbandon = true }
-                .buttonStyle(.plain).petFont(14, .medium).foregroundStyle(HabitatStyle.muted)
+                .buttonStyle(.plain).petPointer().petFont(14, .medium).foregroundStyle(HabitatStyle.muted)
                 .frame(maxWidth: .infinity).disabled(store.current == nil)
             // 앱 버전. TestFlight판에서는 Option을 누른 채 7번 클릭하면 디버그 창이 열린다(DebugAccess). 그냥 클릭은 세지 않는다.
             Text(verbatim: Self.version)
@@ -783,7 +852,7 @@ struct PetSettingsView: View {
             if let version = update.available {
                 HStack(spacing: 8) {
                     Text("새 버전이 나왔어요 (\(version))").foregroundStyle(HabitatStyle.secondary)
-                    Button("업데이트") { update.openStore() }.buttonStyle(.link)
+                    Button("업데이트") { update.openStore() }.buttonStyle(.link).petPointer()
                 }
                 .petFont(12.5).frame(maxWidth: .infinity).padding(.top, -24)
             }
@@ -850,7 +919,8 @@ struct PetCollectionView: View {
                 return entry
             })
         }
-        let marks = sections.flatMap { $0.list.map(\.met) }
+        // 진행 별은 만난 수만큼 왼쪽부터 켠다. 종 순서대로 켜면 처음 만난 종이 개일 때 가운데 별이 켜져 이상해 보였다(출시 전 점검, 2026-11-17).
+        let marks = sections.flatMap { $0.list.map(\.met) }.sorted { $0 && !$1 }
         return PetPage(title: "도감", width: 920, onClose: onClose) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
@@ -986,7 +1056,7 @@ private struct SpeciesCard: View {
                         }
                         .foregroundStyle(HabitatStyle.muted).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).petPointer()
                 } else {
                     Text(verbatim: "???").petFont(15, .semibold).foregroundStyle(HabitatStyle.muted).accessibilityHidden(true)
                     Text("어떤 펫일까요?").petFont(12.5).foregroundStyle(HabitatStyle.muted)
@@ -1055,7 +1125,7 @@ struct PetPage<Content: View>: View {
                     Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(HabitatStyle.ink)
                         .frame(width: 40, height: 40).contentShape(Circle())
                 }
-                .buttonStyle(.plain).petGlass(in: Circle())
+                .buttonStyle(.plain).petPointer().petGlass(in: Circle())
                 .keyboardShortcut(.cancelAction).help("닫기").accessibilityLabel("닫기")
                 Text(title).petFont(22, .bold)
                 Spacer()

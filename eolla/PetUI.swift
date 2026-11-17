@@ -5,8 +5,12 @@ import SwiftUI
 // 글자는 Pretendard로 쓰고(PetFont), 버튼과 무대는 흰색의 옅은 농도 차이로만 구분한다.
 
 // 화면 글꼴은 Pretendard다(사용자 결정, 2026-11-12). 자간 -2%, 줄 높이 150%를 함께 준다.
+// 영어로 보일 때는 Apple 기본 글꼴(San Francisco)을 쓴다(사용자 결정, 2026-11-17). 자간은 글꼴에 맡기고 줄 높이만 맞춘다.
 // 글꼴 파일(Resources/Fonts)은 앱에 담아 실행할 때 이 앱 안에서만 쓰도록 등록한다. SF Symbols 기호는 시스템 글꼴 크기를 그대로 쓴다.
 enum PetFont {
+    // 언어를 바꾸면 앱을 다시 열므로 실행하는 동안 한 번만 정하면 된다.
+    static let system = AppLanguage.running == .en
+
     private static let registered: Bool = {
         for url in Bundle.main.urls(forResourcesWithExtension: "otf", subdirectory: nil) ?? [] {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
@@ -15,6 +19,7 @@ enum PetFont {
     }()
 
     static func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        if system { return .system(size: size, weight: weight) }
         _ = registered
         let name: String
         switch weight {
@@ -28,9 +33,9 @@ enum PetFont {
 }
 
 extension View {
-    // Pretendard의 기본 줄 높이는 글자 크기의 1.19배쯤이라, 0.31배를 더해 150%를 맞춘다.
+    // Pretendard와 San Francisco 모두 기본 줄 높이가 글자 크기의 1.19배쯤이라, 0.31배를 더해 150%를 맞춘다.
     func petFont(_ size: CGFloat, _ weight: Font.Weight = .regular) -> some View {
-        font(PetFont.font(size, weight)).tracking(-size * 0.02).lineSpacing(size * 0.31)
+        font(PetFont.font(size, weight)).tracking(PetFont.system ? 0 : -size * 0.02).lineSpacing(size * 0.31)
     }
 }
 
@@ -84,13 +89,29 @@ struct PetPrimaryButton: View {
                 .foregroundStyle(Color.black.opacity(0.85))
                 .frame(maxWidth: .infinity).frame(height: height).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).petPointer()
         .background(HabitatStyle.ink, in: Capsule())
     }
 }
 
+// 누를 수 있는 곳에는 손가락 커서를 보인다(웹의 cursor: pointer, 사용자 요청 2026-11-17). 꺼진 버튼에서는 보통 화살표로 둔다.
+// 꺼짐 상태(isEnabled)를 읽으므로 .disabled보다 안쪽(앞)에 붙인다.
+private struct PetPointer: ViewModifier {
+    @Environment(\.isEnabled) private var enabled
+
+    func body(content: Content) -> some View {
+        content.pointerStyle(enabled ? .link : nil)
+    }
+}
+
+extension View {
+    func petPointer() -> some View { modifier(PetPointer()) }
+}
+
 // 보조 동작: 유리 위에 회색 기호와 밝은 글자.
 // 둥근 버튼 바탕. macOS 26 이상은 유리 효과, 15는 유리 효과가 없어서 반투명 재질과 옅은 테두리로 대신한다.
+// 유리 버튼은 하나씩 따로 둔다. GlassEffectContainer로 묶었던 간식과 물 버튼만 글자가 좌우로 뒤집혀 보인 일이 있어(다른 Mac 화면, 2026-11-17)
+// 묶음을 없앴다. 같은 버튼이라도 묶음 밖의 "잠시 숨기기"는 멀쩡했다. 다시 묶지 않는다.
 extension View {
     @ViewBuilder func petGlass<S: Shape>(in shape: S) -> some View {
         if #available(macOS 26.0, *) {
@@ -120,20 +141,6 @@ struct PetCardBadge: View {
     }
 }
 
-// 유리 버튼 묶음. macOS 26 이상에서만 유리끼리 이어지게 묶고, 15에서는 내용만 그대로 둔다.
-struct PetGlassGroup<Content: View>: View {
-    var spacing: CGFloat
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        if #available(macOS 26.0, *) {
-            GlassEffectContainer(spacing: spacing) { content }
-        } else {
-            content
-        }
-    }
-}
-
 struct PetSoftButton: View {
     let title: LocalizedStringKey
     let symbol: String
@@ -142,7 +149,7 @@ struct PetSoftButton: View {
 
     var body: some View {
         Button(action: action) { Label(title, systemImage: symbol).labelStyle(CareLabelStyle()).frame(height: height) }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).petPointer()
             .petGlass(in: Capsule())
     }
 }
@@ -158,30 +165,28 @@ struct PetCareRow: View {
                 .frame(height: height)
                 .background(.white.opacity(0.05), in: Capsule())
         } else {
-            PetGlassGroup(spacing: 6) {
-                HStack(spacing: 6) {
-                    Menu {
-                        ForEach(store.foods(.snack)) { food in
-                            // 좋아하는 음식을 알아낸 뒤로는 그 음식에 하트가 붙는다.
-                            if store.isKnownFavorite(food.id) {
-                                Button { store.feed(food.id) } label: { Label(food.localizedName, systemImage: "heart.fill") }
-                            } else {
-                                Button(food.localizedName) { store.feed(food.id) }
-                            }
+            HStack(spacing: 6) {
+                Menu {
+                    ForEach(store.foods(.snack)) { food in
+                        // 좋아하는 음식을 알아낸 뒤로는 그 음식에 하트가 붙는다.
+                        if store.isKnownFavorite(food.id) {
+                            Button { store.feed(food.id) } label: { Label(food.localizedName, systemImage: "heart.fill") }
+                        } else {
+                            Button(food.localizedName) { store.feed(food.id) }
                         }
-                    } label: {
-                        Label("간식", systemImage: "carrot").labelStyle(CareLabelStyle(opensMenu: true)).frame(height: height)
                     }
-                    .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
-                    .petGlass(in: Capsule())
-                    .disabled(store.foods(.snack).isEmpty)
-                    .opacity(store.isFull ? 0.55 : 1)
-                    .help(store.isFull ? "배불러요" : "간식")
-                    // 흐려진 모습만으로는 알 수 없으니 배부른 상태를 말로도 알린다.
-                    .accessibilityValue(store.isFull ? Text("배불러요") : Text(verbatim: ""))
-                    if let water = store.foods(.drink).first {
-                        PetSoftButton(title: "물", symbol: "drop", height: height) { store.feed(water.id) }
-                    }
+                } label: {
+                    Label("간식", systemImage: "carrot").labelStyle(CareLabelStyle(opensMenu: true)).frame(height: height)
+                }
+                .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain).petPointer()
+                .petGlass(in: Capsule())
+                .disabled(store.foods(.snack).isEmpty)
+                .opacity(store.isFull ? 0.55 : 1)
+                .help(store.isFull ? "배불러요" : "간식")
+                // 흐려진 모습만으로는 알 수 없으니 배부른 상태를 말로도 알린다.
+                .accessibilityValue(store.isFull ? Text("배불러요") : Text(verbatim: ""))
+                if let water = store.foods(.drink).first {
+                    PetSoftButton(title: "물", symbol: "drop", height: height) { store.feed(water.id) }
                 }
             }
         }

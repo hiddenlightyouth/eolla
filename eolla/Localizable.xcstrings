@@ -2,6 +2,22 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {},
+    "iCloud에서 기록을 받는 중이에요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getting your backup from iCloud"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud에서 기록을 받는 중이에요"
+          }
+        }
+      }
+    },
     "…?" : {
       "localizations" : {
         "en" : {
@@ -132,6 +148,7 @@
       }
     },
     "%@까지 %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -176,6 +193,7 @@
     },
     "%lld%%" : {},
     "%lld분" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -208,6 +226,7 @@
       }
     },
     "%lld시간 %lld분" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -219,6 +238,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld시간 %lld분"
+          }
+        }
+      }
+    },
+    "%lld일 남음" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld days left"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld일 남음"
+          }
+        }
+      }
+    },
+    "%lld일 뒤 시작" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts in %lld days"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld일 뒤 시작"
           }
         }
       }
@@ -251,6 +302,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eolla"
+          }
+        }
+      }
+    },
+    "Eolla 소개" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About Eolla"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla 소개"
           }
         }
       }
@@ -512,6 +579,22 @@
         }
       }
     },
+    "개발자 소개" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About the Developer"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개발자 소개"
+          }
+        }
+      }
+    },
     "개인정보" : {
       "localizations" : {
         "en" : {
@@ -572,6 +655,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "곧 부화"
+          }
+        }
+      }
+    },
+    "공유" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "공유"
+          }
+        }
+      }
+    },
+    "공유하기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "공유하기"
           }
         }
       }
@@ -1008,6 +1123,22 @@
         }
       }
     },
+    "내일 시작" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts tomorrow"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내일 시작"
+          }
+        }
+      }
+    },
     "냠냠, 맛있게 먹고 있어요" : {
       "localizations" : {
         "en" : {
@@ -1132,6 +1263,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다녀왔어요?"
+          }
+        }
+      }
+    },
+    "다른 Mac에 더 새로운 버전의 기록이 있어요. 앱을 업데이트하면 다시 백업해요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another Mac has a backup from a newer version. Update the app to keep backing up."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 Mac에 더 새로운 버전의 기록이 있어요. 앱을 업데이트하면 다시 백업해요"
           }
         }
       }
@@ -1282,6 +1429,7 @@
       }
     },
     "데리고 나오기" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1361,22 +1509,6 @@
         }
       }
     },
-    "동기화를 요청하지 못했어요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't request a sync"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동기화를 요청하지 못했어요"
-          }
-        }
-      }
-    },
     "동기화를 요청함" : {
       "localizations" : {
         "en" : {
@@ -1389,6 +1521,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "동기화를 요청함"
+          }
+        }
+      }
+    },
+    "동기화를 요청하지 못했어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't request a sync"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화를 요청하지 못했어요"
           }
         }
       }
@@ -1682,6 +1830,7 @@
       }
     },
     "바탕화면에 있어요" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1693,6 +1842,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "바탕화면에 있어요"
+          }
+        }
+      }
+    },
+    "바탕화면에서 함께 자라는 펫, Eolla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla, a pet that grows up on your desktop"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "바탕화면에서 함께 자라는 펫, Eolla"
           }
         }
       }
@@ -2130,6 +2295,22 @@
         }
       }
     },
+    "사용하기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용하기"
+          }
+        }
+      }
+    },
     "상점" : {
       "localizations" : {
         "en" : {
@@ -2242,6 +2423,22 @@
         }
       }
     },
+    "새로운 알 줍기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick Up the New Egg"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새로운 알 줍기"
+          }
+        }
+      }
+    },
     "색" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2260,6 +2457,7 @@
       }
     },
     "새로운 알" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2275,23 +2473,8 @@
         }
       }
     },
-    "새로운 알 줍기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick Up the New Egg"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새로운 알 줍기"
-          }
-        }
-      }
-    },
     "새로운 알, 사용 가능" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2339,6 +2522,38 @@
         }
       }
     },
+    "새로운 펫이 찾아왔어요!" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A new pet has arrived!"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새로운 펫이 찾아왔어요!"
+          }
+        }
+      }
+    },
+    "새로운 펫이 찾아왔어요!, 사용 가능" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A new pet has arrived!, Available"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새로운 펫이 찾아왔어요!, 사용 가능"
+          }
+        }
+      }
+    },
     "설정" : {
       "localizations" : {
         "en" : {
@@ -2351,6 +2566,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "설정"
+          }
+        }
+      }
+    },
+    "성장 완료" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grown Up"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "성장 완료"
+          }
+        }
+      }
+    },
+    "성장 중" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Growing"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "성장 중"
           }
         }
       }
@@ -2580,22 +2827,6 @@
         }
       }
     },
-    "아기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Baby"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아기"
-          }
-        }
-      }
-    },
     "알" : {
       "localizations" : {
         "en" : {
@@ -2608,6 +2839,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "알"
+          }
+        }
+      }
+    },
+    "아기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baby"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아기"
           }
         }
       }
@@ -2656,6 +2903,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "아직 안 자요?"
+          }
+        }
+      }
+    },
+    "아직 열린 이벤트가 없어요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No events yet."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 열린 이벤트가 없어요."
           }
         }
       }
@@ -2981,6 +3244,22 @@
         }
       }
     },
+    "예정" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upcoming"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예정"
+          }
+        }
+      }
+    },
     "오늘 너무 더워요" : {
       "localizations" : {
         "en" : {
@@ -2993,6 +3272,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "오늘 너무 더워요"
+          }
+        }
+      }
+    },
+    "오늘 종료" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ends today"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘 종료"
           }
         }
       }
@@ -3398,6 +3693,22 @@
         }
       }
     },
+    "자세히 보기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View details"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자세히 보기"
+          }
+        }
+      }
+    },
     "작은 점무늬 알" : {
       "localizations" : {
         "en" : {
@@ -3543,6 +3854,22 @@
         }
       }
     },
+    "종료됨" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ended"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "종료됨"
+          }
+        }
+      }
+    },
     "좋은 아침!" : {
       "localizations" : {
         "en" : {
@@ -3683,6 +4010,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "지금은 날씨를 받지 못하고 있어요"
+          }
+        }
+      }
+    },
+    "진행 중" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "진행 중"
           }
         }
       }
@@ -3861,6 +4204,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "크기"
+          }
+        }
+      }
+    },
+    "크리스마스 이벤트" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Christmas Event"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "크리스마스 이벤트"
           }
         }
       }
@@ -4173,9 +4532,21 @@
     "함께한 지 %lld분" : {
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Together for %lld minutes"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Together for %lld minute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Together for %lld minutes"
+                }
+              }
+            }
           }
         },
         "ko" : {
@@ -4189,9 +4560,21 @@
     "함께한 지 %lld시간" : {
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Together for %lld hours"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Together for %lld hour"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Together for %lld hours"
+                }
+              }
+            }
           }
         },
         "ko" : {
@@ -4221,9 +4604,21 @@
     "함께한 지 %lld일" : {
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Together for %lld days"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Together for %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Together for %lld days"
+                }
+              }
+            }
           }
         },
         "ko" : {
@@ -4347,18 +4742,18 @@
         }
       }
     },
-    "현재 펫은 쉬러 가요(어른이면 도감에 남아요). 메뉴 막대의 펫 바꾸기에서 다시 표시할 수 있어요." : {
+    "현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 다시 데리고 나올 수 있어요." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your current pet takes a rest (grown pets stay in the collection). Show it again from Switch Pet in the menu bar."
+            "value" : "Your current pet takes a rest (grown pets stay in the collection). Bring it back anytime from My Pets."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "현재 펫은 쉬러 가요(어른이면 도감에 남아요). 메뉴 막대의 펫 바꾸기에서 다시 표시할 수 있어요."
+            "value" : "현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 다시 데리고 나올 수 있어요."
           }
         }
       }
@@ -4439,198 +4834,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "힘이 나요!"
-          }
-        }
-      }
-    },
-    "크리스마스 이벤트" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Christmas Event"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "크리스마스 이벤트"
-          }
-        }
-      }
-    },
-    "내일 시작" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Starts tomorrow"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "내일 시작"
-          }
-        }
-      }
-    },
-    "%lld일 뒤 시작" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Starts in %lld days"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld일 뒤 시작"
-          }
-        }
-      }
-    },
-    "오늘 종료" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ends today"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오늘 종료"
-          }
-        }
-      }
-    },
-    "%lld일 남음" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld days left"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld일 남음"
-          }
-        }
-      }
-    },
-    "종료됨" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ended"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "종료됨"
-          }
-        }
-      }
-    },
-    "진행 중" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Live"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "진행 중"
-          }
-        }
-      }
-    },
-    "예정" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upcoming"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "예정"
-          }
-        }
-      }
-    },
-    "아직 열린 이벤트가 없어요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No events yet."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아직 열린 이벤트가 없어요."
-          }
-        }
-      }
-    },
-    "자세히 보기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View details"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "자세히 보기"
-          }
-        }
-      }
-    },
-    "성장 중" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Growing"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "성장 중"
-          }
-        }
-      }
-    },
-    "성장 완료" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grown Up"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "성장 완료"
           }
         }
       }

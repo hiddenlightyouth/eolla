@@ -326,8 +326,14 @@ struct DebugPanelView: View {
                     .buttonStyle(.plain).help(Text(verbatim: PetContent.localized(item.name)))
                 }
             }
+            // 개발하며 생긴 펫 지우기. 나와 있는 펫은 다른 펫으로 바꾼 뒤에 지운다.
+            group("펫 지우기", note: store.allPets.count > 1 ? nil : "지울 펫이 없어요") {
+                ForEach(store.allPets.filter { $0.id != store.current?.id }) { pet in
+                    pill("\(pet.name ?? "") (\(pet.stage.revealsSpecies ? PetContent.species(pet.species).map { PetContent.localized($0.name) } ?? pet.species : pet.stage.title)) 지우기", tint: DebugStyle.warn) { store.debugRemovePet(pet.id) }
+                }
+            }
             group("기타") {
-                pill("문 앞 알 부르기") { store.debugDoorEgg() }
+                pill("새 알 부르기") { store.debugDoorEgg() }
                 pill(store.current?.isRare == true ? "특별 무늬 끄기" : "특별 무늬 켜기") { store.debugToggleRare() }
                 pill("설정 기본값으로", tint: DebugStyle.warn) { store.debugResetDefaults() }
             }

@@ -205,7 +205,7 @@ private struct PetEventCard: View {
             }
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).petPointer()
         .scaleEffect(hovering && !calm ? 1.025 : 1)
         .animation(.easeOut(duration: 0.2), value: hovering)
         .onHover { hovering = $0 }
