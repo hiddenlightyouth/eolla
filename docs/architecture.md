@@ -2,7 +2,7 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신: 2026-11-17, 화면 문구 정리(내 펫 카드 표시 "사용 중", "사용 가능", "비어 있음", 설정의 자동 실행과 사용 통계 설명), 관리 화면 상태 표시를 기호 없는 글자로, 이벤트 화면을 크리스마스 분위기로(Blender로 렌더링한 트리 그림 `ChristmasTree`, `scripts/render/christmas-tree.py`). 그 전: 펫 바꾸기 개편(관리 창 "내 펫" 화면, 메뉴 막대 "펫 바꾸기" 늘 보임과 최근 다섯, 다 자란 펫 다시 데리고 나오기, 바꿀 때 줄어들고 튀어나오는 연출, iCloud 겹침 정리). 사용 통계(Firebase Analytics, `PetAnalytics`)를 더했다. 켜 둔 시간을 상태별로 재서 30분마다 보내고, 펫 성장, 먹이, 상점, 설정 변경 같은 이벤트와 사용자 속성을 남긴다. 설정에 개인정보 카드("사용 통계 보내기")를 더했다. Firebase 13.2.0 패키지와 `GoogleService-Info.plist`(프로젝트 `eolla-hidly`)를 넣었다. 설정 파일은 git에 올리지 않고 Xcode Cloud는 `ci_scripts`가 환경 변수로 만든다([analytics.md](analytics.md)). 이전 변경(2026-11-16): 자세가 바뀔 때 머리 자리 이어 주기와 꼬리를 뺀 가운데 맞추기(돌아설 때 옆으로 튀던 것 수정), 이전 변경(2026-11-15): 디버그 창 탭 넷(상태, 동작, 환경, 관리자)과 이름표 묶음, 놓아 둔 자리 둘레에서 위아래로도 돌아다니기(사다리 타듯 등을 보이며 오르내림), 고양이와 강아지 C자 잠 자세, 도감 그림 캐시 제한과 렌더러 재사용, 입력 검사 타이머 통합, 저장과 화면 갱신 중복 감소, 날씨 요청 취소, 상점 조회 중복 방지, 메뉴 막대 애니메이션 취소 보완.
+> 마지막 갱신: 2026-11-17, 화면 문구 정리(내 펫 카드 표시 "사용 중", "사용 가능", "비어 있음", 설정의 자동 실행과 사용 통계 설명), 관리 화면 상태 표시를 기호 없는 글자로, 이벤트 화면을 크리스마스 분위기로(Blender로 렌더링한 트리 그림 `ChristmasTree`, `scripts/render/christmas-tree.py`). 설정 설명대로 오류도 보낸다(`app_error`, MetricKit 진단 `PetDiagnostics`, 개인정보 매니페스트에 진단 셋 추가). 그 전: 펫 바꾸기 개편(관리 창 "내 펫" 화면, 메뉴 막대 "펫 바꾸기" 늘 보임과 최근 다섯, 다 자란 펫 다시 데리고 나오기, 바꿀 때 줄어들고 튀어나오는 연출, iCloud 겹침 정리). 사용 통계(Firebase Analytics, `PetAnalytics`)를 더했다. 켜 둔 시간을 상태별로 재서 30분마다 보내고, 펫 성장, 먹이, 상점, 설정 변경 같은 이벤트와 사용자 속성을 남긴다. 설정에 개인정보 카드("사용 통계 보내기")를 더했다. Firebase 13.2.0 패키지와 `GoogleService-Info.plist`(프로젝트 `eolla-hidly`)를 넣었다. 설정 파일은 git에 올리지 않고 Xcode Cloud는 `ci_scripts`가 환경 변수로 만든다([analytics.md](analytics.md)). 이전 변경(2026-11-16): 자세가 바뀔 때 머리 자리 이어 주기와 꼬리를 뺀 가운데 맞추기(돌아설 때 옆으로 튀던 것 수정), 이전 변경(2026-11-15): 디버그 창 탭 넷(상태, 동작, 환경, 관리자)과 이름표 묶음, 놓아 둔 자리 둘레에서 위아래로도 돌아다니기(사다리 타듯 등을 보이며 오르내림), 고양이와 강아지 C자 잠 자세, 도감 그림 캐시 제한과 렌더러 재사용, 입력 검사 타이머 통합, 저장과 화면 갱신 중복 감소, 날씨 요청 취소, 상점 조회 중복 방지, 메뉴 막대 애니메이션 취소 보완.
 
 ## 한눈에 보기
 
@@ -33,6 +33,7 @@
 | `eolla/GoogleService-Info.plist` | Firebase 설정 파일(프로젝트 `eolla-hidly`, 번들 ID `dev.hidly.eolla`). 앱 번들에 들어가고 `PetAnalytics`가 이 파일이 있을 때만 Firebase를 켠다. git에 올리지 않는다(`.gitignore`, 나중에 공개할 저장소) |
 | `ci_scripts/ci_pre_xcodebuild.sh` | Xcode Cloud가 빌드 전에 부른다. 비밀 환경 변수 `GOOGLE_SERVICE_INFO_PLIST_BASE64`에서 `GoogleService-Info.plist`를 만든다. 값이 없으면 아카이브를 멈춘다 |
 | `eolla.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` | Swift Package 버전 고정(Firebase 13.2.0과 딸린 패키지). 커밋한다 |
+| `eolla/PetDiagnostics.swift` | 오류 보고. MetricKit 진단(강제 종료, 멈춤, CPU 과다)을 받아 사용 통계로 보낸다(`app_crash`, `app_hang`, `app_cpu_exception`). 앱이 잡은 오류는 `PetAnalytics.error`의 `app_error`([analytics.md](analytics.md) "오류 보고") |
 | `eolla/PetEventsView.swift` | 이벤트 화면(`PetHomePage.events`). 크리스마스 안내 카드(붉은 바탕, 내리는 눈, 트리 그림 `ChristmasTree`) |
 | `scripts/render/christmas-tree.py` | 이벤트 화면 트리 그림을 Blender로 만든다. `/Applications/Blender.app/Contents/MacOS/Blender -b -P scripts/render/christmas-tree.py`로 `Assets.xcassets/ChristmasTree.imageset`에 투명 PNG(2x)를 쓴다 |
 | `eolla/PetMyPetsView.swift` | 내 펫 화면(관리 창 "내 펫", `PetHomePage.pets`). 자라는 펫(자리 n/3, 문 앞 알 "사용 가능", 빈 자리 "비어 있음")과 다 자란 펫을 카드로 보여 준다. 나와 있는 펫 카드에는 "사용 중"을 붙이고, 다른 카드를 누르면 바로 데리고 나온다(`PetStore.bringOut(id:source:)`). 다 자란 펫도 다시 데리고 나온다(docs/feature-friends.md 5절) |

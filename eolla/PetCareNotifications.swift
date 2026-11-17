@@ -39,7 +39,11 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
             failed = false
             await refresh()
             return granted
-        } catch { failed = true; return false }
+        } catch {
+            failed = true
+            PetAnalytics.shared.error("notification_permission", error)
+            return false
+        }
     }
 
     func cancel() {
@@ -72,7 +76,11 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
             }
             failed = false
             return true
-        } catch { failed = true; return false }
+        } catch {
+            failed = true
+            PetAnalytics.shared.error("notification_send", error)
+            return false
+        }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {

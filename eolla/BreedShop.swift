@@ -75,6 +75,7 @@ final class BreedShop: ObservableObject {
             state = .idle
         } catch {
             PetAnalytics.shared.log("shop_load_failed")
+            PetAnalytics.shared.error("shop_load", error)
             state = .failed(String(localized: "상점을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."))
         }
     }
@@ -122,6 +123,7 @@ final class BreedShop: ObservableObject {
             }
         } catch {
             PetAnalytics.shared.log("purchase_failed", event.merging(["reason": "error"]) { $1 })
+            PetAnalytics.shared.error("purchase", error)
             state = .failed(String(localized: "구매하지 못했어요. 잠시 뒤에 다시 시도해 주세요."))
         }
         return false
@@ -134,6 +136,7 @@ final class BreedShop: ObservableObject {
             PetAnalytics.shared.log("purchase_restored", ["owned_before": owned.count])
         } catch {
             PetAnalytics.shared.log("purchase_restore_failed")
+            PetAnalytics.shared.error("purchase_restore", error)
             state = .failed(String(localized: "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."))
         }
         await refreshOwned()

@@ -99,6 +99,7 @@ final class WeatherWatcher: NSObject, CLLocationManagerDelegate {
             report(PetWeather.classify(condition: current.condition.rawValue, celsius: celsius), .ready)
         } catch {
             guard !Task.isCancelled, canFetch else { return }
+            PetAnalytics.shared.error("weather_fetch", error)
             failed()
         }
     }
@@ -115,7 +116,11 @@ final class WeatherWatcher: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
-        Task { @MainActor [weak self] in self?.failed() }
+        let code = (error as NSError).code
+        Task { @MainActor [weak self] in
+            PetAnalytics.shared.error("location", NSError(domain: kCLErrorDomain, code: code))
+            self?.failed()
+        }
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {

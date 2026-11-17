@@ -245,6 +245,7 @@ final class PetStore: ObservableObject {
                 habitat = saved
                 habitat.preferences.size = min(PetPreferences.sizeRange.upperBound, max(PetPreferences.sizeRange.lowerBound, habitat.preferences.size))
             } catch {
+                PetAnalytics.shared.error("storage_read", error)
                 habitat = SavedHabitat()
                 storageMessage = String(localized: "저장된 펫을 읽지 못했어요. 원본 데이터는 그대로 보관하고 있어요.")
                 canPersist = false
@@ -1091,7 +1092,10 @@ final class PetStore: ObservableObject {
                 cloud.set(data, forKey: Self.key)
                 lastCloudSave = ProcessInfo.processInfo.systemUptime
             }
-        } catch { storageMessage = String(localized: "변경 사항을 저장하지 못했어요. 앱을 종료하기 전에 다시 확인해 주세요.") }
+        } catch {
+            storageMessage = String(localized: "변경 사항을 저장하지 못했어요. 앱을 종료하기 전에 다시 확인해 주세요.")
+            PetAnalytics.shared.error("storage_save", error)
+        }
     }
 
     // 없앤 종(PetFamily.retired)을 키우던 기록을 이어받을 종으로 옮긴다. 성장 시간, 이름, 색은 그대로다.

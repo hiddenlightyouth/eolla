@@ -12,6 +12,7 @@ import FirebaseAnalytics
 // 3. 펫 이름처럼 사용자가 쓴 글, 위치 칸, 다른 앱 이름, 키 입력 내용은 보내지 않는다. 광고 신호는 모두 거절한다(setConsent).
 // 4. 설정의 "사용 통계 보내기"를 끄면 그 자리에서 수집을 멈춘다. 이 선택은 이 Mac에만 저장한다.
 // 5. 메뉴 막대 앱은 거의 앞에 나오지 않아 Firebase의 기본 참여 시간이 실제보다 훨씬 짧다. 그래서 켜 둔 시간을 직접 재서 30분마다 app_uptime으로 보낸다.
+// 6. 오류도 같은 길로 보낸다. 앱이 잡은 오류는 app_error(error), 멈춤과 강제 종료는 MetricKit 진단(PetDiagnostics)이다.
 @MainActor
 final class PetAnalytics: ObservableObject {
     static let shared = PetAnalytics()
@@ -34,6 +35,8 @@ final class PetAnalytics: ObservableObject {
     private var propertyCheck: Task<Void, Never>?
     private var observers: [NSObjectProtocol] = []
     private var channel = "app_store"
+    // 같은 곳의 오류는 한 시간에 한 번만 보낸다(날씨처럼 되풀이해 실패하는 곳).
+    private var lastErrors: [String: Double] = [:]
 
     // 켜 둔 시간을 상태별로 나눠 모은 것. 앱이 갑자기 꺼져도 다음 실행에 보낼 수 있게 UserDefaults에 둔다.
     struct Uptime: Codable, Equatable {
@@ -89,6 +92,7 @@ final class PetAnalytics: ObservableObject {
         Analytics.setAnalyticsCollectionEnabled(enabled)
         #endif
         running = true
+        PetDiagnostics.shared.start()
         #if DEBUG
         channel = "debug"
         #endif
@@ -159,6 +163,21 @@ final class PetAnalytics: ObservableObject {
             return
         }
         send(name, parameters)
+    }
+
+    // 앱이 잡은 오류 하나. area는 어디서 났는지(영어 snake_case), 값은 오류의 도메인과 번호만 보낸다.
+    // 오류 설명 글(localizedDescription)은 파일 경로나 계정 이름이 섞일 수 있어 보내지 않는다.
+    func error(_ area: String, _ error: (any Error)? = nil) {
+        let now = ProcessInfo.processInfo.systemUptime
+        if let last = lastErrors[area], now - last < 3600 { return }
+        lastErrors[area] = now
+        var parameters: [String: Any] = ["area": area]
+        if let error {
+            let ns = error as NSError
+            parameters["error_domain"] = ns.domain
+            parameters["error_code"] = ns.code
+        }
+        log("app_error", parameters)
     }
 
     func screen(_ name: String) {
