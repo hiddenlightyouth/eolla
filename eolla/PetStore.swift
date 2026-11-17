@@ -844,6 +844,20 @@ final class PetStore: ObservableObject {
         placeWatcher?.start()
     }
 
+    // 설정의 "저장된 위치" 목록. 오래 머문 곳부터, 아직 저장하지 않은 지금 칸의 시간까지 더해 보여 준다.
+    var savedPlaces: [SavedPlace] {
+        var seconds = places.seconds
+        if pendingPlace > 0, let place { seconds[place, default: 0] += pendingPlace }
+        return seconds
+            .map { SavedPlace(id: $0.key, seconds: $0.value, here: $0.key == place, familiar: $0.value >= PlaceBook.familiarSeconds) }
+            .sorted { $0.seconds == $1.seconds ? $0.id < $1.id : $0.seconds > $1.seconds }
+    }
+
+    // 저장된 위치 목록을 열었을 때. 칸 이름은 보내지 않고 기억한 칸 수만 남긴다.
+    func viewedPlaces() {
+        track("places_viewed", ["known_places": places.seconds.count])
+    }
+
     func forgetPlaces() {
         pendingPlace = 0
         places = PlaceBook()

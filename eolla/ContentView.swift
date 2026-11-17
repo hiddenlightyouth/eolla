@@ -567,6 +567,8 @@ struct PetSettingsView: View {
     @State private var confirmingRelaunch = false
     @State private var weatherMark: URL?
     @State private var weatherLegal = URL(string: "https://weatherkit.apple.com/legal-attribution.html")!
+    // 저장된 위치 목록. 이벤트 화면처럼 같은 창 안에서 바꿔 보여 주고, 닫으면 설정으로 돌아온다.
+    @State private var showingPlaces = false
 
     // 행: 왼쪽에 제목과 설명, 오른쪽 끝에 조작. 카드 안에서 같은 높이 리듬으로 쌓인다.
     private func row<Trailing: View>(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, @ViewBuilder trailing: () -> Trailing) -> some View {
@@ -657,7 +659,7 @@ struct PetSettingsView: View {
         }
     }
 
-    // 익숙한 곳 알아보기: 토글, 설명, 기억한 장소 지우기.
+    // 익숙한 곳 알아보기: 토글, 설명, 저장된 위치 확인하기, 기억한 장소 지우기.
     private var places: some View {
         VStack(alignment: .leading, spacing: 0) {
             row("위치 기억하기", detail: "위치 정보를 활용해 자주 방문한 위치가 아니라면 낯을 가립니다") {
@@ -669,11 +671,15 @@ struct PetSettingsView: View {
                 if store.placeAccess == .denied || store.placeAccess == .asking, !shownAbove {
                     locationNotice(denied: store.placeAccess == .denied)
                 }
-                if !store.places.seconds.isEmpty {
-                    Button("기억한 장소 지우기") { store.forgetPlaces() }.buttonStyle(.link).petPointer()
-                        .petFont(13).foregroundStyle(HabitatStyle.muted)
-                        .padding(.horizontal, 22).padding(.top, -8).padding(.bottom, 20)
+                // 어떤 곳을 기억했고 얼마나 머물렀는지 보는 목록(사용자 요청, 2026-11-17). 작은 글자 버튼으로 둔다.
+                HStack(spacing: 16) {
+                    Button("저장된 위치 확인하기") { store.viewedPlaces(); showingPlaces = true }.buttonStyle(.link).petPointer()
+                    if !store.places.seconds.isEmpty {
+                        Button("기억한 장소 지우기") { store.forgetPlaces() }.buttonStyle(.link).petPointer()
+                    }
                 }
+                .petFont(13).foregroundStyle(HabitatStyle.muted)
+                .padding(.horizontal, 22).padding(.top, -8).padding(.bottom, 20)
             }
         }
     }
@@ -718,8 +724,19 @@ struct PetSettingsView: View {
         }
     }
 
-    // 설정은 무채색 카드 넷으로 묶고, 되돌릴 수 없는 다시 시작하기는 맨 아래 따로 둔다.
     var body: some View {
+        ZStack {
+            if showingPlaces {
+                PetSavedPlacesView(onClose: { showingPlaces = false }).transition(.opacity)
+            } else {
+                settings.transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.22), value: showingPlaces)
+    }
+
+    // 설정은 무채색 카드 넷으로 묶고, 되돌릴 수 없는 다시 시작하기는 맨 아래 따로 둔다.
+    private var settings: some View {
         PetPage(title: "설정", width: 640, onClose: onClose) {
         VStack(alignment: .leading, spacing: 36) {
             card("시작") {

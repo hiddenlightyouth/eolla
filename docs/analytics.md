@@ -114,6 +114,7 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `weather_reaction` | 날씨 분류가 바뀜 | `weather` |
 | `location_access` | 위치 권한 상태가 바뀜 | `feature`(weather, places), `access` |
 | `place_strange`, `place_returned` | 낯선 곳, 익숙한 곳으로 돌아옴 | `known_places`(기억한 칸 수) |
+| `places_viewed` | 설정에서 저장된 위치 목록을 엶 | `known_places`(기억한 칸 수) |
 | `setting_changed` | 설정 값이 바뀜(2초 멈춘 뒤 한 번) | `setting`, `setting_value` |
 | `purchase_started`, `purchase_completed`, `purchase_cancelled`, `purchase_pending`, `purchase_failed` | 상점 결제 | `species`, `product`, `price`, `owned`, `reason` |
 | `purchase`(Firebase 표준) | 결제 성공 | `Analytics.logTransaction`이 금액과 통화를 채운다 |

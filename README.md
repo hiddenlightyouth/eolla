@@ -87,7 +87,7 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 
 1. No tracking and no ads. Anonymous usage statistics (how long Eolla stays open and which features are used) are sent with Firebase Analytics so the app can get better. Your pet's name, your location and what you type are never sent. Turn it off in Settings, Privacy, Share usage statistics.
 2. "Work along" only counts how many keys you press. It never knows which keys.
-3. Location is approximate and only used for weather and familiar places. Both can be turned off.
+3. Location is approximate and only used for weather and familiar places. Both can be turned off. Familiar places stay on your Mac. You can see them in Settings, See Saved Places, which looks up neighborhood names from Apple only while the list is open.
 
 ---
 
