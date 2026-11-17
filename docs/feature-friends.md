@@ -105,7 +105,7 @@
 1. 저장(`PetStore`): `PetRecord.lastOutAt`(옵셔널). `bringOut`은 데리고 나온 펫을 `collection`에서 빼고 `lastOutAt`을 남긴다. 나온 다 자란 펫은 바꿀 때 다시 `collection`으로 돌아간다. 공개 함수는 `grownPets`, `allPets`(나온 펫, 쉬는 펫, 다 자란 펫 순, 각각 최근 순), `recentPets(limit:)`, `canBringOut(_:)`, `bringOut(id:source:)`(`bringOutResting`은 이것을 감쌈).
 2. 겹침 정리: `mergedRecord`(같은 펫 두 기록 합치기), `normalized`(collection 안 중복과 나온 펫, 쉬는 펫, 문 앞 알과의 겹침 정리). 불러올 때와 iCloud 합치기 끝에 부른다. iCloud 합치기의 `resetAt`은 아직 자라는 펫에만 적용해 다 자란 펫은 남는다. 처음부터 다시 할 때 데리고 나와 있던 다 자란 펫은 `collection`으로 돌아간다(확인 문구 수정). 설계는 별도 검토(서브 에이전트)를 거쳤다.
 3. 메뉴 막대(`eollaApp.swift` `PetMenuView`): "펫 바꾸기"가 펫이 있으면 늘 보인다. 지금 펫에 체크, `recentPets()` 다섯, 문 앞 알, "모든 펫 보기…"(관리 창의 내 펫 화면).
-4. 관리 창: 머리 단추 줄 맨 앞 "내 펫"(`PetHomePage.pets`, `PetMyPetsView.swift`). 자라는 펫(자리 n/3, 쉬는 펫, 문 앞 알 카드, 빈 자리), 다 자란 펫 카드. 카드를 누르면 바로 데리고 나온다. 카드마다 VoiceOver 이름(이름, 종, 단계, 남은 시간)과 "데리고 나오기" 힌트.
+4. 관리 창: 머리 단추 줄 맨 앞 "내 펫"(`PetHomePage.pets`, `PetMyPetsView.swift`). "성장 중" 묶음(자리 n/3, 쉬는 펫, 문 앞 알 카드, 빈 자리), "성장 완료" 묶음 카드(2026-11-17에 "자라는 펫", "다 자란 펫"에서 이름을 바꿈). 카드를 누르면 바로 데리고 나온다. 카드마다 VoiceOver 이름(이름, 종, 단계, 남은 시간)과 "데리고 나오기" 힌트.
 5. 연출(`PetScene`): 장면에 펫 기록 id를 넘긴다(`PetSceneView.petID`, `switchPet`). 바뀌면 앞 펫이 반짝이며 줄어 사라지고(재질을 복사해 원래 털색 유지), 0.15초 뒤 새 펫이 톡 튀어나온다(`popIn`). 움직임 줄이기에서는 바로 바뀐다. 기분 동작이 몸 크기를 되돌려 처음에는 연출이 지워졌다(animate 뒤로 옮김).
 6. 점검: `check-pet-state.swift` "pet switching"(자리가 차도 다 자란 펫 데려오기, 한 곳에만 있음, 자리 수, 도감 종 기록 유지, 문 앞 알이 새로 안 옴, 바꾸면 한 번만 돌아감, 최근 순서, 모르는 종 거부, iCloud 겹침 합치기, 두 Mac이 서로 다른 펫, 다시 시작해도 남음, 중복 정리). 내 펫 화면과 바꾸는 연출은 그려서 확인했다. 영어 번역 20개를 더했다.
 

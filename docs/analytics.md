@@ -21,7 +21,8 @@
 | --- | --- |
 | 코드(이벤트, 사용자 속성, 켜 둔 시간, 설정 토글) | 완료. Firebase가 없어도 빌드된다(`#if canImport(FirebaseAnalytics)`) |
 | 키체인 권한(`keychain-access-groups`) | 완료. macOS의 Firebase는 키체인에 설치 ID를 둔다 |
-| 개인정보 매니페스트 | 완료. 제품 상호작용, 구입 내역(분석 용도, 사용자와 연결 안 함, 추적 안 함) |
+| 개인정보 매니페스트 | 완료. 제품 상호작용, 구입 내역(분석 용도), 충돌 데이터, 성능 데이터, 기타 진단 데이터(앱 기능 용도, 2026-11-17 오류 보고와 함께 더함). 모두 사용자와 연결 안 함, 추적 안 함 |
+| 오류 보고 | 완료(2026-11-17). 새 패키지 없이 앱이 잡은 오류는 `app_error`, 멈춤과 강제 종료는 MetricKit 진단(`PetDiagnostics`)으로 같은 사용 통계 길에 보낸다(아래 "오류 보고") |
 | Firebase 프로젝트와 `GoogleService-Info.plist` | 완료(2026-11-17). 프로젝트 `eolla-hidly`, 파일을 `eolla/`에 넣고 번들에 들어가는 것을 확인했다 |
 | Google 애널리틱스 연결 확인 | 사용자가 할 일. 받은 파일의 `IS_ANALYTICS_ENABLED`가 false다. 요즘 SDK는 이 값을 보지 않지만, Firebase 콘솔의 프로젝트 설정, 통합에서 Google 애널리틱스가 연결돼 있는지 한 번 본다 |
 | Swift Package 추가 | 완료(2026-11-17, 사용자가 Xcode에서 추가). Firebase 13.2.0을 넣은 Debug 빌드 성공 |
@@ -54,6 +55,16 @@
 2. 광고 신호는 모두 거절한다(`Analytics.setConsent`, 광고 개인 맞춤 끔). 추적 허용 팝업(ATT)은 필요 없다.
 3. 설정의 개인정보 카드에 "사용 통계 보내기"가 있다(기본 켜짐). 끄면 그 자리에서 수집을 멈추고 모아 둔 켜 둔 시간도 버린다. 선택은 이 Mac의 UserDefaults `eolla.analytics.enabled`에만 둔다. Firebase가 든 빌드에서만 카드가 보인다.
 4. 미리보기처럼 타이머 없이 만든 `PetStore`는 보내지 않는다(`PetStore.track`).
+5. 설정의 설명은 "사용 중 발생한 로그와 오류를 Eolla 개발팀에 전송합니다. 이 옵션을 활성화하여 더 나은 Eolla를 만들어갈 수 있습니다."다(사용자 결정, 2026-11-17). 그래서 사용 기록(이벤트, 켜 둔 시간)과 오류(아래 "오류 보고")를 함께 보내고, 끄면 둘 다 멈춘다.
+
+## 오류 보고
+
+Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebase Analytics 하나, AGENTS.md). 대신 두 길로 모은다.
+
+1. 앱이 잡은 오류: `PetAnalytics.shared.error(area, error)`가 `app_error`를 보낸다. 값은 `area`(어디서), `error_domain`, `error_code`뿐이다. 오류 설명 글은 경로나 계정 이름이 섞일 수 있어 보내지 않는다. 같은 `area`는 한 시간에 한 번만 보낸다.
+2. 멈춤과 강제 종료: `PetDiagnostics`(MetricKit 구독)가 다음 실행 때 받은 진단을 `app_crash`, `app_hang`, `app_cpu_exception`으로 보낸다. 호출 기록(스택)은 보내지 않는다. MetricKit 진단은 App Store와 TestFlight판에서만 오고, 문제가 난 뒤 대개 하루 안에 온다.
+3. 지금 `area` 목록: `shop_load`, `purchase`, `purchase_restore`, `launch_at_login`, `notification_permission`, `notification_send`, `storage_read`, `storage_save`, `weather_fetch`, `location`. 새로 오류를 잡는 곳을 만들면 `error`를 부르고 이 목록을 갱신한다.
+4. GA4에서 보려면 이벤트 범위 맞춤 측정기준 `area`, `error_domain`, `termination_reason`, `build`와 맞춤 측정항목 `error_code`, `hang_ms`를 등록한다. 호출 기록까지 봐야 하면 Xcode Organizer의 Crashes 탭(App Store와 TestFlight판)을 같이 본다.
 
 ## 켜 둔 시간
 
@@ -108,7 +119,11 @@
 | `purchase`(Firebase 표준) | 결제 성공 | `Analytics.logTransaction`이 금액과 통화를 채운다 |
 | `purchase_restored`, `purchase_restore_failed`, `shop_load_failed` | 복원, 상점 오류 | `owned_before` |
 | `update_opened` | 새 버전 업데이트 누름 | `from`, `to` |
+| `event_opened` | 이벤트 칸을 눌러 자세한 화면을 엶 | `event`(이벤트 id), `status`(live, upcoming, ended) |
 | `storage_read_failed`, `cloud_quota_exceeded` | 저장 오류 | |
+| `app_error` | 앱이 잡은 오류(같은 곳은 한 시간에 한 번) | `area`, `error_domain`, `error_code` |
+| `app_crash` | 강제 종료(MetricKit, 다음 실행 때) | `build`, `exception_type`, `exception_code`, `signal`, `termination_reason` |
+| `app_hang`, `app_cpu_exception` | 멈춤, CPU 과다(MetricKit) | `build`, `hang_ms`, `cpu_seconds` |
 
 Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engagement`, `app_update`, `os_update`, 나라와 기기, OS 버전, 앱 버전.
 
@@ -129,9 +144,9 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 
 ## App Store Connect 개인정보 라벨
 
-1. 수집하는 데이터: 사용 데이터의 제품 상호작용, 구입 항목의 구입 내역, 식별자의 기기 ID(Firebase 설치 ID), 진단은 수집하지 않음.
-2. 셋 모두 용도는 분석, 사용자와 연결되지 않음, 추적에 쓰지 않음.
-3. 개인정보처리방침 URL에 Firebase Analytics로 위 항목을 모은다는 것과 설정에서 끌 수 있다는 것을 적는다.
+1. 수집하는 데이터: 사용 데이터의 제품 상호작용, 구입 항목의 구입 내역, 식별자의 기기 ID(Firebase 설치 ID), 진단의 충돌 데이터, 성능 데이터, 기타 진단 데이터(2026-11-17 오류 보고를 더하며 진단이 생김).
+2. 제품 상호작용, 구입 내역, 기기 ID의 용도는 분석이고, 진단 셋의 용도는 앱 기능(충돌과 성능 문제 줄이기)이다. 모두 사용자와 연결되지 않음, 추적에 쓰지 않음.
+3. 개인정보처리방침 URL에 Firebase Analytics로 위 항목(사용 기록과 오류)을 모은다는 것과 설정에서 끌 수 있다는 것을 적는다.
 
 ## 새 이벤트를 더할 때
 

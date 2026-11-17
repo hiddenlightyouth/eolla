@@ -40,6 +40,7 @@ final class LaunchAtLogin: ObservableObject {
             }
         } catch {
             failed = true
+            PetAnalytics.shared.error("launch_at_login", error)
         }
         // 실패하거나 승인을 기다리는 경우에도 실제 시스템 상태를 보여 준다.
         refresh()

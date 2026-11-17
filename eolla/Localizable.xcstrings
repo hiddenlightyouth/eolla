@@ -1,6 +1,7 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "" : {},
     "…?" : {
       "localizations" : {
         "en" : {
@@ -29,6 +30,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "…톡톡"
+          }
+        }
+      }
+    },
+    "%@ 나와 있음" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, out now"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 나와 있음"
           }
         }
       }
@@ -114,6 +131,23 @@
         }
       }
     },
+    "%@까지 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ to %1$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@까지 %@"
+          }
+        }
+      }
+    },
+    "%lld" : {},
     "%lld / %lld종" : {
       "localizations" : {
         "en" : {
@@ -130,7 +164,33 @@
         }
       }
     },
+    "%lld/%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld/%2$lld"
+          }
+        }
+      }
+    },
     "%lld%%" : {},
+    "%lld분" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldm"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld분"
+          }
+        }
+      }
+    },
     "%lld시간" : {
       "localizations" : {
         "en" : {
@@ -148,7 +208,6 @@
       }
     },
     "%lld시간 %lld분" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -356,6 +415,22 @@
         }
       }
     },
+    "Mac이 켜지면 Eolla가 자동으로 실행됩니다." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla opens automatically when your Mac starts."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac이 켜지면 Eolla가 자동으로 실행됩니다."
+          }
+        }
+      }
+    },
     "간식" : {
       "localizations" : {
         "en" : {
@@ -449,6 +524,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "개인정보"
+          }
+        }
+      }
+    },
+    "겨울 이벤트" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Winter Event"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "겨울 이벤트"
           }
         }
       }
@@ -565,22 +656,6 @@
         }
       }
     },
-    "구매하지 못했어요. 잠시 뒤에 다시 시도해 주세요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't complete the purchase. Please try again in a moment."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "구매하지 못했어요. 잠시 뒤에 다시 시도해 주세요."
-          }
-        }
-      }
-    },
     "구매함" : {
       "localizations" : {
         "en" : {
@@ -593,6 +668,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "구매함"
+          }
+        }
+      }
+    },
+    "구매하지 못했어요. 잠시 뒤에 다시 시도해 주세요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't complete the purchase. Please try again in a moment."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매하지 못했어요. 잠시 뒤에 다시 시도해 주세요."
           }
         }
       }
@@ -705,6 +796,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "깨우기"
+          }
+        }
+      }
+    },
+    "깨워 주길 기다려요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting to Hatch"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "깨워 주길 기다려요"
           }
         }
       }
@@ -881,6 +988,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "낯선 곳"
+          }
+        }
+      }
+    },
+    "내 펫" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Pets"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 펫"
           }
         }
       }
@@ -1158,6 +1281,22 @@
         }
       }
     },
+    "데리고 나오기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring Out"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데리고 나오기"
+          }
+        }
+      }
+    },
     "데이터 출처" : {
       "localizations" : {
         "en" : {
@@ -1222,22 +1361,6 @@
         }
       }
     },
-    "동기화를 요청함" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sync requested"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동기화를 요청함"
-          }
-        }
-      }
-    },
     "동기화를 요청하지 못했어요" : {
       "localizations" : {
         "en" : {
@@ -1250,6 +1373,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "동기화를 요청하지 못했어요"
+          }
+        }
+      }
+    },
+    "동기화를 요청함" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync requested"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화를 요청함"
           }
         }
       }
@@ -1346,6 +1485,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "메뉴 막대로 보내기"
+          }
+        }
+      }
+    },
+    "메리 크리스마스" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merry Christmas"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메리 크리스마스"
+          }
+        }
+      }
+    },
+    "모든 펫 보기…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See All Pets…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 펫 보기…"
           }
         }
       }
@@ -1506,6 +1677,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "바깥 세상"
+          }
+        }
+      }
+    },
+    "바탕화면에 있어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On Your Desktop"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "바탕화면에 있어요"
           }
         }
       }
@@ -1863,6 +2050,70 @@
         }
       }
     },
+    "비어 있음" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empty"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비어 있음"
+          }
+        }
+      }
+    },
+    "사용 가능" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용 가능"
+          }
+        }
+      }
+    },
+    "사용 중" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Use"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용 중"
+          }
+        }
+      }
+    },
+    "사용 중 발생한 로그와 오류를 Eolla 개발팀에 전송합니다. 이 옵션을 활성화하여 더 나은 Eolla를 만들어갈 수 있습니다." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends logs and errors from your use of Eolla to the Eolla team. Turn this on to help make Eolla better."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용 중 발생한 로그와 오류를 Eolla 개발팀에 전송합니다. 이 옵션을 활성화하여 더 나은 Eolla를 만들어갈 수 있습니다."
+          }
+        }
+      }
+    },
     "사용 통계 보내기" : {
       "localizations" : {
         "en" : {
@@ -2008,6 +2259,22 @@
         }
       }
     },
+    "새로운 알" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Egg"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새로운 알"
+          }
+        }
+      }
+    },
     "새로운 알 줍기" : {
       "localizations" : {
         "en" : {
@@ -2020,6 +2287,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "새로운 알 줍기"
+          }
+        }
+      }
+    },
+    "새로운 알, 사용 가능" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New egg, available"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새로운 알, 사용 가능"
           }
         }
       }
@@ -2313,22 +2596,6 @@
         }
       }
     },
-    "아직 못 만난 털색" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coat not met yet"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아직 못 만난 털색"
-          }
-        }
-      }
-    },
     "알" : {
       "localizations" : {
         "en" : {
@@ -2357,6 +2624,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "아까 쓰다듬어 줘서 기분이 좋아요"
+          }
+        }
+      }
+    },
+    "아직 못 만난 털색" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coat not met yet"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 못 만난 털색"
           }
         }
       }
@@ -2570,6 +2853,22 @@
       }
     },
     "어른" : {},
+    "어른이 된 펫은 여기에 모여요. 언제든 다시 데리고 나올 수 있어요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grown-up pets gather here. You can bring them out again anytime."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어른이 된 펫은 여기에 모여요. 언제든 다시 데리고 나올 수 있어요."
+          }
+        }
+      }
+    },
     "어서 와요" : {
       "localizations" : {
         "en" : {
@@ -3051,6 +3350,22 @@
         }
       }
     },
+    "자라고 있는 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your growing and resting pets, any egg you haven't picked up, and growth records will be removed. This can't be undone. Grown-up pets stay in My Pets."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자라고 있는 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요."
+          }
+        }
+      }
+    },
     "자라는 펫이 이미 3마리예요" : {
       "localizations" : {
         "en" : {
@@ -3063,6 +3378,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "자라는 펫이 이미 3마리예요"
+          }
+        }
+      }
+    },
+    "자리가 없어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Room"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자리가 없어요"
           }
         }
       }
@@ -3256,22 +3587,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "주황"
-          }
-        }
-      }
-    },
-    "준비 중인 기능입니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coming soon"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "준비 중인 기능입니다"
           }
         }
       }
@@ -3727,6 +4042,22 @@
         }
       }
     },
+    "펫과 함께 보낼 겨울 이벤트를 준비하고 있어요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We're preparing a winter event to spend with your pet."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "펫과 함께 보낼 겨울 이벤트를 준비하고 있어요."
+          }
+        }
+      }
+    },
     "펫을 잃어버렸어요" : {
       "localizations" : {
         "en" : {
@@ -4112,199 +4443,167 @@
         }
       }
     },
-    "%@ 나와 있음" : {
+    "크리스마스 이벤트" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, out now"
+            "value" : "Christmas Event"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 나와 있음"
+            "value" : "크리스마스 이벤트"
           }
         }
       }
     },
-    "%@까지 %@" : {
+    "내일 시작" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@ to %1$@"
+            "value" : "Starts tomorrow"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@까지 %@"
+            "value" : "내일 시작"
           }
         }
       }
     },
-    "%lld분" : {
+    "%lld일 뒤 시작" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lldm"
+            "value" : "Starts in %lld days"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld분"
+            "value" : "%lld일 뒤 시작"
           }
         }
       }
     },
-    "깨워 주길 기다려요" : {
+    "오늘 종료" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waiting to Hatch"
+            "value" : "Ends today"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "깨워 주길 기다려요"
+            "value" : "오늘 종료"
           }
         }
       }
     },
-    "내 펫" : {
+    "%lld일 남음" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My Pets"
+            "value" : "%lld days left"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내 펫"
+            "value" : "%lld일 남음"
           }
         }
       }
     },
-    "다 자란 펫" : {
+    "종료됨" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Grown Up"
+            "value" : "Ended"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다 자란 펫"
+            "value" : "종료됨"
           }
         }
       }
     },
-    "데리고 나오기" : {
+    "진행 중" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bring Out"
+            "value" : "Live"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "데리고 나오기"
+            "value" : "진행 중"
           }
         }
       }
     },
-    "모든 펫 보기…" : {
+    "예정" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "See All Pets…"
+            "value" : "Upcoming"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "모든 펫 보기…"
+            "value" : "예정"
           }
         }
       }
     },
-    "바탕화면에 있어요" : {
+    "아직 열린 이벤트가 없어요." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "On Your Desktop"
+            "value" : "No events yet."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "바탕화면에 있어요"
+            "value" : "아직 열린 이벤트가 없어요."
           }
         }
       }
     },
-    "새로운 알" : {
+    "자세히 보기" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New Egg"
+            "value" : "View details"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "새로운 알"
+            "value" : "자세히 보기"
           }
         }
       }
     },
-    "어른이 된 펫은 여기에 모여요. 언제든 다시 데리고 나올 수 있어요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grown-up pets gather here. You can bring them out again anytime."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "어른이 된 펫은 여기에 모여요. 언제든 다시 데리고 나올 수 있어요."
-          }
-        }
-      }
-    },
-    "자라고 있는 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your growing and resting pets, any egg you haven't picked up, and growth records will be removed. This can't be undone. Grown-up pets stay in My Pets."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "자라고 있는 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요."
-          }
-        }
-      }
-    },
-    "자라는 펫" : {
+    "성장 중" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4315,167 +4614,23 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "자라는 펫"
+            "value" : "성장 중"
           }
         }
       }
     },
-    "자리가 없어요" : {
+    "성장 완료" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Room"
+            "value" : "Grown Up"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "자리가 없어요"
-          }
-        }
-      }
-    },
-    "사용 중" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In Use"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "사용 중"
-          }
-        }
-      }
-    },
-    "사용 가능" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Available"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "사용 가능"
-          }
-        }
-      }
-    },
-    "비어 있음" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empty"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "비어 있음"
-          }
-        }
-      }
-    },
-    "새로운 알, 사용 가능" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New egg, available"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새로운 알, 사용 가능"
-          }
-        }
-      }
-    },
-    "Mac이 켜지면 Eolla가 자동으로 실행됩니다." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eolla opens automatically when your Mac starts."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac이 켜지면 Eolla가 자동으로 실행됩니다."
-          }
-        }
-      }
-    },
-    "사용 중 발생한 로그와 오류를 Eolla 개발팀에 전송합니다. 이 옵션을 활성화하여 더 나은 Eolla를 만들어갈 수 있습니다." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sends logs and errors from your use of Eolla to the Eolla team. Turn this on to help make Eolla better."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "사용 중 발생한 로그와 오류를 Eolla 개발팀에 전송합니다. 이 옵션을 활성화하여 더 나은 Eolla를 만들어갈 수 있습니다."
-          }
-        }
-      }
-    },
-    "겨울 이벤트" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Winter Event"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "겨울 이벤트"
-          }
-        }
-      }
-    },
-    "메리 크리스마스" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Merry Christmas"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "메리 크리스마스"
-          }
-        }
-      }
-    },
-    "펫과 함께 보낼 겨울 이벤트를 준비하고 있어요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We're preparing a winter event to spend with your pet."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "펫과 함께 보낼 겨울 이벤트를 준비하고 있어요."
+            "value" : "성장 완료"
           }
         }
       }
