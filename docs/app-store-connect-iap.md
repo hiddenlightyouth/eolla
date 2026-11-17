@@ -1,6 +1,6 @@
 # App Store Connect 앱 내 구입 등록
 
-유료 품종 9개를 App Store Connect에 등록하고 앱 버전 1.0과 함께 심사에 제출하는 절차다. 순서, 넣을 값, 멈춰야 하는 지점을 적는다. 앱 쪽 코드는 이미 있고(`eolla/BreedShop.swift`, `eolla/PetShopView.swift`) 이 문서는 App Store Connect 설정만 다룬다. 코드는 지금 구조 그대로 두고 등록한다(사용자 결정, 2026-11-17).
+유료 품종 9개와 전체 해금 묶음 1개(모두 10개, 묶음은 2026-11-18에 더함)를 App Store Connect에 등록하고 앱 버전 1.0과 함께 심사에 제출하는 절차다. 순서, 넣을 값, 멈춰야 하는 지점을 적는다. 앱 쪽 코드는 이미 있고(`eolla/BreedShop.swift`, `eolla/PetShopView.swift`) 이 문서는 App Store Connect 설정만 다룬다. 코드는 지금 구조 그대로 두고 등록한다(사용자 결정, 2026-11-17).
 
 브라우저 조작은 사용자가 ChatGPT에 맡긴다(사용자 결정, 2026-11-17). Claude와 Codex는 브라우저를 직접 다루지 않고, 아래 [ChatGPT에 넘길 프롬프트](#chatgpt에-넘길-프롬프트)를 최신으로 두며 결과를 받아 진행 상태를 고친다.
 
@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | 0. 제품 ID 교차 확인 | 완료 (2026-11-17) | `eolla.storekit`, 종족 JSON의 `product`, 아래 표가 9개 모두 같다. 유형, 가족 공유, 가격 규칙(털색 셋 990원, 넷 1,500원), 이름과 설명도 같다. `BreedShop.catalog`는 종족 JSON에서 만들어지므로 따로 볼 곳이 없다 |
 | 1. 유료 앱 계약 | 진행 중 | 사업자 등록 없이 개인으로 진행한다. 미국 세금 양식 2개 활성, 은행 계좌 처리 중(2026-11-17). 대한민국 세금 양식은 일부러 미완료로 둔다. 계좌 처리 뒤에도 계약이 활성이 되지 않고 세금 항목이 남으면 그때 다시 정한다. EU DSA 거래자 신고는 아직 정하지 않았다 |
-| 2. 상품 9개 만들기 | 시작 전 | 프롬프트 1로 진행한다. 계약 활성 전에도 할 수 있다 |
+| 2. 상품 10개 만들기(품종 9, 전체 해금 1) | 시작 전 | 프롬프트 1로 진행한다. 전체 해금 묶음(`dev.hidly.eolla.breed.all`, 5,900원)은 2026-11-18에 더했으므로 프롬프트 1에도 넣어야 한다. 계약 활성 전에도 할 수 있다 |
 | 3. 상품 정보 채우기 | 시작 전 | 프롬프트 1로 진행한다. 심사용 스크린샷은 사용자가 준비한다 |
 | 4. TestFlight 샌드박스 확인 | 시작 전 | 계약이 활성이 되고 1.0 빌드가 올라온 뒤에 한다 |
 | 5. 1.0 버전 페이지와 심사 제출 | 시작 전 | 프롬프트 2로 진행한다. 계약 활성과 TestFlight 가격 표시를 확인하기 전에는 제출하지 않는다 |
@@ -47,6 +47,9 @@
 | `dev.hidly.eolla.breed.corgi` | Welsh Corgi | 990원 | 웰시코기 | 웰시코기 알을 골라 받아요 | Welsh Corgi | Choose a Welsh Corgi egg |
 | `dev.hidly.eolla.breed.poodle` | Poodle | 1,500원 | 푸들 | 푸들 알을 골라 받아요 | Poodle | Choose a Poodle egg |
 | `dev.hidly.eolla.breed.pomeranian` | Pomeranian | 1,500원 | 포메라니안 | 포메라니안 알을 골라 받아요 | Pomeranian | Choose a Pomeranian egg |
+| `dev.hidly.eolla.breed.all` | All Breeds | 5,900원 | 모든 품종 한 번에 | 지금 있는 품종 9종을 모두 열어요 | All Breeds | Unlock all 9 current breeds |
+
+전체 해금 묶음(`breed.all`, 사용자 결정 2026-11-18)은 위 아홉 품종을 한 번에 여는 비소모성 상품이다. 따로 사면 10,950원이라 약 46% 싸다. 2,000원 한도는 품종 하나의 기준이고 묶음은 예외다. 나중에 더하는 품종은 들어가지 않는다(대상은 `BreedShop.bundleSpecies`에 적혀 있다). 이미 몇 종을 산 사람도 같은 값을 낸다(차액 할인 기능이 없다). 5,900원이 가격 목록에 없으면 가장 가까운 값을 고르지 말고 사용자에게 묻는다. 앱은 이 상품의 가격을 받았을 때만 상점 맨 위에 묶음 칸을 보인다.
 
 이 표는 `eolla.storekit`과 종족 파일(`eolla/Resources/cat.family.json`, `dog.family.json`의 `product`)과 같아야 한다. 품종이나 가격을 바꾸면 세 곳을 함께 고친다.
 

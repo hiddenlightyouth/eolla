@@ -25,7 +25,6 @@ struct ContentView: View {
         nonmutating set { store.homePage = newValue }
     }
     @ObservedObject private var update = AppUpdate.shared
-    @State private var confirmingEgg = false
     @State private var editingName = false
     @FocusState private var nameFocused: Bool
 
@@ -73,9 +72,6 @@ struct ContentView: View {
         .containerBackground(.clear, for: .window)
         .preferredColorScheme(.dark)
         .frame(minWidth: HabitatStyle.window.width, maxWidth: .infinity, minHeight: HabitatStyle.window.height, maxHeight: .infinity)
-        .confirmationDialog("새로운 알을 주울까요?", isPresented: $confirmingEgg, titleVisibility: .visible) {
-            Button("알 줍기") { store.adopt() }
-        } message: { Text("현재 펫은 도감에 안전하게 보관돼요. 바탕화면에는 새로운 알이 놓여요.") }
     }
 
     // 위쪽 줄: 오른쪽에 둥근 유리 버튼 넷. 도움말은 뺐다(사용자 결정, 2026-11-17). 이벤트 화면은 아직 준비 중 안내만 보여 준다(사용자 요청, 2026-11-14). 로고와 앱 이름은 두지 않는다(사용자 결정, 2026-11-12). 온보딩에는 이 줄이 없다.
@@ -213,25 +209,32 @@ struct ContentView: View {
     }
 
     // 다 자란 뒤 새 알을 맞이하는 칸. 문 앞에 찾아온 알이 있으면 그 알의 색으로 그린다(adopt가 그 알을 데려온다).
+    // 알림처럼 들리던 "새로운 알이 도착했어요!"를 펫 이름을 넣은 말로 바꾸고, 누르면 확인 없이 바로 데려온다(사용자 결정, 2026-11-17).
+    // 현재 펫은 도감과 내 펫으로 가서 언제든 다시 데리고 나올 수 있어 되돌릴 수 없는 동작이 아니다. 내 펫 화면의 알 카드도 확인 없이 데려온다.
     // 아직 자라는 펫(쉬는 펫 포함)이 세 마리면 더 받을 수 없어 버튼을 끄고 까닭을 적는다. 다 자란 펫은 세지 않는다.
+    // 왼쪽 글 묶음이 좁아 버튼을 옆에 두면 제목이 꺾였다. 버튼을 아래 한 줄로 내린다.
     private var newEggCard: some View {
         let egg = store.doorEgg
         let room = store.hasRoom
-        return HStack(spacing: 12) {
-            PetPortrait(modelID: "egg", color: egg?.sceneColor ?? PetPalette.defaultID)
-                .frame(width: 52, height: 48)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("새로운 알이 도착했어요!").petFont(14, .semibold)
-                Text(room ? "현재 펫은 안전하게 보관됩니다" : "자라는 펫이 이미 3마리예요")
-                    .petFont(12).foregroundStyle(HabitatStyle.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        let lines = PetStore.newEggLines(name: store.name)
+        return VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                PetPortrait(modelID: "egg", color: egg?.sceneColor ?? PetPalette.defaultID)
+                    .frame(width: 52, height: 48)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: lines.title).petFont(14, .semibold)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(room ? lines.detail : String(localized: "자라는 펫이 이미 3마리예요"))
+                        .petFont(12).foregroundStyle(HabitatStyle.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer(minLength: 4)
-            PetPrimaryButton(title: "알 줍기", height: 32) { confirmingEgg = true }
-                .frame(width: 84).disabled(!room)
+            PetPrimaryButton(title: "데려오기", height: 32) { store.adopt() }
+                .disabled(!room)
         }
-        .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 10)
+        .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 12)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityElement(children: .contain)
     }
@@ -394,7 +397,8 @@ struct PetOnboardingView: View {
                         PetSoftButton(title: "이 Mac에만", symbol: "laptopcomputer", height: 40) { keepInCloud = false; go(to: 2) }
                         PetPrimaryButton(title: "iCloud에 백업", symbol: "icloud", height: 40) { keepInCloud = true; go(to: 2) }
                     }
-                    .frame(width: 300).disabled(reveal < 4)
+                    // 영어 "Back Up to iCloud"가 버튼 끝에 닿아서 넓혔다(2026-11-18).
+                    .frame(width: 340).disabled(reveal < 4)
                 } else if step == 2 {
                     HStack(spacing: 10) {
                         PetSoftButton(title: "직접 열게요", symbol: "hand.point.up.left", height: 40) { launchAtLogin = false; go(to: 3) }
@@ -409,14 +413,14 @@ struct PetOnboardingView: View {
             }
             .frame(height: 44)
             .modifier(Reveal(shown: reveal >= 4, calm: calm))
-            // 지금 몇 번째 단계인지 알려 주는 점.
+            // 지금 몇 번째 단계인지 알려 주는 점. 버튼 바로 밑에 붙어 버튼에 가려 보였다(사용자 지적, 2026-11-18). 떼어 둔다.
             HStack(spacing: 6) {
                 ForEach(0...Self.nameStep, id: \.self) { index in
                     Capsule().fill(index == step ? HabitatStyle.ink : HabitatStyle.ink.opacity(0.2)).frame(width: index == step ? 16 : 6, height: 6)
                 }
             }
             .animation(.easeInOut(duration: 0.3), value: step)
-            .padding(.top, 28)
+            .padding(.top, 20)
             .accessibilityHidden(true)
             Spacer(minLength: 0)
         }
@@ -436,7 +440,8 @@ struct PetOnboardingView: View {
             }
         }
         .onAppear {
-            species = store.drawSpecies()
+            // 첫 알은 무료 품종이다. 사지 않은 유료 품종은 adopt가 받지 않아 미리 보인 알 색과 어긋난다.
+            species = store.drawSpecies(allowPaid: false)
             color = PetContent.randomColor(species: species)
             name = PetStore.randomNames.randomElement()!
             if !calm { withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) { floating = true } }
@@ -896,7 +901,7 @@ struct PetSettingsView: View {
         }
         .confirmationDialog("처음부터 다시 시작할까요?", isPresented: $confirmingAbandon, titleVisibility: .visible) {
             Button("다시 시작하기", role: .destructive) { store.abandon(); onClose() }
-        } message: { Text("자라고 있는 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요.") }
+        } message: { Text("자라고 있는 펫과 쉬고 있는 펫, 아직 데려오지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요.") }
     }
 }
 
@@ -969,8 +974,29 @@ struct PetCollectionView: View {
                     ForEach(sections, id: \.family.id) { section in self.section(section.family, section.list) }
                 }
                 .padding(.top, 36)
+                guide.padding(.top, 56)
             }
         }
+    }
+
+    // 도감 맨 아래의 안내. 새 알에서 무엇이 나오는지와 확률을 적는다(사용자 결정, 2026-11-18. 확률은 docs/eolla-rules.md 7절).
+    // 앱 안에 따로 도움말 화면이 없어서, 종을 모으는 곳인 도감 아래에 둔다.
+    private var guide: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("새 알 안내").petFont(14, .semibold).foregroundStyle(HabitatStyle.secondary)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("1. 새 알은 아직 만나지 못한 종족을 먼저 데려와요.")
+                Text("2. 새 알에서 3% 확률로 특별한 품종이 나와요. 상점에서 골라 받을 수도 있어요.")
+                Text("3. 5% 확률로 금빛 특별 무늬가 붙어요.")
+            }
+            .petFont(12.5).foregroundStyle(HabitatStyle.muted)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     private func section(_ family: PetFamily, _ list: [Entry]) -> some View {

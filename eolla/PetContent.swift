@@ -53,7 +53,7 @@ struct PetFamily: Decodable {
             let coat: [String: String]
         }
         let colors: [Color]?
-        // 유료 품종의 App Store 상품 id. 있으면 유료 품종이라 무작위 알에서는 나오지 않고, 산 사람만 골라서 받는다(BreedShop).
+        // 유료 품종의 App Store 상품 id. 있으면 유료 품종이다. 산 사람은 상점에서 골라 받고(BreedShop), 무료 알에서는 3% 확률로만 나온다.
         let product: String?
 
         var paid: Bool { product != nil }
@@ -95,8 +95,11 @@ struct PetFamily: Decodable {
     // 무작위 알에서 나올 수 있는 종(무료 품종).
     var freeSpecies: [Species] { species.filter { !$0.paid } }
 
+    // 무료 알에서 유료 품종이 나올 확률(docs/eolla-rules.md 7절, 사용자 결정 2026-11-18). 특별 무늬(5%)보다 드물게 둔다.
+    static let paidChance = 0.03
+
     // 아직 만나지 못한 무료 종을 먼저, 그 안에서는 비중대로 뽑는다. 다 만났으면 무료 종 전체에서 뽑는다.
-    // 유료 품종은 무작위로 나오지 않는다(docs/eolla-rules.md 7절, 돈을 냈는데 무작위면 안 된다).
+    // 유료 품종(3%)은 종족을 고르기 전에 PetContent.drawSpecies가 먼저 굴린다.
     func draw(excluding met: Set<String>) -> String {
         let free = freeSpecies
         let fresh = free.filter { !met.contains($0.id) }
@@ -231,7 +234,11 @@ enum PetContent {
 
     // 새 알의 종. 아직 만나지 못한 종이 남은 종족 가운데 하나를 같은 확률로 고르고, 그 안에서 비중대로 뽑는다.
     // 종족마다 종 수가 달라도(도마뱀 둘, 고양이 셋) 종족끼리는 같은 확률로 찾아온다.
-    static func drawSpecies(excluding met: Set<String>) -> String? {
+    // 그보다 먼저 3% 확률로 모든 종족의 유료 품종 가운데 하나를 같은 확률로 뽑는다. 종족을 고른 뒤에 굴리면 유료 품종이 없는 종족(도마뱀)이
+    // 뽑혔을 때 기회가 사라져 안내한 3%보다 낮아진다(출시 전 점검, 2026-11-18). 무료 알에서 나온 유료 품종은 산 것으로 치지 않는다.
+    static func drawSpecies(excluding met: Set<String>, allowPaid: Bool = true) -> String? {
+        if allowPaid, Double.random(in: 0..<1) < PetFamily.paidChance,
+           let lucky = families.flatMap({ $0.species.filter(\.paid) }).randomElement() { return lucky.id }
         let open = families.filter { family in family.freeSpecies.contains { !met.contains($0.id) } }
         return (open.isEmpty ? families : open).filter { !$0.freeSpecies.isEmpty }.randomElement()?.draw(excluding: met)
     }

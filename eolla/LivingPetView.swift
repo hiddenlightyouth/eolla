@@ -72,13 +72,17 @@ struct PetPortrait: View {
     // 재생성할 수 있는 그림은 메모리 압박 때 버린다. 비용은 레티나 RGBA 픽셀 기준이다.
     private static let cache: NSCache<NSString, NSImage> = {
         let cache = NSCache<NSString, NSImage>()
-        cache.totalCostLimit = 32 * 1024 * 1024
-        cache.countLimit = 64
+        // 상점은 유료 품종 아홉 칸이 세 단계와 털색 서너 가지를 돌려 써서 그림 93장(장당 약 1MiB)이 필요하다.
+        // 한도가 32MiB였을 때는 한 바퀴마다 캐시에서 밀려난 그림을 다시 그렸다(출시 전 점검, 2026-11-18). 창을 닫으면 모두 비운다(clearCache).
+        cache.totalCostLimit = 112 * 1024 * 1024
+        cache.countLimit = 128
         return cache
     }()
     // 그림을 그리는 화면 밖 렌더러. 처음 그릴 때 만들고, 관리 창이 모두 닫히면 버린다(releaseRenderer).
     // 렌더러는 화면 밖 버퍼 같은 Metal 자원을 계속 쥐고 있어서, 하루 종일 켜 두는 동안 쓰지 않을 때는 놓아 준다(출시 전 점검, 2026-11-17).
     private static var renderer: SCNRenderer?
+    // 관리 창이 모두 닫히면 부른다. 메뉴 막대로만 사는 동안 그림을 쥐고 있지 않는다.
+    static func clearCache() { cache.removeAllObjects() }
     private static let size = CGSize(width: 308, height: 220)
 
     static func releaseRenderer() { renderer = nil }

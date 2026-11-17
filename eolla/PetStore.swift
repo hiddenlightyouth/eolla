@@ -24,6 +24,9 @@ struct PetRecord: Codable, Equatable, Identifiable {
     var care: PetCareState?
     // 마지막으로 바탕화면에 나온 때. 메뉴 막대 "펫 바꾸기"에 최근 순서로 보여 준다(docs/feature-friends.md 5절). 이전 데이터는 nil이다.
     var lastOutAt: Date?
+    // 무료 알에서 낮은 확률로 나온 유료 품종(docs/eolla-rules.md 7절). 산 품종이 아니라 알에 금빛 별을 붙이지 않고 깰 때 놀라게 한다.
+    // 이전 데이터(nil)는 산 품종으로 본다.
+    var lucky: Bool?
 
     static let hatchSeconds = PetStage.baby.start
     // 다 자란 알이 사용자를 기다리는 중. 이때는 성장 시간을 더하지 않는다.
@@ -33,10 +36,10 @@ struct PetRecord: Codable, Equatable, Identifiable {
     // 단계와 종에 맞는 모델 이름은 종족 데이터가 정한다.
     var modelID: String { PetContent.family(family)?.modelID(stage: stage, species: species) ?? stage.rawValue }
     var isGrown: Bool { activeSeconds >= PetStage.grown.start }
-    // 장면에 칠할 색 이름("종/털색"). 유료로 고른 품종의 알은 금빛 별이 붙는다("paid:" 앞머리).
+    // 장면에 칠할 색 이름("종/털색"). 상점에서 산 품종의 알은 금빛 별이 붙는다("paid:" 앞머리). 무료 알에서 나온 유료 품종은 붙지 않는다.
     var sceneColor: String {
         let name = PetContent.species(species)?.colors == nil ? color : "\(species)/\(color)"
-        return stage == .egg && PetContent.species(species)?.paid == true ? PetTint.paidEgg(name) : name
+        return stage == .egg && PetContent.species(species)?.paid == true && lucky != true ? PetTint.paidEgg(name) : name
     }
     // 종족 데이터에 있는 종인지. 저장 데이터를 읽을 때 손상 여부를 가린다.
     var isKnownSpecies: Bool { PetContent.family(family)?.contains(species) == true }
@@ -225,7 +228,7 @@ final class PetStore: ObservableObject {
     private func petParameters(_ pet: PetRecord?) -> [String: Any] {
         guard let pet else { return [:] }
         return ["species": pet.species, "family": pet.family ?? PetContent.defaultFamily, "stage": pet.stage.rawValue,
-                "color": pet.color, "rare": pet.isRare, "active_hours": Int(pet.activeSeconds / 3600),
+                "color": pet.color, "rare": pet.isRare, "lucky": pet.lucky == true, "active_hours": Int(pet.activeSeconds / 3600),
                 "days_since_adopted": max(0, Calendar.current.dateComponents([.day], from: pet.adoptedAt, to: Date()).day ?? 0)]
     }
     private var lastTick = ProcessInfo.processInfo.systemUptime
@@ -506,6 +509,24 @@ final class PetStore: ObservableObject {
         return "\(name)\(hasBatchim(name) ? "은" : "는") \(species)\(hasBatchim(species) ? "이었어요" : "였어요")!"
     }
 
+    // 다 자란 뒤 새 알 칸의 두 줄. 알림 말투 대신 펫 이름을 넣어 이야기처럼 말한다(사용자 결정, 2026-11-17).
+    // 한국어는 이름의 받침에 맞춰 조사를 고른다(콩떡이는, 구름은). 이름이 없으면 "현재 펫"으로 부른다.
+    static func newEggLines(name: String) -> (title: String, detail: String) {
+        let name = name.isEmpty ? String(localized: "현재 펫") : name
+        switch AppLanguage.running {
+        case .ja: return ("\(name)のそばにたまごが転がってきました", "連れてくると\(name)は図鑑で休みます")
+        case .zhHans: return ("\(name)身边滚来了一颗蛋", "带回来后，\(name)会在图鉴里休息")
+        case .ko: break
+        default: return ("An egg rolled up next to \(name)", "Bring it home and \(name) rests in the collection")
+        }
+        return ("\(name) 곁에 알이 하나 굴러왔어요", "데려오면 \(name)\(hasBatchim(name) ? "은" : "는") 도감에서 쉬어요")
+    }
+
+    private static func hasBatchim(_ word: String) -> Bool {
+        guard let last = word.unicodeScalars.last?.value, (0xAC00...0xD7A3).contains(last) else { return false }
+        return (last - 0xAC00) % 28 != 0
+    }
+
     // 평소 문구는 10분마다 바뀐다. 시간대에 맞는 문구가 섞인다(햇볕은 낮에만, 밤에는 밤 문구).
     static func idleLine(at date: Date) -> String {
         var lines = [
@@ -660,14 +681,20 @@ final class PetStore: ObservableObject {
     // 전에는 바꿔도 다른 변화가 생길 때까지 펫이 알아채지 못했다. 이제 바뀌는 즉시 화면을 다시 맞춘다.
     private(set) static var systemReducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
+    // 사지 않았는데 나온 유료 품종이면 true. 아니면 nil로 두어 저장 데이터를 늘리지 않는다.
+    static func isLucky(_ species: String, bought: Bool) -> Bool? {
+        !bought && PetContent.species(species)?.paid == true ? true : nil
+    }
+
     // 아직 만나지 못한 종을 먼저 뽑는다. 지금 친구가 어른이라면 곧 보관될 것이므로 만난 종으로 센다.
-    func drawSpecies() -> String {
+    // allowPaid가 false면 유료 품종(3%)을 빼고 뽑는다. 첫 알은 무료 품종으로 시작한다.
+    func drawSpecies(allowPaid: Bool = true) -> String {
         var discovered = Set(habitat.collection.map(\.species))
         if let pet = current { discovered.insert(pet.species) }
         for pet in resting { discovered.insert(pet.species) }
         if let egg = doorEgg { discovered.insert(egg.species) }
         // 종족 데이터는 앱 번들에 늘 들어 있다. 번들이 깨진 경우에만 첫 도마뱀 종으로 버틴다.
-        return PetContent.drawSpecies(excluding: discovered) ?? "gecko"
+        return PetContent.drawSpecies(excluding: discovered, allowPaid: allowPaid) ?? "gecko"
     }
 
     // 온보딩은 미리 뽑은 종과 사용자가 지은 이름을 넘긴다. 비우면 무작위로 정한다.
@@ -694,7 +721,8 @@ final class PetStore: ObservableObject {
             return
         }
         let chosen = paid ?? drawSpecies()
-        let pet = PetRecord(species: chosen, color: color.map { PetContent.resolveColor(species: chosen, $0) } ?? PetContent.randomColor(species: chosen), name: name.map { String($0.prefix(Self.nameLimit)) } ?? Self.randomNames.randomElement(), family: PetContent.family(of: chosen)?.id ?? PetContent.defaultFamily)
+        var pet = PetRecord(species: chosen, color: color.map { PetContent.resolveColor(species: chosen, $0) } ?? PetContent.randomColor(species: chosen), name: name.map { String($0.prefix(Self.nameLimit)) } ?? Self.randomNames.randomElement(), family: PetContent.family(of: chosen)?.id ?? PetContent.defaultFamily)
+        pet.lucky = Self.isLucky(chosen, bought: isPaidChoice)
         bringOut(pet)
         // 온보딩만 이름을 넘긴다.
         let source = isPaidChoice ? "shop" : name != nil || first ? "onboarding" : "new_egg"
@@ -757,6 +785,7 @@ final class PetStore: ObservableObject {
         guard crossed else { return }
         let species = drawSpecies()
         habitat.doorEgg = PetRecord(species: species, color: PetContent.randomColor(species: species), name: Self.randomNames.randomElement(), family: PetContent.family(of: species)?.id ?? PetContent.defaultFamily)
+        habitat.doorEgg?.lucky = Self.isLucky(species, bought: false)
         habitat.updatedAt = Date()
         track("door_egg_arrived", ["egg_species": species, "has_room": hasRoom])
     }
@@ -1252,6 +1281,8 @@ final class PetStore: ObservableObject {
         if theirs.care != nil || mine.care != nil { merged.care = (mine.care ?? PetCareState()).merged(with: theirs.care ?? PetCareState()) }
         let out = [mine.lastOutAt, theirs.lastOutAt].compactMap { $0 }.max()
         if let out { merged.lastOutAt = out }
+        // 이전 버전 앱을 거치면 lucky가 빠진 채 돌아온다. 한쪽이라도 알고 있으면 지킨다.
+        merged.lucky = mine.lucky ?? theirs.lucky
         return merged
     }
 
@@ -1372,9 +1403,10 @@ final class PetStore: ObservableObject {
         updateBattery(now)
         updateWork(now)
         // 저장은 1분마다 한다. 저장할 때마다 관찰하는 화면이 다시 계산되므로 15초에서 늘렸다(출시 전 최적화, 2026-11-17).
-        // 잠자기, 종료, 먹이, 단계 변화 같은 순간에는 따로 바로 저장한다. iCloud는 잦은 쓰기를 제한하므로 5분 간격으로만 올린다.
+        // 잠자기, 종료, 먹이, 단계 변화 같은 순간에는 따로 바로 저장한다. iCloud는 잦은 쓰기를 제한하므로 15분 간격으로만 올린다.
+        // 5분이면 Mac이 깨어 있는 내내 하루 최대 288번 올렸다. 중요한 순간은 따로 바로 올리므로 늘려도 잃는 것이 거의 없다(출시 전 점검, 2026-11-18).
         if now - lastSave >= 60 {
-            save(toCloud: now - lastCloudSave >= 300)
+            save(toCloud: now - lastCloudSave >= 900)
             savePlaces()
             lastSave = now
         }
@@ -1557,6 +1589,7 @@ final class PetStore: ObservableObject {
     func debugDoorEgg() {
         let species = drawSpecies()
         habitat.doorEgg = PetRecord(species: species, color: PetContent.randomColor(species: species), name: Self.randomNames.randomElement(), family: PetContent.family(of: species)?.id ?? PetContent.defaultFamily)
+        habitat.doorEgg?.lucky = Self.isLucky(species, bought: false)
         habitat.updatedAt = Date()
         save(toCloud: false)
     }
