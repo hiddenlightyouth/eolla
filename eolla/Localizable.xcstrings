@@ -71,7 +71,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get a %@ egg?"
+            "value" : "Get the %@ egg?"
           }
         },
         "ko" : {
@@ -212,9 +212,21 @@
     "%lld시간" : {
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld hours"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hour"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hours"
+                }
+              }
+            }
           }
         },
         "ko" : {
@@ -471,7 +483,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac is hot, so I am too"
+            "value" : "Your Mac is hot, so I'm hot too"
           }
         },
         "ko" : {
@@ -568,7 +580,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Work along"
+            "value" : "Work together"
           }
         },
         "ko" : {
@@ -760,7 +772,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't verify the purchase. Please tap Restore Purchases."
+            "value" : "Couldn't verify the purchase. Please click Restore Purchases."
           }
         },
         "ko" : {
@@ -872,7 +884,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Very happy"
+            "value" : "Super happy"
           }
         },
         "ko" : {
@@ -1176,7 +1188,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Press to say hello"
+            "value" : "Click to say hello"
           }
         },
         "ko" : {
@@ -1192,7 +1204,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Press to wake the egg"
+            "value" : "Click to hatch the egg"
           }
         },
         "ko" : {
@@ -1900,7 +1912,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mood"
+            "value" : "Reaction"
           }
         },
         "ko" : {
@@ -2028,7 +2040,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All full"
+            "value" : "I'm full"
           }
         },
         "ko" : {
@@ -2060,7 +2072,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Low battery makes me sleepy too"
+            "value" : "Your battery is low, so I'm sleepy too"
           }
         },
         "ko" : {
@@ -2076,7 +2088,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't save your changes. Check again before you quit."
+            "value" : "Couldn't save your changes. Please check again before quitting."
           }
         },
         "ko" : {
@@ -2543,7 +2555,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A new pet has arrived!, Available"
+            "value" : "A new pet has arrived! Available"
           }
         },
         "ko" : {
@@ -2864,7 +2876,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Still happy from those pets"
+            "value" : "I'm still happy you petted me earlier"
           }
         },
         "ko" : {
@@ -2880,7 +2892,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Coat not met yet"
+            "value" : "Coat not found yet"
           }
         },
         "ko" : {
@@ -3115,7 +3127,22 @@
         }
       }
     },
-    "어른" : {},
+    "어른" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grown"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어른"
+          }
+        }
+      }
+    },
     "어른이 된 펫은 여기에 모여요. 언제든 다시 데리고 나올 수 있어요." : {
       "localizations" : {
         "en" : {
@@ -3217,7 +3244,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This place is new, I'm a little shy"
+            "value" : "It's my first time here, so I'm a little shy"
           }
         },
         "ko" : {
@@ -3297,7 +3324,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You worked hard today"
+            "value" : "Great work today"
           }
         },
         "ko" : {
@@ -3618,7 +3645,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t change launch at login. Try again or check Login Items."
+            "value" : "Couldn't change launch at login. Try again or check Login Items."
           }
         },
         "ko" : {
@@ -3778,7 +3805,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't read your saved pet. The original data is kept as it is."
+            "value" : "Couldn't read your saved pet. Your original data has been kept safe."
           }
         },
         "ko" : {
@@ -4003,7 +4030,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can’t get the weather right now"
+            "value" : "Can't get the weather right now"
           }
         },
         "ko" : {
@@ -4165,7 +4192,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Charging time!"
+            "value" : "Yay, charging!"
           }
         },
         "ko" : {
@@ -4406,7 +4433,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We're preparing a winter event to spend with your pet."
+            "value" : "A winter event to enjoy with your pet is on its way."
           }
         },
         "ko" : {
@@ -4590,7 +4617,49 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Together for %lld hours and %lld minutes"
+            "value" : "Together for %#@hours@ and %#@minutes@"
+          },
+          "substitutions" : {
+            "hours" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hour"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hours"
+                    }
+                  }
+                }
+              }
+            },
+            "minutes" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minute"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minutes"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "ko" : {
@@ -4634,7 +4703,49 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Together for %lld days and %lld hours"
+            "value" : "Together for %#@days@ and %#@hours@"
+          },
+          "substitutions" : {
+            "days" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg day"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg days"
+                    }
+                  }
+                }
+              }
+            },
+            "hours" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hour"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hours"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "ko" : {
@@ -4779,7 +4890,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I'm watching your screen"
+            "value" : "I'm checking out your screen"
           }
         },
         "ko" : {
@@ -5067,7 +5178,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I'll open it"
+            "value" : "I'll Open It Myself"
           }
         },
         "ko" : {
