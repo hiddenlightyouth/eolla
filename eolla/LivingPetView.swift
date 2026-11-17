@@ -28,6 +28,8 @@ struct LivingPetView: View {
                      rare: rare, egg: egg, celebration: celebration, fit: fit, paused: resting, displayOnly: true, crisp: crisp)
             .allowsHitTesting(interactive)
             .onTapGesture { tap() }
+            // 누르면 반기는 펫이라 손가락 커서를 보인다(사용자 요청, 2026-11-17).
+            .pointerStyle(interactive ? .link : nil)
             // VoiceOver와 음성 명령에서는 버튼 하나로 보인다. 이름은 부르는 쪽이 accessibilityLabel로 붙인다.
             .accessibilityElement()
             .accessibilityAddTraits(interactive ? .isButton : [])

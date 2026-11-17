@@ -91,7 +91,7 @@ struct ContentView: View {
                     }
                     .padding(.horizontal, 16).frame(height: 40).contentShape(Capsule())
                 }
-                .buttonStyle(.plain).petGlass(in: Capsule())
+                .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
                 .help(Text("새 버전 \(version) 업데이트"))
                 .accessibilityLabel(Text("새 버전 \(version) 업데이트"))
                 .accessibilityInputLabels([Text("새 버전 업데이트"), Text("업데이트")])
@@ -120,7 +120,7 @@ struct ContentView: View {
             Image(systemName: "square.and.arrow.up").font(.system(size: 14, weight: .semibold))
                 .frame(width: 40, height: 40).contentShape(Circle())
         }
-        .buttonStyle(.plain).petGlass(in: Circle())
+        .buttonStyle(.plain).petPointer().petGlass(in: Circle())
         .help("공유하기").accessibilityLabel("공유하기")
         .accessibilityInputLabels([Text("공유하기"), Text("공유")])
     }
@@ -131,8 +131,8 @@ struct ContentView: View {
     // 오른쪽 아래 구석의 작은 글자 링크 둘(사용자 요청, 2026-11-17). 펫보다 눈에 띄지 않게 옅은 글자로 둔다.
     private var links: some View {
         HStack(spacing: 18) {
-            Link("개발자 소개", destination: Self.developerPage)
-            Link("Eolla 소개", destination: Self.homepage)
+            Link("개발자 소개", destination: Self.developerPage).petPointer()
+            Link("Eolla 소개", destination: Self.homepage).petPointer()
         }
         .petFont(12, .medium).foregroundStyle(HabitatStyle.muted)
         .padding(.trailing, 40).padding(.bottom, 24)
@@ -143,7 +143,7 @@ struct ContentView: View {
             Label(title, systemImage: symbol).petFont(13, .medium)
                 .padding(.horizontal, 16).frame(height: 40).contentShape(Capsule())
         }
-        .buttonStyle(.plain).petGlass(in: Capsule())
+        .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
         .help(title).accessibilityLabel(title)
     }
 
@@ -361,7 +361,7 @@ struct PetOnboardingView: View {
                         Button { withAnimation(.easeInOut(duration: 0.25)) { name = PetStore.randomNames.randomElement()! } } label: {
                             Image(systemName: "dice").font(.system(size: 15)).foregroundStyle(HabitatStyle.secondary).frame(width: 34, height: 34).contentShape(Circle())
                         }
-                        .buttonStyle(.plain).padding(.trailing, 6).help("다른 이름").accessibilityLabel("다른 이름")
+                        .buttonStyle(.plain).petPointer().padding(.trailing, 6).help("다른 이름").accessibilityLabel("다른 이름")
                     }
                     .background(.white.opacity(0.07), in: Capsule())
                 } else {
@@ -502,7 +502,7 @@ extension ContentView {
                 Button { editingName = true } label: {
                     Image(systemName: "pencil").font(.system(size: 16)).foregroundStyle(HabitatStyle.muted).frame(width: 28, height: 28)
                 }
-                .buttonStyle(.plain).help("이름 바꾸기").accessibilityLabel("이름 바꾸기")
+                .buttonStyle(.plain).petPointer().help("이름 바꾸기").accessibilityLabel("이름 바꾸기")
             }
         }
         .petFont(48, .bold).frame(height: 60)
@@ -551,7 +551,7 @@ struct PetSettingsView: View {
 
     // 제목은 화면에서 숨기고(행 왼쪽에 이미 있다) VoiceOver와 음성 명령에서 부르는 이름으로만 쓴다.
     private func toggle(_ title: LocalizedStringKey, _ isOn: Binding<Bool>) -> some View {
-        Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch)
+        Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch).petPointer()
     }
 
     // 묶음 카드: 옅은 바탕에 행 사이를 가는 선으로 나눈다.
@@ -601,7 +601,7 @@ struct PetSettingsView: View {
                     if store.weatherAccess == .failed {
                         HStack(spacing: 8) {
                             Text("지금은 날씨를 받지 못하고 있어요")
-                            Button("다시 시도") { store.requestLocation() }.buttonStyle(.link)
+                            Button("다시 시도") { store.requestLocation() }.buttonStyle(.link).petPointer()
                         }
                     }
                     HStack(spacing: 6) {
@@ -611,7 +611,7 @@ struct PetSettingsView: View {
                         } else {
                             Text(verbatim: "\u{F8FF} Weather").petFont(11, .medium)
                         }
-                        Link("데이터 출처", destination: weatherLegal).petFont(11)
+                        Link("데이터 출처", destination: weatherLegal).petPointer().petFont(11)
                     }
                 }
                 .petFont(13).foregroundStyle(HabitatStyle.muted)
@@ -638,7 +638,7 @@ struct PetSettingsView: View {
                     locationNotice(denied: store.placeAccess == .denied)
                 }
                 if !store.places.seconds.isEmpty {
-                    Button("기억한 장소 지우기") { store.forgetPlaces() }.buttonStyle(.link)
+                    Button("기억한 장소 지우기") { store.forgetPlaces() }.buttonStyle(.link).petPointer()
                         .petFont(13).foregroundStyle(HabitatStyle.muted)
                         .padding(.horizontal, 22).padding(.top, -8).padding(.bottom, 20)
                 }
@@ -657,7 +657,7 @@ struct PetSettingsView: View {
             })) {
                 ForEach(AppLanguage.allCases) { option in Text(verbatim: option.title).tag(option) }
             }
-            .labelsHidden().pickerStyle(.menu).fixedSize()
+            .labelsHidden().pickerStyle(.menu).fixedSize().petPointer()
         }
         .confirmationDialog("언어를 바꾸려면 Eolla를 다시 열어야 해요", isPresented: $confirmingRelaunch, titleVisibility: .visible) {
             Button("지금 다시 열기") { AppLanguage.relaunch(saving: store) }
@@ -677,7 +677,7 @@ struct PetSettingsView: View {
                     } else {
                         Text("자동 실행 설정을 바꾸지 못했어요. 다시 시도하거나 로그인 항목을 확인해 주세요.")
                     }
-                    Button("로그인 항목 열기") { launchAtLogin.openSettings() }.buttonStyle(.link)
+                    Button("로그인 항목 열기") { launchAtLogin.openSettings() }.buttonStyle(.link).petPointer()
                 }
                 .petFont(13).foregroundStyle(HabitatStyle.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -701,7 +701,7 @@ struct PetSettingsView: View {
                         // 같은 줄의 뷰 구성이 바뀌면 TestFlight 빌드에서 창의 제약 갱신 예외로 앱이 꺼졌다(2026-11-14 충돌 기록).
                         let resized = abs(store.habitat.preferences.size - 1) > 0.001
                         Button("초기화하기") { store.updatePreferences { $0.size = 1 } }
-                            .buttonStyle(.plain).petFont(12, .medium).foregroundStyle(HabitatStyle.danger)
+                            .buttonStyle(.plain).petPointer().petFont(12, .medium).foregroundStyle(HabitatStyle.danger)
                             .opacity(resized ? 1 : 0).disabled(!resized).accessibilityHidden(!resized)
                         Spacer()
                         Text("\(Int(store.habitat.preferences.size * 100))%").petFont(14).monospacedDigit().foregroundStyle(HabitatStyle.muted)
@@ -752,7 +752,7 @@ struct PetSettingsView: View {
                         store.updatePreferences { $0.snackReminderHours = value }
                     })) {
                         ForEach([2, 4, 6, 8], id: \.self) { hours in Text("\(hours)시간").tag(hours) }
-                    }.labelsHidden().fixedSize()
+                    }.labelsHidden().fixedSize().petPointer()
                 }
                 line
                 row("물 알림 간격") {
@@ -760,7 +760,7 @@ struct PetSettingsView: View {
                         store.updatePreferences { $0.waterReminderHours = value }
                     })) {
                         ForEach([1, 2, 4, 6], id: \.self) { hours in Text("\(hours)시간").tag(hours) }
-                    }.labelsHidden().fixedSize()
+                    }.labelsHidden().fixedSize().petPointer()
                 }
                 if careNotifications.denied {
                     Text("시스템 설정의 알림에서 Eolla 알림을 허용해 주세요")
@@ -787,21 +787,21 @@ struct PetSettingsView: View {
                 line
                 if store.cloudSync {
                     row("동기화", detail: store.cloudStatus) {
-                        Button(store.cloudSyncFailed ? "다시 시도" : "지금 동기화") { store.syncCloudNow() }
+                        Button(store.cloudSyncFailed ? "다시 시도" : "지금 동기화") { store.syncCloudNow() }.petPointer()
                     }
                     line
                 }
                 row("펫을 잃어버렸어요", detail: "펫을 현재 화면의 오른쪽 아래로 불러옵니다") {
-                    Button("불러오기") { store.desktop?.resetPosition() }.disabled(store.current == nil)
+                    Button("불러오기") { store.desktop?.resetPosition() }.petPointer().disabled(store.current == nil)
                 }
                 line
                 // 앱 심사에 필요한 구매 복원(상점에도 있다). 다른 Mac에서 산 유료 품종을 불러온다.
                 row("구매 복원", detail: "구매 내역을 복원합니다") {
-                    Button("복원") { Task { await BreedShop.shared.restore() } }
+                    Button("복원") { Task { await BreedShop.shared.restore() } }.petPointer()
                 }
             }
             Button("처음부터 다시", role: .destructive) { confirmingAbandon = true }
-                .buttonStyle(.plain).petFont(14, .medium).foregroundStyle(HabitatStyle.muted)
+                .buttonStyle(.plain).petPointer().petFont(14, .medium).foregroundStyle(HabitatStyle.muted)
                 .frame(maxWidth: .infinity).disabled(store.current == nil)
             // 앱 버전. TestFlight판에서는 Option을 누른 채 7번 클릭하면 디버그 창이 열린다(DebugAccess). 그냥 클릭은 세지 않는다.
             Text(verbatim: Self.version)
@@ -820,7 +820,7 @@ struct PetSettingsView: View {
             if let version = update.available {
                 HStack(spacing: 8) {
                     Text("새 버전이 나왔어요 (\(version))").foregroundStyle(HabitatStyle.secondary)
-                    Button("업데이트") { update.openStore() }.buttonStyle(.link)
+                    Button("업데이트") { update.openStore() }.buttonStyle(.link).petPointer()
                 }
                 .petFont(12.5).frame(maxWidth: .infinity).padding(.top, -24)
             }
@@ -1023,7 +1023,7 @@ private struct SpeciesCard: View {
                         }
                         .foregroundStyle(HabitatStyle.muted).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).petPointer()
                 } else {
                     Text(verbatim: "???").petFont(15, .semibold).foregroundStyle(HabitatStyle.muted).accessibilityHidden(true)
                     Text("어떤 펫일까요?").petFont(12.5).foregroundStyle(HabitatStyle.muted)
@@ -1092,7 +1092,7 @@ struct PetPage<Content: View>: View {
                     Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(HabitatStyle.ink)
                         .frame(width: 40, height: 40).contentShape(Circle())
                 }
-                .buttonStyle(.plain).petGlass(in: Circle())
+                .buttonStyle(.plain).petPointer().petGlass(in: Circle())
                 .keyboardShortcut(.cancelAction).help("닫기").accessibilityLabel("닫기")
                 Text(title).petFont(22, .bold)
                 Spacer()

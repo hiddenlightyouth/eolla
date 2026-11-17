@@ -65,10 +65,10 @@ struct PetMyPetsView: View {
                     Text(store.hasRoom ? "알 줍기" : "자리가 없어요").petFont(12.5, .medium)
                         .padding(.horizontal, 14).frame(height: 30).contentShape(Capsule())
                 }
-                .buttonStyle(.plain).petGlass(in: Capsule())
+                .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
                 .disabled(!store.hasRoom).opacity(store.hasRoom ? 1 : 0.5)
             }
-            .frame(height: 96, alignment: .top).padding(.top, 10)
+            .frame(height: 78, alignment: .top).padding(.top, 10)
         }
         .frame(maxWidth: .infinity)
         .background { PetSwitchCard.shape.fill(.white.opacity(0.05)) }
@@ -81,7 +81,7 @@ struct PetMyPetsView: View {
         VStack(spacing: 8) {
             Text("비어 있음").petFont(13).foregroundStyle(HabitatStyle.muted)
         }
-        .frame(maxWidth: .infinity).frame(height: 286)
+        .frame(maxWidth: .infinity).frame(height: 268)
         .overlay { PetSwitchCard.shape.strokeBorder(.white.opacity(0.13), style: StrokeStyle(lineWidth: 1, dash: [3, 4])) }
         .accessibilityElement(children: .combine)
     }
@@ -127,13 +127,8 @@ struct PetSwitchCard: View {
                         Text(verbatim: detail(timeline.date)).petFont(12.5).monospacedDigit().foregroundStyle(HabitatStyle.muted).lineLimit(1)
                     }
                     // 나와 있는 펫은 오른쪽 위 "사용 중" 표시로 충분해 글을 두지 않는다. 다른 펫의 "사용하기"는 눈에 띄지 않게 옅게 두고 포인터를 올리면 밝힌다.
-                    // 줄 높이를 늘 같게 두려고 나와 있는 펫에서도 자리는 남기고 투명하게만 한다.
-                    Text("사용하기").petFont(12.5, .medium)
-                        .foregroundStyle(hovering ? HabitatStyle.secondary : HabitatStyle.muted)
-                        .opacity(out ? 0 : 1)
-                        .padding(.top, 4)
                 }
-                .frame(height: 96, alignment: .top).padding(.top, 10)
+                .frame(height: 78, alignment: .top).padding(.top, 10)
             }
             .frame(maxWidth: .infinity)
             .background { Self.shape.fill(LinearGradient(colors: [.white.opacity(out ? 0.11 : 0.07), .white.opacity(0.02)], startPoint: .top, endPoint: .bottom)) }
@@ -144,6 +139,8 @@ struct PetSwitchCard: View {
             .contentShape(Self.shape)
         }
         .buttonStyle(.plain)
+        // 누르면 데리고 나오는 카드라 손가락 커서를 보인다. 나와 있는 펫은 눌러도 아무 일이 없어 화살표로 둔다.
+        .pointerStyle(out ? nil : .link)
         // 나와 있는 펫은 눌러도 아무 일이 없다. 막아 두면 카드가 흐려져서 대신 동작에서 거른다.
         .scaleEffect(hovering && !out && !calm ? 1.025 : 1)
         .animation(.easeOut(duration: 0.2), value: hovering)

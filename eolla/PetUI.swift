@@ -89,9 +89,23 @@ struct PetPrimaryButton: View {
                 .foregroundStyle(Color.black.opacity(0.85))
                 .frame(maxWidth: .infinity).frame(height: height).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).petPointer()
         .background(HabitatStyle.ink, in: Capsule())
     }
+}
+
+// 누를 수 있는 곳에는 손가락 커서를 보인다(웹의 cursor: pointer, 사용자 요청 2026-11-17). 꺼진 버튼에서는 보통 화살표로 둔다.
+// 꺼짐 상태(isEnabled)를 읽으므로 .disabled보다 안쪽(앞)에 붙인다.
+private struct PetPointer: ViewModifier {
+    @Environment(\.isEnabled) private var enabled
+
+    func body(content: Content) -> some View {
+        content.pointerStyle(enabled ? .link : nil)
+    }
+}
+
+extension View {
+    func petPointer() -> some View { modifier(PetPointer()) }
 }
 
 // 보조 동작: 유리 위에 회색 기호와 밝은 글자.
@@ -147,7 +161,7 @@ struct PetSoftButton: View {
 
     var body: some View {
         Button(action: action) { Label(title, systemImage: symbol).labelStyle(CareLabelStyle()).frame(height: height) }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).petPointer()
             .petGlass(in: Capsule())
     }
 }
@@ -177,7 +191,7 @@ struct PetCareRow: View {
                     } label: {
                         Label("간식", systemImage: "carrot").labelStyle(CareLabelStyle(opensMenu: true)).frame(height: height)
                     }
-                    .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
+                    .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain).petPointer()
                     .petGlass(in: Capsule())
                     .disabled(store.foods(.snack).isEmpty)
                     .opacity(store.isFull ? 0.55 : 1)
