@@ -11,6 +11,15 @@ private final class CountingDefaults: UserDefaults {
     }
 }
 
+// iCloud 키 값 저장소 흉내. 실제 iCloud에 닿지 않고 메모리에만 둔다.
+private final class FakeCloud: NSUbiquitousKeyValueStore {
+    nonisolated(unsafe) var values: [String: Data] = [:]
+    nonisolated(unsafe) var writes = 0
+    override func data(forKey aKey: String) -> Data? { values[aKey] }
+    override func set(_ aData: Data?, forKey aKey: String) { values[aKey] = aData; writes += 1 }
+    override func synchronize() -> Bool { true }
+}
+
 @main
 struct PetStateChecks {
     @MainActor static func main() async throws {
@@ -179,7 +188,7 @@ struct PetStateChecks {
         precondition(store.doorEgg?.id == doorBefore, "다 자란 펫이 자라도 문 앞 알이 새로 오지 않음")
         store.bringOut(id: store.resting[0].id, source: "check")
         precondition(store.grownPets.filter { $0.id == adult.id }.count == 1 && store.current?.id != adult.id, "바꾸면 다 자란 펫은 도감 기록으로 한 번만 돌아감")
-        precondition(store.recentPets(limit: 2).count == 2 && store.recentPets().first?.id == adult.id, "메뉴 막대 최근 순서와 개수")
+        precondition(store.allPets.dropFirst().first(where: \.isGrown)?.id == adult.id, "내 펫 목록은 최근에 나온 순서")
         var stranger = grownPet(); stranger.species = "unknown"
         store.habitat.collection.append(stranger)
         precondition(!store.canBringOut(stranger.id), "모르는 종의 다 자란 펫은 데리고 나오지 않음")
@@ -370,6 +379,53 @@ struct PetStateChecks {
         precondition(!PetContent.families.contains { $0.id == "turtle" }, "숨긴 종족은 보이는 목록에서 빠져야 함")
         for _ in 0..<200 { precondition(PetContent.drawSpecies(excluding: []) != "hawksbill", "숨긴 종은 새 알로 나오면 안 됨") }
         precondition(PetSceneController.hasModel("turtle-grown-hawksbill-walk") && PetSceneController.hasModel("turtle-baby-hawksbill-sleep"), "바다거북 자세 모델")
+        // iCloud 올리기 보호: 새 Mac에서 첫 내려받기 전에는 올리지 않고, 읽을 수 없는 기록은 덮지 않고, 같은 내용은 다시 올리지 않는다.
+        do {
+            let suite = "eolla.check.cloud"
+            let local = UserDefaults(suiteName: suite)!; local.removePersistentDomain(forName: suite)
+            let empty = FakeCloud()
+            let fresh = PetStore(defaults: local, cloud: empty, startTimer: false)
+            fresh.setCloudSync(true)
+            fresh.adopt(species: "cheese", name: "치즈")
+            fresh.save()
+            precondition(empty.values["eolla.habitat.v1"] == nil, "첫 내려받기 전에는 iCloud에 올리지 않음")
+            local.removePersistentDomain(forName: suite)
+
+            let broken = FakeCloud(); let garbage = Data("{\"version\":9}".utf8)
+            broken.values["eolla.habitat.v1"] = garbage
+            let blocked = PetStore(defaults: local, cloud: broken, startTimer: false)
+            blocked.setCloudSync(true)
+            blocked.adopt(species: "cheese", name: "치즈")
+            blocked.save()
+            precondition(broken.values["eolla.habitat.v1"] == garbage, "읽을 수 없는 iCloud 기록은 덮지 않음")
+            local.removePersistentDomain(forName: suite)
+
+            // 아예 깨진 기록은 원본을 이 Mac에 보관하고 이 Mac의 기록으로 덮는다(멈추면 영영 백업을 못 한다).
+            let corrupt = FakeCloud(); let junk = Data("not json".utf8)
+            corrupt.values["eolla.habitat.v1"] = junk
+            let healer = PetStore(defaults: local, cloud: corrupt, startTimer: false)
+            healer.setCloudSync(true)
+            healer.adopt(species: "cheese", name: "치즈")
+            healer.save()
+            precondition(local.data(forKey: "eolla.cloud.unreadable") == junk, "깨진 iCloud 기록 원본 보관")
+            precondition(corrupt.values["eolla.habitat.v1"] != junk, "깨진 iCloud 기록은 이 Mac의 기록으로 덮음")
+            local.removePersistentDomain(forName: suite)
+
+            let source = UserDefaults(suiteName: suite + ".src")!; source.removePersistentDomain(forName: suite + ".src")
+            let other = PetStore(defaults: source, startTimer: false)
+            other.adopt(species: "nureong", name: "누렁"); other.save()
+            let good = FakeCloud(); good.values["eolla.habitat.v1"] = source.data(forKey: "eolla.habitat.v1")
+            let joined = PetStore(defaults: local, cloud: good, startTimer: false)
+            joined.setCloudSync(true)
+            precondition(joined.current?.name == "누렁", "원격 기록을 받아 이어서 키움")
+            joined.addGrowth(60); joined.save()
+            let afterFirst = good.writes
+            precondition(afterFirst >= 1, "원격 기록을 본 뒤에는 올림")
+            joined.save()
+            precondition(good.writes == afterFirst, "같은 내용은 다시 올리지 않음")
+            local.removePersistentDomain(forName: suite); source.removePersistentDomain(forName: suite + ".src")
+        }
+        print("Passed: cloud upload guard")
         print("Passed: family data, deferred growth, feeding, weather, places, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, friends at home and door egg, friend swap state, cloud merge of friends, chosen adoption, cloud consent, corrupt data preservation, hidden turtle, pet switching")
     }
 }

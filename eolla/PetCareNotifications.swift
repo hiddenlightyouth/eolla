@@ -13,6 +13,12 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
     // 알림을 눌렀을 때 관리 화면을 연다. AppDelegate가 채운다(검증 프로그램은 AppDelegate 없이 빌드한다).
     var onOpen: (() -> Void)?
 
+    // 앱이 시작될 때 바로 연결한다. 알림을 눌러 앱이 다시 켜질 때도 눌림을 받아 관리 화면을 연다(출시 전 점검, 2026-11-17).
+    func attach() {
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        UNUserNotificationCenter.current().delegate = self
+    }
+
     func refresh() async {
         guard Bundle.main.bundleIdentifier != nil else { return }
         let settings = await UNUserNotificationCenter.current().notificationSettings()

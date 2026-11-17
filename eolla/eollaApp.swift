@@ -73,6 +73,8 @@ private struct MenuBarLabel: View {
         Image(nsImage: (transition ?? shown).image(tilt: tilt, lift: lift, cap: cap)).accessibilityLabel(Text(shown.accessibilityLabel))
             .onAppear {
                 delegate.openHome = { openWindow(id: "home") }
+                // 알림을 눌러 앱이 켜지면 창 열기가 준비되기 전에 요청이 올 수 있다. 미뤄 둔 요청을 여기서 연다.
+                if delegate.homePending { delegate.homePending = false; openWindow(id: "home") }
                 hops = store.menuBarHops
             }
             // objectWillChange는 값이 바뀌기 전에 오므로 다음 차례에 읽는다.
@@ -163,12 +165,14 @@ private struct MenuBarLabel: View {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = PetStore(cloud: .default)
     var openHome: (() -> Void)?
+    var homePending = false
     private var observers: [NSObjectProtocol] = []
     // SwiftUI가 NSApp.delegate 자리를 차지하므로 화면에서는 이 참조로 찾는다.
     private(set) static weak var shared: AppDelegate?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         Self.shared = self
+        PetCareNotifications.shared.attach()
         // 펫이 없는 첫 실행에는 온보딩 창이 뜨므로 보통 앱처럼 시작한다.
         if store.current == nil { NSApp.setActivationPolicy(.regular) }
     }
@@ -209,12 +213,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let open = NSApp.windows.contains { $0 !== closing && isAppWindow($0) }
         let policy: NSApplication.ActivationPolicy = open ? .regular : .accessory
         if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
+        // 창이 모두 닫히면 도감과 상점이 풀어 둔 모델을 비운다.
+        if !open { PetSceneController.trimCaches(keeping: store.modelID) }
     }
 
     func showHome(from source: String = "menu_bar") {
         PetAnalytics.shared.log("home_opened", ["source": source])
         if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
-        openHome?()
+        if let openHome { openHome() } else { homePending = true }
         NSApp.activate()
     }
 
@@ -262,30 +268,7 @@ struct PetMenuView: View {
             menuAction("water")
             if let water = store.foods(.drink).first { store.feed(water.id) }
         }.disabled(store.foods(.drink).isEmpty || store.meal != nil)
-        // 펫 바꾸기(docs/feature-friends.md 5절). 펫이 있으면 늘 보인다. 지금 나온 펫에 체크, 쉬는 펫과 다 자란 펫을 최근에 나온 순서로 다섯까지,
-        // 문 앞 알이 있으면 "새로운 알 줍기", 마지막에 관리 창의 내 펫 화면으로 가는 "모든 펫 보기…". 한 번 누르면 확인 없이 바로 바꾼다.
-        // "우리 집 n/3"은 무슨 뜻인지 바로 알기 어려워 하는 일의 이름으로 바꿨다(사용자 의견, 2026-11-17).
-        if let current = store.current {
-            Divider()
-            Section("펫 바꾸기") {
-                Toggle(isOn: .constant(true)) { Text(verbatim: current.name ?? "") }
-                    .disabled(true)
-                    .accessibilityLabel(Text("\(current.name ?? "") 나와 있음"))
-                ForEach(store.recentPets()) { pet in
-                    Button(pet.name ?? "") { menuAction("switch_pet"); store.bringOut(id: pet.id, source: "menu") }
-                        .accessibilityLabel(Text("\(pet.name ?? "") 표시하기"))
-                }
-                if store.doorEgg != nil {
-                    Button("새로운 알 줍기") { menuAction("take_door_egg"); store.takeDoorEgg() }
-                        .disabled(!store.hasRoom)
-                }
-                Button("모든 펫 보기…") {
-                    menuAction("open_my_pets")
-                    store.homePage = .pets
-                    AppDelegate.shared?.showHome()
-                }
-            }
-        }
+        // 펫 바꾸기는 메뉴 막대에 두지 않고 관리 창의 "내 펫" 화면에서만 한다. 새 알은 관리 창 첫 화면의 알 도착 칸이 알린다(2026-11-17 사용자 결정).
         Divider()
         Button("종료") { menuAction("quit"); NSApp.terminate(nil) }.keyboardShortcut("q")
     }

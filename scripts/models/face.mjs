@@ -38,8 +38,16 @@ export function addEyelids(model) {
     const [x0, x1, y0, y1] = [lo(0), hi(0), lo(1), hi(1)];
     const front = Math.max(...cells.map(c => c.p[2] + c.s[2] / 2));
     model.cells.push({ p: [(x0 + x1) / 2, y0 + (y1 - y0) * 0.32, front + 0.05], s: [(x1 - x0) * 1.2, 0.26, 0.04], slot: 'eye', part: 'eyesClosed' });
+    // 시무룩한 눈(eyesDroop): 배고프거나 목마를 때 눈 위를 덮는 처진 눈꺼풀. 바깥쪽이 더 깊게 내려와 눈꼬리가 처져 보인다(2026-11-17).
+    // 눈 바깥 절반은 위에서 55%, 안쪽 절반은 35%를 덮는다. 바깥은 얼굴 가운데(middle)에서 먼 쪽이다.
+    const h = y1 - y0, mid = (x0 + x1) / 2
+    const outer = side > 0 ? [mid, x1 + 0.05] : [x0 - 0.05, mid], inner = side > 0 ? [x0 - 0.05, mid] : [mid, x1 + 0.05]
+    for (const [[a, b], depth] of [[outer, 0.55], [inner, 0.35]]) {
+      model.cells.push({ p: [(a + b) / 2, y1 + 0.05 - (h * depth + 0.05) / 2, front + 0.03], s: [b - a, h * depth + 0.05, 0.04], slot: 'body', part: 'eyesDroop' });
+    }
   }
   model.pivots.eyesClosed = model.pivots.head;
+  model.pivots.eyesDroop = model.pivots.head;
 }
 
 // 혀(tongue): 머리 앞 아래에서 앞으로 나오는 가는 막대. 평소에는 숨기고 도마뱀의 혀 날름 동작에서만 보인다.

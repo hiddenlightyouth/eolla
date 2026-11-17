@@ -11,7 +11,7 @@ struct AppIconMaker {
     @MainActor static func main() {
         _ = NSApplication.shared
         guard CommandLine.arguments.count > 1 else { fatalError("출력 PNG 경로가 필요합니다") }
-        precondition(!PetSceneController.models.isEmpty, "번들에 모델 JSON이 필요합니다")
+        precondition(!PetSceneController.modelIDs.isEmpty, "번들에 모델 JSON이 필요합니다")
         let controller = PetSceneController()
         // 움직임 줄이기의 부화 단계는 뚜껑이 열린 모습을 바로 그린다.
         controller.update(modelID: "egg", color: color, mood: .idle, reduced: true, egg: .hatching)

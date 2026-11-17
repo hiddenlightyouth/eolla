@@ -41,12 +41,15 @@ final class PetDiagnostics: NSObject, MXMetricManagerSubscriber {
             }
         }
         guard !events.isEmpty else { return }
+        // 넘기기 전에 let으로 고정해 다른 스레드와 같이 쓰지 않게 한다(Swift 6 대비).
+        let ready = events
         Task { @MainActor in
-            for event in events { PetAnalytics.shared.log(event.name, event.parameters) }
+            for event in ready { PetAnalytics.shared.log(event.name, event.parameters) }
         }
     }
 
-    struct Event: Sendable {
+    // MetricKit 스레드에서 만들므로 메인 액터에 묶지 않는다.
+    nonisolated struct Event: Sendable {
         let name: String
         var text: [String: String] = [:]
         var numbers: [String: Int] = [:]

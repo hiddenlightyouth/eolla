@@ -17,11 +17,14 @@ struct LivingPetView: View {
     var fit: (aspect: CGFloat, fill: CGFloat)?
     var onEggTap: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
+    // 다른 앱을 쓰는 동안(창이 뒤에 보이는 채로) 관리 화면 무대를 계속 그리면 바탕화면 펫과 장면 둘을 그리게 된다(출시 전 점검, 2026-11-17).
+    // 앱이 앞에 있을 때만 움직이고, 뒤로 가면 그 자세로 멈춘다.
+    @Environment(\.appearsActive) private var appearsActive
     @State private var mood: PetMood = .idle
     @State private var celebration = 0
     @State private var cheer: Task<Void, Never>?
 
-    private var resting: Bool { paused || scenePhase != .active }
+    private var resting: Bool { paused || scenePhase != .active || !appearsActive }
 
     var body: some View {
         PetSceneView(modelID: modelID, color: color, mood: mood, reducedMotion: calm,

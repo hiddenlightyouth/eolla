@@ -145,6 +145,9 @@ final class PetStore: ObservableObject {
     @Published var greeting = false
     // 인사할 때 말풍선에 띄우는 한마디. 같은 말이 연달아 나오지 않게 고른다(greetingLines).
     @Published private(set) var greetingLine = ""
+    // 첫 만남이 끝나 바탕화면에 알이 처음 나왔을 때 한 번 콩닥 뛰게 한다(연출 1번).
+    @Published private(set) var welcomeBeats = 0
+    func welcome() { welcomeBeats += 1 }
     // 알이 깨지는 짧은 연출이 도는 동안 true. 연출이 끝나면 아기로 바뀐다.
     @Published var hatching = false
     // 값이 바뀔 때마다 펫 둘레에 반짝임이 한 번 퍼진다. 단계가 오를 때 같은 축하 연출에 쓴다.
@@ -230,6 +233,22 @@ final class PetStore: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var canPersist = true
     private static let key = "eolla.habitat.v1"
+    // iCloud 올리기 보호(출시 전 점검, 2026-11-17).
+    // 1. 새 Mac에서 iCloud의 첫 내려받기가 끝나기 전에 올리면 빈 기록이 진짜 백업을 덮는다. 원격 기록을 한 번 봤거나,
+    //    첫 내려받기 알림이 왔거나, 이 Mac이 이 iCloud 계정으로 전에 올린 적이 있거나, 기다린 지 10분이 지나야(정말 처음 쓰는 사람) 올린다.
+    // 2. 원격 기록이 새 버전 앱의 것(버전이 더 높거나 모르는 종)이면 덮지 않고 올리기를 멈춘다. 앱을 업데이트하면 다시 읽혀 풀린다.
+    //    아예 깨져 읽을 수 없는 기록은 이 Mac에 원본을 따로 보관한 뒤 덮어도 된다(멈추면 영영 백업을 못 한다).
+    // 3. 마지막으로 올린 것과 같으면 다시 올리지 않는다.
+    private static let cloudUploadedKey = "eolla.cloud.uploaded"
+    private static let cloudAccountKey = "eolla.cloud.account"
+    private static let cloudBrokenKey = "eolla.cloud.unreadable"
+    private var cloudSeenRemote = false
+    private var cloudBlocked = false
+    private var cloudWaitSince = ProcessInfo.processInfo.systemUptime
+    private var lastCloudData: Data?
+    private var cloudReady: Bool {
+        cloudSeenRemote || defaults.bool(forKey: Self.cloudUploadedKey) || ProcessInfo.processInfo.systemUptime - cloudWaitSince >= 600
+    }
     private let cloud: NSUbiquitousKeyValueStore?
     private var cloudObserver: NSObjectProtocol?
     private var lastCloudSave = ProcessInfo.processInfo.systemUptime
@@ -269,10 +288,15 @@ final class PetStore: ObservableObject {
                         self?.track("cloud_quota_exceeded")
                         return
                     }
+                    // 계정이 바뀌면 그 계정의 기록을 처음부터 다시 기다린다.
+                    if reason == NSUbiquitousKeyValueStoreAccountChange { self?.resetCloudWait() }
+                    // 첫 내려받기가 끝났으면 원격이 비어 있어도 올려도 된다.
+                    if reason == NSUbiquitousKeyValueStoreInitialSyncChange { self?.cloudSeenRemote = true }
                     // 처음 내려받거나 계정이 바뀌면 iCloud의 기록을 따른다.
                     self?.mergeCloud(preferCloud: reason == NSUbiquitousKeyValueStoreInitialSyncChange || reason == NSUbiquitousKeyValueStoreAccountChange)
                 }
             }
+            if cloudSync { checkCloudAccount() }
             cloud.synchronize()
             mergeCloud(preferCloud: false)
         }
@@ -282,10 +306,13 @@ final class PetStore: ObservableObject {
         if !canPersist { track("storage_read_failed") }
         // 온보딩 중에는 권한을 묻지 않는다. 펫이 있을 때만 시작하고, 첫 분양에서는 adopt가 시작한다.
         if current != nil { startOutside() }
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        // 메뉴 막대 메뉴, 오른쪽 클릭 메뉴, 슬라이더를 끄는 동안에도 돌도록 common 모드에 넣는다. 기본 모드면 그동안 멈춰 성장 시간이 빠졌다.
+        let tickTimer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
-        timer?.tolerance = 0.1
+        tickTimer.tolerance = 0.1
+        RunLoop.main.add(tickTimer, forMode: .common)
+        timer = tickTimer
         observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
                 let next = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -350,8 +377,6 @@ final class PetStore: ObservableObject {
     private static func recent(_ a: PetRecord, _ b: PetRecord) -> Bool { (a.lastOutAt ?? a.adoptedAt) > (b.lastOutAt ?? b.adoptedAt) }
     // 내 펫 화면 순서: 나온 펫, 쉬는 펫, 다 자란 펫(각각 최근에 나온 순서).
     var allPets: [PetRecord] { [current].compactMap { $0 } + resting.sorted(by: Self.recent) + grownPets.sorted(by: Self.recent) }
-    // 메뉴 막대에 바로 보여 줄 펫. 나온 펫을 뺀 쉬는 펫과 다 자란 펫을 최근에 나온 순서로.
-    func recentPets(limit: Int = 5) -> [PetRecord] { Array((resting + grownPets).sorted(by: Self.recent).prefix(limit)) }
     // 이 펫을 지금 데리고 나올 수 있는지. 쉬는 펫이거나 아는 종의 다 자란 펫이어야 한다.
     func canBringOut(_ id: UUID) -> Bool {
         guard canPersist, current?.id != id else { return false }
@@ -529,7 +554,8 @@ final class PetStore: ObservableObject {
         mergeCloud(preferCloud: false)
         save()
         cloudSyncFailed = !cloud.synchronize()
-        cloudStatus = cloudSyncFailed ? "동기화를 요청하지 못했어요" : "동기화를 요청함"
+        if cloudBlocked { return }
+        cloudStatus = cloudSyncFailed ? "동기화를 요청하지 못했어요" : cloudReady ? "동기화를 요청함" : "iCloud에서 기록을 받는 중이에요"
     }
     var snackReminderHours: Int { [2, 4, 6, 8].contains(habitat.preferences.snackReminderHours ?? 4) ? habitat.preferences.snackReminderHours ?? 4 : 4 }
     var waterReminderHours: Int { [1, 2, 4, 6].contains(habitat.preferences.waterReminderHours ?? 2) ? habitat.preferences.waterReminderHours ?? 2 : 2 }
@@ -742,10 +768,28 @@ final class PetStore: ObservableObject {
         cloudSyncFailed = false
         cloudStatus = "자동으로 백업합니다"
         if on {
+            resetCloudWait()
             cloud?.synchronize()
             mergeCloud(preferCloud: false)
         }
         save()
+    }
+
+    // 앱이 꺼진 동안 iCloud 계정이 바뀌면 계정 변경 알림이 오지 않을 수 있다. 실행할 때 계정 표시를 견주어 다르면 처음부터 기다린다.
+    private func checkCloudAccount() {
+        let token = FileManager.default.ubiquityIdentityToken.flatMap { try? NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: false) }
+        if defaults.data(forKey: Self.cloudAccountKey) != token {
+            if defaults.data(forKey: Self.cloudAccountKey) != nil { resetCloudWait() }
+            defaults.set(token, forKey: Self.cloudAccountKey)
+        }
+    }
+
+    private func resetCloudWait() {
+        cloudSeenRemote = false
+        cloudBlocked = false
+        lastCloudData = nil
+        cloudWaitSince = ProcessInfo.processInfo.systemUptime
+        defaults.set(false, forKey: Self.cloudUploadedKey)
     }
 
     // 날씨 반응을 켜고 끈다. 켜면 위치 권한을 묻고 날씨를 받기 시작한다.
@@ -1092,14 +1136,19 @@ final class PetStore: ObservableObject {
         // 로컬 변경이 없어도 사용자가 요청한 iCloud 전송은 유지한다.
         guard localChanged || (toCloud && cloudSync && cloud != nil) else { return }
         do {
-            let data = try JSONEncoder().encode(habitat)
+            // 키를 정렬해 같은 내용이면 늘 같은 바이트가 되게 한다. 그래야 iCloud에 같은 것을 다시 올리지 않는다.
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            let data = try encoder.encode(habitat)
             if localChanged {
                 defaults.set(data, forKey: Self.key)
                 lastPersistedHabitat = habitat
             }
-            if toCloud, cloudSync, let cloud {
+            if toCloud, cloudSync, let cloud, cloudReady, !cloudBlocked, data != lastCloudData {
                 cloud.set(data, forKey: Self.key)
+                lastCloudData = data
                 lastCloudSave = ProcessInfo.processInfo.systemUptime
+                if !defaults.bool(forKey: Self.cloudUploadedKey) { defaults.set(true, forKey: Self.cloudUploadedKey) }
             }
         } catch {
             storageMessage = String(localized: "변경 사항을 저장하지 못했어요. 앱을 종료하기 전에 다시 확인해 주세요.")
@@ -1130,9 +1179,27 @@ final class PetStore: ObservableObject {
     // iCloud의 기록을 이 Mac의 기록과 합친다. 크기와 위치 같은 설정은 기기마다 따로 둔다.
     func mergeCloud(preferCloud: Bool) {
         flushGrowth()
-        guard canPersist, cloudSync, let cloud, let data = cloud.data(forKey: Self.key),
-              let remote = (try? JSONDecoder().decode(SavedHabitat.self, from: data)).map(Self.migrated), remote.version == 1, Self.isValid(remote)
-        else { return }
+        guard canPersist, cloudSync, let cloud, let data = cloud.data(forKey: Self.key) else { return }
+        cloudSeenRemote = true
+        guard let remote = (try? JSONDecoder().decode(SavedHabitat.self, from: data)).map(Self.migrated), remote.version == 1, Self.isValid(remote) else {
+            struct Version: Decodable { let version: Int? }
+            let version = (try? JSONDecoder().decode(Version.self, from: data))?.version
+            let newer = (version ?? 0) > 1 || (version == 1 && (try? JSONDecoder().decode(SavedHabitat.self, from: data)) != nil)
+            if newer {
+                // 새 버전 앱의 기록은 덮지 않는다. 이 Mac의 기록은 그대로 두고 올리기만 멈춘다.
+                if !cloudBlocked { track("cloud_record_unreadable", ["reason": "newer"]) }
+                cloudBlocked = true
+                cloudStatus = "다른 Mac에 더 새로운 버전의 기록이 있어요. 앱을 업데이트하면 다시 백업해요"
+            } else if defaults.data(forKey: Self.cloudBrokenKey) != data {
+                // 깨진 기록은 원본을 이 Mac에 보관해 두고, 다음 저장 때 이 Mac의 기록으로 덮는다.
+                defaults.set(data, forKey: Self.cloudBrokenKey)
+                track("cloud_record_unreadable", ["reason": "corrupt"])
+            }
+            return
+        }
+        if cloudBlocked { cloudBlocked = false; cloudStatus = "자동으로 백업합니다" }
+        // 원격과 같은 내용이면 다시 올리지 않는다.
+        lastCloudData = data
         habitat = Self.merged(local: habitat, remote: remote, preferCloud: preferCloud)
         save(toCloud: false)
         desktop?.sync()
@@ -1270,10 +1337,11 @@ final class PetStore: ObservableObject {
         }
         updateBattery(now)
         updateWork(now)
-        // iCloud는 잦은 쓰기를 제한하므로 5분 간격으로만 올린다.
-        if now - lastSave >= 15 {
+        // 저장은 1분마다 한다. 저장할 때마다 관찰하는 화면이 다시 계산되므로 15초에서 늘렸다(출시 전 최적화, 2026-11-17).
+        // 잠자기, 종료, 먹이, 단계 변화 같은 순간에는 따로 바로 저장한다. iCloud는 잦은 쓰기를 제한하므로 5분 간격으로만 올린다.
+        if now - lastSave >= 60 {
             save(toCloud: now - lastCloudSave >= 300)
-            if place != nil, canPersist, let data = try? JSONEncoder().encode(places) { defaults.set(data, forKey: Self.placesKey) }
+            savePlaces()
             lastSave = now
         }
     }
@@ -1354,6 +1422,11 @@ final class PetStore: ObservableObject {
         if let cloudObserver { NotificationCenter.default.removeObserver(cloudObserver) }
         cloudObserver = nil
         save()
+        savePlaces()
+    }
+
+    private func savePlaces() {
+        if place != nil, canPersist, let data = try? JSONEncoder().encode(places) { defaults.set(data, forKey: Self.placesKey) }
     }
 
     // 디버그 패널(Cmd+D) 전용. 개발 빌드와 TestFlight에서만 열린다(DebugAccess).
@@ -1438,6 +1511,15 @@ final class PetStore: ObservableObject {
     }
 
     // 관리자: 문 앞에 알을 바로 부른다(이미 있으면 새 알로 바꾼다).
+    // 개발하며 생긴 펫을 지운다(디버그 창 관리자 탭). 나와 있는 펫은 지우지 않는다. 사용자 화면에는 지우는 기능이 없다(펫은 사라지지 않는다).
+    func debugRemovePet(_ id: UUID) {
+        guard canPersist, current?.id != id else { return }
+        habitat.resting = resting.filter { $0.id != id }
+        habitat.collection.removeAll { $0.id == id }
+        habitat.updatedAt = Date()
+        save()
+    }
+
     func debugDoorEgg() {
         let species = drawSpecies()
         habitat.doorEgg = PetRecord(species: species, color: PetContent.randomColor(species: species), name: Self.randomNames.randomElement(), family: PetContent.family(of: species)?.id ?? PetContent.defaultFamily)

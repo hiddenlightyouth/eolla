@@ -288,9 +288,11 @@ WindowServer의 이벤트 대상 결정 전후에 포인터가 빠르게 경계�
 2. `twinkle(around:radius:count:size:)`와 `stopTwinkle()`: 둘레 몇 군데에서 작은 반짝임이 번갈아 깜빡인다. `PetSceneController.animate`가 기분이나 단계가 바뀔 때마다 끈다.
 3. 반짝이는 블록 펫에 맞춰 십자 막대와 가운데 정사각형으로 만든다. 색은 따뜻한 흰색, 연한 금색, 연한 분홍이며 조명 없이 늘 펫 앞에 그린다.
 4. 효과 노드와 사라지는 알 껍질은 `PetEffects.effectMask`를 쓴다. `PetSCNView.containsPet`은 `petMask`만 검사하므로 효과가 클릭을 가로채지 않는다. 새 효과 노드를 만들 때도 같은 마스크를 지정한다.
-5. 생각 풍선(`thought`, `moveThought`, `stopThought`): 11x11 칸 블록 풍선(청회색 테두리, 흰 안, 깊이와 조명 무시)에 12x12 픽셀 그림(`thoughtIcon`: 간식이면 뼈 달린 고기, 음료면 물방울)을 담는다. 그림은 풍선 판보다 나중에 그리도록 `renderingOrder`를 97로 둔다. 글자 격자를 납작한 노드로 만드는 `pixels`를 풍선과 그림이 같이 쓴다. 장면 쪽은 `PetSceneController`의 "생각 풍선" 절이다: 꼬리 쪽 몸 끝에서 머리 위로 띄워 얼굴을 가리지 않고(`thoughtSpot`, 왼쪽에 뜨면 판을 뒤집어 점이 머리를 향함), 화면 밖으로 나가지 않게 당긴다. 프레임 구동 중에는 `stepThought`가 5초 보이고 14에서 22초 쉬는 박자를 정하고 펫이 돌아서면 따라 옮긴다. 움직임 줄이기에서는 `update` 끝에서 `stillThought`가 그대로 띄우거나 지운다. 모델을 바꾸면(`rebuild`) 풍선도 지워진다. 기획은 `feature-feeding.md`의 "배고픈 티 내기".
-5. 장면 컨트롤러의 `anchor(_:)`는 지금 모델의 높이 비율 위치를, `halfWidth`는 절반 폭을 돌려준다. 효과 위치를 정할 때 숫자를 하드코딩하지 않고 이 값을 쓴다.
-6. 다음에 쓸 곳: 단계가 오를 때 축하, 어른이 되며 종이 드러나는 순간, 특별 무늬 펫의 가끔 반짝임.
+5. 시무룩한 모습(배고프거나 목마름, docs/feature-feeding.md): 모델마다 처진 눈꺼풀 부위 `eyesDroop`(`face.mjs addEyelids`, 머리에 붙음)을 만들고, 장면이 `sulky`일 때 보인다(`applyDroop`). 고개와 걸음은 `tick`과 `DesktopPetController`가 느리게 한다. 생각 풍선(`stepThought`, `PetEffects.thought`)도 같이 뜬다. 눈물은 `stepTears`가 처진 눈꺼풀 경계 상자의 아래 바깥 끝에서 작은 하늘색 블록을 머리에 붙여 떨어뜨린다(이름 `tear`, 1.45초 뒤 지움).
+6. 그리기 횟수(출시 전 최적화, 2026-11-17): 자거나 졸 때 초당 15장, 앉아 쉬거나 일할 때 30장, 들기, 걷기, 먹기, 인사, 쓰다듬기, 버릇처럼 크게 움직일 때만 화면 최대 주사율로 그린다(`refreshFrameRate`). 전에는 가만히 있어도 60장이었다.
+7. 첫 만남 알(온보딩, 연출 1번): `PetSceneView.lean`(포인터 쪽, 가로와 세로 -1에서 1)으로 몸을 기울이고(`turn`의 yaw와 pitch), `heartbeats`가 바뀔 때마다 콩닥 두 번 뛴다(`heartbeat`, `sway` 배율 4.5%). 바탕화면 펫은 첫 만남이 끝날 때 `PetStore.welcomeBeats`로 한 번 콩닥한다.
+8. 장면 컨트롤러의 `anchor(_:)`는 지금 모델의 높이 비율 위치를, `halfWidth`는 절반 폭을 돌려준다. 효과 위치를 정할 때 숫자를 하드코딩하지 않고 이 값을 쓴다.
+9. 다음에 쓸 곳: 단계가 오를 때 축하, 어른이 되며 종이 드러나는 순간, 특별 무늬 펫의 가끔 반짝임.
 
 ## 메뉴 막대 (PetMenuView, MenuBarIcon)
 

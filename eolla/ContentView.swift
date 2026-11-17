@@ -322,6 +322,12 @@ struct PetOnboardingView: View {
     @State private var keepInCloud = false
     @State private var sequence: Task<Void, Never>?
     @FocusState private var nameFocused: Bool
+    // 첫 만남은 보여 주기보다 만지게 한다(연출 1번, 2026-11-17 사용자 결정). 알은 단계가 바뀌어도 사라지지 않고,
+    // 포인터 쪽으로 몸을 기울이며, 누르거나 이름을 칠 때 콩닥 뛴다.
+    @State private var eggShown = false
+    @State private var eggRect = CGRect.zero
+    @State private var lean = CGPoint.zero
+    @State private var heartbeats = 0
 
     private var calm: Bool { store.reducedMotion }
 
@@ -329,17 +335,21 @@ struct PetOnboardingView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             // 다 자란 모습은 미리 보여 주지 않는다. 자라면서 알아가는 것이 가장 큰 놀라움이다.
-            PetSceneView(modelID: "egg", color: color, mood: step == 0 && reveal >= 3 ? .happy : .idle, reducedMotion: calm, closeUp: true)
+            PetSceneView(modelID: "egg", color: color, mood: step == 0 && reveal >= 3 ? .happy : .idle, reducedMotion: calm, closeUp: true, lean: lean, heartbeats: heartbeats)
                 .frame(width: 320, height: 264)
+                .contentShape(Rectangle())
+                .onTapGesture { heartbeats += 1 }
+                .petPointer()
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("onboarding")) } action: { eggRect = $0 }
                 // 메뉴 막대와 관리 창의 무대처럼 바닥에 옅은 빛을 깐다.
                 .background(alignment: .bottom) {
                     Ellipse().fill(RadialGradient(colors: [.white.opacity(0.08), .clear], center: .center, startRadius: 0, endRadius: 110))
                         .frame(width: 220, height: 36).padding(.bottom, 14)
                 }
-                .opacity(reveal >= 1 ? 1 : 0)
-                .scaleEffect(reveal >= 1 || calm ? 1 : 0.96)
-                // 알은 처음에 위에서 내려앉고, 다음 단계부터는 살짝 떠오른다.
-                .offset(y: reveal >= 1 || calm ? 0 : (step == 0 ? -72 : 12))
+                .opacity(eggShown ? 1 : 0)
+                .scaleEffect(eggShown || calm ? 1 : 0.96)
+                // 알은 처음에 한 번 내려앉고, 단계가 바뀌어도 그 자리에 남는다.
+                .offset(y: eggShown || calm ? 0 : -72)
                 .offset(y: calm ? 0 : (floating ? -5 : 5))
                 .accessibilityLabel("작은 점무늬 알")
             Text(title)
@@ -356,7 +366,11 @@ struct PetOnboardingView: View {
                             .petFont(18, .semibold)
                             .padding(.horizontal, 44).frame(width: 260, height: 46)
                             .focused($nameFocused)
-                            .onChange(of: name) { _, value in name = String(value.prefix(PetStore.nameLimit)) }
+                            .onChange(of: name) { old, value in
+                                name = String(value.prefix(PetStore.nameLimit))
+                                // 이름을 칠 때마다 알이 콩닥 반응한다.
+                                if value != old { heartbeats += 1 }
+                            }
                             .accessibilityLabel("펫 이름")
                         Button { withAnimation(.easeInOut(duration: 0.25)) { name = PetStore.randomNames.randomElement()! } } label: {
                             Image(systemName: "dice").font(.system(size: 15)).foregroundStyle(HabitatStyle.secondary).frame(width: 34, height: 34).contentShape(Circle())
@@ -401,6 +415,20 @@ struct PetOnboardingView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.bottom, 24)
+        // 창 어디에 포인터가 있든 알이 그쪽으로 몸을 기울인다. 포인터가 창을 떠나면 바로 선다.
+        .coordinateSpace(.named("onboarding"))
+        .onContinuousHover(coordinateSpace: .named("onboarding")) { phase in
+            guard !calm, eggRect.width > 0 else { return }
+            switch phase {
+            case .active(let point):
+                let clamp: (CGFloat) -> CGFloat = { max(-1, min(1, $0)) }
+                let next = CGPoint(x: clamp((point.x - eggRect.midX) / 320), y: clamp((point.y - eggRect.midY) / 260))
+                // 조금 움직일 때마다 바꾸면 이름 입력 중에도 화면 전체가 다시 계산된다. 눈에 띄는 만큼 움직였을 때만 바꾼다(알은 그 사이를 부드럽게 따라간다).
+                if abs(next.x - lean.x) + abs(next.y - lean.y) > 0.06 { lean = next }
+            case .ended:
+                lean = .zero
+            }
+        }
         .onAppear {
             species = store.drawSpecies()
             color = PetContent.randomColor(species: species)
@@ -432,7 +460,10 @@ struct PetOnboardingView: View {
         for stage in 1...4 {
             guard !Task.isCancelled else { return }
             let arriving = step == 0 && stage == 1 && !calm
-            withAnimation(arriving ? .spring(response: 0.7, dampingFraction: 0.55) : .easeOut(duration: stage == 1 ? 1.1 : 0.8)) { reveal = stage }
+            withAnimation(arriving ? .spring(response: 0.7, dampingFraction: 0.55) : .easeOut(duration: stage == 1 ? 1.1 : 0.8)) {
+                reveal = stage
+                if stage == 1 { eggShown = true }
+            }
             // 알 도착에서는 제목을 읽을 틈을 둔 뒤 기척 문구와 알의 움직임이 함께 나온다.
             let pause = stage == 1 ? 0.7 : step == 0 && stage == 2 ? 1.4 : step == 0 && stage == 3 ? 1.0 : 0.4
             try? await Task.sleep(for: .seconds(pause))
@@ -459,12 +490,15 @@ struct PetOnboardingView: View {
         sequence?.cancel()
         sequence = Task {
             nameFocused = false
-            withAnimation(.easeIn(duration: 0.6)) { reveal = 0 }
+            withAnimation(.easeIn(duration: 0.6)) { reveal = 0; eggShown = false }
             try? await Task.sleep(for: .seconds(0.65))
             // iCloud에 이미 친구가 있으면 그 친구를 받고, 없으면 새로 분양한다.
             store.setCloudSync(keepInCloud)
             store.adopt(species: species, color: color, name: trimmed.isEmpty ? nil : trimmed)
             PetAnalytics.shared.log("tutorial_complete", ["cloud_sync": keepInCloud, "name_empty": trimmed.isEmpty])
+            // 바탕화면 구석에 나타난 알이 한 번 콩닥해 어디에 왔는지 알린다.
+            try? await Task.sleep(for: .seconds(0.8))
+            store.welcome()
         }
     }
 }
@@ -887,7 +921,8 @@ struct PetCollectionView: View {
                 return entry
             })
         }
-        let marks = sections.flatMap { $0.list.map(\.met) }
+        // 진행 별은 만난 수만큼 왼쪽부터 켠다. 종 순서대로 켜면 처음 만난 종이 개일 때 가운데 별이 켜져 이상해 보였다(출시 전 점검, 2026-11-17).
+        let marks = sections.flatMap { $0.list.map(\.met) }.sorted { $0 && !$1 }
         return PetPage(title: "도감", width: 920, onClose: onClose) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {

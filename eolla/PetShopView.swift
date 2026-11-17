@@ -94,7 +94,7 @@ struct PetShopView: View {
                 if let offered { store.adopt(species: offered.id) }
                 onClose()
             }
-        } message: { Text("현재 펫은 쉬러 가요(어른이면 도감에 남아요). 메뉴 막대의 펫 바꾸기에서 다시 표시할 수 있어요.") }
+        } message: { Text("현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 다시 데리고 나올 수 있어요.") }
     }
 
     private func card(_ family: PetFamily, _ species: PetFamily.Species, order: Int) -> some View {
