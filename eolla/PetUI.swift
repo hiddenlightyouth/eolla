@@ -5,8 +5,12 @@ import SwiftUI
 // 글자는 Pretendard로 쓰고(PetFont), 버튼과 무대는 흰색의 옅은 농도 차이로만 구분한다.
 
 // 화면 글꼴은 Pretendard다(사용자 결정, 2026-11-12). 자간 -2%, 줄 높이 150%를 함께 준다.
+// 영어로 보일 때는 Apple 기본 글꼴(San Francisco)을 쓴다(사용자 결정, 2026-11-17). 자간은 글꼴에 맡기고 줄 높이만 맞춘다.
 // 글꼴 파일(Resources/Fonts)은 앱에 담아 실행할 때 이 앱 안에서만 쓰도록 등록한다. SF Symbols 기호는 시스템 글꼴 크기를 그대로 쓴다.
 enum PetFont {
+    // 언어를 바꾸면 앱을 다시 열므로 실행하는 동안 한 번만 정하면 된다.
+    static let system = AppLanguage.running == .en
+
     private static let registered: Bool = {
         for url in Bundle.main.urls(forResourcesWithExtension: "otf", subdirectory: nil) ?? [] {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
@@ -15,6 +19,7 @@ enum PetFont {
     }()
 
     static func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        if system { return .system(size: size, weight: weight) }
         _ = registered
         let name: String
         switch weight {
@@ -28,9 +33,9 @@ enum PetFont {
 }
 
 extension View {
-    // Pretendard의 기본 줄 높이는 글자 크기의 1.19배쯤이라, 0.31배를 더해 150%를 맞춘다.
+    // Pretendard와 San Francisco 모두 기본 줄 높이가 글자 크기의 1.19배쯤이라, 0.31배를 더해 150%를 맞춘다.
     func petFont(_ size: CGFloat, _ weight: Font.Weight = .regular) -> some View {
-        font(PetFont.font(size, weight)).tracking(-size * 0.02).lineSpacing(size * 0.31)
+        font(PetFont.font(size, weight)).tracking(PetFont.system ? 0 : -size * 0.02).lineSpacing(size * 0.31)
     }
 }
 

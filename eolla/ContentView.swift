@@ -47,6 +47,7 @@ struct ContentView: View {
                 // 함께한 시간, 이름, 상태는 왼쪽 위에 둔다. 이름이 화면에서 가장 큰 글자다(사용자 결정, 2026-11-14).
                 .overlay(alignment: .topLeading) { identity.frame(width: 420, alignment: .leading).padding(.leading, 40).padding(.top, 52) }
                 .overlay(alignment: .top) { header }
+                .overlay(alignment: .bottomTrailing) { links }
                 // 다른 화면을 펼친 동안에도 펫 장면은 그대로 두고 가리기만 한다(다시 만들면 동작이 처음부터 시작된다).
                 .opacity(page == nil ? 1 : 0).allowsHitTesting(page == nil).accessibilityHidden(page != nil)
                 .transition(.opacity)
@@ -103,10 +104,37 @@ struct ContentView: View {
                     headerButton("bag", "상점") { page = .shop }
                     headerButton("gift", "이벤트") { page = .events }
                     headerButton("slider.horizontal.3", "설정") { page = .settings }
+                    shareButton
                 }
             }
         }
         .padding(.horizontal, 40).padding(.top, 20)
+    }
+
+    // 버튼 줄 맨 오른쪽의 둥근 공유 버튼(사용자 요청, 2026-11-17). Eolla 홈페이지 주소를 macOS 공유 메뉴로 보낸다.
+    private var shareButton: some View {
+        ShareLink(item: Self.homepage,
+                  subject: Text("Eolla"),
+                  message: Text("바탕화면에서 함께 자라는 펫, Eolla")) {
+            Image(systemName: "square.and.arrow.up").font(.system(size: 14, weight: .semibold))
+                .frame(width: 40, height: 40).contentShape(Circle())
+        }
+        .buttonStyle(.plain).petGlass(in: Circle())
+        .help("공유하기").accessibilityLabel("공유하기")
+        .accessibilityInputLabels([Text("공유하기"), Text("공유")])
+    }
+
+    static let homepage = URL(string: "https://eolla.hidly.dev/")!
+    static let developerPage = URL(string: "https://hidly.dev/")!
+
+    // 오른쪽 아래 구석의 작은 글자 링크 둘(사용자 요청, 2026-11-17). 펫보다 눈에 띄지 않게 옅은 글자로 둔다.
+    private var links: some View {
+        HStack(spacing: 18) {
+            Link("개발자 소개", destination: Self.developerPage)
+            Link("Eolla 소개", destination: Self.homepage)
+        }
+        .petFont(12, .medium).foregroundStyle(HabitatStyle.muted)
+        .padding(.trailing, 40).padding(.bottom, 24)
     }
 
     private func headerButton(_ symbol: String, _ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
