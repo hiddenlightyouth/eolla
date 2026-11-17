@@ -97,15 +97,13 @@ struct ContentView: View {
                 .accessibilityInputLabels([Text("새 버전 업데이트"), Text("업데이트")])
                 .transition(.opacity)
             }
-            PetGlassGroup(spacing: 8) {
-                HStack(spacing: 8) {
-                    headerButton("pawprint", "내 펫") { page = .pets }
-                    headerButton("square.grid.2x2", "도감") { page = .collection }
-                    headerButton("bag", "상점") { page = .shop }
-                    headerButton("gift", "이벤트") { page = .events }
-                    headerButton("slider.horizontal.3", "설정") { page = .settings }
-                    shareButton
-                }
+            HStack(spacing: 8) {
+                headerButton("pawprint", "내 펫") { page = .pets }
+                headerButton("square.grid.2x2", "도감") { page = .collection }
+                headerButton("bag", "상점") { page = .shop }
+                headerButton("gift", "이벤트") { page = .events }
+                headerButton("slider.horizontal.3", "설정") { page = .settings }
+                shareButton
             }
         }
         .padding(.horizontal, 40).padding(.top, 20)

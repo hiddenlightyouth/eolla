@@ -778,7 +778,7 @@ done
 ### 2026-11-13 최소 지원 버전을 macOS 15로 낮춤
 
 1. `MACOSX_DEPLOYMENT_TARGET`을 27.2에서 15.0으로 낮췄다. 최소 버전만 바꿔 빌드해 보니 26.0은 수정 없이 통과했고, 15.0은 유리 효과 5곳, 14.0은 창 실행 설정(`defaultLaunchBehavior`, `restorationBehavior`, `windowLevel`, `containerBackground`의 window), 13.0은 `CADisplayLink`와 `dismissWindow` 등이 추가로 막혔다. 작업량과 위험을 보고 15.0으로 정했다(사용자 결정).
-2. 유리 효과 호출을 `PetUI.swift`의 `petGlass(in:)`와 `PetGlassGroup`으로 모았다. macOS 26 이상은 전과 같은 유리 효과이고, 15는 반투명 재질과 옅은 테두리다.
+2. 유리 효과 호출을 `PetUI.swift`의 `petGlass(in:)`으로 모았다. macOS 26 이상은 전과 같은 유리 효과이고, 15는 반투명 재질과 옅은 테두리다. 버튼끼리 묶던 `PetGlassGroup`(`GlassEffectContainer`)은 2026-11-17에 없앴다. 다른 Mac에서 묶음 안의 간식과 물 버튼 글자만 좌우로 뒤집혀 보였고, 묶음 밖의 같은 버튼은 멀쩡했다. 유리 버튼은 하나씩 따로 둔다.
 3. 검증: 15.0 기준 Debug와 Release 빌드 성공. macOS 15와 26 실기 실행은 하지 않았다. 대체 버튼 모습과 SceneKit, 메뉴 막대, 바탕화면 패널 동작은 실기 확인이 필요하다.
 
 
