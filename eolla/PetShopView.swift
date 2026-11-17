@@ -1,12 +1,14 @@
 import SwiftUI
 
 // 상점. 유료 품종을 종족별로 보여 주고, 사고(BreedShop), 산 품종의 알을 받는다.
-// 유료 품종은 무작위 알에서 나오지 않으므로 여기가 만나는 유일한 길이다. 산 품종은 자리(우리 집 세 마리)만 있으면 언제든 다시 받는다(docs/feature-friends.md).
+// 유료 품종은 무료 알에서 3% 확률로만 나오므로 여기가 골라서 만나는 길이다. 산 품종은 자리(우리 집 세 마리)만 있으면 언제든 다시 받는다(docs/feature-friends.md).
 // 도감은 만난 기록을 보는 곳이고, 사는 일은 모두 여기서 한다(사용자 요청, 2026-11-14).
 struct PetShopView: View {
     @EnvironmentObject private var store: PetStore
     @ObservedObject private var shop = BreedShop.shared
     @State private var offered: PetFamily.Species?
+    // 품종마다 고른 털색(종 id: 색 id). 고르지 않은 품종은 알을 받을 때 무작위 색이다(사용자 요청, 2026-11-18).
+    @State private var picked: [String: String] = [:]
     @State private var restoring = false
     // 품종을 살 때마다 늘어난다. 폭죽(PetFireworks)이 이 값을 보고 터진다.
     @State private var cheers = 0
@@ -68,6 +70,7 @@ struct PetShopView: View {
                     .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .padding(.top, 16)
                 }
+                if !shop.ownsBundle, let price = shop.bundlePrice { bundle(price).padding(.top, 16) }
                 VStack(alignment: .leading, spacing: 44) {
                     ForEach(sections, id: \.family.id) { section in
                         VStack(alignment: .leading, spacing: 14) {
@@ -89,12 +92,61 @@ struct PetShopView: View {
             if shop.products.isEmpty, shop.state != .loading { await shop.loadProducts() }
             await shop.refreshOwned()
         }
-        .confirmationDialog(offered.map { String(localized: "\(PetContent.localized($0.name)) 알을 받을까요?") } ?? "", isPresented: Binding(get: { offered != nil }, set: { if !$0 { offered = nil } }), titleVisibility: .visible) {
+        .confirmationDialog(offered.map(offerTitle) ?? "", isPresented: Binding(get: { offered != nil }, set: { if !$0 { offered = nil } }), titleVisibility: .visible) {
             Button("알 받기") {
-                if let offered { store.adopt(species: offered.id) }
+                if let offered { store.adopt(species: offered.id, color: picked[offered.id]) }
                 onClose()
             }
-        } message: { Text("현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 다시 데리고 나올 수 있어요.") }
+        } message: {
+            Text("현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 다시 데리고 나올 수 있어요.")
+        }
+    }
+
+    // 전체 해금 묶음 칸. 가격을 받았고 아직 다 갖지 않았을 때만 보인다(상품이 없으면 눌러도 살 수 없는 칸이 되므로 숨긴다).
+    // 값은 나라마다 달라 "얼마 싸다"는 숫자는 적지 않는다. 이미 산 품종이 있어도 값이 같다는 점은 적는다.
+    private func bundle(_ price: String) -> some View {
+        let busy = shop.state == .purchasing(BreedShop.bundleTag)
+        return HStack(spacing: 16) {
+            Image(systemName: "sparkles").font(.system(size: 20, weight: .semibold)).foregroundStyle(HabitatStyle.gold)
+                .frame(width: 44, height: 44).background(HabitatStyle.gold.opacity(0.14), in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("모든 품종 한 번에").petFont(15, .semibold)
+                Text("지금 있는 품종 \(BreedShop.bundleSpecies.count)종을 모두 열어요. 따로 사는 것보다 싸요. 이미 산 품종이 있어도 값은 같아요.")
+                    .petFont(12.5).foregroundStyle(HabitatStyle.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            Button {
+                Task {
+                    guard await shop.purchase(BreedShop.bundleTag) else { return }
+                    if !store.reducedMotion { cheers += 1 }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    if busy { ProgressView().controlSize(.mini) }
+                    Text(verbatim: price)
+                }
+                .petFont(13, .semibold).foregroundStyle(Color.black.opacity(0.85))
+                .padding(.horizontal, 22).frame(height: 36).contentShape(Capsule())
+                .background(HabitatStyle.ink, in: Capsule())
+            }
+            .buttonStyle(.plain).petPointer().disabled(busy)
+            .accessibilityLabel(Text("모든 품종 한 번에, \(price)"))
+            .accessibilityValue(busy ? Text("구매 중") : Text(verbatim: ""))
+        }
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .background { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.06)) }
+        .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(HabitatStyle.gold.opacity(0.35), lineWidth: 1) }
+        .accessibilityElement(children: .contain)
+    }
+
+    // 고른 털색이 있으면 제목에 함께 적는다. 고르지 않았으면 무작위 색이라고 알린다.
+    private func offerTitle(_ species: PetFamily.Species) -> String {
+        let name = PetContent.localized(species.name)
+        if let id = picked[species.id], let color = species.colors?.first(where: { $0.id == id }) {
+            return String(localized: "\(name) (\(PetContent.localized(color.name))) 알을 받을까요?")
+        }
+        return String(localized: "\(name) 알을 받을까요? 털색은 무작위예요.")
     }
 
     private func card(_ family: PetFamily, _ species: PetFamily.Species, order: Int) -> some View {
@@ -119,8 +171,9 @@ struct PetShopView: View {
             action = .init(title: shop.state == .loading ? String(localized: "불러오는 중") : String(localized: "구입할 수 없음"), enabled: false) {}
         }
         return ShopCard(name: PetContent.localized(species.name),
-                        modelID: family.modelID(stage: .grown, species: species.id),
-                        color: "\(species.id)/\(species.colors?.first?.id ?? "")",
+                        models: [.baby, .little, .grown].map { family.modelID(stage: $0, species: species.id) },
+                        species: species.id, colors: species.colors ?? [],
+                        picked: Binding(get: { picked[species.id] }, set: { picked[species.id] = $0 }),
                         owned: owned, busy: shop.state == .purchasing(species.id), calm: store.reducedMotion,
                         order: order, action: action)
     }
@@ -128,6 +181,12 @@ struct PetShopView: View {
 
 // 상점의 칸 하나. 다 자란 모습을 숨기지 않고 보여 준다(사고 싶게 만드는 게 목적이다).
 // 움직이는 장면 대신 한 번 그린 그림(PetPortrait)을 쓴다. 큰 품종 아홉을 한꺼번에 움직이면 상점이 심하게 끊겼다(사용자 의견, 2026-11-14).
+// 아기, 꼬마, 어른 그림을 겹쳐 두고 차례로 바꿔 보여 자라는 모습을 알린다(사용자 요청, 2026-11-18). 그림은 단계마다 한 번만 그리고
+// 바꿀 때는 투명도와 크기만 바꾸므로 가볍다. 단계가 클수록 크게 그린다.
+// 첫 판(투명도만, 모든 칸이 한꺼번에)은 "애매하다"는 의견이라 진화 연출처럼 다듬었다(2026-11-18): 다음 단계가 작게 웅크렸다가
+// 통 튀어 오르며 커지고(스프링), 앞 단계는 살짝 커지며 사라진다. 칸마다 박자를 조금씩 늦춰 물결처럼 바뀌고,
+// 왼쪽 위 작은 알약에 지금 단계(아기, 꼬마, 어른)를 적고 아래 점 셋으로 어디쯤인지 보인다. 어른에서 두 박자 머문다.
+// 앱이 앞에 있으면 창이 키 창이 아니어도(디버그 창을 눌러도) 계속 돈다. 동작 줄이기를 켰거나 앱이 뒤에 있으면 어른 그림에 멈춘다.
 private struct ShopCard: View {
     struct Action {
         let title: String
@@ -136,28 +195,134 @@ private struct ShopCard: View {
     }
 
     let name: String
-    let modelID: String
-    let color: String
+    // 아기, 꼬마, 어른 순서.
+    let models: [String]
+    let species: String
+    // 이 품종의 털색들. 성장 연출이 한 바퀴 돌 때마다 다음 색으로 바뀌고, 아래 동그라미를 누르면 그 색에 멈춘다.
+    let colors: [PetFamily.Species.Color]
+    @Binding var picked: String?
     let owned: Bool
     let busy: Bool
     let calm: Bool
     let order: Int
     let action: Action
     @State private var hovering = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    private static let fills: [CGFloat] = [0.56, 0.7, 0.82]
+    private static let stages: [PetStage] = [.baby, .little, .grown]
+    // 한 박자. 순서는 아기, 꼬마, 어른, 어른이다. 모든 칸이 같은 시계를 보되 칸마다 조금씩 늦게 시작한다.
+    // 아기, 꼬마, 어른이 각각 2초씩 머문다. 칸마다 어긋나게 바뀌면 화면 여기저기가 깜빡거려 보여서
+    // 모든 칸이 같은 순간에 함께 바뀐다(사용자 의견, 2026-11-18).
+    private static let beat: TimeInterval = 2
+    private static let sequence = [0, 1, 2]
+    private static let stagger: TimeInterval = 0
+
+    // 지금 보일 털색 순서. 고른 색이 있으면 그 색, 아니면 성장 연출 한 바퀴(아기부터 어른까지)마다 다음 색이다.
+    private func colorIndex(tick: Int, moving: Bool) -> Int {
+        if let picked, let index = colors.firstIndex(where: { $0.id == picked }) { return index }
+        guard moving, !colors.isEmpty else { return 0 }
+        let lap = Int((Double(tick) / Double(Self.sequence.count)).rounded(.down))
+        return ((lap % colors.count) + colors.count) % colors.count
+    }
+
+    private func coat(_ index: Int) -> String {
+        guard !colors.isEmpty else { return species }
+        return "\(species)/\(colors[((index % colors.count) + colors.count) % colors.count].id)"
+    }
+
+    // 동그라미 색은 몸색(body)이다.
+    private static func swatch(_ color: PetFamily.Species.Color) -> Color {
+        let hex = color.coat["body"] ?? "999999"
+        let value = UInt32(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0x999999
+        return Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
+    }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 18, style: .continuous) }
 
     var body: some View {
         VStack(spacing: 0) {
-            PetPortrait(modelID: modelID, color: color, order: order)
-                .frame(height: 200)
-                .accessibilityHidden(true)
+            // 0.1초마다 다시 그리지 않도록, 이 칸의 박자가 바뀌는 순간(늦게 시작한 만큼 어긋난 시각)에만 깨운다.
+            TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: Double(order) * Self.stagger), by: Self.beat)) { timeline in
+                let moving = !calm && scenePhase == .active
+                let tick = Int(((timeline.date.timeIntervalSinceReferenceDate - Double(order) * Self.stagger) / Self.beat).rounded())
+                let shown = moving ? Self.sequence[((tick % Self.sequence.count) + Self.sequence.count) % Self.sequence.count] : models.count - 1
+                let tone = colorIndex(tick: tick, moving: moving)
+                let color = coat(tone)
+                ZStack {
+                    // 다음 색 그림을 미리 그려 둔다(보이지 않음). 색이 바뀌는 순간 빈 칸이 생기지 않게 한다.
+                    if moving, picked == nil, colors.count > 1 {
+                        ForEach(models.indices, id: \.self) { index in
+                            PetPortrait(modelID: models[index], color: coat(tone + 1), fill: Self.fills[index], order: order + 27).opacity(0)
+                        }
+                    }
+                    ForEach(models.indices, id: \.self) { index in
+                        // 어른은 처음 열 때 바로 그리고, 아기와 꼬마는 그 뒤에 그린다.
+                        PetPortrait(modelID: models[index], color: color, fill: Self.fills[index], order: order + (models.count - 1 - index) * 9)
+                            // 두 그림이 겹쳐 흐리게 보이면 잔상처럼 번져 눈이 아팠고(사용자 의견, 녹화로 확인, 2026-11-18),
+                            // 사라진 뒤 나타나게 하니 그 사이가 비어 깜빡거렸다. 흐림 없이 짧게(0.2초) 바로 넘겨 겹침과 빈틈을 함께 줄인다.
+                            .opacity(index == shown ? 1 : 0)
+                            .animation(index == shown ? .easeOut(duration: 0.2).delay(0.05) : .easeIn(duration: 0.15), value: shown)
+                    }
+                }
+                .overlay(alignment: .topLeading) {
+                    if moving {
+                        Text(verbatim: Self.stages[shown].title)
+                            .petFont(11.5, .semibold).foregroundStyle(HabitatStyle.ink)
+                            .contentTransition(.interpolate)
+                            .id(shown)
+                            .transition(.opacity)
+                            .padding(.horizontal, 9).frame(height: 22)
+                            .background(.black.opacity(0.35), in: Capsule())
+                            .padding(10)
+                            .animation(.easeOut(duration: 0.2), value: shown)
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    if moving {
+                        HStack(spacing: 5) {
+                            ForEach(models.indices, id: \.self) { index in
+                                Capsule().fill(HabitatStyle.ink.opacity(index == shown ? 0.9 : 0.22))
+                                    .frame(width: index == shown ? 14 : 5, height: 5)
+                            }
+                        }
+                        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: shown)
+                    }
+                }
+            }
+            .frame(height: 200)
+            .accessibilityHidden(true)
             .overlay(alignment: .topTrailing) {
                 if owned { PetCardBadge(title: "구매함", symbol: "checkmark") }
             }
-            // 이름만 적는다. 털색 수는 뺐다(사용자 결정, 2026-11-14).
+            // 이름 아래에 털색 동그라미. 지금 보이는 색에 테두리를 두르고, 누르면 그 색에 멈춰 그 색으로 알을 받는다. 다시 누르면 풀린다.
             Text(name).petFont(15, .semibold).lineLimit(1)
                 .padding(.top, 8)
+            if colors.count > 1 {
+                TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: Double(order) * Self.stagger), by: Self.beat)) { timeline in
+                    let moving = !calm && scenePhase == .active
+                    let tick = Int(((timeline.date.timeIntervalSinceReferenceDate - Double(order) * Self.stagger) / Self.beat).rounded())
+                    let tone = colorIndex(tick: tick, moving: moving)
+                    HStack(spacing: 8) {
+                        ForEach(colors.indices, id: \.self) { index in
+                            let item = colors[index]
+                            Button { picked = picked == item.id ? nil : item.id } label: {
+                                Circle().fill(Self.swatch(item))
+                                    .frame(width: 14, height: 14)
+                                    .padding(3)
+                                    .overlay { Circle().strokeBorder(HabitatStyle.ink.opacity(index == tone ? (picked == item.id ? 0.95 : 0.55) : 0), lineWidth: 1.5) }
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(.plain).petPointer()
+                            .help(Text(verbatim: PetContent.localized(item.name)))
+                            .accessibilityLabel(Text(verbatim: "\(name), \(PetContent.localized(item.name))"))
+                            .accessibilityAddTraits(picked == item.id ? .isSelected : [])
+                        }
+                    }
+                    .animation(.easeOut(duration: 0.2), value: tone)
+                }
+                .frame(height: 22).padding(.top, 6)
+            }
             Button(action: action.run) {
                 HStack(spacing: 6) {
                     if busy { ProgressView().controlSize(.mini) }

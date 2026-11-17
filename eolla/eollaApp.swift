@@ -212,10 +212,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let open = NSApp.windows.contains { $0 !== closing && isAppWindow($0) }
         let policy: NSApplication.ActivationPolicy = open ? .regular : .accessory
         if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
-        // 창이 모두 닫히면 도감과 상점이 풀어 둔 모델과 그림을 그리던 렌더러를 비운다. 그려 둔 그림(NSCache)은 남겨 다시 열 때 바로 보인다.
+        // 창이 모두 닫히면 도감과 상점이 풀어 둔 모델과 그림을 그리던 렌더러를 비운다.
+        // 그려 둔 그림(NSCache)도 버린다. 상점이 품종 아홉의 세 단계와 털색을 돌려 쓰게 되면서 한도를 112MiB로 올렸기 때문에
+        // 메뉴 막대로만 사는 동안 쥐고 있지 않는다. 펼쳐 둔 화면(상점, 이벤트)도 닫아 보이지 않는 채로 타임라인이 돌지 않게 한다(출시 전 점검, 2026-11-18).
         if !open {
             PetSceneController.trimCaches(keeping: store.modelID)
             PetPortrait.releaseRenderer()
+            PetPortrait.clearCache()
+            if store.homePage != nil { store.homePage = nil }
         }
     }
 

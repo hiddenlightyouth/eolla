@@ -10,10 +10,22 @@
             "value" : "Getting your backup from iCloud"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudから記録を受け取っています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud에서 기록을 받는 중이에요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在从iCloud获取记录"
           }
         }
       }
@@ -26,7 +38,19 @@
             "value" : "…?"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…?"
+          }
+        },
         "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…?"
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "…?"
@@ -42,10 +66,22 @@
             "value" : "…tap tap"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…コンコン"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "…톡톡"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…咚咚"
           }
         }
       }
@@ -58,10 +94,22 @@
             "value" : "%@, out now"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、外に出ています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 나와 있음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，正在外面"
           }
         }
       }
@@ -71,7 +119,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get a %@ egg?"
+            "value" : "Get the %@ egg?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のタマゴを受け取りますか？"
           }
         },
         "ko" : {
@@ -79,8 +133,15 @@
             "state" : "translated",
             "value" : "%@ 알을 받을까요?"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要领取%@的蛋吗？"
+          }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "%@ 잘 먹었어요" : {
       "localizations" : {
@@ -90,10 +151,22 @@
             "value" : "Thanks for the %@"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、ごちそうさまでした"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 잘 먹었어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@真好吃，谢谢"
           }
         }
       }
@@ -106,10 +179,22 @@
             "value" : "I really love %@!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、大好きです！"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 정말 좋아해요!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我超喜欢%@！"
           }
         }
       }
@@ -122,10 +207,22 @@
             "value" : "Show %@"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を表示"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 표시하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示%@"
           }
         }
       }
@@ -173,10 +270,22 @@
             "value" : "%lld of %lld species"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld種"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld / %lld종"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld种"
           }
         }
       }
@@ -212,15 +321,39 @@
     "%lld시간" : {
       "localizations" : {
         "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hour"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hours"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld hours"
+            "value" : "%lld時間"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld시간"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld小时"
           }
         }
       }
@@ -250,10 +383,22 @@
             "value" : "%lld days left"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残り%lld日"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld일 남음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余%lld天"
           }
         }
       }
@@ -266,10 +411,22 @@
             "value" : "Starts in %lld days"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld日後に開始"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld일 뒤 시작"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld天后开始"
           }
         }
       }
@@ -282,7 +439,19 @@
             "value" : "Eolla"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla"
+          }
+        },
         "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla"
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eolla"
@@ -298,7 +467,19 @@
             "value" : "Eolla"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla"
+          }
+        },
         "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla"
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eolla"
@@ -314,10 +495,22 @@
             "value" : "About Eolla"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eollaについて"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eolla 소개"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于Eolla"
           }
         }
       }
@@ -330,10 +523,22 @@
             "value" : "Open Eolla"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eollaを開く"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eolla 열기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开Eolla"
           }
         }
       }
@@ -346,10 +551,22 @@
             "value" : "Eolla, ready to hatch"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla、ふ化の準備ができました"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eolla, 부화 준비됨"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla，准备孵化"
           }
         }
       }
@@ -362,10 +579,22 @@
             "value" : "Eolla, pet hidden"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla、隠れています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eolla, 숨어 있음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla，已隐藏"
           }
         }
       }
@@ -378,10 +607,22 @@
             "value" : "Eolla, asleep"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla、おやすみ中"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eolla, 자는 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla，睡觉中"
           }
         }
       }
@@ -394,10 +635,22 @@
             "value" : "Check your iCloud storage and try again."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudのストレージを確認してから、もう一度お試しください。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud 저장 공간을 확인한 뒤 다시 시도해 주세요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请检查iCloud储存空间后再试一次。"
           }
         }
       }
@@ -410,10 +663,22 @@
             "value" : "Back Up to iCloud"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudにバックアップ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud에 백업"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份到iCloud"
           }
         }
       }
@@ -426,10 +691,22 @@
             "value" : "Back up to iCloud"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudにバックアップ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud에 백업하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份到iCloud"
           }
         }
       }
@@ -442,10 +719,22 @@
             "value" : "Back up to iCloud?"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudにバックアップしますか？"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud에 백업할까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要备份到iCloud吗？"
           }
         }
       }
@@ -458,10 +747,22 @@
             "value" : "Mac is hot"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macが熱い"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac이 뜨거움"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac很烫"
           }
         }
       }
@@ -471,13 +772,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac is hot, so I am too"
+            "value" : "Your Mac is hot, so I'm hot too"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macが熱くて、わたしも暑いです"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac이 뜨거워서 저도 더워요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac好烫，我也好热"
           }
         }
       }
@@ -490,10 +803,22 @@
             "value" : "Eolla opens automatically when your Mac starts."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macを起動するとEollaが自動で開きます。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac이 켜지면 Eolla가 자동으로 실행됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac启动时会自动打开Eolla。"
           }
         }
       }
@@ -506,10 +831,22 @@
             "value" : "Snack"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おやつ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "간식"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "零食"
           }
         }
       }
@@ -522,10 +859,22 @@
             "value" : "Snack reminder interval"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おやつの通知間隔"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "간식 알림 간격"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "零食提醒间隔"
           }
         }
       }
@@ -538,10 +887,22 @@
             "value" : "Give a Snack"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おやつをあげる"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "간식 주기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喂零食"
           }
         }
       }
@@ -554,10 +915,22 @@
             "value" : "Brown"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブラウン"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "갈색"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "棕色"
           }
         }
       }
@@ -568,7 +941,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Work along"
+            "value" : "Work together"
           }
         },
         "ko" : {
@@ -587,10 +960,22 @@
             "value" : "About the Developer"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開発者について"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "개발자 소개"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于开发者"
           }
         }
       }
@@ -603,10 +988,22 @@
             "value" : "Privacy"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プライバシー"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "개인정보"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐私"
           }
         }
       }
@@ -619,10 +1016,22 @@
             "value" : "Winter Event"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冬のイベント"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "겨울 이벤트"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冬季活动"
           }
         }
       }
@@ -635,10 +1044,22 @@
             "value" : "Continue"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続ける"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "계속"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续"
           }
         }
       }
@@ -651,10 +1072,22 @@
             "value" : "Hatching soon"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もうすぐふ化"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "곧 부화"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即将孵化"
           }
         }
       }
@@ -667,10 +1100,22 @@
             "value" : "Share"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "공유"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享"
           }
         }
       }
@@ -683,10 +1128,22 @@
             "value" : "Share"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "공유하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享"
           }
         }
       }
@@ -699,10 +1156,22 @@
             "value" : "Restores your purchases"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入履歴を復元します"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "구매 내역을 복원합니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复你的购买项目"
           }
         }
       }
@@ -715,10 +1184,22 @@
             "value" : "Couldn't load your purchases. Please try again in a moment."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入履歴を読み込めませんでした。しばらくしてからもう一度お試しください。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法载入购买记录。请稍后再试。"
           }
         }
       }
@@ -731,10 +1212,22 @@
             "value" : "Restore Purchases"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入を復元"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "구매 복원"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复购买"
           }
         }
       }
@@ -747,10 +1240,22 @@
             "value" : "Purchasing"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入中"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "구매 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在购买"
           }
         }
       }
@@ -760,13 +1265,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't verify the purchase. Please tap Restore Purchases."
+            "value" : "Couldn't verify the purchase. Please click Restore Purchases."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入を確認できませんでした。「購入を復元」をクリックしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "구매를 확인하지 못했어요. 구매 복원을 눌러 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法验证购买。请点按“恢复购买”。"
           }
         }
       }
@@ -779,10 +1296,22 @@
             "value" : "Purchased"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入済み"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "구매함"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已购买"
           }
         }
       }
@@ -795,10 +1324,22 @@
             "value" : "Couldn't complete the purchase. Please try again in a moment."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入できませんでした。しばらくしてからもう一度お試しください。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "구매하지 못했어요. 잠시 뒤에 다시 시도해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法完成购买。请稍后再试。"
           }
         }
       }
@@ -811,10 +1352,22 @@
             "value" : "Unavailable"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入できません"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "구입할 수 없음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法购买"
           }
         }
       }
@@ -827,10 +1380,22 @@
             "value" : "Allow Access"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセスを許可"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "권한 허용하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许访问"
           }
         }
       }
@@ -843,10 +1408,22 @@
             "value" : "I was waiting for you"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待ってました"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "기다렸어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我一直在等你"
           }
         }
       }
@@ -859,10 +1436,22 @@
             "value" : "Happy"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ごきげん"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "기분 좋음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "心情好"
           }
         }
       }
@@ -872,13 +1461,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Very happy"
+            "value" : "Super happy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高にごきげん"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "기분 최고"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超开心"
           }
         }
       }
@@ -891,10 +1492,22 @@
             "value" : "Forget Saved Places"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記憶した場所を消去"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "기억한 장소 지우기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除记住的地点"
           }
         }
       }
@@ -907,10 +1520,22 @@
             "value" : "Hatch"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ふ化させる"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "깨우기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "孵化"
           }
         }
       }
@@ -923,10 +1548,22 @@
             "value" : "Waiting to Hatch"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ふ化を待っています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "깨워 주길 기다려요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待孵化"
           }
         }
       }
@@ -939,10 +1576,22 @@
             "value" : "Wake me up"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "起こしてください"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "깨워 주세요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快叫醒我"
           }
         }
       }
@@ -955,10 +1604,22 @@
             "value" : "Eee!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "きゃっ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "꺄"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "呀！"
           }
         }
       }
@@ -971,10 +1632,22 @@
             "value" : "Check out my tail"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "しっぽを見て"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "꼬리 봐요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看我的尾巴"
           }
         }
       }
@@ -987,10 +1660,22 @@
             "value" : "Just swishing my tail"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "しっぽをゆらゆら振っています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "꼬리를 살랑살랑 흔들고 있어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在轻轻摇尾巴"
           }
         }
       }
@@ -1003,10 +1688,22 @@
             "value" : "Little"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チビ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "꼬마"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小家伙"
           }
         }
       }
@@ -1019,10 +1716,22 @@
             "value" : "Wiggle, I'm moving in here"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もぞもぞ、中で動いています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "꼼지락, 안에서 움직이고 있어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扭扭，我在里面动呢"
           }
         }
       }
@@ -1035,10 +1744,22 @@
             "value" : "Nodding off, so sleepy"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "うとうと、眠いです"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "꾸벅꾸벅, 졸려요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打瞌睡中，好困"
           }
         }
       }
@@ -1051,10 +1772,22 @@
             "value" : "Glug glug, drinking water"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ごくごく、お水を飲んでいます"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "꿀꺽꿀꺽, 물 마시고 있어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "咕嘟咕嘟，正在喝水"
           }
         }
       }
@@ -1067,10 +1800,22 @@
             "value" : "Later"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あとで"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "나중에"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍后"
           }
         }
       }
@@ -1083,10 +1828,22 @@
             "value" : "React to the weather"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "天気に反応する"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "날씨에 반응하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对天气做出反应"
           }
         }
       }
@@ -1099,10 +1856,22 @@
             "value" : "Somewhere new"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "知らない場所"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "낯선 곳"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "陌生的地方"
           }
         }
       }
@@ -1115,10 +1884,22 @@
             "value" : "My Pets"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マイペット"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "내 펫"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的宠物"
           }
         }
       }
@@ -1131,10 +1912,22 @@
             "value" : "Starts tomorrow"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明日開始"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "내일 시작"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天开始"
           }
         }
       }
@@ -1147,10 +1940,22 @@
             "value" : "Nom nom, this is tasty"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もぐもぐ、おいしく食べています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "냠냠, 맛있게 먹고 있어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吧唧吧唧，好好吃"
           }
         }
       }
@@ -1163,10 +1968,22 @@
             "value" : "Yellow"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "イエロー"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "노랑"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黄色"
           }
         }
       }
@@ -1176,13 +1993,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Press to say hello"
+            "value" : "Click to say hello"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリックするとあいさつします"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "누르면 반겨 줘요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点按就会跟你打招呼"
           }
         }
       }
@@ -1192,13 +2021,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Press to wake the egg"
+            "value" : "Click to hatch the egg"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリックするとタマゴがふ化します"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "누르면 알이 깨어나요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点按即可孵化"
           }
         }
       }
@@ -1211,10 +2052,22 @@
             "value" : "Snowy day"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雪の日"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "눈 오는 날"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下雪天"
           }
         }
       }
@@ -1227,10 +2080,22 @@
             "value" : "It's snowing! Yay!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雪です！うれしい！"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "눈이 와요! 신나요!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下雪了！好开心！"
           }
         }
       }
@@ -1243,10 +2108,22 @@
             "value" : "All grown up"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大きくなりました"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "다 자람"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已长大"
           }
         }
       }
@@ -1259,10 +2136,22 @@
             "value" : "Welcome back!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おかえりなさい！"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "다녀왔어요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你回来啦！"
           }
         }
       }
@@ -1275,10 +2164,22 @@
             "value" : "Another Mac has a backup from a newer version. Update the app to keep backing up."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のMacに新しいバージョンの記録があります。アプリをアップデートするとバックアップを再開します。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "다른 Mac에 더 새로운 버전의 기록이 있어요. 앱을 업데이트하면 다시 백업해요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一台Mac上有较新版本的记录。更新App后会继续备份。"
           }
         }
       }
@@ -1291,10 +2192,22 @@
             "value" : "Pick up where you left off on another Mac.\nYou can change this anytime in Settings."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のMacでも続きから育てられます。\n設定でいつでも変更できます。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "다른 Mac에서도 이어서 키울 수 있어요.\n설정에서 언제든 바꿀 수 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "也可以在其他Mac上继续养育。\n你可以随时在设置中更改。"
           }
         }
       }
@@ -1307,10 +2220,22 @@
             "value" : "Try Another Name"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の名前"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "다른 이름"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换个名字"
           }
         }
       }
@@ -1323,10 +2248,22 @@
             "value" : "Show Pet"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペットを表示"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "다시 보이기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示宠物"
           }
         }
       }
@@ -1339,10 +2276,22 @@
             "value" : "Try Again"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再試行"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "다시 시도"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
           }
         }
       }
@@ -1355,10 +2304,22 @@
             "value" : "Start Over"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初から始める"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "다시 시작하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新开始"
           }
         }
       }
@@ -1371,10 +2332,22 @@
             "value" : "Applies after reopening"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開き直すと反映されます"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "다시 열면 바뀌어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新打开后生效"
           }
         }
       }
@@ -1404,10 +2377,22 @@
             "value" : "Close"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "닫기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
           }
         }
       }
@@ -1420,10 +2405,22 @@
             "value" : "Hot day"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暑い日"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "더운 날"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "炎热天"
           }
         }
       }
@@ -1453,10 +2450,22 @@
             "value" : "Data sources"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データソース"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "데이터 출처"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据来源"
           }
         }
       }
@@ -1469,10 +2478,22 @@
             "value" : "Collection"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "図鑑"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "도감"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图鉴"
           }
         }
       }
@@ -1485,10 +2506,22 @@
             "value" : "Care reminders"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お世話の通知"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "돌봄 알림"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照顾提醒"
           }
         }
       }
@@ -1501,10 +2534,22 @@
             "value" : "Sync"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "동기화"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步"
           }
         }
       }
@@ -1517,10 +2562,22 @@
             "value" : "Sync requested"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期をリクエストしました"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "동기화를 요청함"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已请求同步"
           }
         }
       }
@@ -1533,10 +2590,22 @@
             "value" : "Couldn't request a sync"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期をリクエストできませんでした"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "동기화를 요청하지 못했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法请求同步"
           }
         }
       }
@@ -1549,10 +2618,22 @@
             "value" : "Being carried"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抱っこされています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "들려 있음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "被抱着"
           }
         }
       }
@@ -1565,10 +2646,22 @@
             "value" : "Launch at login"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログイン時に自動で開く"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "로그인 시 자동 실행"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录时自动打开"
           }
         }
       }
@@ -1581,10 +2674,22 @@
             "value" : "Open Login Items"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログイン項目を開く"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "로그인 항목 열기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开登录项"
           }
         }
       }
@@ -1597,10 +2702,22 @@
             "value" : "Drinking"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "飲んでいます"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "마시는 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喝水中"
           }
         }
       }
@@ -1613,10 +2730,22 @@
             "value" : "Eating"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "食べています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "먹는 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "进食中"
           }
         }
       }
@@ -1629,10 +2758,22 @@
             "value" : "Send to Menu Bar"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メニューバーに送る"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "메뉴 막대로 보내기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送到菜单栏"
           }
         }
       }
@@ -1645,10 +2786,22 @@
             "value" : "Merry Christmas"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メリークリスマス"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "메리 크리스마스"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圣诞快乐"
           }
         }
       }
@@ -1661,10 +2814,22 @@
             "value" : "See All Pets…"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのペットを見る…"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "모든 펫 보기…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看所有宠物…"
           }
         }
       }
@@ -1677,10 +2842,22 @@
             "value" : "Appearance"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見た目"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "모습"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外观"
           }
         }
       }
@@ -1693,10 +2870,22 @@
             "value" : "Mochi,Bean,Pickle,Tofu,Peanut,Biscuit,Cocoa,Cloud,Potato,Pip,Lime,Sprout,Button,Momo,Pepper,Plum"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モチ,マメ,ムギ,トーフ,クルミ,クリ,チョコ,ソラ,ポテト,ドングリ,ライム,ヨモギ,ボタン,モモ,コショウ,スモモ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "모찌,콩이,보리,두부,호두,밤이,초코,구름,감자,토리,라임,쑥이,단추,몽이,후추,자두"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麻薯,豆豆,麦麦,豆腐,核桃,栗子,巧克力,云朵,土豆,橡果,青柠,艾草,纽扣,桃桃,胡椒,李子"
           }
         }
       }
@@ -1709,10 +2898,22 @@
             "value" : "Thirsty"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "のどが渇いた"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "목마름"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "口渴"
           }
         }
       }
@@ -1725,10 +2926,22 @@
             "value" : "I'm thirsty, water please"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "のどが渇きました、お水ください"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "목말라요, 물 주세요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我渴了，给我水喝"
           }
         }
       }
@@ -1741,10 +2954,22 @@
             "value" : "I'm thirsty... Could I have some water?"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "のどが渇きました…お水をもらえますか？"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "목말라요... 물 주세요..."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好渴……能给我点水吗？"
           }
         }
       }
@@ -1757,10 +2982,22 @@
             "value" : "Water"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お水"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "물"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "水"
           }
         }
       }
@@ -1773,10 +3010,22 @@
             "value" : "That water was refreshing"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お水を飲んでスッキリしました"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "물 마시니까 시원해요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喝了水好清爽"
           }
         }
       }
@@ -1789,10 +3038,22 @@
             "value" : "Water reminder interval"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お水の通知間隔"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "물 알림 간격"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喝水提醒间隔"
           }
         }
       }
@@ -1805,10 +3066,22 @@
             "value" : "Give Water"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お水をあげる"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "물 주기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喂水"
           }
         }
       }
@@ -1821,10 +3094,22 @@
             "value" : "The world outside"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外の世界"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "바깥 세상"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外面的世界"
           }
         }
       }
@@ -1854,10 +3139,22 @@
             "value" : "Eolla, a pet that grows up on your desktop"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デスクトップで一緒に育つペット、Eolla"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "바탕화면에서 함께 자라는 펫, Eolla"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在桌面上一起成长的宠物，Eolla"
           }
         }
       }
@@ -1870,10 +3167,22 @@
             "value" : "It's raining outside"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外は雨が降っています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "밖에 비가 와요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外面在下雨"
           }
         }
       }
@@ -1886,10 +3195,22 @@
             "value" : "Good to see you"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会えてうれしいです"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "반가워요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "见到你真好"
           }
         }
       }
@@ -1900,7 +3221,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mood"
+            "value" : "Reaction"
           }
         },
         "ko" : {
@@ -1919,10 +3240,22 @@
             "value" : "I like how quiet the night is"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "夜が静かで好きです"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "밤이 조용해서 좋아요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我喜欢安静的夜晚"
           }
         }
       }
@@ -1935,10 +3268,22 @@
             "value" : "I'm hungry... Could I have a little snack?"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おなかがすきました…おやつをひとつもらえませんか？"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "배가 고파요... 간식 하나만 주시면 안 될까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我饿了……能给我一点零食吗？"
           }
         }
       }
@@ -1951,10 +3296,22 @@
             "value" : "I'm hungry and thirsty... Could I have a snack and some water?"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おなかがすいて、のども渇きました…おやつとお水をもらえますか？"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "배가 고프고 목도 말라요... 간식이랑 물 주세요..."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "又饿又渴……能给我零食和水吗？"
           }
         }
       }
@@ -1967,10 +3324,22 @@
             "value" : "I'm hungry, snack please"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おなかがすきました、おやつください"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "배고파요, 간식 주세요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我饿了，给我零食"
           }
         }
       }
@@ -1983,10 +3352,22 @@
             "value" : "Hungry"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空腹"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "배고픔"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "饥饿"
           }
         }
       }
@@ -1999,10 +3380,22 @@
             "value" : "I'm hungry and thirsty"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おなかもすいたし、のども渇きました"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "배도 고프고 목도 말라요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "肚子饿，也口渴了"
           }
         }
       }
@@ -2015,10 +3408,22 @@
             "value" : "I'm too full for more"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おなかいっぱいで、もう食べられません"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "배불러서 더는 못 먹어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "太饱了，吃不下了"
           }
         }
       }
@@ -2028,13 +3433,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All full"
+            "value" : "I'm full"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おなかいっぱいです"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "배불러요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吃饱了"
           }
         }
       }
@@ -2047,10 +3464,22 @@
             "value" : "Low battery"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バッテリー残量低下"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "배터리 부족"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电量不足"
           }
         }
       }
@@ -2060,13 +3489,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Low battery makes me sleepy too"
+            "value" : "Your battery is low, so I'm sleepy too"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バッテリーが少なくて、わたしも眠いです"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "배터리가 없어서 저도 졸려요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电量快没了，我也好困"
           }
         }
       }
@@ -2076,13 +3517,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't save your changes. Check again before you quit."
+            "value" : "Couldn't save your changes. Please check again before quitting."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更を保存できませんでした。アプリを終了する前にもう一度確認してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "변경 사항을 저장하지 못했어요. 앱을 종료하기 전에 다시 확인해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法存储更改。退出App前请再检查一次。"
           }
         }
       }
@@ -2095,10 +3548,22 @@
             "value" : "Storage"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "보관"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "储存"
           }
         }
       }
@@ -2111,10 +3576,22 @@
             "value" : "Purple"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パープル"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "보라"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "紫色"
           }
         }
       }
@@ -2127,10 +3604,22 @@
             "value" : "Restore"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復元"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "복원"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复"
           }
         }
       }
@@ -2143,10 +3632,22 @@
             "value" : "Hatching"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ふ化中"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "부화 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "孵化中"
           }
         }
       }
@@ -2159,10 +3660,22 @@
             "value" : "Pink"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピンク"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "분홍"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粉色"
           }
         }
       }
@@ -2175,10 +3688,22 @@
             "value" : "Bring Back"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "呼び戻す"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "불러오기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "召回"
           }
         }
       }
@@ -2191,10 +3716,22 @@
             "value" : "Loading"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み込み中"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "불러오는 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在载入"
           }
         }
       }
@@ -2207,10 +3744,22 @@
             "value" : "Rainy day"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雨の日"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "비 오는 날"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下雨天"
           }
         }
       }
@@ -2223,10 +3772,22 @@
             "value" : "Empty"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空き"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "비어 있음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空位"
           }
         }
       }
@@ -2239,10 +3800,22 @@
             "value" : "Available"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "受け取れます"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "사용 가능"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可领取"
           }
         }
       }
@@ -2255,10 +3828,22 @@
             "value" : "In Use"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用中"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "사용 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用中"
           }
         }
       }
@@ -2271,10 +3856,22 @@
             "value" : "Sends logs and errors from your use of Eolla to the Eolla team. Turn this on to help make Eolla better."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用中に発生したログとエラーをEolla開発チームに送信します。オンにすると、Eollaの改善に役立ちます。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "사용 중 발생한 로그와 오류를 Eolla 개발팀에 전송합니다. 이 옵션을 활성화하여 더 나은 Eolla를 만들어갈 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将使用过程中产生的日志和错误发送给Eolla团队。开启此选项可帮助我们改进Eolla。"
           }
         }
       }
@@ -2287,10 +3884,22 @@
             "value" : "Share usage statistics"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用統計を送信"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "사용 통계 보내기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送使用统计"
           }
         }
       }
@@ -2303,10 +3912,22 @@
             "value" : "Use"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使う"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "사용하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用"
           }
         }
       }
@@ -2319,10 +3940,22 @@
             "value" : "Shop"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ショップ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "상점"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "商店"
           }
         }
       }
@@ -2335,10 +3968,22 @@
             "value" : "Couldn't load the shop. Please try again in a moment."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ショップを読み込めませんでした。しばらくしてからもう一度お試しください。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "상점을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法载入商店。请稍后再试。"
           }
         }
       }
@@ -2351,10 +3996,22 @@
             "value" : "Status"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "状態"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "상태"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "状态"
           }
         }
       }
@@ -2367,10 +4024,22 @@
             "value" : "Update to Version %@"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいバージョン %@ にアップデート"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "새 버전 %@ 업데이트"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新到版本 %@"
           }
         }
       }
@@ -2383,10 +4052,22 @@
             "value" : "Update Available"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデートがあります"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "새 버전 업데이트"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有可用更新"
           }
         }
       }
@@ -2399,10 +4080,22 @@
             "value" : "A new version is available (%@)"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいバージョンがあります（%@）"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "새 버전이 나왔어요 (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新版本可用（%@）"
           }
         }
       }
@@ -2415,10 +4108,22 @@
             "value" : "Waiting for a new egg"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいタマゴを待っています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "새 알을 기다려요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待新的蛋"
           }
         }
       }
@@ -2431,10 +4136,22 @@
             "value" : "Pick Up the New Egg"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいタマゴを拾う"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "새로운 알 줍기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "捡起新的蛋"
           }
         }
       }
@@ -2498,13 +4215,26 @@
             "value" : "Pick up the new egg?"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいタマゴを拾いますか？"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "새로운 알을 주울까요?"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要捡起新的蛋吗？"
+          }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "새로운 알이 도착했어요!" : {
       "localizations" : {
@@ -2514,13 +4244,26 @@
             "value" : "A new egg has arrived!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいタマゴが届きました！"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "새로운 알이 도착했어요!"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的蛋到了！"
+          }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "새로운 펫이 찾아왔어요!" : {
       "localizations" : {
@@ -2530,10 +4273,22 @@
             "value" : "A new pet has arrived!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいペットがやってきました！"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "새로운 펫이 찾아왔어요!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新宠物来了！"
           }
         }
       }
@@ -2543,13 +4298,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A new pet has arrived!, Available"
+            "value" : "A new pet has arrived! Available"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいペットがやってきました！受け取れます"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "새로운 펫이 찾아왔어요!, 사용 가능"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新宠物来了！可领取"
           }
         }
       }
@@ -2562,10 +4329,22 @@
             "value" : "Settings"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "설정"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置"
           }
         }
       }
@@ -2578,10 +4357,22 @@
             "value" : "Grown Up"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成長完了"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "성장 완료"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成长完成"
           }
         }
       }
@@ -2594,10 +4385,22 @@
             "value" : "Growing"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成長中"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "성장 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成长中"
           }
         }
       }
@@ -2610,10 +4413,22 @@
             "value" : "Water"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "水分"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "수분"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "水分"
           }
         }
       }
@@ -2626,10 +4441,22 @@
             "value" : "Hiding"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隠れています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "숨어 있음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏中"
           }
         }
       }
@@ -2642,10 +4469,22 @@
             "value" : "System Default"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定に従う"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "시스템 설정 따르기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随系统设置"
           }
         }
       }
@@ -2658,10 +4497,22 @@
             "value" : "Check your iCloud account in System Settings."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定でiCloudアカウントを確認してください。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "시스템 설정에서 iCloud 계정을 확인해 주세요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在系统设置中检查iCloud账户。"
           }
         }
       }
@@ -2674,10 +4525,22 @@
             "value" : "Turn this app on in System Settings, under Privacy & Security, Location Services."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定の「プライバシーとセキュリティ」、「位置情報サービス」でこのアプリをオンにしてください。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "시스템 설정의 개인정보 보호 및 보안, 위치 서비스에서 이 앱을 켜 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在系统设置的“隐私与安全性”、“定位服务”中打开此App。"
           }
         }
       }
@@ -2690,10 +4553,22 @@
             "value" : "Allow Eolla in Login Items in System Settings."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定の「ログイン項目」でEollaを許可してください。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "시스템 설정의 로그인 항목에서 Eolla를 허용해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在系统设置的“登录项”中允许Eolla。"
           }
         }
       }
@@ -2706,10 +4581,22 @@
             "value" : "Allow Eolla notifications in System Settings."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定の「通知」でEollaの通知を許可してください。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "시스템 설정의 알림에서 Eolla 알림을 허용해 주세요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在系统设置的“通知”中允许Eolla的通知。"
           }
         }
       }
@@ -2722,10 +4609,22 @@
             "value" : "Startup"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "起動"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "시작"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启动"
           }
         }
       }
@@ -2738,10 +4637,22 @@
             "value" : "Get Started"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "はじめる"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "시작하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始"
           }
         }
       }
@@ -2771,10 +4682,22 @@
             "value" : "I was bored"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退屈でした"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "심심했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我好无聊"
           }
         }
       }
@@ -2787,10 +4710,22 @@
             "value" : "Pat"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "なでる"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "쓰다듬기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摸摸"
           }
         }
       }
@@ -2803,10 +4738,22 @@
             "value" : "Being petted"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "なでられています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "쓰다듬는 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "被摸摸中"
           }
         }
       }
@@ -2819,10 +4766,22 @@
             "value" : "I love it when you pet me"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "なでてもらえて、とってもうれしいです"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "쓰다듬어 주니까 너무 좋아요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "被你摸摸好开心"
           }
         }
       }
@@ -2835,10 +4794,22 @@
             "value" : "Egg"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タマゴ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "알"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蛋"
           }
         }
       }
@@ -2851,10 +4822,22 @@
             "value" : "Baby"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あかちゃん"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "아기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宝宝"
           }
         }
       }
@@ -2864,13 +4847,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Still happy from those pets"
+            "value" : "I'm still happy you petted me earlier"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "さっきなでてもらえて、ごきげんです"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "아까 쓰다듬어 줘서 기분이 좋아요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刚才被你摸摸，心情很好"
           }
         }
       }
@@ -2880,13 +4875,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Coat not met yet"
+            "value" : "Coat not found yet"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ出会っていない毛色"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "아직 못 만난 털색"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未遇到的毛色"
           }
         }
       }
@@ -2899,10 +4906,22 @@
             "value" : "Still up?"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ寝ないんですか？"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "아직 안 자요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还不睡吗？"
           }
         }
       }
@@ -2915,10 +4934,22 @@
             "value" : "No events yet."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ開催中のイベントはありません。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "아직 열린 이벤트가 없어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时没有活动。"
           }
         }
       }
@@ -2931,10 +4962,22 @@
             "value" : "Who could be inside?"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中にだれがいるのかな？"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "안에 누가 있을까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "里面会是谁呢？"
           }
         }
       }
@@ -2947,10 +4990,22 @@
             "value" : "Something stirs inside"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中で小さな気配がします"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "안에서 작은 기척이 느껴져요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "里面有小小的动静"
           }
         }
       }
@@ -2963,10 +5018,22 @@
             "value" : "Get the egg"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タマゴを受け取る"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "알 받기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "领取蛋"
           }
         }
       }
@@ -2979,10 +5046,22 @@
             "value" : "I'm growing inside the egg"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タマゴの中で育っています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "알 속에서 자라고 있어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我正在蛋里长大"
           }
         }
       }
@@ -2995,10 +5074,22 @@
             "value" : "Growing in the egg"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タマゴの中で成長中"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "알 속에서 자라는 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在蛋里成长中"
           }
         }
       }
@@ -3011,13 +5102,26 @@
             "value" : "Pick Up"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拾う"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "알 줍기"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "捡起"
+          }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "알림" : {
       "localizations" : {
@@ -3027,10 +5131,22 @@
             "value" : "Notifications"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "알림"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知"
           }
         }
       }
@@ -3043,10 +5159,22 @@
             "value" : "Couldn't set up notifications. Try again."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知を設定できませんでした。もう一度お試しください。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "알림을 설정하지 못했어요. 다시 시도해 주세요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法设置通知。请再试一次。"
           }
         }
       }
@@ -3059,10 +5187,22 @@
             "value" : "The egg is about to hatch"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タマゴがもうすぐふ化しそうです"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "알이 깨어나려고 해요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蛋快要孵化了"
           }
         }
       }
@@ -3075,10 +5215,22 @@
             "value" : "Your egg has arrived"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タマゴが届きました"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "알이 도착했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的蛋到了"
           }
         }
       }
@@ -3091,10 +5243,22 @@
             "value" : "Which pet could it be?"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どんなペットかな？"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "어떤 펫일까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会是什么宠物呢？"
           }
         }
       }
@@ -3107,15 +5271,54 @@
             "value" : "Fish"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "魚類"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "어류"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鱼类"
+          }
         }
       }
     },
-    "어른" : {},
+    "어른" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grown"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おとな"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어른"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成年"
+          }
+        }
+      }
+    },
     "어른이 된 펫은 여기에 모여요. 언제든 다시 데리고 나올 수 있어요." : {
       "localizations" : {
         "en" : {
@@ -3124,13 +5327,26 @@
             "value" : "Grown-up pets gather here. You can bring them out again anytime."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おとなになったペットはここに集まります。いつでもまた連れ出せます。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "어른이 된 펫은 여기에 모여요. 언제든 다시 데리고 나올 수 있어요."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "长大的宠物会聚集在这里。随时可以再带它出来。"
+          }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "어서 와요" : {
       "localizations" : {
@@ -3140,10 +5356,22 @@
             "value" : "There you are"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来てくれたんですね"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "어서 와요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你来啦"
           }
         }
       }
@@ -3156,10 +5384,22 @@
             "value" : "Language"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "言語"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "언어"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语言"
           }
         }
       }
@@ -3172,10 +5412,22 @@
             "value" : "Reopen Eolla to change the language"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "言語を変更するにはEollaを開き直す必要があります"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "언어를 바꾸려면 Eolla를 다시 열어야 해요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要重新打开Eolla才能更改语言"
           }
         }
       }
@@ -3188,10 +5440,22 @@
             "value" : "Update"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデート"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "업데이트"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新"
           }
         }
       }
@@ -3204,10 +5468,22 @@
             "value" : "Right here!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここにいます！"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "여기 있어요!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我在这里！"
           }
         }
       }
@@ -3217,13 +5493,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This place is new, I'm a little shy"
+            "value" : "It's my first time here, so I'm a little shy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここは初めてで、少し人見知りしちゃいます"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "여기는 처음이라 조금 낯설어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一次来这里，有点怕生"
           }
         }
       }
@@ -3236,10 +5524,22 @@
             "value" : "I'll stay right here with you"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここで一緒にいますね"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "여기서 같이 있을게요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我会在这里陪着你"
           }
         }
       }
@@ -3252,10 +5552,22 @@
             "value" : "Upcoming"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "予定"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "예정"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即将开始"
           }
         }
       }
@@ -3268,10 +5580,22 @@
             "value" : "It's so hot today"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日はとっても暑いです"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "오늘 너무 더워요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天好热"
           }
         }
       }
@@ -3284,10 +5608,22 @@
             "value" : "Ends today"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日で終了"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "오늘 종료"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天结束"
           }
         }
       }
@@ -3297,13 +5633,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You worked hard today"
+            "value" : "Great work today"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日もおつかれさまでした"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "오늘도 수고 많았어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天也辛苦了"
           }
         }
       }
@@ -3316,10 +5664,22 @@
             "value" : "Oh, you're back!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あ、おかえり！"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "왔어요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哦，你回来啦！"
           }
         }
       }
@@ -3332,10 +5692,22 @@
             "value" : "Reduce motion"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視差効果を減らす"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "움직임 줄이기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "减弱动态效果"
           }
         }
       }
@@ -3348,10 +5720,22 @@
             "value" : "Waiting for location access"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置情報の許可を待っています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "위치 권한을 기다리고 있어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待位置访问权限"
           }
         }
       }
@@ -3364,10 +5748,22 @@
             "value" : "Location access is off"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置情報へのアクセスがオフです"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "위치 권한이 꺼져 있어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置访问权限已关闭"
           }
         }
       }
@@ -3380,10 +5776,22 @@
             "value" : "Remember places"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "場所を記憶する"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "위치 기억하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记住地点"
           }
         }
       }
@@ -3396,10 +5804,22 @@
             "value" : "Open Location Settings"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置情報の設定を開く"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "위치 설정 열기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开定位设置"
           }
         }
       }
@@ -3412,10 +5832,22 @@
             "value" : "Uses your location to recognize familiar places. Your pet feels shy somewhere new."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置情報を使ってよく行く場所を覚えます。知らない場所ではペットが人見知りします。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "위치 정보를 활용해 자주 방문한 위치가 아니라면 낯을 가립니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用你的位置来识别熟悉的地点。在陌生的地方，宠物会怕生。"
           }
         }
       }
@@ -3428,10 +5860,22 @@
             "value" : "Premium breed"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有料の品種"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "유료 품종"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付费品种"
           }
         }
       }
@@ -3444,10 +5888,22 @@
             "value" : "Whoa, where are we going?"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "わっ、どこに行くんですか？"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "으악, 어디 가는 거예요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哇，要去哪里呀？"
           }
         }
       }
@@ -3460,10 +5916,22 @@
             "value" : "Brr, it's a bit cold today"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "うう、今日はちょっと寒いです"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "으으, 오늘 좀 추워요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "呜呜，今天有点冷"
           }
         }
       }
@@ -3476,10 +5944,22 @@
             "value" : "Mm-hm!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "うん！"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "응!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "嗯！"
           }
         }
       }
@@ -3492,10 +5972,22 @@
             "value" : "This Mac only"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacのみ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 Mac에만"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅此Mac"
           }
         }
       }
@@ -3508,10 +6000,22 @@
             "value" : "Name"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "이름"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名字"
           }
         }
       }
@@ -3524,10 +6028,22 @@
             "value" : "Rename"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前を変更"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "이름 바꾸기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名"
           }
         }
       }
@@ -3540,10 +6056,22 @@
             "value" : "Give it a name"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前をつけてください"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "이름을 지어 주세요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给它取个名字吧"
           }
         }
       }
@@ -3556,10 +6084,22 @@
             "value" : "Events"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "イベント"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "이벤트"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "活动"
           }
         }
       }
@@ -3589,10 +6129,22 @@
             "value" : "Say Hi"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あいさつ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "인사"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打招呼"
           }
         }
       }
@@ -3605,10 +6157,22 @@
             "value" : "Asleep"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おやすみ中"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "자는 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "睡觉中"
           }
         }
       }
@@ -3618,13 +6182,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t change launch at login. Try again or check Login Items."
+            "value" : "Couldn't change launch at login. Try again or check Login Items."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログイン時の自動起動を変更できませんでした。もう一度試すか、ログイン項目を確認してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "자동 실행 설정을 바꾸지 못했어요. 다시 시도하거나 로그인 항목을 확인해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法更改登录时自动打开。请重试或检查登录项。"
           }
         }
       }
@@ -3637,10 +6213,22 @@
             "value" : "Backs up automatically"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動でバックアップします"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "자동으로 백업합니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动备份"
           }
         }
       }
@@ -3653,13 +6241,26 @@
             "value" : "Your growing and resting pets, any egg you haven't picked up, and growth records will be removed. This can't be undone. Grown-up pets stay in My Pets."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成長中のペットと休んでいるペット、まだ拾っていないタマゴ、成長の記録が消えます。元に戻せません。大きくなったペットはマイペットに残ります。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "자라고 있는 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在成长和休息的宠物、尚未捡起的蛋以及成长记录都会被删除，且无法撤销。已长大的宠物会保留在“我的宠物”中。"
+          }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "자라는 펫이 이미 3마리예요" : {
       "localizations" : {
@@ -3669,10 +6270,22 @@
             "value" : "You already have 3 growing pets"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成長中のペットがすでに3匹います"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "자라는 펫이 이미 3마리예요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已经有3只正在成长的宠物"
           }
         }
       }
@@ -3685,10 +6298,22 @@
             "value" : "No Room"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空きがありません"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "자리가 없어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有空位"
           }
         }
       }
@@ -3701,10 +6326,22 @@
             "value" : "View details"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳しく見る"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "자세히 보기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看详情"
           }
         }
       }
@@ -3717,10 +6354,22 @@
             "value" : "A small speckled egg"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小さな水玉もようのタマゴ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "작은 점무늬 알"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一颗带小斑点的蛋"
           }
         }
       }
@@ -3733,10 +6382,22 @@
             "value" : "I'm hiding for a little rest"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ちょっと隠れて休んでいます"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "잠깐 숨어서 쉬고 있어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我躲起来休息一下"
           }
         }
       }
@@ -3749,10 +6410,22 @@
             "value" : "Hide Pet"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペットを隠す"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "잠시 숨기기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏宠物"
           }
         }
       }
@@ -3765,10 +6438,22 @@
             "value" : "I'm all grown up now!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もうすっかりおとなです！"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "저 이제 다 컸어요!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我已经长大啦！"
           }
         }
       }
@@ -3778,13 +6463,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't read your saved pet. The original data is kept as it is."
+            "value" : "Couldn't read your saved pet. Your original data has been kept safe."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存されたペットを読み込めませんでした。元のデータはそのまま保管しています。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "저장된 펫을 읽지 못했어요. 원본 데이터는 그대로 보관하고 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取存储的宠物。原始数据已妥善保留。"
           }
         }
       }
@@ -3814,10 +6511,22 @@
             "value" : "Birds"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鳥類"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "조류"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鸟类"
           }
         }
       }
@@ -3830,10 +6539,22 @@
             "value" : "Sleepy"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "眠い"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "졸림"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "困了"
           }
         }
       }
@@ -3846,10 +6567,22 @@
             "value" : "Quit"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終了"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "종료"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出"
           }
         }
       }
@@ -3862,10 +6595,22 @@
             "value" : "Ended"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終了しました"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "종료됨"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已结束"
           }
         }
       }
@@ -3878,10 +6623,22 @@
             "value" : "Good morning!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おはよう！"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "좋은 아침!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "早上好！"
           }
         }
       }
@@ -3894,10 +6651,22 @@
             "value" : "Good morning!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おはようございます！"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "좋은 아침이에요!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "早上好呀！"
           }
         }
       }
@@ -3910,10 +6679,22 @@
             "value" : "Orange"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オレンジ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "주황"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "橙色"
           }
         }
       }
@@ -3926,10 +6707,22 @@
             "value" : "I feel great right now!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いま最高の気分です！"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "지금 기분 최고예요!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我现在心情超好！"
           }
         }
       }
@@ -3942,10 +6735,22 @@
             "value" : "I'm coming out!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いま出ていきます！"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "지금 나가고 있어요!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我要出来啦！"
           }
         }
       }
@@ -3958,10 +6763,22 @@
             "value" : "Reopen Now"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今すぐ開き直す"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "지금 다시 열기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即重新打开"
           }
         }
       }
@@ -3974,10 +6791,22 @@
             "value" : "Sync Now"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今すぐ同期"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "지금 동기화"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即同步"
           }
         }
       }
@@ -3990,10 +6819,22 @@
             "value" : "Saves your pets and their history on this Mac and in iCloud."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これまで育てたペットと情報をこのMacとiCloudに保存します。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "지금까지 키운 펫과 정보를 이 Mac과 iCloud에 저장합니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将你养过的宠物和相关信息存储在此Mac和iCloud中。"
           }
         }
       }
@@ -4003,13 +6844,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can’t get the weather right now"
+            "value" : "Can't get the weather right now"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いまは天気を取得できません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "지금은 날씨를 받지 못하고 있어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法获取天气"
           }
         }
       }
@@ -4022,10 +6875,22 @@
             "value" : "Live"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開催中"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "진행 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "进行中"
           }
         }
       }
@@ -4055,10 +6920,22 @@
             "value" : "Start Over"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初からやり直す"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "처음부터 다시"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从头开始"
           }
         }
       }
@@ -4071,10 +6948,22 @@
             "value" : "Start over from the beginning?"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初からやり直しますか？"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "처음부터 다시 시작할까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要从头开始吗？"
           }
         }
       }
@@ -4087,10 +6976,22 @@
             "value" : "Teal"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ティール"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "청록"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "青绿色"
           }
         }
       }
@@ -4120,10 +7021,22 @@
             "value" : "Reset"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リセット"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "초기화하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置"
           }
         }
       }
@@ -4136,10 +7049,22 @@
             "value" : "Green"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グリーン"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "초록"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "绿色"
           }
         }
       }
@@ -4152,10 +7077,22 @@
             "value" : "Cold day"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "寒い日"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "추운 날"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "寒冷天"
           }
         }
       }
@@ -4165,13 +7102,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Charging time!"
+            "value" : "Yay, charging!"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "やった、充電だ！"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "충전이다!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "耶，充电啦！"
           }
         }
       }
@@ -4184,10 +7133,22 @@
             "value" : "Zzz, I'm asleep"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すやすや、寝ています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "쿨쿨, 자고 있어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "呼呼，我在睡觉"
           }
         }
       }
@@ -4200,10 +7161,22 @@
             "value" : "Size"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サイズ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "크기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大小"
           }
         }
       }
@@ -4216,10 +7189,22 @@
             "value" : "Christmas Event"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリスマスイベント"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "크리스마스 이벤트"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圣诞活动"
           }
         }
       }
@@ -4232,10 +7217,22 @@
             "value" : "Coats %lld/%lld"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "毛色 %1$lld/%2$lld"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "털색 %lld/%lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "毛色 %1$lld/%2$lld"
           }
         }
       }
@@ -4248,10 +7245,22 @@
             "value" : "Tap."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コン。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "톡."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "咚。"
           }
         }
       }
@@ -4264,10 +7273,22 @@
             "value" : "Knock knock, I want to come out"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンコン、もう外に出たいです"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "톡톡, 이제 나가고 싶어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "咚咚，我想出来了"
           }
         }
       }
@@ -4280,10 +7301,22 @@
             "value" : "Rare pattern"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レアもよう"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "특별 무늬"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稀有花纹"
           }
         }
       }
@@ -4296,10 +7329,22 @@
             "value" : "Blue"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブルー"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "파랑"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝色"
           }
         }
       }
@@ -4312,10 +7357,22 @@
             "value" : "Reptiles"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "爬虫類"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "파충류"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "爬行动物"
           }
         }
       }
@@ -4328,10 +7385,22 @@
             "value" : "Switch Pet"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペットを交代"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "펫 바꾸기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换宠物"
           }
         }
       }
@@ -4344,10 +7413,22 @@
             "value" : "Pet name"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペットの名前"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "펫 이름"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宠物名字"
           }
         }
       }
@@ -4377,10 +7458,22 @@
             "value" : "Pet size"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペットのサイズ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "펫 크기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宠物大小"
           }
         }
       }
@@ -4393,10 +7486,22 @@
             "value" : "Your pet and its growth stay just as they are."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペットと成長の記録はそのままです。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "펫과 성장 기록은 그대로예요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宠物和成长记录都会保留。"
           }
         }
       }
@@ -4406,13 +7511,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We're preparing a winter event to spend with your pet."
+            "value" : "A winter event to enjoy with your pet is on its way."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペットと過ごす冬のイベントを準備しています。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "펫과 함께 보낼 겨울 이벤트를 준비하고 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备与宠物一起度过的冬季活动。"
           }
         }
       }
@@ -4425,10 +7542,22 @@
             "value" : "I can't find my pet"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペットが見つかりません"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "펫을 잃어버렸어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到我的宠物"
           }
         }
       }
@@ -4441,10 +7570,22 @@
             "value" : "Brings your pet to the bottom-right corner of the current screen."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペットを今の画面の右下に呼び戻します。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "펫을 현재 화면의 오른쪽 아래로 불러옵니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把宠物召回到当前屏幕的右下角。"
           }
         }
       }
@@ -4457,10 +7598,22 @@
             "value" : "Relaxed"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リラックス"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "편안함"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放松"
           }
         }
       }
@@ -4473,10 +7626,22 @@
             "value" : "Fullness"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "満腹度"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "포만감"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "饱腹感"
           }
         }
       }
@@ -4489,10 +7654,22 @@
             "value" : "Mammals"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哺乳類"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "포유류"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哺乳动物"
           }
         }
       }
@@ -4505,10 +7682,22 @@
             "value" : "Work together"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一緒に働く"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "함께 일하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一起工作"
           }
         }
       }
@@ -4521,10 +7710,22 @@
             "value" : "Here with you"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一緒にいます"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "함께하는 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "陪伴中"
           }
         }
       }
@@ -4549,10 +7750,22 @@
             }
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一緒に過ごして%lld分"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "함께한 지 %lld분"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已陪伴%lld分钟"
           }
         }
       }
@@ -4577,10 +7790,22 @@
             }
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一緒に過ごして%lld時間"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "함께한 지 %lld시간"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已陪伴%lld小时"
           }
         }
       }
@@ -4590,13 +7815,67 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Together for %lld hours and %lld minutes"
+            "value" : "Together for %#@hours@ and %#@minutes@"
+          },
+          "substitutions" : {
+            "hours" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hour"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hours"
+                    }
+                  }
+                }
+              }
+            },
+            "minutes" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minute"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minutes"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一緒に過ごして%1$lld時間%2$lld分"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "함께한 지 %lld시간 %lld분"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已陪伴%1$lld小时%2$lld分钟"
           }
         }
       }
@@ -4621,10 +7900,22 @@
             }
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一緒に過ごして%lld日"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "함께한 지 %lld일"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已陪伴%lld天"
           }
         }
       }
@@ -4634,13 +7925,67 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Together for %lld days and %lld hours"
+            "value" : "Together for %#@days@ and %#@hours@"
+          },
+          "substitutions" : {
+            "days" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg day"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg days"
+                    }
+                  }
+                }
+              }
+            },
+            "hours" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hour"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hours"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一緒に過ごして%1$lld日%2$lld時間"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "함께한 지 %lld일 %lld시간"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已陪伴%1$lld天%2$lld小时"
           }
         }
       }
@@ -4653,10 +7998,22 @@
             "value" : "Together for less than a minute"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一緒に過ごして1分未満"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "함께한 지 1분 미만"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已陪伴不到1分钟"
           }
         }
       }
@@ -4669,10 +8026,22 @@
             "value" : "The sunshine feels nice"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日差しがあたたかくて気持ちいいです"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "햇볕이 따뜻해서 좋아요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "阳光暖暖的好舒服"
           }
         }
       }
@@ -4685,10 +8054,22 @@
             "value" : "If you don't see the prompt, click the button to show it again."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "許可のウインドウが表示されない場合は、ボタンをクリックしてもう一度表示してください。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "허용 창이 보이지 않으면 버튼을 눌러 다시 불러 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果没有看到授权窗口，请点按按钮重新显示。"
           }
         }
       }
@@ -4701,10 +8082,22 @@
             "value" : "Hehe"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "えへへ"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "헤헤"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "嘿嘿"
           }
         }
       }
@@ -4734,13 +8127,26 @@
             "value" : "Your current pet is kept safe in the collection. The new egg appears on your desktop."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今のペットは図鑑に大切に保管されます。デスクトップには新しいタマゴが置かれます。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "현재 펫은 도감에 안전하게 보관돼요. 바탕화면에는 새로운 알이 놓여요."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前宠物会妥善保存在图鉴中。新的蛋会出现在桌面上。"
+          }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 다시 데리고 나올 수 있어요." : {
       "localizations" : {
@@ -4750,10 +8156,22 @@
             "value" : "Your current pet takes a rest (grown pets stay in the collection). Bring it back anytime from My Pets."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今のペットは休憩に入ります（おとなは図鑑に残ります）。マイペットからいつでも連れ出せます。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 다시 데리고 나올 수 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前宠物会去休息（成年宠物会保留在图鉴中）。随时可以从“我的宠物”中带它出来。"
           }
         }
       }
@@ -4766,26 +8184,51 @@
             "value" : "Your current pet will be kept safe"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今のペットは大切に保管されます"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "현재 펫은 안전하게 보관됩니다"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前宠物会被妥善保存"
+          }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "화면 구경하고 있어요" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I'm watching your screen"
+            "value" : "I'm checking out your screen"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面を眺めています"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "화면 구경하고 있어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我在看你的屏幕"
           }
         }
       }
@@ -4798,10 +8241,22 @@
             "value" : "Hide pet in screen captures"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面収録時にペットを隠す"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "화면 캡처 시 펫 숨기기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截屏时隐藏宠物"
           }
         }
       }
@@ -4814,10 +8269,22 @@
             "value" : "Gray"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グレー"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "회색"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "灰色"
           }
         }
       }
@@ -4830,10 +8297,22 @@
             "value" : "Powering up!"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元気が出てきました！"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "힘이 나요!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "充满力量！"
           }
         }
       }
@@ -4846,10 +8325,22 @@
             "value" : "See Saved Places"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存された場所を見る"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "저장된 위치 확인하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看存储的地点"
           }
         }
       }
@@ -4862,26 +8353,50 @@
             "value" : "Saved Places"
           }
         },
-        "ko" : {
+        "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "저장된 위치"
-          }
-        }
-      }
-    },
-    "지금 여기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You're Here"
+            "value" : "保存された場所"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "지금 여기"
+            "value" : "저장된 위치"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存储的地点"
+          }
+        }
+      }
+    },
+    "현재 위치" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current location"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在地"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 위치"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前位置"
           }
         }
       }
@@ -4894,10 +8409,22 @@
             "value" : "Familiar"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "よく行く場所"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "익숙한 곳"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "熟悉的地方"
           }
         }
       }
@@ -4910,10 +8437,22 @@
             "value" : "Finding name"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前を探しています"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "이름을 찾는 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在查找名称"
           }
         }
       }
@@ -4926,10 +8465,22 @@
             "value" : "Unknown place"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前の分からない場所"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "이름을 알 수 없는 곳"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未知地点"
           }
         }
       }
@@ -4942,42 +8493,22 @@
             "value" : "Less than a minute"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1分未満"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "1분 미만"
           }
-        }
-      }
-    },
-    "머문 시간" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Time spent"
-          }
         },
-        "ko" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "머문 시간"
-          }
-        }
-      }
-    },
-    "좌표 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coordinates %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "좌표 %@"
+            "value" : "不到1分钟"
           }
         }
       }
@@ -4990,10 +8521,22 @@
             "value" : "No saved places yet"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ記憶した場所はありません"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "아직 기억한 위치가 없어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有记住的地点"
           }
         }
       }
@@ -5006,42 +8549,22 @@
             "value" : "While Eolla is open, it checks your approximate location every 10 minutes and remembers it."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eollaを開いている間、10分ごとにおおよその位置を確認して記憶します。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eolla를 켜 두면 10분마다 대략적인 위치를 확인해 기억해요."
           }
-        }
-      }
-    },
-    "약 3km 크기로 뭉갠 대략적인 위치와 그곳에서 Eolla를 켜 둔 시간만 이 Mac에 저장해요. iCloud에는 올리지 않아요. 3시간 넘게 머문 곳은 익숙한 곳이 돼요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only an approximate location, blurred to about 3 km, and how long Eolla was open there are saved on this Mac. Nothing is uploaded to iCloud. Places where you've stayed for more than 3 hours become familiar."
-          }
         },
-        "ko" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "약 3km 크기로 뭉갠 대략적인 위치와 그곳에서 Eolla를 켜 둔 시간만 이 Mac에 저장해요. iCloud에는 올리지 않아요. 3시간 넘게 머문 곳은 익숙한 곳이 돼요."
-          }
-        }
-      }
-    },
-    "동네 이름은 이 목록을 열 때 대략적인 위치로 Apple에 물어 찾고, 저장하지 않아요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neighborhood names are looked up from Apple using the approximate location when you open this list, and aren't saved."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동네 이름은 이 목록을 열 때 대략적인 위치로 Apple에 물어 찾고, 저장하지 않아요."
+            "value" : "Eolla打开期间，每10分钟确认一次大致位置并记住。"
           }
         }
       }
@@ -5054,10 +8577,22 @@
             "value" : "Near %@"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@付近"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 부근"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@附近"
           }
         }
       }
@@ -5070,10 +8605,22 @@
             "value" : "Privacy Policy"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プライバシーポリシー"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "개인정보 처리방침"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐私政策"
           }
         }
       }
@@ -5086,10 +8633,22 @@
             "value" : "Terms of Use"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "利用規約"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "이용약관"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用条款"
           }
         }
       }
@@ -5102,10 +8661,22 @@
             "value" : "Start with your Mac?"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macと一緒に起動しますか？"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac을 켤 때 함께 시작할까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要随Mac一起启动吗？"
           }
         }
       }
@@ -5118,10 +8689,22 @@
             "value" : "Eolla opens when you log in, so your pet is right on your desktop.\nYou can change this anytime in Settings."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログインするとEollaが自動で開き、ペットがすぐデスクトップに現れます。\n設定でいつでも変更できます。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "로그인하면 Eolla가 저절로 열려 펫이 바로 바탕화면에 나와요.\n설정에서 언제든 바꿀 수 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后Eolla会自动打开，宠物马上出现在桌面上。\n你可以随时在设置中更改。"
           }
         }
       }
@@ -5131,13 +8714,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I'll open it"
+            "value" : "I'll Open It Myself"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分で開きます"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "직접 열게요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我自己打开"
           }
         }
       }
@@ -5150,10 +8745,414 @@
             "value" : "Start Automatically"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動で起動"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "자동으로 시작"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动启动"
+          }
+        }
+      }
+    },
+    "현재 펫" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current Pet"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今のペット"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 펫"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前宠物"
+          }
+        }
+      }
+    },
+    "데려오기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring Home"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連れてくる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데려오기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "带回家"
+          }
+        }
+      }
+    },
+    "다른 어른 펫이 생기면 여기에 종마다 모여요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other grown pets gather here by species."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのおとなのペットができると、種類ごとにここに集まります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 어른 펫이 생기면 여기에 종마다 모여요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有了其他成年宠物后，会按品种聚在这里。"
+          }
+        }
+      }
+    },
+    "어른이 된 펫은 여기에 종마다 모여요. 언제든 다시 데리고 나올 수 있어요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grown pets gather here by species. You can bring them out anytime."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おとなになったペットは種類ごとにここに集まります。いつでもまた連れ出せます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어른이 된 펫은 여기에 종마다 모여요. 언제든 다시 데리고 나올 수 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成年的宠物会按品种聚在这里，随时可以再带出来。"
+          }
+        }
+      }
+    },
+    "자라고 있는 펫과 쉬고 있는 펫, 아직 데려오지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your growing and resting pets, any egg you haven't brought home, and growth records will be removed. This can't be undone. Grown-up pets stay in My Pets."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成長中のペットと休んでいるペット、まだ拾っていないタマゴ、成長の記録が消えます。元に戻せません。大きくなったペットはマイペットに残ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자라고 있는 펫과 쉬고 있는 펫, 아직 데려오지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在成长和休息的宠物、尚未捡起的蛋以及成长记录都会被删除，且无法撤销。已长大的宠物会保留在“我的宠物”中。"
+          }
+        }
+      }
+    },
+    "새 알 안내" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About new eggs"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいタマゴについて"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 알 안내"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于新的蛋"
+          }
+        }
+      }
+    },
+    "1. 새 알은 아직 만나지 못한 종족을 먼저 데려와요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. New eggs bring families you haven't met yet first."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 新しいタマゴは、まだ出会っていない種族を先に連れてきます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 새 알은 아직 만나지 못한 종족을 먼저 데려와요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 新的蛋会优先带来还没遇见过的种族。"
+          }
+        }
+      }
+    },
+    "2. 새 알에서 3% 확률로 특별한 품종이 나와요. 상점에서 골라 받을 수도 있어요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. A new egg has a 3% chance to hatch a special breed. You can also pick one in the Shop."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. 新しいタマゴから3%の確率で特別な品種が生まれます。ショップで選んで受け取ることもできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. 새 알에서 3% 확률로 특별한 품종이 나와요. 상점에서 골라 받을 수도 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. 新的蛋有3%的概率孵出特别品种，也可以在商店里挑选领取。"
+          }
+        }
+      }
+    },
+    "3. 5% 확률로 금빛 특별 무늬가 붙어요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. There's a 5% chance of a rare golden pattern."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. 5%の確率で金色の特別な模様がつきます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. 5% 확률로 금빛 특별 무늬가 붙어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. 有5%的概率带有金色的特别花纹。"
+          }
+        }
+      }
+    },
+    "%@ (%@) 알을 받을까요?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get a %1$@ (%2$@) egg?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（%2$@）のタマゴを受け取りますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (%@) 알을 받을까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要领取%1$@（%2$@）的蛋吗？"
+          }
+        }
+      }
+    },
+    "%@ 알을 받을까요? 털색은 무작위예요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get a %@ egg? The coat color will be random."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のタマゴを受け取りますか？毛色はランダムです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 알을 받을까요? 털색은 무작위예요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要领取%@的蛋吗？毛色是随机的。"
+          }
+        }
+      }
+    },
+    "모든 품종 한 번에" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Breeds at Once"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての品種をまとめて"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 품종 한 번에"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一次解锁所有品种"
+          }
+        }
+      }
+    },
+    "지금 있는 품종 %lld종을 모두 열어요. 따로 사는 것보다 싸요. 이미 산 품종이 있어도 값은 같아요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock all %lld current breeds for less than buying them one by one. The price is the same even if you already own some."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今ある%lld品種をすべて開放します。別々に買うよりお得です。すでに持っている品種があっても価格は同じです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 있는 품종 %lld종을 모두 열어요. 따로 사는 것보다 싸요. 이미 산 품종이 있어도 값은 같아요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解锁现有的全部%lld个品种，比单独购买更划算。即使已经拥有部分品种，价格也相同。"
+          }
+        }
+      }
+    },
+    "모든 품종 한 번에, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Breeds at Once, %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての品種をまとめて、%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 품종 한 번에, %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一次解锁所有品种，%@"
           }
         }
       }

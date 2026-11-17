@@ -4,7 +4,7 @@ import Combine
 
 // 유료 품종 상점(StoreKit 2). 품종마다 비소모성 상품 하나이고, 상품 id는 종족 파일의 `product`에 적는다.
 // 산 품종은 App Store 거래(Transaction.currentEntitlements)가 기준이다. 켤 때 거래를 다시 읽기 전까지는 지난번 목록(UserDefaults)으로 버틴다.
-// 무작위 알에서는 유료 품종이 나오지 않고, 산 사람만 상점(PetShopView)에서 골라 받는다(docs/eolla-rules.md 7절).
+// 산 사람은 상점(PetShopView)에서 골라 받는다. 무료 알에서도 3% 확률로 나오지만 그것은 산 것으로 치지 않는다(docs/eolla-rules.md 7절).
 // 개발 중에는 저장소 맨 위의 `eolla.storekit`을 스킴의 StoreKit Configuration으로 골라 실제 결제 없이 시험한다.
 @MainActor
 final class BreedShop: ObservableObject {
@@ -25,6 +25,16 @@ final class BreedShop: ObservableObject {
     private init() {
         owned = Set(UserDefaults.standard.stringArray(forKey: Self.ownedKey) ?? [])
     }
+
+    // 전체 해금 묶음(사용자 결정, 2026-11-18). 지금 있는 유료 품종 아홉을 한 번에 연다. 비소모성 상품 하나다.
+    // 나중에 더하는 품종은 들어가지 않는다. 그래서 대상 품종을 여기에 적어 두고, 품종을 더해도 저절로 늘지 않게 한다.
+    // 이미 몇 종을 산 사람에게 차액만 받을 수는 없다(App Store 앱 내 구입에 그런 기능이 없다). 상점에 그렇게 적는다.
+    static let bundleProduct = "dev.hidly.eolla.breed.all"
+    static let bundleSpecies: Set<String> = ["russianblue", "persian", "mainecoon", "ragdoll", "bichon", "chowchow", "corgi", "poodle", "pomeranian"]
+    static let bundleTag = "all"
+    var bundlePrice: String? { products[Self.bundleProduct]?.displayPrice }
+    // 묶음에 든 품종을 모두 가졌는지(묶음을 샀거나 하나씩 다 샀거나). 그러면 상점에서 묶음 칸을 치운다.
+    var ownsBundle: Bool { Self.bundleSpecies.allSatisfy(owns) }
 
     // 모든 유료 품종: (종 id, 상품 id)
     static let catalog: [(species: String, product: String)] = PetContent.families.flatMap { family in family.species.compactMap { item in item.product.map { (item.id, $0) } } }
@@ -67,8 +77,7 @@ final class BreedShop: ObservableObject {
     }
 
     private func fetchProducts() async {
-        let ids = Self.catalog.map(\.product)
-        guard !ids.isEmpty else { return }
+        let ids = Self.catalog.map(\.product) + [Self.bundleProduct]
         state = .loading
         do {
             products = Dictionary(uniqueKeysWithValues: try await Product.products(for: ids).map { ($0.id, $0) })
@@ -85,6 +94,7 @@ final class BreedShop: ObservableObject {
         var ids = Set<String>()
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result, transaction.revocationDate == nil else { continue }
+            if transaction.productID == Self.bundleProduct { ids.formUnion(Self.bundleSpecies) }
             if let species = Self.catalog.first(where: { $0.product == transaction.productID })?.species { ids.insert(species) }
         }
         guard owned != ids else { return }
@@ -95,7 +105,8 @@ final class BreedShop: ObservableObject {
     // 품종 하나를 산다. 사면 true. 사용자가 취소하거나 승인을 기다리는 중(자녀 구매 요청)이면 false.
     @discardableResult
     func purchase(_ species: String) async -> Bool {
-        guard let id = PetContent.species(species)?.product else { return false }
+        // 전체 해금 묶음은 종 자리에 bundleTag를 넘긴다.
+        guard let id = species == Self.bundleTag ? Self.bundleProduct : PetContent.species(species)?.product else { return false }
         if products[id] == nil { await loadProducts() }
         guard let product = products[id] else { return false }
         state = .purchasing(species)

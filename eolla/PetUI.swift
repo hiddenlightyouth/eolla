@@ -6,10 +6,11 @@ import SwiftUI
 
 // 화면 글꼴은 Pretendard다(사용자 결정, 2026-11-12). 자간 -2%, 줄 높이 150%를 함께 준다.
 // 영어로 보일 때는 Apple 기본 글꼴(San Francisco)을 쓴다(사용자 결정, 2026-11-17). 자간은 글꼴에 맡기고 줄 높이만 맞춘다.
+// 일본어와 중국어도 기본 글꼴을 쓴다. Pretendard에는 가나와 한자가 없어 글자마다 다른 글꼴로 바뀌기 때문이다.
 // 글꼴 파일(Resources/Fonts)은 앱에 담아 실행할 때 이 앱 안에서만 쓰도록 등록한다. SF Symbols 기호는 시스템 글꼴 크기를 그대로 쓴다.
 enum PetFont {
     // 언어를 바꾸면 앱을 다시 열므로 실행하는 동안 한 번만 정하면 된다.
-    static let system = AppLanguage.running == .en
+    static let system = AppLanguage.running != .ko
 
     private static let registered: Bool = {
         for url in Bundle.main.urls(forResourcesWithExtension: "otf", subdirectory: nil) ?? [] {

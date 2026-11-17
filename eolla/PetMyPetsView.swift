@@ -1,7 +1,9 @@
 import SwiftUI
 
 // 내 펫 화면(docs/feature-friends.md 5절). 내가 가진 펫을 모두 카드로 보여 주고, 누르면 확인 없이 바로 바탕화면에 데리고 나온다.
-// 자라는 펫(나온 펫과 쉬는 펫, 자리 셋)과 다 자란 펫으로 나눈다. 문 앞 알("사용 가능")과 빈 자리("비어 있음")도 카드로 보여 자리 셋 규칙이 눈에 보이게 한다.
+// 맨 위에 지금 바탕화면에 나와 있는 펫을 먼저 두고(사용자 요청, 2026-11-17), 그 아래를 자라는 펫(쉬는 펫, 자리 셋)과 다 자란 펫으로 나눈다.
+// 문 앞 알("사용 가능")과 빈 자리("비어 있음")도 카드로 보여 자리 셋 규칙이 눈에 보이게 한다. 나와 있는 펫이 자라는 중이면 자리 하나를 차지한다.
+// 다 자란 펫은 자리를 차지하지 않아 몇 마리든 모이므로 종마다 묶어 보인다(사용자 요청, 2026-11-17). 종 순서는 도감과 같다.
 // 도감은 만난 종의 기록이고, 이 화면은 내 펫 목록이다.
 struct PetMyPetsView: View {
     @EnvironmentObject private var store: PetStore
@@ -9,39 +11,73 @@ struct PetMyPetsView: View {
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 16), count: 3)
 
+    // 다 자란 펫을 종마다 묶는다. 종 순서는 종족 파일 순서(도감 순서)이고, 묶음 안은 최근에 나온 순서다.
+    private static func bySpecies(_ pets: [PetRecord]) -> [(species: String, pets: [PetRecord])] {
+        let order = Dictionary(PetContent.allFamilies.flatMap(\.species).enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return Dictionary(grouping: pets, by: \.species)
+            .map { (species: $0.key, pets: $0.value) }
+            .sorted { (order[$0.species] ?? .max, $0.species) < (order[$1.species] ?? .max, $1.species) }
+    }
+
     var body: some View {
-        let raising = store.allPets.filter { !$0.isGrown }
-        let grown = store.allPets.filter(\.isGrown)
+        let current = store.current
+        let others = store.allPets.filter { $0.id != current?.id }
+        let raising = others.filter { !$0.isGrown }
+        let grown = others.filter(\.isGrown)
         let empty = max(0, PetStore.raisingLimit - store.raisingCount - (store.doorEgg != nil && store.hasRoom ? 1 : 0))
         PetPage(title: "내 펫", width: 920, onClose: onClose) {
             VStack(alignment: .leading, spacing: 40) {
+                if let current {
+                    VStack(alignment: .leading, spacing: 14) {
+                        heading("현재 펫", count: nil)
+                        LazyVGrid(columns: columns, spacing: 16) { card(current, order: 0) }
+                    }
+                }
                 VStack(alignment: .leading, spacing: 14) {
                     heading("성장 중", count: Text("\(store.raisingCount)/\(PetStore.raisingLimit)"))
                     LazyVGrid(columns: columns, spacing: 16) {
-                        ForEach(Array(raising.enumerated()), id: \.element.id) { index, pet in card(pet, order: index) }
+                        ForEach(Array(raising.enumerated()), id: \.element.id) { index, pet in card(pet, order: 1 + index) }
                         if let egg = store.doorEgg { eggCard(egg) }
                         ForEach(0..<empty, id: \.self) { _ in emptyCard }
                     }
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    heading("성장 완료", count: Text("\(grown.count)"))
+                    heading("성장 완료", count: Text("\(store.grownPets.count + (current?.isGrown == true ? 1 : 0))"))
                     if grown.isEmpty {
-                        Text("어른이 된 펫은 여기에 모여요. 언제든 다시 데리고 나올 수 있어요.")
+                        Text(current?.isGrown == true ? "다른 어른 펫이 생기면 여기에 종마다 모여요." : "어른이 된 펫은 여기에 종마다 모여요. 언제든 다시 데리고 나올 수 있어요.")
                             .petFont(13).foregroundStyle(HabitatStyle.muted)
                     } else {
-                        LazyVGrid(columns: columns, spacing: 16) {
-                            ForEach(Array(grown.enumerated()), id: \.element.id) { index, pet in card(pet, order: raising.count + index) }
+                        VStack(alignment: .leading, spacing: 28) {
+                            ForEach(Self.bySpecies(grown), id: \.species) { group in
+                                VStack(alignment: .leading, spacing: 12) {
+                                    speciesHeading(group.species, count: group.pets.count)
+                                    LazyVGrid(columns: columns, spacing: 16) {
+                                        ForEach(Array(group.pets.enumerated()), id: \.element.id) { index, pet in card(pet, order: 1 + raising.count + index) }
+                                    }
+                                }
+                            }
                         }
+                        .padding(.top, 8)
                     }
                 }
             }
         }
     }
 
-    private func heading(_ title: LocalizedStringKey, count: Text) -> some View {
+    // 성장 완료 안의 종 묶음 제목. 큰 묶음 제목보다 한 단계 작게 둔다.
+    private func speciesHeading(_ species: String, count: Int) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(verbatim: PetContent.species(species).map { PetContent.localized($0.name) } ?? species).petFont(14, .semibold)
+            Text(verbatim: "\(count)").petFont(12.5, .medium).monospacedDigit().foregroundStyle(HabitatStyle.muted)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func heading(_ title: LocalizedStringKey, count: Text?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(title).petFont(17, .semibold)
-            count.petFont(14, .medium).monospacedDigit().foregroundStyle(HabitatStyle.secondary)
+            count?.petFont(14, .medium).monospacedDigit().foregroundStyle(HabitatStyle.secondary)
             Rectangle().fill(LinearGradient(colors: [.white.opacity(0.14), .clear], startPoint: .leading, endPoint: .trailing)).frame(height: 1)
         }
         .accessibilityElement(children: .combine)
@@ -62,7 +98,7 @@ struct PetMyPetsView: View {
             VStack(spacing: 8) {
                 Text("새로운 펫이 찾아왔어요!").petFont(15, .semibold).lineLimit(1)
                 Button { store.takeDoorEgg() } label: {
-                    Text(store.hasRoom ? "알 줍기" : "자리가 없어요").petFont(12.5, .medium)
+                    Text(store.hasRoom ? "데려오기" : "자리가 없어요").petFont(12.5, .medium)
                         .padding(.horizontal, 14).frame(height: 30).contentShape(Capsule())
                 }
                 .buttonStyle(.plain).petPointer().petGlass(in: Capsule())

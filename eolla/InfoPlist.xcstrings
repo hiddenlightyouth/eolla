@@ -11,7 +11,19 @@
             "value" : "Eolla"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla"
+          }
+        },
         "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla"
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eolla"
@@ -29,7 +41,19 @@
             "value" : "Eolla"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla"
+          }
+        },
         "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla"
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eolla"
@@ -46,7 +70,19 @@
             "value" : "© 2026 숨은빛청년들"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "© 2026 숨은빛청년들"
+          }
+        },
         "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "© 2026 숨은빛청년들"
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "© 2026 숨은빛청년들"
@@ -64,10 +100,22 @@
             "value" : "Eolla uses your approximate location so your pet can react to the weather and to familiar places. Your exact location is never stored. If you turn on Remember places, only a rough area is kept on this Mac."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "天気やよく行く場所に合わせてペットが反応するように、おおよその位置情報を使用します。正確な位置は保存しません。「場所を記憶する」をオンにすると、おおよその地域だけがこのMacに残ります。"
+          }
+        },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "날씨와 익숙한 곳에 맞춰 펫이 반응하도록 대략적인 위치를 사용해요. 정확한 위치는 저장하지 않고, 위치 기억하기를 켜면 대략적인 지역만 이 Mac에 남겨요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla会使用你的大致位置，让宠物对天气和熟悉的地点做出反应。不会存储你的精确位置。如果打开“记住地点”，只会在此Mac上保留大致区域。"
           }
         }
       }

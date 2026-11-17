@@ -2,7 +2,7 @@
 
 App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남은 일, 심사 메모 초안이다. 새 기능이 아래 "새 기능을 만들 때 지킬 것"에 걸리면 같은 작업 안에서 이 문서를 고친다.
 
-> 마지막 갱신: 2026-11-17, 처음 작성. 코드, 빌드한 Info.plist, 개인정보 매니페스트, 소개 사이트의 개인정보 처리방침을 보고 점검했다.
+> 마지막 갱신: 2026-11-18, 무료 알의 유료 품종 3%와 전체 해금 묶음을 반영(문제없음 4번, 심사 메모 3번). 그 전: 2026-11-17, 처음 작성. 코드, 빌드한 Info.plist, 개인정보 매니페스트, 소개 사이트의 개인정보 처리방침을 보고 점검했다.
 
 ## 고친 것
 
@@ -16,7 +16,7 @@ App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남�
 
 ## 남은 일
 
-1. 인앱 구입 상품 등록(4번, 사용자 대기 중): 유료 앱 계약과 상품 9개를 등록하기 전에 제출하면 상점에 가격이 안 뜨고 "상점을 불러오지 못했어요"만 보여 2.1(완성도)로 반려된다. 순서는 [app-store-connect-iap.md](app-store-connect-iap.md). 상품은 앱 버전과 함께 심사에 올린다.
+1. 인앱 구입 상품 등록(4번, 사용자 대기 중): 유료 앱 계약과 상품 10개(품종 9, 전체 해금 1)를 등록하기 전에 제출하면 상점에 가격이 안 뜨고 "상점을 불러오지 못했어요"만 보여 2.1(완성도)로 반려된다. 순서는 [app-store-connect-iap.md](app-store-connect-iap.md). 상품은 앱 버전과 함께 심사에 올린다.
 2. App Store Connect 개인정보 라벨 입력: [analytics.md](analytics.md)의 일곱 가지 값을 넣는다(사용자).
 3. App Store Connect 메타데이터의 개인정보 처리방침 URL에 https://eolla.hidly.dev/privacy/ 를 넣는다. 지원 URL도 넣는다(사용자).
 4. 소개 사이트 배포 확인: eolla-intro는 develop에 푸시했다. Cloudflare가 어느 브랜치를 배포하는지 아직 정해지지 않았다(eolla-intro `docs/architecture.md` 알려진 이슈). 심사 제출 전에 https://eolla.hidly.dev/privacy/ 에 "Usage statistics and error reports" 절이 보이는지 확인한다.
@@ -32,7 +32,7 @@ Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desk
 
 1. On first launch an onboarding window appears: tap the egg, choose iCloud backup or This Mac only, choose whether Eolla starts at login (off unless you pick Start Automatically), then name the pet.
 2. After that, the pet appears in the lower corner of the desktop. Click the menu bar icon and choose Open Eolla for the main window, which has My Pets, Collection, Shop, Events and Settings. Quit is in the same menu (Cmd+Q).
-3. In-app purchases: open Shop from the main window, tap the price button on a breed, then adopt its egg from the same card. Restore Purchases is in Shop and Settings.
+3. In-app purchases: open Shop from the main window, tap the price button on a breed, then adopt its egg from the same card. Restore Purchases is in Shop and Settings. The Shop also offers one non-consumable that unlocks all nine current breeds. Eggs are free and never purchased: a free egg has a 3% chance to hatch a breed that is also sold, and the odds are shown at the bottom of Collection. Purchases are never randomized.
 4. "Work together" (Settings) counts only how many keys were pressed, using the system's cumulative key-down counter (CGEventSource.counterForEventType). It never reads which keys and asks for no Input Monitoring or Accessibility permission.
 5. Location is requested as approximate only, for weather (WeatherKit) and for telling familiar places from new ones. Familiar places stay on the Mac. Settings, See Saved Places shows them and looks up neighborhood names from Apple only while the list is open.
 6. Anonymous usage statistics (Firebase Analytics) can be turned off in Settings, Privacy. The privacy policy is linked there.
@@ -43,10 +43,10 @@ Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desk
 1. 샌드박스와 Hardened Runtime이 켜져 있고, 쓰는 권한은 바깥 네트워크와 위치뿐이다. 임시 예외 entitlement가 없다.
 2. 비공개 API(선택자 문자열 호출, `dlopen`, CGS 함수, 밑줄 키)를 쓰지 않는다.
 3. 가격은 StoreKit의 `displayPrice`로만 보인다. 구매 복원이 설정과 상점 두 곳에 있다.
-4. 유료 품종은 골라서 사는 비소모성 상품이다. 무작위 알에서는 유료 품종이 나오지 않으므로 확률 공개(3.1.1의 무작위 아이템) 대상이 아니다.
+4. 유료 품종은 골라서 사는 비소모성 상품이다. 돈을 내고 사는 것은 무작위가 아니다. 무료 알에서는 3% 확률로 유료 품종이 나오는데(2026-11-18), 알은 사는 것이 아니라서 확률 공개(3.1.1의 구매하는 무작위 아이템) 대상은 아니지만 도감 맨 아래 "새 알 안내"에 3%와 특별 무늬 5%를 적어 두었다. 지금 있는 아홉 품종을 한 번에 여는 전체 해금 묶음(`dev.hidly.eolla.breed.all`)도 비소모성 상품이다.
 5. 업데이트는 App Store로만 한다(`AppUpdate`, 번들 ID만 보내는 공개 조회 API). 스스로 내려받아 설치하지 않는다(2.4.5(vii)).
 6. Apple 날씨 출처 표시와 법적 고지 링크가 설정에 있다.
-7. 위치 권한 문구(`NSLocationUsageDescription`)가 한국어와 영어로 있다. 알림과 위치 권한은 펫이 생긴 뒤에 묻는다.
+7. 위치 권한 문구(`NSLocationUsageDescription`)가 한국어, 영어, 일본어, 중국어 간체로 있다. 알림과 위치 권한은 펫이 생긴 뒤에 묻는다.
 8. 암호화 신고 `ITSAppUsesNonExemptEncryption`이 NO다(HTTPS만 쓴다).
 9. 첫 실행에는 보통 앱처럼 온보딩 창이 뜨고, 메뉴 막대 메뉴에 종료(Cmd+Q)가 있다.
 10. 키 입력은 횟수만 센다(`PetWork`). 권한을 묻지 않으므로 키로거로 보일 일은 없지만 심사 메모에 적는다.
@@ -57,4 +57,4 @@ Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desk
 2. 앱이 보내거나 저장하는 정보가 바뀌면 같은 작업 안에서 [analytics.md](analytics.md)의 라벨, `PrivacyInfo.xcprivacy`, README Privacy, eolla-intro의 처리방침을 함께 고친다.
 3. 숨은 동작, 몰래 여는 메뉴, 원격으로 켜는 기능을 두지 않는다(2.3.1). 개발용 도구는 `#if DEBUG` 안에 둔다.
 4. 유료 콘텐츠는 StoreKit으로만 판다. 무작위로 유료 콘텐츠를 주게 되면 확률을 먼저 보여 준다(3.1.1).
-5. 새 권한이나 entitlement가 필요하면 권한 문구를 한국어와 영어로 쓰고 이 문서의 "문제없음으로 확인한 것"을 고친다.
+5. 새 권한이나 entitlement가 필요하면 권한 문구를 지원하는 네 언어(한국어, 영어, 일본어, 중국어 간체)로 쓰고 이 문서의 "문제없음으로 확인한 것"을 고친다.

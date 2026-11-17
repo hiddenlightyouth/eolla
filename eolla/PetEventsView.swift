@@ -113,6 +113,8 @@ struct PetEventStatusBadge: View {
 
 struct PetEventsView: View {
     @EnvironmentObject private var store: PetStore
+    // 다른 앱을 쓰는 동안에는 눈을 멈춘다(무대와 같은 규칙, 출시 전 점검 2026-11-18).
+    @Environment(\.appearsActive) private var appearsActive
     var onClose: () -> Void = {}
     @State private var selected: PetEvent?
 
@@ -121,7 +123,7 @@ struct PetEventsView: View {
         TimelineView(.periodic(from: .now, by: 60)) { timeline in
             if let event = selected {
                 PetPage(title: LocalizedStringKey(String(localized: event.title)), width: 760, onClose: { selected = nil }) {
-                    PetEventDetail(event: event, now: timeline.date, moving: !store.reducedMotion)
+                    PetEventDetail(event: event, now: timeline.date, moving: !store.reducedMotion && appearsActive)
                 }
                 .transition(.opacity)
             } else {

@@ -11,8 +11,6 @@ struct PetSavedPlacesView: View {
         let saved = store.savedPlaces
         PetPage(title: "저장된 위치", width: 640, onClose: onClose) {
             VStack(alignment: .leading, spacing: 20) {
-                Text("약 3km 크기로 뭉갠 대략적인 위치와 그곳에서 Eolla를 켜 둔 시간만 이 Mac에 저장해요. iCloud에는 올리지 않아요. 3시간 넘게 머문 곳은 익숙한 곳이 돼요.")
-                    .petFont(13).foregroundStyle(HabitatStyle.muted).fixedSize(horizontal: false, vertical: true)
                 if saved.isEmpty {
                     empty
                 } else {
@@ -23,7 +21,6 @@ struct PetSavedPlacesView: View {
                         }
                     }
                     .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    Text("동네 이름은 이 목록을 열 때 대략적인 위치로 Apple에 물어 찾고, 저장하지 않아요.").petFont(12).foregroundStyle(HabitatStyle.muted).fixedSize(horizontal: false, vertical: true).padding(.leading, 6)
                 }
             }
         }
@@ -58,23 +55,16 @@ struct PetSavedPlacesView: View {
                 .frame(width: 36, height: 36)
                 .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
-                    title(place).petFont(15, .medium).lineLimit(1)
-                    if place.here { tag("지금 여기", HabitatStyle.ink) }
-                    if place.familiar { tag("익숙한 곳", HabitatStyle.secondary) }
-                }
-                Text(verbatim: place.id.replacingOccurrences(of: ",", with: ", ")).petFont(12).foregroundStyle(HabitatStyle.muted)
-                    .accessibilityLabel(Text("좌표 \(place.id.replacingOccurrences(of: ",", with: ", "))"))
+            HStack(spacing: 6) {
+                title(place).petFont(15, .medium).lineLimit(1)
+                if place.here { tag("현재 위치", HabitatStyle.ink) }
+                if place.familiar { tag("익숙한 곳", HabitatStyle.secondary) }
             }
             Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 4) {
-                Text(verbatim: PlaceBook.stayLabel(place.seconds)).petFont(15, .semibold).monospacedDigit()
-                Text("머문 시간").petFont(12).foregroundStyle(HabitatStyle.muted)
-            }
+            Text(verbatim: PlaceBook.stayLabel(place.seconds)).petFont(15, .semibold).monospacedDigit()
         }
         .padding(.horizontal, 22).padding(.vertical, 16)
-        // VoiceOver에서는 이름, 표시, 좌표, 머문 시간을 한 줄로 읽는다.
+        // VoiceOver에서는 이름, 표시, 머문 시간을 한 줄로 읽는다.
         .accessibilityElement(children: .combine)
     }
 

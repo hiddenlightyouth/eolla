@@ -1,10 +1,10 @@
 {
   "fantasyChance": 0.2,
   "fantasy": [
-    { "id": "blue", "name": { "ko": "파랑", "en": "Blue" }, "palette": "blue" },
-    { "id": "iris", "name": { "ko": "보라", "en": "Iris" }, "palette": "iris" },
-    { "id": "rose", "name": { "ko": "분홍", "en": "Rose" }, "palette": "rose" },
-    { "id": "ocean", "name": { "ko": "청록", "en": "Ocean" }, "palette": "ocean" },
-    { "id": "grove", "name": { "ko": "초록", "en": "Grove" }, "palette": "grove" }
+    { "id": "blue", "name": { "ko": "파랑", "en": "Blue", "ja": "ブルー", "zh-Hans": "蓝色" }, "palette": "blue" },
+    { "id": "iris", "name": { "ko": "보라", "en": "Iris", "ja": "アイリス", "zh-Hans": "鸢尾紫" }, "palette": "iris" },
+    { "id": "rose", "name": { "ko": "분홍", "en": "Rose", "ja": "ローズ", "zh-Hans": "玫瑰粉" }, "palette": "rose" },
+    { "id": "ocean", "name": { "ko": "청록", "en": "Ocean", "ja": "オーシャン", "zh-Hans": "海洋青" }, "palette": "ocean" },
+    { "id": "grove", "name": { "ko": "초록", "en": "Grove", "ja": "フォレスト", "zh-Hans": "森林绿" }, "palette": "grove" }
   ]
 }

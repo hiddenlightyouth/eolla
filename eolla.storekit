@@ -181,6 +181,26 @@
       "productID": "dev.hidly.eolla.breed.bichon",
       "referenceName": "Bichon Frise",
       "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "5900",
+      "familyShareable": true,
+      "internalID": "6700000010",
+      "localizations": [
+        {
+          "description": "지금 있는 품종 9종을 모두 열어요",
+          "displayName": "모든 품종 한 번에",
+          "locale": "ko"
+        },
+        {
+          "description": "Unlock all 9 current breeds",
+          "displayName": "All Breeds",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.hidly.eolla.breed.all",
+      "referenceName": "All Breeds",
+      "type": "NonConsumable"
     }
   ],
   "settings": {

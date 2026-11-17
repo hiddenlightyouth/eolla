@@ -3,7 +3,9 @@
   "class": "mammal",
   "name": {
     "ko": "고양이",
-    "en": "Cat"
+    "en": "Cat",
+    "ja": "ネコ",
+    "zh-Hans": "猫"
   },
   "models": {
     "egg": "egg",
@@ -16,7 +18,9 @@
       "id": "cheese",
       "name": {
         "ko": "치즈 고양이",
-        "en": "Ginger Cat"
+        "en": "Ginger Cat",
+        "ja": "茶トラ",
+        "zh-Hans": "橘猫"
       },
       "weight": 1,
       "colors": [
@@ -24,7 +28,9 @@
           "id": "ginger",
           "name": {
             "ko": "진한 치즈",
-            "en": "Ginger"
+            "en": "Ginger",
+            "ja": "こい茶トラ",
+            "zh-Hans": "深橘色"
           },
           "coat": {
             "body": "D49A62",
@@ -35,7 +41,9 @@
           "id": "cream",
           "name": {
             "ko": "크림 치즈",
-            "en": "Cream"
+            "en": "Cream",
+            "ja": "クリーム",
+            "zh-Hans": "奶油色"
           },
           "coat": {
             "body": "E2BC8E",
@@ -46,7 +54,9 @@
           "id": "apricot",
           "name": {
             "ko": "살구",
-            "en": "Apricot"
+            "en": "Apricot",
+            "ja": "アプリコット",
+            "zh-Hans": "杏色"
           },
           "coat": {
             "body": "DCAA7C",
@@ -59,7 +69,9 @@
       "id": "mackerel",
       "name": {
         "ko": "고등어 고양이",
-        "en": "Tabby Cat"
+        "en": "Tabby Cat",
+        "ja": "サバトラ",
+        "zh-Hans": "狸花猫"
       },
       "weight": 1,
       "colors": [
@@ -67,7 +79,9 @@
           "id": "gray",
           "name": {
             "ko": "회색",
-            "en": "Gray"
+            "en": "Gray",
+            "ja": "グレー",
+            "zh-Hans": "灰色"
           },
           "coat": {
             "body": "9E9C95",
@@ -79,7 +93,9 @@
           "id": "brown",
           "name": {
             "ko": "갈색",
-            "en": "Brown"
+            "en": "Brown",
+            "ja": "ブラウン",
+            "zh-Hans": "棕色"
           },
           "coat": {
             "body": "9A8068",
@@ -91,7 +107,9 @@
           "id": "silver",
           "name": {
             "ko": "은색",
-            "en": "Silver"
+            "en": "Silver",
+            "ja": "シルバー",
+            "zh-Hans": "银色"
           },
           "coat": {
             "body": "BDBDB8",
@@ -105,7 +123,9 @@
       "id": "snow",
       "name": {
         "ko": "흰 고양이",
-        "en": "White Cat"
+        "en": "White Cat",
+        "ja": "白ネコ",
+        "zh-Hans": "白猫"
       },
       "weight": 1,
       "colors": [
@@ -113,7 +133,9 @@
           "id": "white",
           "name": {
             "ko": "흰색",
-            "en": "White"
+            "en": "White",
+            "ja": "ホワイト",
+            "zh-Hans": "白色"
           },
           "coat": {
             "body": "EDE7DC",
@@ -124,7 +146,9 @@
           "id": "ivory",
           "name": {
             "ko": "아이보리",
-            "en": "Ivory"
+            "en": "Ivory",
+            "ja": "アイボリー",
+            "zh-Hans": "象牙白"
           },
           "coat": {
             "body": "EDE0C6",
@@ -135,7 +159,9 @@
           "id": "mist",
           "name": {
             "ko": "연회색",
-            "en": "Mist"
+            "en": "Mist",
+            "ja": "ライトグレー",
+            "zh-Hans": "浅灰色"
           },
           "coat": {
             "body": "D8D7D3",
@@ -148,7 +174,9 @@
       "id": "russianblue",
       "name": {
         "ko": "러시안블루",
-        "en": "Russian Blue"
+        "en": "Russian Blue",
+        "ja": "ロシアンブルー",
+        "zh-Hans": "俄罗斯蓝猫"
       },
       "weight": 1,
       "product": "dev.hidly.eolla.breed.russianblue",
@@ -157,7 +185,9 @@
           "id": "russian",
           "name": {
             "ko": "블루",
-            "en": "Blue"
+            "en": "Blue",
+            "ja": "ブルー",
+            "zh-Hans": "蓝色"
           },
           "coat": {
             "body": "8E9AA6"
@@ -167,7 +197,9 @@
           "id": "deep",
           "name": {
             "ko": "딥 블루",
-            "en": "Deep Blue"
+            "en": "Deep Blue",
+            "ja": "ディープブルー",
+            "zh-Hans": "深蓝色"
           },
           "coat": {
             "body": "77838F"
@@ -177,7 +209,9 @@
           "id": "silver",
           "name": {
             "ko": "실버 블루",
-            "en": "Silver Blue"
+            "en": "Silver Blue",
+            "ja": "シルバーブルー",
+            "zh-Hans": "银蓝色"
           },
           "coat": {
             "body": "A9B2BB"
@@ -189,7 +223,9 @@
       "id": "persian",
       "name": {
         "ko": "페르시안",
-        "en": "Persian"
+        "en": "Persian",
+        "ja": "ペルシャ",
+        "zh-Hans": "波斯猫"
       },
       "weight": 1,
       "product": "dev.hidly.eolla.breed.persian",
@@ -198,7 +234,9 @@
           "id": "cream",
           "name": {
             "ko": "크림",
-            "en": "Cream"
+            "en": "Cream",
+            "ja": "クリーム",
+            "zh-Hans": "奶油色"
           },
           "coat": {
             "body": "EBD5B2",
@@ -209,7 +247,9 @@
           "id": "white",
           "name": {
             "ko": "흰색",
-            "en": "White"
+            "en": "White",
+            "ja": "ホワイト",
+            "zh-Hans": "白色"
           },
           "coat": {
             "body": "F1EEE7",
@@ -221,7 +261,9 @@
           "id": "silver",
           "name": {
             "ko": "실버",
-            "en": "Silver"
+            "en": "Silver",
+            "ja": "シルバー",
+            "zh-Hans": "银色"
           },
           "coat": {
             "body": "D3D3D8",
@@ -232,7 +274,9 @@
           "id": "golden",
           "name": {
             "ko": "골든",
-            "en": "Golden"
+            "en": "Golden",
+            "ja": "ゴールデン",
+            "zh-Hans": "金色"
           },
           "coat": {
             "body": "DDB47E",
@@ -245,7 +289,9 @@
       "id": "mainecoon",
       "name": {
         "ko": "메인쿤",
-        "en": "Maine Coon"
+        "en": "Maine Coon",
+        "ja": "メインクーン",
+        "zh-Hans": "缅因猫"
       },
       "weight": 1,
       "product": "dev.hidly.eolla.breed.mainecoon",
@@ -254,7 +300,9 @@
           "id": "brown",
           "name": {
             "ko": "브라운",
-            "en": "Brown"
+            "en": "Brown",
+            "ja": "ブラウン",
+            "zh-Hans": "棕色"
           },
           "coat": {
             "body": "7A6049",
@@ -266,7 +314,9 @@
           "id": "red",
           "name": {
             "ko": "레드",
-            "en": "Red"
+            "en": "Red",
+            "ja": "レッド",
+            "zh-Hans": "红色"
           },
           "coat": {
             "body": "A86D44",
@@ -278,7 +328,9 @@
           "id": "silver",
           "name": {
             "ko": "실버",
-            "en": "Silver"
+            "en": "Silver",
+            "ja": "シルバー",
+            "zh-Hans": "银色"
           },
           "coat": {
             "body": "9C9C99",
@@ -292,7 +344,9 @@
       "id": "ragdoll",
       "name": {
         "ko": "랙돌",
-        "en": "Ragdoll"
+        "en": "Ragdoll",
+        "ja": "ラグドール",
+        "zh-Hans": "布偶猫"
       },
       "weight": 1,
       "product": "dev.hidly.eolla.breed.ragdoll",
@@ -301,7 +355,9 @@
           "id": "seal",
           "name": {
             "ko": "실 포인트",
-            "en": "Seal Point"
+            "en": "Seal Point",
+            "ja": "シールポイント",
+            "zh-Hans": "海豹重点色"
           },
           "coat": {
             "body": "EFE4D3",
@@ -314,7 +370,9 @@
           "id": "bluepoint",
           "name": {
             "ko": "블루 포인트",
-            "en": "Blue Point"
+            "en": "Blue Point",
+            "ja": "ブルーポイント",
+            "zh-Hans": "蓝重点色"
           },
           "coat": {
             "body": "EBEBEF",
@@ -327,7 +385,9 @@
           "id": "choco",
           "name": {
             "ko": "초코 포인트",
-            "en": "Chocolate Point"
+            "en": "Chocolate Point",
+            "ja": "チョコレートポイント",
+            "zh-Hans": "巧克力重点色"
           },
           "coat": {
             "body": "F1E7D7",

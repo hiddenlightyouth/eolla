@@ -112,6 +112,8 @@ final class PlaceNames: ObservableObject {
     // 동네 이름. 찾았지만 이름이 없으면 빈 문자열, 요청이 실패하면 nil이다.
     private func name(of location: CLLocation) async -> String? {
         let locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "ko")
+        // 한국어, 일본어, 중국어는 주소처럼 큰 지역부터 띄어서 적고(東京都 千代田区), 그 밖의 언어는 작은 지역부터 쉼표로 적는다.
+        let bigFirst = [.ko, .ja, .zhHans].contains(AppLanguage.running)
         return await withCheckedContinuation { continuation in
             geocoder.reverseGeocodeLocation(location, preferredLocale: locale) { placemarks, error in
                 guard error == nil || (error as? CLError)?.code == .geocodeFoundNoResult else { continuation.resume(returning: nil); return }
@@ -122,8 +124,7 @@ final class PlaceNames: ObservableObject {
                     if let part, !part.isEmpty, !parts.contains(part) { parts.append(part) }
                 }
                 if parts.isEmpty, let country = mark.country { parts.append(country) }
-                let korean = locale.identifier.hasPrefix("ko")
-                continuation.resume(returning: (korean ? parts : parts.reversed()).joined(separator: korean ? " " : ", "))
+                continuation.resume(returning: (bigFirst ? parts : parts.reversed()).joined(separator: bigFirst ? " " : ", "))
             }
         }
     }

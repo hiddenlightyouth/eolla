@@ -2,15 +2,15 @@
   "id": "turtle",
   "class": "reptile",
   "hidden": true,
-  "name": { "ko": "바다거북", "en": "Sea Turtle" },
+  "name": { "ko": "바다거북", "en": "Sea Turtle", "ja": "ウミガメ", "zh-Hans": "海龟" },
   "models": { "egg": "egg", "baby": "turtle-baby-{species}", "little": "turtle-little-{species}", "grown": "turtle-grown-{species}" },
   "species": [
     {
       "id": "hawksbill",
-      "name": { "ko": "대모거북", "en": "Hawksbill Turtle" },
+      "name": { "ko": "대모거북", "en": "Hawksbill Turtle", "ja": "タイマイ", "zh-Hans": "玳瑁" },
       "weight": 1,
       "colors": [
-        { "id": "amber", "name": { "ko": "대모", "en": "Tortoiseshell" }, "coat": { "body": "8E9A68", "belly": "F1E4C4", "stripe": "8A5A2B", "mark": "76825A", "carapace": "B4813F", "rim": "C99A5A", "streak": "5A3A1E", "moss": "6E8F3A", "moss2": "8DAE4C" } }
+        { "id": "amber", "name": { "ko": "대모", "en": "Tortoiseshell", "ja": "べっこう", "zh-Hans": "玳瑁色" }, "coat": { "body": "8E9A68", "belly": "F1E4C4", "stripe": "8A5A2B", "mark": "76825A", "carapace": "B4813F", "rim": "C99A5A", "streak": "5A3A1E", "moss": "6E8F3A", "moss2": "8DAE4C" } }
       ]
     }
   ],

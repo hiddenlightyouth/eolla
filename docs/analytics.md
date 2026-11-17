@@ -90,7 +90,7 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 
 ## 이벤트
 
-모든 이벤트에 `pet_stage`, `pet_family`가 붙는다(`setDefaultEventParameters`). `petParameters`는 `species`, `family`, `stage`, `color`, `rare`, `active_hours`, `days_since_adopted`다.
+모든 이벤트에 `pet_stage`, `pet_family`가 붙는다(`setDefaultEventParameters`). `petParameters`는 `species`, `family`, `stage`, `color`, `rare`, `lucky`(무료 알에서 나온 유료 품종, 2026-11-18), `active_hours`, `days_since_adopted`다.
 
 | 이벤트 | 언제 | 값 |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `place_strange`, `place_returned` | 낯선 곳, 익숙한 곳으로 돌아옴 | `known_places`(기억한 칸 수) |
 | `places_viewed` | 설정에서 저장된 위치 목록을 엶 | `known_places`(기억한 칸 수) |
 | `setting_changed` | 설정 값이 바뀜(2초 멈춘 뒤 한 번) | `setting`, `setting_value` |
-| `purchase_started`, `purchase_completed`, `purchase_cancelled`, `purchase_pending`, `purchase_failed` | 상점 결제 | `species`, `product`, `price`, `owned`, `reason` |
+| `purchase_started`, `purchase_completed`, `purchase_cancelled`, `purchase_pending`, `purchase_failed` | 상점 결제 | `species`(전체 해금 묶음은 `all`), `product`, `price`, `owned`, `reason` |
 | `purchase`(Firebase 표준) | 결제 성공 | `Analytics.logTransaction`이 금액과 통화를 채운다 |
 | `purchase_restored`, `purchase_restore_failed`, `shop_load_failed` | 복원, 상점 오류 | `owned_before` |
 | `update_opened` | 새 버전 업데이트 누름 | `from`, `to` |
