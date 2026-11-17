@@ -1,7 +1,7 @@
 import SwiftUI
 
 // 내 펫 화면(docs/feature-friends.md 5절). 내가 가진 펫을 모두 카드로 보여 주고, 누르면 확인 없이 바로 바탕화면에 데리고 나온다.
-// 자라는 펫(나온 펫과 쉬는 펫, 자리 셋)과 다 자란 펫으로 나눈다. 문 앞 알과 빈 자리도 카드로 보여 자리 셋 규칙이 눈에 보이게 한다.
+// 자라는 펫(나온 펫과 쉬는 펫, 자리 셋)과 다 자란 펫으로 나눈다. 문 앞 알("사용 가능")과 빈 자리("비어 있음")도 카드로 보여 자리 셋 규칙이 눈에 보이게 한다.
 // 도감은 만난 종의 기록이고, 이 화면은 내 펫 목록이다.
 struct PetMyPetsView: View {
     @EnvironmentObject private var store: PetStore
@@ -15,8 +15,6 @@ struct PetMyPetsView: View {
         let empty = max(0, PetStore.raisingLimit - store.raisingCount - (store.doorEgg != nil && store.hasRoom ? 1 : 0))
         PetPage(title: "내 펫", width: 920, onClose: onClose) {
             VStack(alignment: .leading, spacing: 40) {
-                Text("바탕화면에는 한 번에 한 펫만 나와요. 나와 있는 펫만 자라요.")
-                    .petFont(14).foregroundStyle(HabitatStyle.secondary)
                 VStack(alignment: .leading, spacing: 14) {
                     heading("자라는 펫", count: Text("\(store.raisingCount)/\(PetStore.raisingLimit)"))
                     LazyVGrid(columns: columns, spacing: 16) {
@@ -60,7 +58,7 @@ struct PetMyPetsView: View {
         VStack(spacing: 0) {
             PetPortrait(modelID: "egg", color: egg.sceneColor, fill: 0.5)
                 .frame(height: 180)
-                .overlay(alignment: .topTrailing) { PetCardBadge(title: "문 앞에 도착", symbol: "sparkles", color: HabitatStyle.gold) }
+                .overlay(alignment: .topTrailing) { PetCardBadge(title: "사용 가능", symbol: "sparkles", color: HabitatStyle.gold) }
             VStack(spacing: 8) {
                 Text("새로운 알").petFont(15, .semibold)
                 Button { store.takeDoorEgg() } label: {
@@ -76,13 +74,12 @@ struct PetMyPetsView: View {
         .background { PetSwitchCard.shape.fill(.white.opacity(0.05)) }
         .overlay { PetSwitchCard.shape.strokeBorder(HabitatStyle.gold.opacity(0.35), lineWidth: 1) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("새로운 알, 문 앞에 도착"))
+        .accessibilityLabel(Text("새로운 알, 사용 가능"))
     }
 
     private var emptyCard: some View {
         VStack(spacing: 8) {
-            Image(systemName: "plus").font(.system(size: 20, weight: .medium)).foregroundStyle(HabitatStyle.muted)
-            Text("빈 자리").petFont(13).foregroundStyle(HabitatStyle.muted)
+            Text("비어 있음").petFont(13).foregroundStyle(HabitatStyle.muted)
         }
         .frame(maxWidth: .infinity).frame(height: 286)
         .overlay { PetSwitchCard.shape.strokeBorder(.white.opacity(0.13), style: StrokeStyle(lineWidth: 1, dash: [3, 4])) }
@@ -90,7 +87,7 @@ struct PetMyPetsView: View {
     }
 }
 
-// 펫 카드 하나. 누르면 바로 데리고 나온다. 나와 있는 펫은 "나와 있어요" 표시만 한다.
+// 펫 카드 하나. 누르면 바로 데리고 나온다. 나와 있는 펫은 "사용 중" 표시만 한다.
 struct PetSwitchCard: View {
     let pet: PetRecord
     let out: Bool
@@ -119,7 +116,7 @@ struct PetSwitchCard: View {
             VStack(spacing: 0) {
                 PetPortrait(modelID: pet.modelID, color: pet.sceneColor, rare: pet.isRare, order: order)
                     .frame(height: 180)
-                    .overlay(alignment: .topTrailing) { if out { PetCardBadge(title: "나와 있어요") } }
+                    .overlay(alignment: .topTrailing) { if out { PetCardBadge(title: "사용 중") } }
                 VStack(spacing: 5) {
                     HStack(spacing: 4) {
                         Text(verbatim: pet.name ?? speciesName).petFont(15, .semibold).lineLimit(1)
@@ -151,7 +148,7 @@ struct PetSwitchCard: View {
         // 카드 하나를 한 번에 읽고, 누르면 데리고 나온다.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: [pet.name ?? speciesName, pet.stage.revealsSpecies ? speciesName : nil, pet.stage.title, pet.isGrown ? nil : detail].compactMap { $0 }.joined(separator: ", ")))
-        .accessibilityValue(out ? Text("나와 있음") : Text(""))
+        .accessibilityValue(out ? Text("사용 중") : Text(""))
         .accessibilityHint(out ? Text("") : Text("데리고 나오기"))
         .accessibilityAddTraits(.isButton)
         .accessibilityInputLabels([Text(verbatim: pet.name ?? speciesName)])
