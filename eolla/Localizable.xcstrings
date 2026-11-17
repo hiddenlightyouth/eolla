@@ -4870,18 +4870,18 @@
         }
       }
     },
-    "지금 여기" : {
+    "현재 위치" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You're Here"
+            "value" : "Current location"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "지금 여기"
+            "value" : "현재 위치"
           }
         }
       }
@@ -4950,38 +4950,6 @@
         }
       }
     },
-    "머문 시간" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Time spent"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "머문 시간"
-          }
-        }
-      }
-    },
-    "좌표 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coordinates %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "좌표 %@"
-          }
-        }
-      }
-    },
     "아직 기억한 위치가 없어요" : {
       "localizations" : {
         "en" : {
@@ -5010,38 +4978,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eolla를 켜 두면 10분마다 대략적인 위치를 확인해 기억해요."
-          }
-        }
-      }
-    },
-    "약 3km 크기로 뭉갠 대략적인 위치와 그곳에서 Eolla를 켜 둔 시간만 이 Mac에 저장해요. iCloud에는 올리지 않아요. 3시간 넘게 머문 곳은 익숙한 곳이 돼요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only an approximate location, blurred to about 3 km, and how long Eolla was open there are saved on this Mac. Nothing is uploaded to iCloud. Places where you've stayed for more than 3 hours become familiar."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "약 3km 크기로 뭉갠 대략적인 위치와 그곳에서 Eolla를 켜 둔 시간만 이 Mac에 저장해요. iCloud에는 올리지 않아요. 3시간 넘게 머문 곳은 익숙한 곳이 돼요."
-          }
-        }
-      }
-    },
-    "동네 이름은 이 목록을 열 때 대략적인 위치로 Apple에 물어 찾고, 저장하지 않아요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neighborhood names are looked up from Apple using the approximate location when you open this list, and aren't saved."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동네 이름은 이 목록을 열 때 대략적인 위치로 Apple에 물어 찾고, 저장하지 않아요."
           }
         }
       }
