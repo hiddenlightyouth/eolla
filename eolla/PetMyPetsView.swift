@@ -58,9 +58,9 @@ struct PetMyPetsView: View {
         VStack(spacing: 0) {
             PetPortrait(modelID: "egg", color: egg.sceneColor, fill: 0.5)
                 .frame(height: 180)
-                .overlay(alignment: .topTrailing) { PetCardBadge(title: "사용 가능", symbol: "sparkles", color: HabitatStyle.gold) }
+                .overlay(alignment: .topTrailing) { PetCardBadge(title: "사용 가능", color: HabitatStyle.gold) }
             VStack(spacing: 8) {
-                Text("새로운 알").petFont(15, .semibold)
+                Text("새로운 펫이 찾아왔어요!").petFont(15, .semibold).lineLimit(1)
                 Button { store.takeDoorEgg() } label: {
                     Text(store.hasRoom ? "알 줍기" : "자리가 없어요").petFont(12.5, .medium)
                         .padding(.horizontal, 14).frame(height: 30).contentShape(Capsule())
@@ -74,7 +74,7 @@ struct PetMyPetsView: View {
         .background { PetSwitchCard.shape.fill(.white.opacity(0.05)) }
         .overlay { PetSwitchCard.shape.strokeBorder(HabitatStyle.gold.opacity(0.35), lineWidth: 1) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("새로운 알, 사용 가능"))
+        .accessibilityLabel(Text("새로운 펫이 찾아왔어요!, 사용 가능"))
     }
 
     private var emptyCard: some View {
@@ -100,15 +100,15 @@ struct PetSwitchCard: View {
 
     private var speciesName: String { PetContent.species(pet.species).map { PetContent.localized($0.name) } ?? "" }
 
-    // 자라는 펫은 다음 단계까지 남은 시간, 알은 깨기까지, 다 자란 펫은 단계만 말한다.
-    private var detail: String {
-        if pet.isEggWaiting { return String(localized: "깨워 주길 기다려요") }
-        let stages = PetStage.allCases
-        guard let index = stages.firstIndex(of: pet.stage), index + 1 < stages.count else { return pet.stage.title }
-        let next = stages[index + 1]
-        let left = Int(max(0, next.start - pet.activeSeconds))
-        let time = left >= 3600 ? String(localized: "\(left / 3600)시간 \(left / 60 % 60)분") : String(localized: "\(max(1, left / 60))분")
-        return String(localized: "\(next.title)까지 \(time)")
+    // 둘째 줄. 다 자란 펫은 "성장 완료" 묶음에 있으니 단계를 빼고 종 이름만 적는다(사용자 결정, 2026-11-17).
+    private var kind: String {
+        if pet.isGrown { return speciesName }
+        return pet.stage.revealsSpecies ? "\(speciesName), \(pet.stage.title)" : pet.stage.title
+    }
+
+    // 셋째 줄. 성장까지 남은 시간은 보이지 않기로 해서(사용자 결정, 2026-11-17) 그 펫과 함께한 시간을 적는다. 깨우길 기다리는 알만 그 말을 한다.
+    private func detail(_ now: Date) -> String {
+        pet.isEggWaiting ? String(localized: "깨워 주길 기다려요") : PetStore.togetherShortLabel(since: pet.adoptedAt, now: now)
     }
 
     var body: some View {
@@ -122,11 +122,15 @@ struct PetSwitchCard: View {
                         Text(verbatim: pet.name ?? speciesName).petFont(15, .semibold).lineLimit(1)
                         if pet.isRare { Image(systemName: "sparkle").font(.system(size: 10, weight: .semibold)).foregroundStyle(HabitatStyle.gold).accessibilityLabel("특별 무늬") }
                     }
-                    Text(verbatim: pet.stage.revealsSpecies ? "\(speciesName), \(pet.stage.title)" : pet.stage.title)
-                        .petFont(12.5).foregroundStyle(HabitatStyle.secondary).lineLimit(1)
-                    Text(verbatim: pet.isGrown ? " " : detail).petFont(12.5).monospacedDigit().foregroundStyle(HabitatStyle.muted).lineLimit(1)
-                    Text(out ? "바탕화면에 있어요" : "데리고 나오기").petFont(12.5, .medium)
-                        .foregroundStyle(out ? HabitatStyle.muted : HabitatStyle.ink)
+                    Text(verbatim: kind).petFont(12.5).foregroundStyle(HabitatStyle.secondary).lineLimit(1)
+                    TimelineView(.periodic(from: .now, by: 60)) { timeline in
+                        Text(verbatim: detail(timeline.date)).petFont(12.5).monospacedDigit().foregroundStyle(HabitatStyle.muted).lineLimit(1)
+                    }
+                    // 나와 있는 펫은 오른쪽 위 "사용 중" 표시로 충분해 글을 두지 않는다. 다른 펫의 "사용하기"는 눈에 띄지 않게 옅게 두고 포인터를 올리면 밝힌다.
+                    // 줄 높이를 늘 같게 두려고 나와 있는 펫에서도 자리는 남기고 투명하게만 한다.
+                    Text("사용하기").petFont(12.5, .medium)
+                        .foregroundStyle(hovering ? HabitatStyle.secondary : HabitatStyle.muted)
+                        .opacity(out ? 0 : 1)
                         .padding(.top, 4)
                 }
                 .frame(height: 96, alignment: .top).padding(.top, 10)
@@ -144,12 +148,12 @@ struct PetSwitchCard: View {
         .scaleEffect(hovering && !out && !calm ? 1.025 : 1)
         .animation(.easeOut(duration: 0.2), value: hovering)
         .onHover { hovering = $0 }
-        .help(out ? Text("바탕화면에 있어요") : Text("데리고 나오기"))
+        .help(out ? Text("사용 중") : Text("사용하기"))
         // 카드 하나를 한 번에 읽고, 누르면 데리고 나온다.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: [pet.name ?? speciesName, pet.stage.revealsSpecies ? speciesName : nil, pet.stage.title, pet.isGrown ? nil : detail].compactMap { $0 }.joined(separator: ", ")))
+        .accessibilityLabel(Text(verbatim: [pet.name ?? speciesName, kind, detail(.now)].joined(separator: ", ")))
         .accessibilityValue(out ? Text("사용 중") : Text(""))
-        .accessibilityHint(out ? Text("") : Text("데리고 나오기"))
+        .accessibilityHint(out ? Text("") : Text("사용하기"))
         .accessibilityAddTraits(.isButton)
         .accessibilityInputLabels([Text(verbatim: pet.name ?? speciesName)])
     }

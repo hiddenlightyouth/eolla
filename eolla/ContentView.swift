@@ -112,6 +112,7 @@ struct ContentView: View {
     }
 
     // 버튼 줄 맨 오른쪽의 둥근 공유 버튼(사용자 요청, 2026-11-17). Eolla 홈페이지 주소를 macOS 공유 메뉴로 보낸다.
+    // 할 일: App Store에 출시하면 공유 주소를 App Store의 이 앱 페이지(https://apps.apple.com/app/id<앱 번호>)로 바꾼다(사용자 결정, 2026-11-17).
     private var shareButton: some View {
         ShareLink(item: Self.homepage,
                   subject: Text("Eolla"),
@@ -280,7 +281,9 @@ struct PetNeedGauge: View {
         HStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(HabitatStyle.secondary)
                 .frame(width: 18)
-            Text(title).petFont(12.5, .semibold).foregroundStyle(HabitatStyle.ink).frame(width: 46, alignment: .leading)
+            // 영어 이름(Fullness)이 한국어보다 길어 이름 칸을 넓힌다. 두 줄로 꺾이지 않게 한 줄로 둔다.
+            Text(title).petFont(12.5, .semibold).foregroundStyle(HabitatStyle.ink).lineLimit(1)
+                .frame(width: PetFont.system ? 60 : 46, alignment: .leading)
             HStack(spacing: 3) {
                 ForEach(0..<10, id: \.self) { index in
                     // 마지막 칸은 남은 만큼만 채운다.
@@ -487,7 +490,12 @@ extension ContentView {
                     .textFieldStyle(.plain).focused($nameFocused)
                     .onSubmit { finishNaming() }
                     .onChange(of: nameFocused) { _, focused in if !focused { finishNaming() } }
-                    .onAppear { nameFocused = true }
+                    // 입력란이 막 생긴 순간에는 아직 창의 입력 대상이 될 수 없어 바로 잡으면 커서가 오지 않았다(다시 눌러야 했다).
+                    // 한 박자 뒤에 잡아서 연필을 한 번만 눌러도 바로 쓸 수 있게 한다.
+                    .task {
+                        try? await Task.sleep(for: .milliseconds(60))
+                        nameFocused = true
+                    }
                     .accessibilityLabel("펫 이름")
             } else {
                 Text(store.name).lineLimit(1).accessibilityAddTraits(.isHeader)
@@ -698,11 +706,12 @@ struct PetSettingsView: View {
                         Spacer()
                         Text("\(Int(store.habitat.preferences.size * 100))%").petFont(14).monospacedDigit().foregroundStyle(HabitatStyle.muted)
                     }
+                    // 슬라이더 양 끝의 작은 발자국과 큰 발자국(사용자 요청, 2026-11-17). 꾸밈이라 VoiceOver에서는 숨긴다.
                     HStack(spacing: 10) {
-                        Image(systemName: "square.fill").font(.system(size: 7)).foregroundStyle(HabitatStyle.muted)
+                        Image(systemName: "pawprint.fill").font(.system(size: 9)).foregroundStyle(HabitatStyle.muted).accessibilityHidden(true)
                         Slider(value: Binding(get: { store.habitat.preferences.size }, set: { value in store.updatePreferences { $0.size = value } }), in: PetPreferences.sizeRange).tint(HabitatStyle.ink)
                             .accessibilityLabel("펫 크기")
-                        Image(systemName: "square.fill").font(.system(size: 13)).foregroundStyle(HabitatStyle.muted)
+                        Image(systemName: "pawprint.fill").font(.system(size: 15)).foregroundStyle(HabitatStyle.muted).accessibilityHidden(true)
                     }
                 }
                 .padding(.horizontal, 22).padding(.vertical, 20)

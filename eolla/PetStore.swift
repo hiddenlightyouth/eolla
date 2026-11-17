@@ -487,6 +487,15 @@ final class PetStore: ObservableObject {
     private(set) var menuBarHops = 0
     var name: String { current?.name ?? "" }
     // 실제 만난 시각부터 지난 시간을 짧은 단위로 표시한다.
+    // 내 펫 카드처럼 좁은 곳에 쓰는 짧은 함께한 시간. 가장 큰 단위 하나만 적는다(사용자 의견, 2026-11-17: 영어 "Together for 5 days and 6 hours"가 너무 길다).
+    static func togetherShortLabel(since adopted: Date, now: Date) -> String {
+        let minutes = max(0, Int(now.timeIntervalSince(adopted) / 60))
+        if minutes < 1 { return String(localized: "함께한 지 1분 미만") }
+        if minutes < 60 { return String(localized: "함께한 지 \(minutes)분") }
+        if minutes < 24 * 60 { return String(localized: "함께한 지 \(minutes / 60)시간") }
+        return String(localized: "함께한 지 \(minutes / 1440)일")
+    }
+
     static func togetherLabel(since adopted: Date, now: Date) -> String {
         let minutes = max(0, Int(now.timeIntervalSince(adopted) / 60))
         if minutes < 1 { return String(localized: "함께한 지 1분 미만") }
