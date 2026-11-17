@@ -40,17 +40,25 @@ final class DesktopPetController {
 
     func attach(_ view: PetSCNView) { sceneView = view }
 
+    // 창이 클릭을 뒤 앱으로 흘려보낼지 정한다. 값이 바뀔 때만 넣는다.
+    // AppKit은 같은 값을 다시 넣어도 창 서버에 창 태그를 새로 보내서, 매 프레임과 다른 앱 위의 마우스 이동마다
+    // 창 서버 트랜잭션과 펜스가 생겼다(설치한 앱을 sample로 확인, 2026-11-17).
+    private func passThrough(_ ignores: Bool) {
+        guard let panel, panel.ignoresMouseEvents != ignores else { return }
+        panel.ignoresMouseEvents = ignores
+    }
+
     // force는 누르기가 끝났을 때나 화면이 바뀌었을 때처럼 바로 다시 봐야 할 때 준다.
     func refreshMouseRouting(force: Bool = false) {
         guard let panel, panel.isVisible else { return }
         // 자신의 펫에서 누르기 시작했다면 윤곽을 벗어나도 놓을 때까지 입력을 유지한다.
         if pressOrigin != nil || isTrackingMenu {
-            panel.ignoresMouseEvents = false
+            passThrough(false)
             return
         }
         // 뒤 앱에서 시작한 드래그는 펫 위로 지나가도 가로채지 않는다.
         guard NSEvent.pressedMouseButtons == 0, let sceneView else {
-            panel.ignoresMouseEvents = true
+            passThrough(true)
             return
         }
         let mousePoint = NSEvent.mouseLocation
@@ -58,7 +66,7 @@ final class DesktopPetController {
         let point = sceneView.convert(windowPoint, from: nil)
         // 커서가 창 밖이면 표면을 볼 필요가 없다.
         guard sceneView.bounds.contains(point) else {
-            panel.ignoresMouseEvents = true
+            passThrough(true)
             lastHitPoint = nil
             return
         }
@@ -72,7 +80,7 @@ final class DesktopPetController {
         lastHitPoint = point
         lastHitAt = now
         let over = sceneView.containsPet(at: point)
-        panel.ignoresMouseEvents = !over
+        passThrough(!over)
         // 펫 표면 위에서 커서를 좌우로 문지르면 쓰다듬기다(PetStore.rub).
         if over, mouseMoved { store.rub(x: mousePoint.x) }
     }
@@ -290,7 +298,7 @@ final class DesktopPetController {
         pressOrigin = nil
         pressMouse = nil
         isDragging = false
-        panel?.ignoresMouseEvents = true
+        passThrough(true)
     }
 
     func stop() {
@@ -306,7 +314,7 @@ final class DesktopPetController {
         pressOrigin = origin
         pressMouse = mouse
         isDragging = false
-        panel?.ignoresMouseEvents = false
+        passThrough(false)
     }
 
     func drag(to mouse: NSPoint) {
@@ -331,7 +339,7 @@ final class DesktopPetController {
         if dropped {
             // 내려앉는 동안에는 표면을 다시 보지 않는다. 커서는 그대로 펫 위에 있으므로 입력만 계속 받는다.
             // 놓는 순간의 표면 판정은 장면을 잠가서 내려앉는 첫 프레임을 늦췄다.
-            panel?.ignoresMouseEvents = false
+            passThrough(false)
             lastHitAt = ProcessInfo.processInfo.systemUptime + 0.35
         } else {
             refreshMouseRouting(force: true)
@@ -398,7 +406,7 @@ final class DesktopPetController {
             window.isMovableByWindowBackground = false
             // 창 크기는 설정의 크기 배율로 직접 정한다. 호스팅 뷰가 내용 크기에 맞춘 제약을 창에 걸지 않게 한다.
             // 걸어 두면 크기를 바꿀 때 제약 갱신이 되풀이될 수 있다.
-            let hosting = NSHostingView(rootView: DesktopPetView(store: store, controller: self))
+            let hosting = NSHostingView(rootView: DesktopPetView(store: store, motion: store.motion, controller: self))
             hosting.sizingOptions = []
             window.contentView = hosting
             panel = window
@@ -473,6 +481,8 @@ final class DesktopPetController {
 
 struct DesktopPetView: View {
     @ObservedObject var store: PetStore
+    // 걷기 상태는 PetStore와 따로 발행한다(PetStore.motion).
+    @ObservedObject var motion: DesktopMotion
     let controller: DesktopPetController
 
     private var showBounds: Bool {
@@ -480,7 +490,7 @@ struct DesktopPetView: View {
     }
 
     var body: some View {
-        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: store.walking, walkingUp: store.walkingUp, petID: store.current?.id, meal: store.meal, work: store.work, petting: store.petting, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats)
+        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, walkingUp: motion.walkingUp, petID: store.current?.id, meal: store.meal, work: store.work, petting: store.petting, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats)
             // 디버그: 투명 창의 테두리. 이 사각형 안이라도 펫 표면이 아니면 클릭은 뒤 앱으로 지나간다.
             .overlay { if showBounds { Rectangle().stroke(.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])).allowsHitTesting(false) } }
             .overlay {
@@ -564,5 +574,5 @@ private struct BubbleTail: Shape {
 
 #Preview {
     let store = PetStore(startTimer: false)
-    DesktopPetView(store: store, controller: DesktopPetController(store: store)).frame(width: 220, height: 180)
+    DesktopPetView(store: store, motion: store.motion, controller: DesktopPetController(store: store)).frame(width: 220, height: 180)
 }

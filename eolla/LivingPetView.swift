@@ -76,8 +76,12 @@ struct PetPortrait: View {
         cache.countLimit = 64
         return cache
     }()
-    private static let renderer = SCNRenderer(device: nil, options: nil)
+    // 그림을 그리는 화면 밖 렌더러. 처음 그릴 때 만들고, 관리 창이 모두 닫히면 버린다(releaseRenderer).
+    // 렌더러는 화면 밖 버퍼 같은 Metal 자원을 계속 쥐고 있어서, 하루 종일 켜 두는 동안 쓰지 않을 때는 놓아 준다(출시 전 점검, 2026-11-17).
+    private static var renderer: SCNRenderer?
     private static let size = CGSize(width: 308, height: 220)
+
+    static func releaseRenderer() { renderer = nil }
 
     private var key: String { Self.key(modelID, color, rare, silhouette, fill) }
     private static func key(_ modelID: String, _ color: String, _ rare: Bool, _ silhouette: Bool, _ fill: CGFloat?) -> String {
@@ -117,6 +121,8 @@ struct PetPortrait: View {
             } else {
                 controller.frame(scale: PetSceneController.viewScale(modelID), height: modelID == "egg" ? nil : PetSceneController.viewHeight(modelID))
             }
+            let renderer = Self.renderer ?? SCNRenderer(device: nil, options: nil)
+            Self.renderer = renderer
             renderer.scene = controller.scene
             renderer.pointOfView = controller.camera
             defer {
