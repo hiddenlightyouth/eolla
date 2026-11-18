@@ -1,10 +1,31 @@
 # Windows판 기획
 
-> 2026-11-16, 사용자와 나눈 대화를 정리했다. 아직 코드는 없다. 기술 구성은 에이전트 제안이고, 결정한 것 절만 사용자가 정했다.
+> 2026-11-16, 사용자와 나눈 대화를 정리했다. 기술 구성은 에이전트 제안이고, 결정한 것 절만 사용자가 정했다.
+> 2026-11-19, 첫 Windows판 코드를 별도 저장소 `eolla-windows`(로컬 `../eolla-windows`)에 만들었다. GitHub Actions의 Windows 러너에서 빌드하고 켜서 화면을 찍는 것까지 확인했고, 실제 PC에서 손으로 조작해 보지는 않았다(아래 구현 상태와 "Windows에 아직 반영되지 않은 변경" 표).
 
 ## 한 줄 요약
 
 Windows판은 C# (.NET) 네이티브 앱으로 따로 만들고, 펫 모델과 종족 데이터(JSON)는 macOS판과 함께 쓴다. Microsoft Store 없이 eolla-intro 사이트에서 exe로 배포한다. 첫 Windows판에는 스토어를 두지 않고, 나중에 Windows 전용 스토어를 사이트에 만든다.
+
+## 구현 상태 (2026-11-19)
+
+코드 구조와 파일별 역할은 `../eolla-windows/docs/architecture.md`에 있다. 이 문서는 macOS와의 대응과 남은 일을 적는다.
+
+| 기능 | Windows 구현 | 상태 |
+| --- | --- | --- |
+| 리소스(종족, 모델, 색, 음식 JSON, Pretendard) | `eolla-windows/Resources`. 이 저장소의 `eolla/Resources`를 `scripts/sync-resources.sh`(또는 `.ps1`)로 복사한다 | 만듦 |
+| 펫 그리기 | Direct3D 11(Vortice). macOS `PetSceneController`의 노드 구조, 부위와 피벗, 색 공식(`PetTint`), 조명, 카메라 구도를 숫자 그대로 옮겼다 | 만듦, Windows 러너와 Mac 확인용 CPU 렌더러에서 그림 확인 |
+| 움직임 | 숨쉬기, 깜빡임, 스스로 고르는 시선, 돌아서기와 거울상, 걷기, 달리기, 사다리 오르기, 매달리기, 헤엄, 잠, 졸음, 쓰다듬기, 하품과 혀와 기지개, 품종 버릇, 꼬리 떨어지기, 알의 금과 움찔, 부화, 등장, 펫 바꾸기 | 만듦 |
+| 바탕화면 펫 창 | 레이어드 창 + `UpdateLayeredWindow`, 픽셀 알파로 클릭 통과, 끌기, 클릭 인사, 오른쪽 클릭 메뉴, 머리 위 말풍선 | 만듦, 투명하게 뜨는 것은 Windows 러너에서 확인, 마우스 조작은 확인 필요 |
+| 돌아다니기 | macOS `DesktopPetController`의 숫자(옆 110, 위아래 55, 초당 45와 110과 28)를 화면 픽셀로 옮김 | 만듦 |
+| 성장과 저장 | `%LOCALAPPDATA%\Eolla\habitat.json`. macOS `SavedHabitat`과 바이트까지 같은 JSON(Swift `JSONEncoder`로 만든 기록으로 테스트) | 만듦 |
+| 반응 | 유휴 시간(`GetLastInputInfo`), 배터리(`GetSystemPowerStatus`), 발열 대신 CPU 사용률, 화면 잠금, 시스템 잠자기 | 만듦 |
+| 먹이와 돌봄 게이지 | 오른쪽 클릭, 트레이, 홈에서 먹이. 배부름 거절, 좋아하는 음식, 시무룩 | 만듦 |
+| 트레이 | 메뉴 막대 대신 알림 영역 아이콘과 메뉴. 아이콘은 앱 아이콘 하나이고 상태는 마우스를 올리면 글로 보인다 | 만듦 |
+| 관리 창 | WinUI 3. 첫 만남, 홈, 내 펫, 도감, 새 알 확률, 설정 | 만듦, 페이지마다 그려지는 것은 Windows 러너에서 확인, 조작은 확인 필요 |
+| 화면 언어 | 한국어, 영어(시스템 따르기 포함). 일본어와 중국어는 아직 없다 | 일부 |
+| 로그인 시 자동 실행 | 레지스트리 Run 키. 첫 만남과 설정에서 고른 사람만 | 만듦 |
+| 배포 | GitHub Actions에서 x64, ARM64 빌드와 Velopack 배포 파일. 서명은 비밀 값이 있을 때만 | 만듦, 서명 없음 |
 
 ## 결정한 것 (2026-11-16)
 
@@ -28,7 +49,7 @@ Windows판은 C# (.NET) 네이티브 앱으로 따로 만들고, 펫 모델과 �
 ### 구성
 
 1. 앱 껍데기: .NET 9와 WinUI 3. 관리 창, 설정, 도감을 맡는다.
-2. 펫 그리기: 투명한 최상위 창에 Direct3D 11로 직접 그린다(Vortice.Windows 같은 얇은 래퍼). 모델이 축에 맞춘 상자의 모음이라 작은 렌더러로 충분하다. DirectComposition으로 픽셀 단위 투명도를 주고, 펫 몸 위에서만 클릭을 받고 나머지는 통과시킨다(`WS_EX_LAYERED`, `WS_EX_TRANSPARENT`를 hit test에 따라 전환).
+2. 펫 그리기: 투명한 최상위 창에 Direct3D 11로 직접 그린다(Vortice.Windows 같은 얇은 래퍼). 모델이 축에 맞춘 상자의 모음이라 작은 렌더러로 충분하다. 펫 몸 위에서만 클릭을 받고 나머지는 통과시킨다(`WS_EX_LAYERED`, `WS_EX_TRANSPARENT`를 hit test에 따라 전환). 처음에는 DirectComposition으로 투명도를 주려 했으나, 클릭 통과에 필요한 레이어드 창에 DirectComposition 내용이 보이는지 보장되지 않아 그린 그림을 읽어 `UpdateLayeredWindow`로 올리는 방식으로 바꿨다(2026-11-19, 에이전트 결정). 창이 작아 비용이 작고 읽은 픽셀을 클릭 판정에 그대로 쓴다. 관리 창 무대는 WinUI SwapChainPanel에 그린다.
 3. 저장소: 별도 저장소 `eolla-windows`(로컬 `../eolla-windows`)에 둔다(사용자 결정, 2026-11-19, 처음에는 같은 저장소의 `windows/` 폴더로 정했다가 바꿨다). 리소스 JSON의 원본은 `eolla/Resources` 하나이고, `eolla-windows/Resources`는 동기화 스크립트로 만든 복사본이다. eolla를 고칠 때는 두 저장소를 같이 커밋하고 푸시한다([AGENTS.md](../AGENTS.md)).
 4. 개발과 확인에는 Windows PC나 가상 머신(Mac에서는 Parallels의 ARM Windows)이 필요하다. Mac에서는 Windows판을 빌드하거나 실행할 수 없다.
 
@@ -38,9 +59,19 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 
 | 날짜 | 변경 | 이유 | 해야 할 일 |
 | --- | --- | --- | --- |
-| (없음) | | | |
+| 2026-11-19 | Windows판의 손 조작 확인 | Mac에서는 Windows 앱을 실행할 수 없다. 공통 로직 테스트(Mac과 Windows에서 통과), GitHub Actions Windows 빌드(x64, ARM64), Windows 러너에서 앱을 켜 바탕화면 펫과 관리 창 페이지마다 화면을 찍는 확인까지만 했다. 마우스 조작은 확인하지 못했다 | Windows PC에서 클릭 통과, 끌기, 클릭 인사, 쓰다듬기, 오른쪽 클릭과 트레이 메뉴, 먹이, 여러 모니터와 배율, 로그인 시 자동 실행, Velopack 설치와 업데이트를 확인한다 |
+| 2026-11-19 | 날씨 반응(비, 눈, 추위, 더위)과 비와 눈 효과 | WeatherKit을 Windows에서 쓸 수 없고 다른 날씨 출처와 위치 권한을 정해야 한다(정해야 할 것 2번) | 날씨 출처(Open-Meteo 등)와 `Windows.Devices.Geolocation`을 정해 넣는다 |
+| 2026-11-19 | 익숙한 곳과 낯선 곳(`feature-places.md`) | 위치 권한과 날씨를 같이 쓰는 기능이라 날씨와 함께 넣는다 | 날씨와 같이 넣는다 |
+| 2026-11-19 | 같이 일하기(키 누른 횟수와 블록 맥북) | 키 횟수를 세려면 저수준 키보드 훅이 필요하고 맥북 모델(`PetLaptop.swift`)을 옮겨야 한다 | 훅 사용 여부를 정하고 맥북 모델을 옮긴다 |
+| 2026-11-19 | 돌봄 알림 | Windows App SDK 앱 알림 등록이 필요하다 | `AppNotificationManager`로 넣고 설정에 토글과 시간을 둔다 |
+| 2026-11-19 | 배고플 때 생각 풍선, 시무룩한 눈물 | 첫판 범위에서 뺐다. 시무룩한 모습(처진 눈, 떨군 고개, 느린 걸음)은 있다 | `PetEffects.thought`, `stepTears`를 옮긴다 |
+| 2026-11-19 | 일본어, 중국어 간체 화면 | 첫판은 한국어와 영어만 둔다(사용자 요청 범위) | `Strings`에 두 언어를 더한다 |
+| 2026-11-19 | 트레이 아이콘 모양 바꾸기(금 간 알, 숨김, 잠)와 가끔 하는 움직임 | 트레이 아이콘은 그림을 움직일 수 없어 처음에는 앱 아이콘 하나로 둔다 | 상태별 아이콘을 렌더러로 그려 바꾼다 |
+| 2026-11-19 | 공유 버튼, 디버그 창 | 첫판 범위에서 뺐다 | 필요하면 넣는다 |
+| 2026-11-19 | 코드 서명 | 인증서가 없다 | 인증서를 사거나 Azure Artifact Signing에 가입하고 비밀 값 `WINDOWS_PFX_BASE64`, `WINDOWS_PFX_PASSWORD`를 넣는다 |
+| 2026-11-19 | 사이트 다운로드 버튼과 업데이트 파일 올리기 | 서명과 실기 확인 뒤에 한다 | Actions의 `releases-x64`, `releases-arm64`를 eolla-intro 사이트 `/download/windows/`에 올리고 다운로드 버튼을 켠다 |
 
-### macOS 기능을 Windows에서 바꿀 것
+### macOS 기능을 Windows에서 바꾼 방식
 
 | macOS (지금) | Windows |
 | --- | --- |
@@ -49,12 +80,17 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 | 입력 감지 | `GetLastInputInfo`(유휴 시간), 필요하면 저수준 키보드 훅 |
 | `IOKit` 배터리 | `GetSystemPowerStatus` |
 | `thermalState` 발열 | 직접 대응하는 API가 없어 CPU 사용률(PDH)로 대신한다 |
-| `CLLocationManager` | `Windows.Devices.Geolocation` |
-| WeatherKit | REST API는 있지만 서명 키를 앱에 넣을 수 없어 서버가 필요하다. Open-Meteo 같은 다른 출처가 현실적이다 |
-| iCloud 보관 | 없음. 처음에는 `%LOCALAPPDATA%`에 로컬로만 저장한다. 저장 JSON 형식은 macOS와 같게 맞춰 나중에 동기화할 여지를 남긴다 |
+| `CLLocationManager` | `Windows.Devices.Geolocation`(아직 없음, 날씨와 같이 넣는다) |
+| WeatherKit | REST API는 있지만 서명 키를 앱에 넣을 수 없어 서버가 필요하다. Open-Meteo 같은 다른 출처가 현실적이다(아직 없음) |
+| iCloud 보관 | 없음. `%LOCALAPPDATA%\Eolla\habitat.json`에 로컬로만 저장한다. 저장 JSON 형식은 macOS와 바이트까지 같게 맞춰 나중에 동기화할 여지를 남긴다. macOS에서 온 `cloudSync` 같은 값은 지우지 않고 그대로 다시 쓴다 |
 | `SMAppService` 로그인 항목 | 레지스트리 `Run` 키 (MSIX를 쓰지 않으므로) |
-| 알림 | Windows App SDK의 패키지 없는 앱용 알림 등록 |
-| Xcode Cloud와 App Store 배포 | Velopack으로 `Setup.exe`와 자동 업데이트 파일을 만들어 사이트에 올린다(Sparkle과 같은 역할) |
+| 알림 | Windows App SDK의 패키지 없는 앱용 알림 등록(아직 없음) |
+| Xcode Cloud와 App Store 배포 | Velopack으로 `Setup.exe`와 자동 업데이트 파일을 만들어 사이트에 올린다(Sparkle과 같은 역할). GitHub Actions가 만든다. 패키지 id는 `dev.hidly.eolla`라 설치 폴더(`%LOCALAPPDATA%\dev.hidly.eolla`)가 펫 기록 폴더(`%LOCALAPPDATA%\Eolla`)와 겹치지 않는다. 앱을 지워도 펫 기록은 남는다 |
+| `NSWorkspace` 동작 줄이기 | Windows 설정의 애니메이션 효과(`SPI_GETCLIENTAREAANIMATION`)가 꺼져 있으면 줄인다 |
+| `NSWorkspace` 잠자기와 깨어남, 화면 잠금 | `WM_POWERBROADCAST`, `WM_WTSSESSION_CHANGE`(숨은 창이 받는다) |
+| 화면 공유에서 숨기기(`sharingType`) | `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`(Windows 10 2004 이상) |
+| Firebase 사용 통계 | 없음. Windows판은 사용 통계를 보내지 않는다 |
+| 상점(StoreKit) | 없음(결정한 것 2번). 무료 알에서 3%로 나오는 유료 품종은 macOS와 같이 나온다 |
 
 ### 서명
 
@@ -69,7 +105,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 
 ### 구현 순서
 
-위험이 큰 것부터 한다.
+위험이 큰 것부터 한다. 2026-11-19에 6번의 배포 설정까지 코드를 만들었다(서명, 실기 확인, 사이트 다운로드 버튼은 남음).
 
 1. JSON 모델 렌더링과 투명 클릭 통과 창
 2. 성장 시간과 로컬 저장
@@ -115,7 +151,7 @@ Mac과 Windows 구매를 잇지 않기로 했지만, 나중에 다시 볼 때를
 
 ## 정해야 할 것
 
-1. 첫 Windows판에서 유료 품종을 어떻게 보일지. 잠긴 채로 보여 줄지, 아예 숨길지
+1. 첫 Windows판에서 유료 품종을 어떻게 보일지. 지금은 macOS 1.0처럼 상점 없이, 도감에서 못 만난 종과 같은 그림자로 보인다(2026-11-19 에이전트 선택, 바꿀 수 있음)
 2. 첫 Windows판에 날씨 반응을 넣을지, 넣는다면 어떤 날씨 출처를 쓸지
 3. 스토어를 만들 때 가격 방식(묶음이나 패스, 또는 사업자등록 후 국내 결제 대행사)
 4. 스토어를 만들 때 결제 서비스(Paddle 또는 Lemon Squeezy). 개인 판매자 가입 조건과 한국 정산 지원을 확인한다
