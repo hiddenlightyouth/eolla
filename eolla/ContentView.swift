@@ -15,11 +15,11 @@ struct HabitatStyle {
     static let window = CGSize(width: 1000, height: 700)
 }
 
-enum PetHomePage { case settings, collection, shop, events, pets }
+enum PetHomePage { case settings, collection, shop, pets }
 
 struct ContentView: View {
     @EnvironmentObject private var store: PetStore
-    // 설정, 도감, 상점, 이벤트는 따로 작은 창을 띄우지 않고 이 창 전체에 펼친다(사용자 결정, 2026-11-12).
+    // 설정, 도감, 상점, 내 펫은 따로 작은 창을 띄우지 않고 이 창 전체에 펼친다(사용자 결정, 2026-11-12).
     private var page: PetHomePage? {
         get { store.homePage }
         nonmutating set { store.homePage = newValue }
@@ -57,7 +57,6 @@ struct ContentView: View {
                     case .settings: PetSettingsView { self.page = nil }
                     case .collection: PetCollectionView(onShop: { self.page = .shop }) { self.page = nil }
                     case .shop: PetShopView { self.page = nil }
-                    case .events: PetEventsView { self.page = nil }
                     case .pets: PetMyPetsView { self.page = nil }
                     }
                 }
@@ -74,7 +73,7 @@ struct ContentView: View {
         .frame(minWidth: HabitatStyle.window.width, maxWidth: .infinity, minHeight: HabitatStyle.window.height, maxHeight: .infinity)
     }
 
-    // 위쪽 줄: 오른쪽에 둥근 유리 버튼 넷. 도움말은 뺐다(사용자 결정, 2026-11-17). 이벤트 화면은 아직 준비 중 안내만 보여 준다(사용자 요청, 2026-11-14). 로고와 앱 이름은 두지 않는다(사용자 결정, 2026-11-12). 온보딩에는 이 줄이 없다.
+    // 위쪽 줄: 오른쪽에 둥근 유리 버튼(내 펫, 도감, 상점, 설정, 공유). 도움말은 뺐다(사용자 결정, 2026-11-17). 이벤트 화면은 나중에 다시 만들기로 하고 뺐다(사용자 결정, 2026-11-18). 로고와 앱 이름은 두지 않는다(사용자 결정, 2026-11-12). 온보딩에는 이 줄이 없다.
     private var header: some View {
         HStack(spacing: 10) {
             Spacer()
@@ -97,7 +96,6 @@ struct ContentView: View {
                 headerButton("pawprint", "내 펫") { page = .pets }
                 headerButton("square.grid.2x2", "도감") { page = .collection }
                 headerButton("bag", "상점") { page = .shop }
-                headerButton("gift", "이벤트") { page = .events }
                 headerButton("slider.horizontal.3", "설정") { page = .settings }
                 shareButton
             }
@@ -231,7 +229,7 @@ struct ContentView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            PetPrimaryButton(title: "데려오기", height: 32) { store.adopt() }
+            PetPrimaryButton(title: "알 받기", height: 32) { store.adopt() }
                 .disabled(!room)
         }
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 12)
@@ -586,7 +584,7 @@ struct PetSettingsView: View {
     @State private var weatherLegal = URL(string: "https://weatherkit.apple.com/legal-attribution.html")!
     static let privacyPolicy = URL(string: "https://eolla.hidly.dev/privacy/")!
     static let terms = URL(string: "https://eolla.hidly.dev/terms/")!
-    // 저장된 위치 목록. 이벤트 화면처럼 같은 창 안에서 바꿔 보여 주고, 닫으면 설정으로 돌아온다.
+    // 저장된 위치 목록. 내 펫 화면처럼 같은 창 안에서 바꿔 보여 주고, 닫으면 설정으로 돌아온다.
     @State private var showingPlaces = false
 
     // 행: 왼쪽에 제목과 설명, 오른쪽 끝에 조작. 카드 안에서 같은 높이 리듬으로 쌓인다.
@@ -1167,7 +1165,7 @@ private struct SpeciesCard: View {
 #Preview("온보딩") { PetOnboardingView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
 #Preview("설정") { PetSettingsView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
 #Preview("도감") { PetCollectionView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
-// 창 전체를 쓰는 화면의 틀(설정, 도감, 상점, 이벤트). 왼쪽 위의 둥근 X나 Esc로 닫고, 내용은 가운데 폭 안에서 위아래로 스크롤한다.
+// 창 전체를 쓰는 화면의 틀(설정, 도감, 상점, 내 펫). 왼쪽 위의 둥근 X나 Esc로 닫고, 내용은 가운데 폭 안에서 위아래로 스크롤한다.
 struct PetPage<Content: View>: View {
     let title: LocalizedStringKey
     var width: CGFloat = 520
