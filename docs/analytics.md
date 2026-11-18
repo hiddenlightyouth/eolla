@@ -120,7 +120,6 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `purchase`(Firebase 표준) | 결제 성공 | `Analytics.logTransaction`이 금액과 통화를 채운다 |
 | `purchase_restored`, `purchase_restore_failed`, `shop_load_failed` | 복원, 상점 오류 | `owned_before` |
 | `update_opened` | 새 버전 업데이트 누름 | `from`, `to` |
-| `event_opened` | 이벤트 칸을 눌러 자세한 화면을 엶 | `event`(이벤트 id), `status`(live, upcoming, ended) |
 | `storage_read_failed`, `cloud_quota_exceeded`, `cloud_record_unreadable` | 저장 오류. `cloud_record_unreadable`은 iCloud 기록을 읽을 수 없을 때(2026-11-17). `reason`이 `newer`면 다른 Mac의 새 버전 기록이라 올리기를 멈췄고, `corrupt`면 깨진 기록이라 원본을 이 Mac에 보관하고 덮었다 | |
 | `app_error` | 앱이 잡은 오류(같은 곳은 한 시간에 한 번) | `area`, `error_domain`, `error_code` |
 | `app_crash` | 강제 종료(MetricKit, 다음 실행 때) | `build`, `exception_type`, `exception_code`, `signal`, `termination_reason` |

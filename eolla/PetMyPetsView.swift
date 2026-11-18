@@ -98,7 +98,7 @@ struct PetMyPetsView: View {
             VStack(spacing: 8) {
                 Text("새로운 펫이 찾아왔어요!").petFont(15, .semibold).lineLimit(1)
                 Button { store.takeDoorEgg() } label: {
-                    Text(store.hasRoom ? "데려오기" : "자리가 없어요").petFont(12.5, .medium)
+                    Text(store.hasRoom ? "알 받기" : "자리가 없어요").petFont(12.5, .medium)
                         .padding(.horizontal, 14).frame(height: 30).contentShape(Capsule())
                 }
                 .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
