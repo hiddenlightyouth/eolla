@@ -315,7 +315,7 @@ private struct ShopCard: View {
                             }
                             .buttonStyle(.plain).petPointer()
                             .help(Text(verbatim: PetContent.localized(item.name)))
-                            .accessibilityLabel(Text(verbatim: "\(name), \(PetContent.localized(item.name))"))
+                            .accessibilityLabel(Text(verbatim: name + PetContent.listSeparator + PetContent.localized(item.name)))
                             .accessibilityAddTraits(picked == item.id ? .isSelected : [])
                         }
                     }
@@ -337,7 +337,7 @@ private struct ShopCard: View {
             }
             .buttonStyle(.plain).petPointer().disabled(!action.enabled || busy)
             // 버튼 글자가 가격뿐이라 VoiceOver에서는 품종 이름을 앞에 붙인다. 음성 명령은 화면 글자(가격)나 이름으로 부를 수 있다.
-            .accessibilityLabel(Text(verbatim: "\(name), \(action.title)"))
+            .accessibilityLabel(Text(verbatim: name + PetContent.listSeparator + action.title))
             .accessibilityInputLabels([Text(verbatim: action.title), Text(verbatim: name)])
             .accessibilityValue(busy ? Text("구매 중") : Text(verbatim: ""))
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 16)

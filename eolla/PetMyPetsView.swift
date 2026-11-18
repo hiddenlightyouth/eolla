@@ -147,7 +147,7 @@ struct PetSwitchCard: View {
     // 둘째 줄. 다 자란 펫은 "성장 완료" 묶음에 있으니 단계를 빼고 종 이름만 적는다(사용자 결정, 2026-11-17).
     private var kind: String {
         if pet.isGrown { return speciesName }
-        return pet.stage.revealsSpecies ? "\(speciesName), \(pet.stage.title)" : pet.stage.title
+        return pet.stage.revealsSpecies ? speciesName + PetContent.listSeparator + pet.stage.title : pet.stage.title
     }
 
     // 셋째 줄. 성장까지 남은 시간은 보이지 않기로 해서(사용자 결정, 2026-11-17) 그 펫과 함께한 시간을 적는다. 알은 깬 뒤부터 세므로 알 문구를 적는다.
@@ -197,7 +197,7 @@ struct PetSwitchCard: View {
         .help(waiting ? Text("자리가 나면 저절로 들어와요") : out ? Text("사용 중") : Text("사용하기"))
         // 카드 하나를 한 번에 읽고, 누르면 데리고 나온다.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: [pet.name ?? speciesName, kind, detail(.now)].joined(separator: ", ")))
+        .accessibilityLabel(Text(verbatim: [pet.name ?? speciesName, kind, detail(.now)].joined(separator: PetContent.listSeparator)))
         .accessibilityValue(waiting ? Text("자리를 기다려요") : out ? Text("사용 중") : Text(""))
         .accessibilityHint(out || waiting ? Text("") : Text("사용하기"))
         .accessibilityAddTraits(.isButton)

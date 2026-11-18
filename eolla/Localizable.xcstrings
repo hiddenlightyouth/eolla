@@ -907,23 +907,6 @@
         }
       }
     },
-    "같이 일하기" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Work together"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "같이 일하기"
-          }
-        }
-      }
-    },
     "개발자 소개" : {
       "localizations" : {
         "en" : {
@@ -2380,23 +2363,6 @@
         }
       }
     },
-    "다음" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다음"
-          }
-        }
-      }
-    },
     "닫기" : {
       "localizations" : {
         "en" : {
@@ -2449,23 +2415,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "炎热天"
-          }
-        }
-      }
-    },
-    "데리고 나오기" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bring Out"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "데리고 나오기"
           }
         }
       }
@@ -3138,23 +3087,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外面的世界"
-          }
-        }
-      }
-    },
-    "바탕화면에 있어요" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On Your Desktop"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "바탕화면에 있어요"
           }
         }
       }
@@ -4285,98 +4217,6 @@
         }
       }
     },
-    "새로운 알" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New Egg"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새로운 알"
-          }
-        }
-      }
-    },
-    "새로운 알, 사용 가능" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New egg, available"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새로운 알, 사용 가능"
-          }
-        }
-      }
-    },
-    "새로운 알을 주울까요?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick up the new egg?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新しいタマゴを拾いますか？"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새로운 알을 주울까요?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要捡起新的蛋吗？"
-          }
-        }
-      },
-      "extractionState" : "stale"
-    },
-    "새로운 알이 도착했어요!" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A new egg has arrived!"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新しいタマゴが届きました！"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새로운 알이 도착했어요!"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新的蛋到了！"
-          }
-        }
-      },
-      "extractionState" : "stale"
-    },
     "새로운 펫이 찾아왔어요!" : {
       "localizations" : {
         "en" : {
@@ -5155,7 +4995,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Who could be inside?"
+            "value" : "Who's in there?"
           }
         },
         "ja" : {
@@ -5289,35 +5129,6 @@
           }
         }
       }
-    },
-    "알 줍기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick Up"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拾う"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "알 줍기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "捡起"
-          }
-        }
-      },
-      "extractionState" : "stale"
     },
     "알림" : {
       "localizations" : {
@@ -5514,35 +5325,6 @@
           }
         }
       }
-    },
-    "어른이 된 펫은 여기에 모여요. 언제든 다시 데리고 나올 수 있어요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grown-up pets gather here. You can bring them out again anytime."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "おとなになったペットはここに集まります。いつでもまた連れ出せます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "어른이 된 펫은 여기에 모여요. 언제든 다시 데리고 나올 수 있어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "长大的宠物会聚集在这里。随时可以再带它出来。"
-          }
-        }
-      },
-      "extractionState" : "stale"
     },
     "어서 와요" : {
       "localizations" : {
@@ -6216,23 +5998,6 @@
         }
       }
     },
-    "익숙한 곳 알아보기" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recognize familiar places"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "익숙한 곳 알아보기"
-          }
-        }
-      }
-    },
     "인사" : {
       "localizations" : {
         "en" : {
@@ -6372,35 +6137,6 @@
           }
         }
       }
-    },
-    "자라고 있는 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your growing and resting pets, any egg you haven't picked up, and growth records will be removed. This can't be undone. Grown-up pets stay in My Pets."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "成長中のペットと休んでいるペット、まだ拾っていないタマゴ、成長の記録が消えます。元に戻せません。大きくなったペットはマイペットに残ります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "자라고 있는 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在成长和休息的宠物、尚未捡起的蛋以及成长记录都会被删除，且无法撤销。已长大的宠物会保留在“我的宠物”中。"
-          }
-        }
-      },
-      "extractionState" : "stale"
     },
     "자라는 펫이 이미 3마리예요" : {
       "localizations" : {
@@ -6678,23 +6414,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已收起"
-          }
-        }
-      }
-    },
-    "조는 중" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dozing"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "조는 중"
           }
         }
       }
@@ -7035,23 +6754,6 @@
         }
       }
     },
-    "창 열기" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Eolla"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "창 열기"
-          }
-        }
-      }
-    },
     "처음부터 다시" : {
       "localizations" : {
         "en" : {
@@ -7132,23 +6834,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "青绿色"
-          }
-        }
-      }
-    },
-    "초기화" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reset"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초기화"
           }
         }
       }
@@ -8382,52 +8067,6 @@
         }
       }
     },
-    "현재 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 도감에도 남지 않고 되돌릴 수 없어요." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your current pet, resting pets, any egg you haven't picked up, and growth records will be removed. They won't stay in the collection, and this can't be undone."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 도감에도 남지 않고 되돌릴 수 없어요."
-          }
-        }
-      }
-    },
-    "현재 펫은 도감에 안전하게 보관돼요. 바탕화면에는 새로운 알이 놓여요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your current pet is kept safe in the collection. The new egg appears on your desktop."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今のペットは図鑑に大切に保管されます。デスクトップには新しいタマゴが置かれます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 펫은 도감에 안전하게 보관돼요. 바탕화면에는 새로운 알이 놓여요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前宠物会妥善保存在图鉴中。新的蛋会出现在桌面上。"
-          }
-        }
-      },
-      "extractionState" : "stale"
-    },
     "현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 다시 데리고 나올 수 있어요." : {
       "localizations" : {
         "en" : {
@@ -8455,35 +8094,6 @@
           }
         }
       }
-    },
-    "현재 펫은 안전하게 보관됩니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your current pet will be kept safe"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今のペットは大切に保管されます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 펫은 안전하게 보관됩니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前宠物会被妥善保存"
-          }
-        }
-      },
-      "extractionState" : "stale"
     },
     "화면 구경하고 있어요" : {
       "localizations" : {

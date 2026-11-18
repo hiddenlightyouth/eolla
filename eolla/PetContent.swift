@@ -260,4 +260,19 @@ enum PetContent {
     static func localized(_ names: [String: String]) -> String {
         names[AppLanguage.running.rawValue] ?? names["en"] ?? names.values.first ?? ""
     }
+
+    // 짧은 낱말(상태, 종과 단계, 털색 이름)을 나열할 때의 구분자. 일본어와 중국어는 반각 쉼표 대신 "、"를 쓴다(2026-11-18).
+    static var listSeparator: String { [.ja, .zhHans].contains(AppLanguage.running) ? "、" : ", " }
+
+    // 소개 사이트(eolla-intro)는 언어마다 주소가 따로 있다. 앱 언어와 같은 언어의 페이지를 연다(2026-11-18).
+    // 영어는 맨 앞(/), 나머지는 /ko/, /ja/, /zh-Hans/ 아래다. path는 "privacy/"처럼 끝에 /를 붙인다.
+    static func site(_ path: String = "") -> URL {
+        let prefix = switch AppLanguage.running {
+        case .ko: "ko/"
+        case .ja: "ja/"
+        case .zhHans: "zh-Hans/"
+        default: ""
+        }
+        return URL(string: "https://eolla.hidly.dev/\(prefix)\(path)")!
+    }
 }

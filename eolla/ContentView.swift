@@ -119,7 +119,8 @@ struct ContentView: View {
         .accessibilityInputLabels([Text("공유하기"), Text("공유")])
     }
 
-    static let homepage = URL(string: "https://eolla.hidly.dev/")!
+    // 앱 언어와 같은 언어의 소개 페이지(PetContent.site).
+    static var homepage: URL { PetContent.site() }
     static let developerPage = URL(string: "https://hidly.dev/")!
 
     // 오른쪽 아래 구석의 작은 글자 링크 둘(사용자 요청, 2026-11-17). 펫보다 눈에 띄지 않게 옅은 글자로 둔다.
@@ -263,7 +264,7 @@ struct PetStatusTags: View {
     var body: some View {
         tags.enumerated().reduce(Text(verbatim: "")) { line, item in
             let word = Text(verbatim: item.element.title).foregroundStyle(item.element.bright ? HabitatStyle.ink : HabitatStyle.secondary)
-            return item.offset == 0 ? word : line + Text(verbatim: ", ").foregroundStyle(HabitatStyle.secondary) + word
+            return item.offset == 0 ? word : line + Text(verbatim: PetContent.listSeparator).foregroundStyle(HabitatStyle.secondary) + word
         }
         .petFont(15, .semibold)
         .lineLimit(1)
@@ -271,7 +272,7 @@ struct PetStatusTags: View {
         .animation(.easeInOut(duration: 0.25), value: tags)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("상태")
-        .accessibilityValue(Text(verbatim: tags.map(\.title).joined(separator: ", ")))
+        .accessibilityValue(Text(verbatim: tags.map(\.title).joined(separator: PetContent.listSeparator)))
     }
 }
 
@@ -591,8 +592,9 @@ struct PetSettingsView: View {
     @State private var confirmingRelaunch = false
     @State private var weatherMark: URL?
     @State private var weatherLegal = URL(string: "https://weatherkit.apple.com/legal-attribution.html")!
-    static let privacyPolicy = URL(string: "https://eolla.hidly.dev/privacy/")!
-    static let terms = URL(string: "https://eolla.hidly.dev/terms/")!
+    // 처리방침과 약관도 앱 언어의 페이지를 연다. 번역본에는 영어 원문이 우선한다는 머리말이 있다(eolla-intro).
+    static var privacyPolicy: URL { PetContent.site("privacy/") }
+    static var terms: URL { PetContent.site("terms/") }
     // 저장된 위치 목록. 내 펫 화면처럼 같은 창 안에서 바꿔 보여 주고, 닫으면 설정으로 돌아온다.
     @State private var showingPlaces = false
 
@@ -639,8 +641,9 @@ struct PetSettingsView: View {
                     .petFont(12).foregroundStyle(HabitatStyle.muted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            PetPrimaryButton(title: denied ? "위치 설정 열기" : "권한 허용하기", height: 32) { store.requestLocation() }
-                .frame(width: 128)
+            // 폭을 128로 묶었더니 영어 "Open Location Settings"가 두 줄로 꺾여 잘렸다. 글자에 맞춰 넓어지고 128보다 좁아지지 않는다(2026-11-18).
+            PetPrimaryButton(title: denied ? "위치 설정 열기" : "권한 허용하기", height: 32, padding: 16) { store.requestLocation() }
+                .frame(minWidth: 128).fixedSize()
         }
         .padding(12)
         .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -1183,7 +1186,7 @@ private struct SpeciesCard: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("털색 \(met.count)/\(coats.count)"))
-        .accessibilityValue(Text(verbatim: met.map(\.name).joined(separator: ", ")))
+        .accessibilityValue(Text(verbatim: met.map(\.name).joined(separator: PetContent.listSeparator)))
     }
 }
 
