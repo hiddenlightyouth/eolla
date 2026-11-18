@@ -48,7 +48,7 @@ Windows판은 C# (.NET) 네이티브 앱으로 따로 만들고, 펫 모델과 �
 
 ### 구성
 
-1. 앱 껍데기: .NET 9와 WinUI 3. 관리 창, 설정, 도감을 맡는다.
+1. 앱 껍데기: .NET 11과 WinUI 3(Windows App SDK 2.7). 관리 창, 설정, 도감을 맡는다. 처음에는 .NET 9로 정했지만 2026-11-10에 지원이 끝나, 사용자가 최신 기술로 하라고 해서 .NET 11로 올렸다(2026-11-19). .NET 11은 지원 종료가 .NET 10 LTS와 같은 2028-11-14다.
 2. 펫 그리기: 투명한 최상위 창에 Direct3D 11로 직접 그린다(Vortice.Windows 같은 얇은 래퍼). 모델이 축에 맞춘 상자의 모음이라 작은 렌더러로 충분하다. 펫 몸 위에서만 클릭을 받고 나머지는 통과시킨다(`WS_EX_LAYERED`, `WS_EX_TRANSPARENT`를 hit test에 따라 전환). 처음에는 DirectComposition으로 투명도를 주려 했으나, 클릭 통과에 필요한 레이어드 창에 DirectComposition 내용이 보이는지 보장되지 않아 그린 그림을 읽어 `UpdateLayeredWindow`로 올리는 방식으로 바꿨다(2026-11-19, 에이전트 결정). 창이 작아 비용이 작고 읽은 픽셀을 클릭 판정에 그대로 쓴다. 관리 창 무대는 WinUI SwapChainPanel에 그린다.
 3. 저장소: 별도 저장소 `eolla-windows`(로컬 `../eolla-windows`)에 둔다(사용자 결정, 2026-11-19, 처음에는 같은 저장소의 `windows/` 폴더로 정했다가 바꿨다). 리소스 JSON의 원본은 `eolla/Resources` 하나이고, `eolla-windows/Resources`는 동기화 스크립트로 만든 복사본이다. eolla를 고칠 때는 두 저장소를 같이 커밋하고 푸시한다([AGENTS.md](../AGENTS.md)).
 4. 개발과 확인에는 Windows PC나 가상 머신(Mac에서는 Parallels의 ARM Windows)이 필요하다. Mac에서는 Windows판을 빌드하거나 실행할 수 없다.
