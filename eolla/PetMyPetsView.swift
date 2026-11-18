@@ -39,6 +39,8 @@ struct PetMyPetsView: View {
                         ForEach(Array(raising.enumerated()), id: \.element.id) { index, pet in card(pet, order: 1 + index) }
                         if let egg = store.doorEgg { eggCard(egg) }
                         ForEach(0..<empty, id: \.self) { _ in emptyCard }
+                        // 두 Mac 기록을 합쳐 자리가 넘친 펫. 흐리게 보이고 누를 수 없다. 자리가 나면 저절로 들어온다.
+                        ForEach(Array(store.waitingPets.enumerated()), id: \.element.id) { index, pet in waitingCard(pet, order: 1 + raising.count + index) }
                     }
                 }
                 VStack(alignment: .leading, spacing: 14) {
@@ -113,6 +115,10 @@ struct PetMyPetsView: View {
         .accessibilityLabel(Text("새로운 펫이 찾아왔어요!, 사용 가능"))
     }
 
+    private func waitingCard(_ pet: PetRecord, order: Int) -> some View {
+        PetSwitchCard(pet: pet, out: false, order: order, calm: store.reducedMotion, waiting: true) {}
+    }
+
     private var emptyCard: some View {
         VStack(spacing: 8) {
             Text("비어 있음").petFont(13).foregroundStyle(HabitatStyle.muted)
@@ -129,6 +135,8 @@ struct PetSwitchCard: View {
     let out: Bool
     let order: Int
     let calm: Bool
+    // 자리를 기다리는 펫(PetStore.waitingPets). 흐리게 보이고 누를 수 없다.
+    var waiting = false
     let bringOut: () -> Void
     @State private var hovering = false
 
@@ -139,12 +147,12 @@ struct PetSwitchCard: View {
     // 둘째 줄. 다 자란 펫은 "성장 완료" 묶음에 있으니 단계를 빼고 종 이름만 적는다(사용자 결정, 2026-11-17).
     private var kind: String {
         if pet.isGrown { return speciesName }
-        return pet.stage.revealsSpecies ? "\(speciesName), \(pet.stage.title)" : pet.stage.title
+        return pet.stage.revealsSpecies ? speciesName + PetContent.listSeparator + pet.stage.title : pet.stage.title
     }
 
-    // 셋째 줄. 성장까지 남은 시간은 보이지 않기로 해서(사용자 결정, 2026-11-17) 그 펫과 함께한 시간을 적는다. 깨우길 기다리는 알만 그 말을 한다.
+    // 셋째 줄. 성장까지 남은 시간은 보이지 않기로 해서(사용자 결정, 2026-11-17) 그 펫과 함께한 시간을 적는다. 알은 깬 뒤부터 세므로 알 문구를 적는다.
     private func detail(_ now: Date) -> String {
-        pet.isEggWaiting ? String(localized: "깨워 주길 기다려요") : PetStore.togetherShortLabel(since: pet.adoptedAt, now: now)
+        pet.eggLabel ?? PetStore.togetherShortLabel(since: pet.togetherSince, now: now)
     }
 
     var body: some View {
@@ -152,7 +160,10 @@ struct PetSwitchCard: View {
             VStack(spacing: 0) {
                 PetPortrait(modelID: pet.modelID, color: pet.sceneColor, rare: pet.isRare, order: order)
                     .frame(height: 180)
-                    .overlay(alignment: .topTrailing) { if out { PetCardBadge(title: "사용 중") } }
+                    .overlay(alignment: .topTrailing) {
+                        if out { PetCardBadge(title: "사용 중") }
+                        if waiting { PetCardBadge(title: "자리를 기다려요") }
+                    }
                 VStack(spacing: 5) {
                     HStack(spacing: 4) {
                         Text(verbatim: pet.name ?? speciesName).petFont(15, .semibold).lineLimit(1)
@@ -175,18 +186,20 @@ struct PetSwitchCard: View {
             .contentShape(Self.shape)
         }
         .buttonStyle(.plain)
+        .disabled(waiting)
+        .opacity(waiting ? 0.45 : 1)
         // 누르면 데리고 나오는 카드라 손가락 커서를 보인다. 나와 있는 펫은 눌러도 아무 일이 없어 화살표로 둔다.
-        .pointerStyle(out ? nil : .link)
+        .pointerStyle(out || waiting ? nil : .link)
         // 나와 있는 펫은 눌러도 아무 일이 없다. 막아 두면 카드가 흐려져서 대신 동작에서 거른다.
-        .scaleEffect(hovering && !out && !calm ? 1.025 : 1)
+        .scaleEffect(hovering && !out && !waiting && !calm ? 1.025 : 1)
         .animation(.easeOut(duration: 0.2), value: hovering)
         .onHover { hovering = $0 }
-        .help(out ? Text("사용 중") : Text("사용하기"))
+        .help(waiting ? Text("자리가 나면 저절로 들어와요") : out ? Text("사용 중") : Text("사용하기"))
         // 카드 하나를 한 번에 읽고, 누르면 데리고 나온다.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: [pet.name ?? speciesName, kind, detail(.now)].joined(separator: ", ")))
-        .accessibilityValue(out ? Text("사용 중") : Text(""))
-        .accessibilityHint(out ? Text("") : Text("사용하기"))
+        .accessibilityLabel(Text(verbatim: [pet.name ?? speciesName, kind, detail(.now)].joined(separator: PetContent.listSeparator)))
+        .accessibilityValue(waiting ? Text("자리를 기다려요") : out ? Text("사용 중") : Text(""))
+        .accessibilityHint(out || waiting ? Text("") : Text("사용하기"))
         .accessibilityAddTraits(.isButton)
         .accessibilityInputLabels([Text(verbatim: pet.name ?? speciesName)])
     }

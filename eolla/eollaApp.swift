@@ -22,8 +22,10 @@ struct eollaApp: App {
             CommandGroup(before: .appTermination) {
                 Button("메뉴 막대로 보내기") { delegate.closeWindows() }
             }
-            // 디버그 모드(Cmd+D). 개발 빌드와 TestFlight에서만 보인다(DebugAccess).
+            // 디버그 모드(Cmd+D). 개발 빌드(DEBUG)에서만 있다. App Store판과 TestFlight판에는 메뉴도 창도 없다(App Store 심사 지침 2.3.1).
+            #if DEBUG
             CommandGroup(after: .windowArrangement) { DebugCommand() }
+            #endif
         }
         MenuBarExtra {
             PetMenuView().environmentObject(delegate.store)
@@ -40,7 +42,8 @@ struct eollaApp: App {
                 CommandGroup(after: .windowArrangement) { LabCommand() }
             }
         #endif
-        // 디버그 창. 윈도우 메뉴에 저절로 생기는 항목을 빼서(commandsRemoved) App Store판에서는 열 길이 없다.
+        // 디버그 창. 개발 빌드(DEBUG)에만 넣는다. 윈도우 메뉴에 저절로 생기는 항목은 뺀다(commandsRemoved).
+        #if DEBUG
         Window(Text(verbatim: "디버그"), id: "debug") { DebugPanelView().environmentObject(delegate.store) }
             .commandsRemoved()
             .windowResizability(.contentSize)
@@ -49,6 +52,7 @@ struct eollaApp: App {
             .defaultPosition(.bottomTrailing)
             .defaultLaunchBehavior(.suppressed)
             .restorationBehavior(.disabled)
+        #endif
     }
 }
 
@@ -186,7 +190,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.store.homePage = nil
             self?.showHome(from: "care_reminder")
         }
-        BreedShop.shared.start()
+        // 상점이 꺼져 있으면(1.0) StoreKit을 시작하지 않는다(BreedShop.enabled).
+        if BreedShop.shared.isOpen { BreedShop.shared.start() }
         AppUpdate.shared.start()
         Task { await DebugAccess.shared.check() }
         let desktop = DesktopPetController(store: store)

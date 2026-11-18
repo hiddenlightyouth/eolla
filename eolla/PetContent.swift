@@ -185,6 +185,8 @@ enum PetContent {
         guard let url = Bundle.main.url(forResource: "colors", withExtension: "json"), let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(Fantasy.self, from: data)
     }()
+    // 분양 때 판타지 색이 나올 확률(colors.json의 fantasyChance, 20%). 도감의 확률 화면이 쓴다.
+    static var fantasyChance: Double { fantasy?.fantasyChance ?? 0 }
     static let fantasyColors: [PetFamily.Species.Color] = (fantasy?.fantasy ?? []).map { item in
         let body = PetTint(item.palette).body.usingColorSpace(.sRGB) ?? .gray
         let hex = String(format: "%02X%02X%02X", Int(round(body.redComponent * 255)), Int(round(body.greenComponent * 255)), Int(round(body.blueComponent * 255)))
@@ -257,5 +259,20 @@ enum PetContent {
     // 지금 화면 언어의 이름. 키는 AppLanguage의 rawValue(ko, en, ja, zh-Hans)다. 없으면 영어, 그것도 없으면 아무 이름이나.
     static func localized(_ names: [String: String]) -> String {
         names[AppLanguage.running.rawValue] ?? names["en"] ?? names.values.first ?? ""
+    }
+
+    // 짧은 낱말(상태, 종과 단계, 털색 이름)을 나열할 때의 구분자. 일본어와 중국어는 반각 쉼표 대신 "、"를 쓴다(2026-11-18).
+    static var listSeparator: String { [.ja, .zhHans].contains(AppLanguage.running) ? "、" : ", " }
+
+    // 소개 사이트(eolla-intro)는 언어마다 주소가 따로 있다. 앱 언어와 같은 언어의 페이지를 연다(2026-11-18).
+    // 영어는 맨 앞(/), 나머지는 /ko/, /ja/, /zh-Hans/ 아래다. path는 "privacy/"처럼 끝에 /를 붙인다.
+    static func site(_ path: String = "") -> URL {
+        let prefix = switch AppLanguage.running {
+        case .ko: "ko/"
+        case .ja: "ja/"
+        case .zhHans: "zh-Hans/"
+        default: ""
+        }
+        return URL(string: "https://eolla.hidly.dev/\(prefix)\(path)")!
     }
 }

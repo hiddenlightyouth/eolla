@@ -2,11 +2,11 @@
 
 Eolla should be usable by everyone, including people who use VoiceOver, Voice Control or other accessibility settings on the Mac. This page describes what the app supports today and how to tell us when something doesn't work.
 
-Last reviewed: November 16, 2026, on a real Mac with VoiceOver and Voice Control.
+Last reviewed: November 16, 2026, on a real Mac with VoiceOver and Voice Control. Updated November 18, 2026 for version 1.0, which has no shop and adds the Egg Odds screen.
 
 ## Supported Features
 
-These match the Accessibility Nutrition Labels on the App Store. "Common tasks" means getting your first egg and naming it, hatching it, giving snacks and water, hiding and showing the pet, changing settings, buying a breed in the shop, and browsing the collection.
+These match the Accessibility Nutrition Labels on the App Store. "Common tasks" means getting your first egg and naming it, hatching it, giving snacks and water, hiding and showing the pet, changing settings, browsing the collection, and checking the egg odds.
 
 | Feature | Supported | Notes |
 | --- | :---: | --- |
@@ -30,15 +30,16 @@ These match the Accessibility Nutrition Labels on the App Store. "Common tasks" 
 7. When a new version is on the App Store, the update button is read as "Update to Version" and the version number.
 8. Moments you might miss without looking, like hatching or growing up, are announced.
 9. The pet's name, onboarding titles and settings sections are headings, so you can jump between them with the rotor.
-10. Shop buttons are read as the breed name and the price, not only the price.
-11. The menu bar icon describes the pet's current state. The menu bar menu is a standard macOS menu.
-12. Decorations such as stage dots, stars, speech bubbles and fireworks are hidden from VoiceOver.
+10. On the Egg Odds screen, each section title is a heading and each row is read at once as name, description and chance. "Odds by breed" and "Odds by color" are buttons whose value is expanded or collapsed. The small color dots are hidden.
+11. Shop buttons are read as the breed name and the price, not only the price. The shop is not in version 1.0 and is planned for 1.1.
+12. The menu bar icon describes the pet's current state. The menu bar menu is a standard macOS menu.
+13. Decorations such as stage dots, speech bubbles and fireworks are hidden from VoiceOver.
 
 ## Voice Control
 
-1. Every button has a visible name you can say. Shop buttons can be called by price or by breed name.
+1. Every button has a visible name you can say. When the shop is available, its buttons can be called by price or by breed name.
 2. Settings toggles can be called by their row titles even though the label is visually hidden.
-3. "Show numbers" puts a number on every button in the home window, Settings and the shop.
+3. "Show numbers" puts a number on every button in the home window and Settings (and the shop, when it is available).
 
 ## Things You Can Do Without a Mouse
 

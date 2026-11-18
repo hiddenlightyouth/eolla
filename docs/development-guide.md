@@ -84,6 +84,13 @@ struct ContentView: View {
 3. 번역하면 안 되는 글자(로고 등)는 `Text(verbatim:)`을 쓴다.
 4. 빌드한 뒤 DerivedData의 `*.stringsdata`에서 추출된 키를 확인할 수 있다. 카탈로그에 없는 키는 영어 환경에서도 한국어로 보인다.
 5. 빠진 번역 찾기: `xcodebuild -exportLocalizations -project eolla.xcodeproj -localizationPath <폴더> -exportLanguage en`으로 xliff를 뽑아 `state="translated"`가 아니거나 한국어가 그대로인 항목을 본다. 권한 문구는 `eolla/InfoPlist.xcstrings`에 있다.
+5-1. 한 화면에 다른 언어가 섞이지 않게 할 것(2026-11-18 전수 점검에서 정함):
+   1. 짧은 낱말을 나열할 때 `", "`를 직접 쓰지 않고 `PetContent.listSeparator`를 쓴다. 일본어와 중국어는 "、"다.
+   2. 소개 사이트, 개인정보 처리방침, 이용약관 주소는 `PetContent.site(_:)`로 만든다. 앱 언어에 맞는 페이지(/ko/, /ja/, /zh-Hans/)를 연다.
+   3. 언어마다 문장 구조가 다른 문구(조사가 붙는 이름 등)는 `AppLanguage.running`으로 나눠 네 언어를 모두 쓴다(`PetStore.revealLine`, `newEggLines`).
+   4. Info.plist 문구(앱 이름, 위치 사용 이유, 저작권)도 `InfoPlist.xcstrings`에 네 언어를 둔다. 저작권은 한국어만 "© 2026 숨은빛청년들"이고 나머지는 "© 2026 HIDDENLIGHTYOUTH"다(사용자 결정, 2026-11-18).
+   5. 점검 순서: Release 빌드의 `*.stringsdata`(코드에서 번역 대상으로 뽑힌 키와 위치)를 카탈로그와 대조해 네 언어 번역이 다 있는지 본다. 코드의 한국어 리터럴 중 `*.stringsdata`에 없는 것(번역을 거치지 않는 것)을 찾는다. 콘텐츠 JSON의 이름에 네 언어가 다 있는지 본다. 마지막으로 `scripts/render`로 주요 화면을 `-AppleLanguages "(ja)"`, `"(zh-Hans)"`로 찍어 눈으로 본다.
+   6. 글이 넘치지 않게 할 것: 영어와 일본어 번역은 한국어보다 길다. 설명 옆에 놓인 버튼처럼 폭이 정해지지 않은 줄의 버튼은 `PetPrimaryButton(..., padding: 16)`에 `.frame(minWidth:).fixedSize()`를 붙여 글자 길이만큼 넓어지게 한다(버튼 글자는 `lineLimit(1)`). 말풍선처럼 폭이 고정된 곳에 들어갈 문구는 네 언어 중 가장 긴 것을 렌더링해 한 줄에 들어가는지 본다. 설명 글은 두 줄로 내려가도 된다.
 6. 영어 문구 규칙(macOS 표기 기준, 2026-11-13):
    1. 버튼, 메뉴 항목, 창과 화면 제목은 단어 첫 글자를 대문자로 쓴다(Title Case): Say Hi, Get a New Egg, Show Pet, Hide Pet, Open Eolla, Friends You've Met.
    2. 설정 항목 이름, 토글, 설명, 상태 한 줄과 상태 표시는 첫 글자만 대문자로 쓴다: Reduce motion, Reset position, Taking a break, Low battery.

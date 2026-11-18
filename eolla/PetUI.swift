@@ -79,6 +79,8 @@ struct PetPrimaryButton: View {
     // 비우면 글자만 둔다.
     var symbol = ""
     var height: CGFloat = 34
+    // 글자 길이에 맞춰 버튼 폭을 정할 때(fixedSize) 글자 양옆에 남길 여백.
+    var padding: CGFloat = 0
     let action: () -> Void
 
     var body: some View {
@@ -88,6 +90,8 @@ struct PetPrimaryButton: View {
             }
             .petFont(13, .semibold)
                 .foregroundStyle(Color.black.opacity(0.85))
+                .lineLimit(1)
+                .padding(.horizontal, padding)
                 .frame(maxWidth: .infinity).frame(height: height).contentShape(Capsule())
         }
         .buttonStyle(.plain).petPointer()

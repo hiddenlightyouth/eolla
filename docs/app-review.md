@@ -2,7 +2,7 @@
 
 App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남은 일, 심사 메모 초안이다. 새 기능이 아래 "새 기능을 만들 때 지킬 것"에 걸리면 같은 작업 안에서 이 문서를 고친다.
 
-> 마지막 갱신: 2026-11-18, 무료 알의 유료 품종 3%와 전체 해금 묶음을 반영(문제없음 4번, 심사 메모 3번). 그 전: 2026-11-17, 처음 작성. 코드, 빌드한 Info.plist, 개인정보 매니페스트, 소개 사이트의 개인정보 처리방침을 보고 점검했다.
+> 마지막 갱신: 2026-11-18, 출시 전 다시 점검(고친 것 8, 9번. 빌드한 Info.plist, 매니페스트, 권한 API, 숨은 기능, 번역 누락, 상점 노출을 다시 봤다). 같은 날: 1.0을 앱 내 구입 없이 내기로 해(사용자 결정, 승인이 늦어서) 심사 메모에서 구입 문장을 빼고 앱 내 구입 항목을 "1.1에서 할 것"으로 옮겼다. 상점 스위치(`BreedShop.enabled`)는 코드 상수라 원격으로 켜지지 않는다(고친 것 7번). 같은 날: 무료 알의 유료 품종 3%와 전체 해금 묶음을 반영(문제없음 4번). 그 전: 2026-11-17, 처음 작성. 코드, 빌드한 Info.plist, 개인정보 매니페스트, 소개 사이트의 개인정보 처리방침을 보고 점검했다.
 
 ## 고친 것
 
@@ -13,10 +13,13 @@ App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남�
 | 3 | 첫 실행에 로그인 시 자동 실행을 묻지 않고 등록했다(`configureDefault`) | 2.4.5(iii) | 온보딩에 "Mac을 켤 때 함께 시작할까요?" 단계를 넣고 "자동으로 시작"을 고른 사람만 등록한다. 첫 실행 자동 등록 코드는 지웠다 |
 | 5 | 심사 빌드도 sandbox 환경이라 숨은 디버그 열기(설정의 버전 글자를 Option과 함께 7번 클릭)와 유료 전부 열기가 심사원 Mac에서 열릴 수 있었다 | 2.3.1 | 숨은 동작을 뺐다. 디버그 창은 개발 빌드(DEBUG)에서만 열린다(`DebugAccess.allowed`) |
 | 6 | 개인정보 라벨(기기 ID)과 매니페스트가 달랐고, Firebase가 IP로 대략적인 지역을 알아내는 것을 신고하지 않았다 | 5.1.2 | 매니페스트에 기기 ID와 대략적인 위치(분석, 연결 안 됨, 추적 아님)를 더했다. App Store Connect 라벨 값은 [analytics.md](analytics.md)의 "App Store Connect 개인정보 라벨"에 있다 |
+| 8 | 위치 권한을 `requestWhenInUseAuthorization`으로 묻는데 Info.plist에 `NSLocationWhenInUseUsageDescription`이 없었다(`NSLocationUsageDescription`만 있음). 사용 이유 문구가 빠진 권한 요청은 업로드 검사나 심사에서 걸린다 | 5.1.1 | `INFOPLIST_KEY_NSLocationWhenInUseUsageDescription`을 더하고 `InfoPlist.xcstrings`에 네 언어 번역을 같은 문구로 넣었다. 두 키의 기본값은 개발 언어인 영어로 바꿨다(예전 기본값은 옛 한국어 문구였다) |
+| 9 | 디버그 창 장면과 Cmd+D 메뉴 항목이 Release판에도 들어 있었다. 열 길은 없었지만(`DebugAccess.allowed`가 false) 숨은 기능으로 의심받을 여지를 없앴다 | 2.3.1 | 둘 다 `#if DEBUG` 안으로 옮겨 Release판에서 아예 빠진다 |
+| 7 | 1.0은 앱 내 구입 없이 낸다. 상품이 없는 채로 상점이 보이면 "상점을 불러오지 못했어요"만 떠 2.1(완성도)로 반려된다 | 2.1, 2.3.1 | 상점 스위치 `BreedShop.enabled = false`(코드 상수)로 상점 버튼, 설정의 구매 복원, 도감 유료 칸의 상점 링크를 숨기고 StoreKit을 시작하지 않는다. 원격으로 켜는 방식은 숨은 기능으로 보일 수 있어 쓰지 않았다. 개발 빌드에서만 디버그 창 토글로 켜 볼 수 있다 |
 
 ## 남은 일
 
-1. 인앱 구입 상품 등록(4번, 사용자 대기 중): 유료 앱 계약과 상품 10개(품종 9, 전체 해금 1)를 등록하기 전에 제출하면 상점에 가격이 안 뜨고 "상점을 불러오지 못했어요"만 보여 2.1(완성도)로 반려된다. 순서는 [app-store-connect-iap.md](app-store-connect-iap.md). 상품은 앱 버전과 함께 심사에 올린다.
+1. 1.0 버전 페이지의 "앱 내 구입 및 구독" 칸에서 상품을 고르지 않는다(사용자). 1.0은 앱 내 구입 없이 낸다.
 2. App Store Connect 개인정보 라벨 입력: [analytics.md](analytics.md)의 일곱 가지 값을 넣는다(사용자).
 3. App Store Connect 메타데이터의 개인정보 처리방침 URL에 https://eolla.hidly.dev/privacy/ 를 넣는다. 지원 URL도 넣는다(사용자).
 4. 소개 사이트 배포 확인: eolla-intro는 develop에 푸시했다. Cloudflare가 어느 브랜치를 배포하는지 아직 정해지지 않았다(eolla-intro `docs/architecture.md` 알려진 이슈). 심사 제출 전에 https://eolla.hidly.dev/privacy/ 에 "Usage statistics and error reports" 절이 보이는지 확인한다.
@@ -31,8 +34,8 @@ App Store Connect의 앱 심사 정보, 메모에 영어로 넣는다. 기능이
 Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desktop.
 
 1. On first launch an onboarding window appears: tap the egg, choose iCloud backup or This Mac only, choose whether Eolla starts at login (off unless you pick Start Automatically), then name the pet.
-2. After that, the pet appears in the lower corner of the desktop. Click the menu bar icon and choose Open Eolla for the main window, which has My Pets, Collection, Shop, Events and Settings. Quit is in the same menu (Cmd+Q).
-3. In-app purchases: open Shop from the main window, tap the price button on a breed, then adopt its egg from the same card. Restore Purchases is in Shop and Settings. The Shop also offers one non-consumable that unlocks all nine current breeds. Eggs are free and never purchased: a free egg has a 3% chance to hatch a breed that is also sold, and the odds are shown at the bottom of Collection. Purchases are never randomized.
+2. After that, the pet appears in the lower corner of the desktop. Click the menu bar icon and choose Open Eolla for the main window, which has My Pets, Collection and Settings. Quit is in the same menu (Cmd+Q).
+3. This version has no in-app purchases. Some breeds can rarely hatch from free eggs (3%). All odds are shown via View egg odds at the bottom of Collection.
 4. "Work together" (Settings) counts only how many keys were pressed, using the system's cumulative key-down counter (CGEventSource.counterForEventType). It never reads which keys and asks for no Input Monitoring or Accessibility permission.
 5. Location is requested as approximate only, for weather (WeatherKit) and for telling familiar places from new ones. Familiar places stay on the Mac. Settings, See Saved Places shows them and looks up neighborhood names from Apple only while the list is open.
 6. Anonymous usage statistics (Firebase Analytics) can be turned off in Settings, Privacy. The privacy policy is linked there.
@@ -42,14 +45,25 @@ Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desk
 
 1. 샌드박스와 Hardened Runtime이 켜져 있고, 쓰는 권한은 바깥 네트워크와 위치뿐이다. 임시 예외 entitlement가 없다.
 2. 비공개 API(선택자 문자열 호출, `dlopen`, CGS 함수, 밑줄 키)를 쓰지 않는다.
-3. 가격은 StoreKit의 `displayPrice`로만 보인다. 구매 복원이 설정과 상점 두 곳에 있다.
-4. 유료 품종은 골라서 사는 비소모성 상품이다. 돈을 내고 사는 것은 무작위가 아니다. 무료 알에서는 3% 확률로 유료 품종이 나오는데(2026-11-18), 알은 사는 것이 아니라서 확률 공개(3.1.1의 구매하는 무작위 아이템) 대상은 아니지만 도감 맨 아래 "새 알 안내"에 3%와 특별 무늬 5%를 적어 두었다. 지금 있는 아홉 품종을 한 번에 여는 전체 해금 묶음(`dev.hidly.eolla.breed.all`)도 비소모성 상품이다.
+3. 1.0에는 앱 내 구입이 없다. 상점 화면과 구매 복원은 숨겨져 있고 StoreKit을 시작하지 않는다(고친 것 7번).
+4. 무료 알에서는 3% 확률로 특별한 품종(1.1에서 파는 품종)이 나온다(2026-11-18). 알은 사는 것이 아니라서 확률 공개(3.1.1의 구매하는 무작위 아이템) 대상은 아니지만 도감 맨 아래 "새 알 확률 보기" 화면(`PetOddsView`)에 모든 확률을 공개한다: 특별한 품종 3%(품종마다 0.33%), 금빛 특별 무늬 5%, 판타지 털색 20%(색마다 4%). 1.1에서는 산 품종에도 특별 무늬와 판타지 색이 무작위로 붙으므로 상점에도 이 확률을 보여야 한다(3.1.1).
 5. 업데이트는 App Store로만 한다(`AppUpdate`, 번들 ID만 보내는 공개 조회 API). 스스로 내려받아 설치하지 않는다(2.4.5(vii)).
 6. Apple 날씨 출처 표시와 법적 고지 링크가 설정에 있다.
-7. 위치 권한 문구(`NSLocationUsageDescription`)가 한국어, 영어, 일본어, 중국어 간체로 있다. 알림과 위치 권한은 펫이 생긴 뒤에 묻는다.
+7. 위치 권한 문구(`NSLocationUsageDescription`, `NSLocationWhenInUseUsageDescription`)가 한국어, 영어, 일본어, 중국어 간체로 있다. 알림과 위치 권한은 펫이 생긴 뒤에 묻는다.
 8. 암호화 신고 `ITSAppUsesNonExemptEncryption`이 NO다(HTTPS만 쓴다).
 9. 첫 실행에는 보통 앱처럼 온보딩 창이 뜨고, 메뉴 막대 메뉴에 종료(Cmd+Q)가 있다.
 10. 키 입력은 횟수만 센다(`PetWork`). 권한을 묻지 않으므로 키로거로 보일 일은 없지만 심사 메모에 적는다.
+11. 앱 화면에 다른 플랫폼(Windows 등), 베타, TestFlight, "곧 나옴" 같은 말이 없다(2.3.10, 2.1). 번역이 빠진 문구는 화면에 쓰이지 않는 것뿐이다(2026-11-18 점검).
+12. 마우스 위치는 전역 이벤트 감시(`NSEvent.addGlobalMonitorForEvents`, 마우스 이동과 끌기만)로 읽는다. 손쉬운 사용이나 입력 모니터링 권한이 필요 없다. 배터리는 IOKit 전원 정보(`IOPSCopyPowerSourcesInfo`), 발열은 `ProcessInfo.thermalState`로 읽는다. 둘 다 공개 API이고 권한이 없다.
+13. `PrivacyInfo.xcprivacy`에 구입 내역(PurchaseHistory)이 남아 있다. 1.0은 구입이 없어 실제로 보내지 않지만 1.1에서 다시 쓰고, 신고를 넉넉히 하는 것은 반려 사유가 아니다. App Store Connect 라벨과 같게 둔다.
+
+## 1.1에서 할 것 (앱 내 구입)
+
+1. 인앱 구입 상품 등록(사용자 대기 중): 유료 앱 계약과 상품 10개(품종 9, 전체 해금 1)를 등록하기 전에 제출하면 상점에 가격이 안 뜨고 "상점을 불러오지 못했어요"만 보여 2.1(완성도)로 반려된다. 순서와 상점을 다시 켜는 법(`BreedShop.enabled = true`)은 [app-store-connect-iap.md](app-store-connect-iap.md). 상품은 1.1 버전과 함께 심사에 올린다.
+2. 다시 확인할 것: 가격은 StoreKit의 `displayPrice`로만 보인다. 구매 복원이 설정과 상점 두 곳에 있다. 유료 품종은 골라서 사는 비소모성 상품이라 돈을 내고 사는 것은 무작위가 아니다. 지금 있는 아홉 품종을 한 번에 여는 전체 해금 묶음(`dev.hidly.eolla.breed.all`)도 비소모성 상품이다.
+3. 1.1 심사 메모의 2번 문장에 Shop을 다시 넣고, 3번을 구입 안내로 바꾼다.
+
+   "3. In-app purchases: open Shop from the main window, click the price button on a breed, then adopt its egg from the same card. Restore Purchases is in Shop and Settings. The Shop also offers one non-consumable that unlocks all nine current breeds. Eggs are free and never purchased: a free egg has a 3% chance to hatch a breed that is also sold, and the odds are shown at the bottom of Collection. Purchases are never randomized."
 
 ## 새 기능을 만들 때 지킬 것
 

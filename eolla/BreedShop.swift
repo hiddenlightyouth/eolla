@@ -39,7 +39,20 @@ final class BreedShop: ObservableObject {
     // 모든 유료 품종: (종 id, 상품 id)
     static let catalog: [(species: String, product: String)] = PetContent.families.flatMap { family in family.species.compactMap { item in item.product.map { (item.id, $0) } } }
 
-    // 앱이 켜질 때 한 번 부른다. 다른 기기에서 산 것, 환불, 가족 공유 변경이 오면 바로 반영한다.
+    // 상점 스위치(사용자 결정, 2026-11-18). 앱 내 구입은 승인이 늦어 1.0에서 빼고 1.1에서 상품과 함께 심사에 낸다.
+    // 꺼져 있으면 StoreKit을 시작하지 않고, 위쪽 상점 버튼, 설정의 구매 복원, 도감 유료 칸의 상점 링크를 숨긴다.
+    // 원격으로 켜는 방식은 숨은 기능으로 보일 수 있어 쓰지 않는다(App Store 심사 지침 2.3.1). 1.1에서 true로 바꾸고 버전을 올린다.
+    static let enabled = false
+    // 지금 상점을 보여 주는지. 개발 빌드에서는 디버그 창 관리자 탭의 토글로 켜 볼 수 있다(DebugAccess).
+    var isOpen: Bool { Self.enabled || (debugShowShop && DebugAccess.shared.allowed) }
+    @Published var debugShowShop = UserDefaults.standard.bool(forKey: "debug.showShop") {
+        didSet {
+            UserDefaults.standard.set(debugShowShop, forKey: "debug.showShop")
+            if isOpen { start() }
+        }
+    }
+
+    // 앱이 켜질 때 한 번 부른다(상점이 열려 있을 때만). 다른 기기에서 산 것, 환불, 가족 공유 변경이 오면 바로 반영한다.
     func start() {
         guard updates == nil else { return }
         updates = Task { [weak self] in
@@ -78,14 +91,17 @@ final class BreedShop: ObservableObject {
 
     private func fetchProducts() async {
         let ids = Self.catalog.map(\.product) + [Self.bundleProduct]
-        state = .loading
+        // 결제 창이 떠 있는 동안 다시 불러와도 진행 표시를 지우지 않는다(지우면 두 번 결제할 수 있게 된다).
+        let buying: Bool
+        if case .purchasing = state { buying = true } else { buying = false }
+        if !buying { state = .loading }
         do {
             products = Dictionary(uniqueKeysWithValues: try await Product.products(for: ids).map { ($0.id, $0) })
-            state = .idle
+            if state == .loading { state = .idle }
         } catch {
             PetAnalytics.shared.log("shop_load_failed")
             PetAnalytics.shared.error("shop_load", error)
-            state = .failed(String(localized: "상점을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."))
+            if !buying { state = .failed(String(localized: "상점을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.")) }
         }
     }
 
@@ -127,6 +143,8 @@ final class BreedShop: ObservableObject {
                 state = .failed(String(localized: "구매를 확인하지 못했어요. 구매 복원을 눌러 주세요."))
             case .pending:
                 PetAnalytics.shared.log("purchase_pending", event)
+                // 자녀 구매 요청처럼 승인을 기다리면 실패처럼 보이지 않게 알려 준다. 승인되면 Transaction.updates가 반영한다.
+                state = .failed(String(localized: "구매 승인을 기다리고 있어요. 승인되면 자동으로 열려요."))
             case .userCancelled:
                 PetAnalytics.shared.log("purchase_cancelled", event)
             @unknown default:
@@ -141,9 +159,14 @@ final class BreedShop: ObservableObject {
     }
 
     // 구매 복원. 앱 심사에 필요하다(설정과 상점 두 곳에 둔다).
-    func restore() async {
+    // 성공하면 true. 앞서 생긴 오류 띠는 지운다.
+    @discardableResult
+    func restore() async -> Bool {
+        var restored = false
         do {
             try await AppStore.sync()
+            restored = true
+            if case .failed = state { state = .idle }
             PetAnalytics.shared.log("purchase_restored", ["owned_before": owned.count])
         } catch {
             PetAnalytics.shared.log("purchase_restore_failed")
@@ -151,5 +174,6 @@ final class BreedShop: ObservableObject {
             state = .failed(String(localized: "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."))
         }
         await refreshOwned()
+        return restored
     }
 }

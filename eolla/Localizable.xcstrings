@@ -2,6 +2,34 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {},
+    "%lld가지 품종이 같은 확률로 나와요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld breeds, each equally likely"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld品種が同じ確率で出ます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld가지 품종이 같은 확률로 나와요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld个品种，概率相同"
+          }
+        }
+      }
+    },
     "iCloud에서 기록을 받는 중이에요" : {
       "localizations" : {
         "en" : {
@@ -26,6 +54,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在从iCloud获取记录"
+          }
+        }
+      }
+    },
+    "iCloud에서 펫을 불러오는 중이에요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading your pets from iCloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudからペットを読み込んでいます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud에서 펫을 불러오는 중이에요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在从 iCloud 载入宠物"
           }
         }
       }
@@ -262,34 +318,6 @@
       }
     },
     "%lld" : {},
-    "%lld / %lld종" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld of %lld species"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld / %2$lld種"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld / %lld종"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld / %2$lld种"
-          }
-        }
-      }
-    },
     "%lld/%lld" : {
       "localizations" : {
         "en" : {
@@ -879,23 +907,6 @@
         }
       }
     },
-    "같이 일하기" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Work together"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "같이 일하기"
-          }
-        }
-      }
-    },
     "개발자 소개" : {
       "localizations" : {
         "en" : {
@@ -1092,6 +1103,34 @@
         }
       }
     },
+    "구매 내역을 복원했어요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchases restored"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入履歴を復元しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매 내역을 복원했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已恢复购买记录"
+          }
+        }
+      }
+    },
     "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요." : {
       "localizations" : {
         "en" : {
@@ -1144,6 +1183,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "恢复购买"
+          }
+        }
+      }
+    },
+    "구매 승인을 기다리고 있어요. 승인되면 자동으로 열려요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for purchase approval. It unlocks automatically once approved."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入の承認を待っています。承認されると自動で開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매 승인을 기다리고 있어요. 승인되면 자동으로 열려요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待购买批准。批准后会自动解锁。"
           }
         }
       }
@@ -1312,6 +1379,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "允许访问"
+          }
+        }
+      }
+    },
+    "그 종의 털색 가운데 하나가 같은 확률로 나와요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of the breed's colors, each equally likely"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その種の毛色からどれかが同じ確率で出ます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그 종의 털색 가운데 하나가 같은 확률로 나와요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从该品种的毛色中等概率选出一种"
+          }
+        }
+      }
+    },
+    "금빛 특별 무늬" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rare golden pattern"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金色の特別な模様"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금빛 특별 무늬"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金色特别花纹"
           }
         }
       }
@@ -2240,23 +2363,6 @@
         }
       }
     },
-    "다음" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다음"
-          }
-        }
-      }
-    },
     "닫기" : {
       "localizations" : {
         "en" : {
@@ -2309,23 +2415,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "炎热天"
-          }
-        }
-      }
-    },
-    "데리고 나오기" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bring Out"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "데리고 나오기"
           }
         }
       }
@@ -2834,6 +2923,34 @@
         }
       }
     },
+    "무늬" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pattern"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模様"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "무늬"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "花纹"
+          }
+        }
+      }
+    },
     "물" : {
       "localizations" : {
         "en" : {
@@ -2970,23 +3087,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外面的世界"
-          }
-        }
-      }
-    },
-    "바탕화면에 있어요" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On Your Desktop"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "바탕화면에 있어요"
           }
         }
       }
@@ -3960,6 +4060,90 @@
         }
       }
     },
+    "새 알 확률" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Egg Odds"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいタマゴの確率"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 알 확률"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新蛋概率"
+          }
+        }
+      }
+    },
+    "새 알 확률 보기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View egg odds"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいタマゴの確率を見る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 알 확률 보기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看新蛋概率"
+          }
+        }
+      }
+    },
+    "새 알은 무료예요. 알마다 위 확률로 따로 정해지고, 첫 알에서는 특별한 품종이 나오지 않아요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New eggs are free. Each egg rolls these odds on its own, and your first egg is never a special breed."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいタマゴは無料です。タマゴごとに上の確率で決まり、最初のタマゴから特別な品種は生まれません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 알은 무료예요. 알마다 위 확률로 따로 정해지고, 첫 알에서는 특별한 품종이 나오지 않아요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的蛋是免费的。每颗蛋都会单独按上面的概率决定，第一颗蛋不会孵出特别品种。"
+          }
+        }
+      }
+    },
     "새 알을 기다려요" : {
       "localizations" : {
         "en" : {
@@ -4033,98 +4217,6 @@
         }
       }
     },
-    "새로운 알" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New Egg"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새로운 알"
-          }
-        }
-      }
-    },
-    "새로운 알, 사용 가능" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New egg, available"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새로운 알, 사용 가능"
-          }
-        }
-      }
-    },
-    "새로운 알을 주울까요?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick up the new egg?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新しいタマゴを拾いますか？"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새로운 알을 주울까요?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要捡起新的蛋吗？"
-          }
-        }
-      },
-      "extractionState" : "stale"
-    },
-    "새로운 알이 도착했어요!" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A new egg has arrived!"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新しいタマゴが届きました！"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새로운 알이 도착했어요!"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新的蛋到了！"
-          }
-        }
-      },
-      "extractionState" : "stale"
-    },
     "새로운 펫이 찾아왔어요!" : {
       "localizations" : {
         "en" : {
@@ -4177,6 +4269,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新宠物来了！可领取"
+          }
+        }
+      }
+    },
+    "색별 확률" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odds by color"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色ごとの確率"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "색별 확률"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各颜色概率"
           }
         }
       }
@@ -4517,6 +4637,34 @@
         }
       }
     },
+    "실제 털색" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natural colors"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実際の毛色"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실제 털색"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "真实毛色"
+          }
+        }
+      }
+    },
     "실제 펫의 성장과 저장 데이터에는 영향을 주지 않아요." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4530,6 +4678,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "실제 펫의 성장과 저장 데이터에는 영향을 주지 않아요."
+          }
+        }
+      }
+    },
+    "실제에는 없는 색 %lld가지예요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld colors not found in nature"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実在しない%lld色です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실제에는 없는 색 %lld가지예요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld种现实中没有的颜色"
           }
         }
       }
@@ -4642,6 +4818,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "被你摸摸好开心"
+          }
+        }
+      }
+    },
+    "아직 만나지 못한 종족을 먼저 데려와요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Families you haven't met yet come first"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ出会っていない種族を先に連れてきます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 만나지 못한 종족을 먼저 데려와요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "优先带来还没遇见过的种族"
           }
         }
       }
@@ -4791,7 +4995,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Who could be inside?"
+            "value" : "Who's in there?"
           }
         },
         "ja" : {
@@ -4925,35 +5129,6 @@
           }
         }
       }
-    },
-    "알 줍기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick Up"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拾う"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "알 줍기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "捡起"
-          }
-        }
-      },
-      "extractionState" : "stale"
     },
     "알림" : {
       "localizations" : {
@@ -5150,35 +5325,6 @@
           }
         }
       }
-    },
-    "어른이 된 펫은 여기에 모여요. 언제든 다시 데리고 나올 수 있어요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grown-up pets gather here. You can bring them out again anytime."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "おとなになったペットはここに集まります。いつでもまた連れ出せます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "어른이 된 펫은 여기에 모여요. 언제든 다시 데리고 나올 수 있어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "长大的宠物会聚集在这里。随时可以再带它出来。"
-          }
-        }
-      },
-      "extractionState" : "stale"
     },
     "어서 와요" : {
       "localizations" : {
@@ -5852,23 +5998,6 @@
         }
       }
     },
-    "익숙한 곳 알아보기" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recognize familiar places"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "익숙한 곳 알아보기"
-          }
-        }
-      }
-    },
     "인사" : {
       "localizations" : {
         "en" : {
@@ -5893,6 +6022,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打招呼"
+          }
+        }
+      }
+    },
+    "일반 품종" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regular breeds"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通常の品種"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일반 품종"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "普通品种"
           }
         }
       }
@@ -5981,35 +6138,6 @@
         }
       }
     },
-    "자라고 있는 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your growing and resting pets, any egg you haven't picked up, and growth records will be removed. This can't be undone. Grown-up pets stay in My Pets."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "成長中のペットと休んでいるペット、まだ拾っていないタマゴ、成長の記録が消えます。元に戻せません。大きくなったペットはマイペットに残ります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "자라고 있는 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在成长和休息的宠物、尚未捡起的蛋以及成长记录都会被删除，且无法撤销。已长大的宠物会保留在“我的宠物”中。"
-          }
-        }
-      },
-      "extractionState" : "stale"
-    },
     "자라는 펫이 이미 3마리예요" : {
       "localizations" : {
         "en" : {
@@ -6038,6 +6166,34 @@
         }
       }
     },
+    "자리가 나면 저절로 들어와요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joins automatically when a spot opens"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空きができると自動で入ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자리가 나면 저절로 들어와요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有空位时会自动加入"
+          }
+        }
+      }
+    },
     "자리가 없어요" : {
       "localizations" : {
         "en" : {
@@ -6062,6 +6218,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有空位"
+          }
+        }
+      }
+    },
+    "자리를 기다려요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for a spot"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空きを待っています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자리를 기다려요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待空位"
           }
         }
       }
@@ -6206,19 +6390,30 @@
         }
       }
     },
-    "조는 중" : {
-      "extractionState" : "stale",
+    "접힘" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dozing"
+            "value" : "Collapsed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "折りたたみ"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "조는 중"
+            "value" : "접힘"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已收起"
           }
         }
       }
@@ -6559,23 +6754,6 @@
         }
       }
     },
-    "창 열기" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Eolla"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "창 열기"
-          }
-        }
-      }
-    },
     "처음부터 다시" : {
       "localizations" : {
         "en" : {
@@ -6656,23 +6834,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "青绿色"
-          }
-        }
-      }
-    },
-    "초기화" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reset"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "초기화"
           }
         }
       }
@@ -6845,6 +7006,34 @@
         }
       }
     },
+    "털색" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coat color"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "毛色"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "털색"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "毛色"
+          }
+        }
+      }
+    },
     "털색 %lld/%lld" : {
       "localizations" : {
         "en" : {
@@ -6953,6 +7142,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "稀有花纹"
+          }
+        }
+      }
+    },
+    "특별한 색" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fantasy colors"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特別な色"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "특별한 색"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特别颜色"
+          }
+        }
+      }
+    },
+    "특별한 품종" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Special breeds"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特別な品種"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "특별한 품종"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特别品种"
           }
         }
       }
@@ -7226,6 +7471,34 @@
         }
       }
     },
+    "펼침" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanded"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展開"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "펼침"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已展开"
+          }
+        }
+      }
+    },
     "포만감" : {
       "localizations" : {
         "en" : {
@@ -7278,6 +7551,90 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "哺乳动物"
+          }
+        }
+      }
+    },
+    "품종" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "品種"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "품종"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "品种"
+          }
+        }
+      }
+    },
+    "품종과 상관없이 모든 알에 같은 확률이에요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same odds for every egg, whatever the breed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "品種に関係なく、すべてのタマゴで同じ確率です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "품종과 상관없이 모든 알에 같은 확률이에요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与品种无关，每颗蛋概率相同"
+          }
+        }
+      }
+    },
+    "품종별 확률" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odds by breed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "品種ごとの確率"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "품종별 확률"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各品种概率"
           }
         }
       }
@@ -7710,52 +8067,6 @@
         }
       }
     },
-    "현재 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 도감에도 남지 않고 되돌릴 수 없어요." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your current pet, resting pets, any egg you haven't picked up, and growth records will be removed. They won't stay in the collection, and this can't be undone."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 펫과 쉬고 있는 펫, 아직 줍지 않은 알, 성장 기록이 사라져요. 도감에도 남지 않고 되돌릴 수 없어요."
-          }
-        }
-      }
-    },
-    "현재 펫은 도감에 안전하게 보관돼요. 바탕화면에는 새로운 알이 놓여요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your current pet is kept safe in the collection. The new egg appears on your desktop."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今のペットは図鑑に大切に保管されます。デスクトップには新しいタマゴが置かれます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 펫은 도감에 안전하게 보관돼요. 바탕화면에는 새로운 알이 놓여요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前宠物会妥善保存在图鉴中。新的蛋会出现在桌面上。"
-          }
-        }
-      },
-      "extractionState" : "stale"
-    },
     "현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 다시 데리고 나올 수 있어요." : {
       "localizations" : {
         "en" : {
@@ -7783,35 +8094,6 @@
           }
         }
       }
-    },
-    "현재 펫은 안전하게 보관됩니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your current pet will be kept safe"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今のペットは大切に保管されます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 펫은 안전하게 보관됩니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前宠物会被妥善保存"
-          }
-        }
-      },
-      "extractionState" : "stale"
     },
     "화면 구경하고 있어요" : {
       "localizations" : {
@@ -8481,118 +8763,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在成长和休息的宠物、尚未捡起的蛋以及成长记录都会被删除，且无法撤销。已长大的宠物会保留在“我的宠物”中。"
-          }
-        }
-      }
-    },
-    "새 알 안내" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "About new eggs"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新しいタマゴについて"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새 알 안내"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关于新的蛋"
-          }
-        }
-      }
-    },
-    "1. 새 알은 아직 만나지 못한 종족을 먼저 데려와요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1. New eggs bring families you haven't met yet first."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1. 新しいタマゴは、まだ出会っていない種族を先に連れてきます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1. 새 알은 아직 만나지 못한 종족을 먼저 데려와요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1. 新的蛋会优先带来还没遇见过的种族。"
-          }
-        }
-      }
-    },
-    "2. 새 알에서 3% 확률로 특별한 품종이 나와요. 상점에서 골라 받을 수도 있어요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2. A new egg has a 3% chance to hatch a special breed. You can also pick one in the Shop."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2. 新しいタマゴから3%の確率で特別な品種が生まれます。ショップで選んで受け取ることもできます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2. 새 알에서 3% 확률로 특별한 품종이 나와요. 상점에서 골라 받을 수도 있어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2. 新的蛋有3%的概率孵出特别品种，也可以在商店里挑选领取。"
-          }
-        }
-      }
-    },
-    "3. 5% 확률로 금빛 특별 무늬가 붙어요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3. There's a 5% chance of a rare golden pattern."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3. 5%の確率で金色の特別な模様がつきます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3. 5% 확률로 금빛 특별 무늬가 붙어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3. 有5%的概率带有金色的特别花纹。"
           }
         }
       }
