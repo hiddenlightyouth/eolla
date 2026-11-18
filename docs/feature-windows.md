@@ -29,8 +29,16 @@ Windows판은 C# (.NET) 네이티브 앱으로 따로 만들고, 펫 모델과 �
 
 1. 앱 껍데기: .NET 9와 WinUI 3. 관리 창, 설정, 도감을 맡는다.
 2. 펫 그리기: 투명한 최상위 창에 Direct3D 11로 직접 그린다(Vortice.Windows 같은 얇은 래퍼). 모델이 축에 맞춘 상자의 모음이라 작은 렌더러로 충분하다. DirectComposition으로 픽셀 단위 투명도를 주고, 펫 몸 위에서만 클릭을 받고 나머지는 통과시킨다(`WS_EX_LAYERED`, `WS_EX_TRANSPARENT`를 hit test에 따라 전환).
-3. 저장소: 같은 저장소의 `windows/` 폴더에 두고, 리소스 JSON은 `eolla/Resources`를 그대로 참조한다. 리소스 원본은 하나만 둔다.
+3. 저장소: 별도 저장소 `eolla-windows`(로컬 `../eolla-windows`)에 둔다(사용자 결정, 2026-11-19, 처음에는 같은 저장소의 `windows/` 폴더로 정했다가 바꿨다). 리소스 JSON의 원본은 `eolla/Resources` 하나이고, `eolla-windows/Resources`는 동기화 스크립트로 만든 복사본이다. eolla를 고칠 때는 두 저장소를 같이 커밋하고 푸시한다([AGENTS.md](../AGENTS.md)).
 4. 개발과 확인에는 Windows PC나 가상 머신(Mac에서는 Parallels의 ARM Windows)이 필요하다. Mac에서는 Windows판을 빌드하거나 실행할 수 없다.
+
+### Windows에 아직 반영되지 않은 변경
+
+macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다. 비어 있어야 정상이다.
+
+| 날짜 | 변경 | 이유 | 해야 할 일 |
+| --- | --- | --- | --- |
+| (없음) | | | |
 
 ### macOS 기능을 Windows에서 바꿀 것
 

@@ -18,6 +18,7 @@
 | 손쉬운 사용 지원 상태, 접근성 이름이나 글자색 변경 | `accessibility.md`의 표시 상태, 구현한 것, 대비 |
 | 사용 통계 이벤트, 사용자 속성 추가나 변경, 새 사용자 동작 | `analytics.md`의 이벤트 표 (새 동작에는 `PetStore.track`으로 이벤트를 단다) |
 | 의존성, 개인정보 처리(수집, 전송), 공개 기능 목록 변경 | `README.md`의 Features, Privacy, Tech Stack (나중에 공개할 저장소의 첫 화면이다) |
+| 사용자에게 보이는 기능, 펫 동작, 성장, 저장 형식, 리소스 JSON 변경 | `../eolla-windows` 코드도 같이 고쳐 같이 커밋과 푸시하고 `feature-windows.md`의 반영 현황 갱신 (반영 못 하면 "아직 반영되지 않은 변경" 표에 적는다) |
 | 코드 규칙, 작업 방식 변경 | 이 문서 또는 `AGENTS.md` |
 
 1. 갱신할 때 `architecture.md` 상단의 **마지막 갱신** 줄도 날짜와 한 줄 요약으로 바꾼다.
@@ -31,7 +32,8 @@
 3. 새 시스템 권한(네트워크, 파일 쓰기 등)이 필요하면 빌드 설정을 바꾼다
 4. 화면이 있으면 [accessibility.md](accessibility.md)의 "화면을 만들 때 지킬 것"을 확인한다 (버튼 이름, 토글 제목, 장식 숨기기, 글자 대비, 움직임 줄이기)
 5. `xcodebuild -project eolla.xcodeproj -scheme eolla -configuration Debug build`로 컴파일 확인
-6. 문서 갱신 ([위 표](#문서-갱신-규칙))
+6. `../eolla-windows`에도 같은 기능을 넣고 두 저장소를 같이 커밋한다([AGENTS.md의 두 앱을 함께 고친다](../AGENTS.md))
+7. 문서 갱신 ([위 표](#문서-갱신-규칙))
 
 ## 구조 규칙
 

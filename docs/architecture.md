@@ -202,6 +202,7 @@
 3. 빌드 번호(`CFBundleVersion`)는 Xcode Cloud가 빌드마다 자동으로 올린다. 저장소의 `CURRENT_PROJECT_VERSION`은 로컬 아카이브용이다. 버전(`MARKETING_VERSION`)은 직접 올린다.
 4. 서명은 Xcode Cloud의 클라우드 서명을 쓴다. iCloud 권한이 있는 App ID가 개발자 계정에 등록되어 있어야 한다.
 5. 워크플로에 비밀 환경 변수 `GOOGLE_SERVICE_INFO_PLIST_BASE64`가 있어야 아카이브된다(`ci_scripts/ci_pre_xcodebuild.sh`, [analytics.md](analytics.md)의 설정 파일 관리).
+6. Windows판은 별도 저장소 `eolla-windows`에 있어 Xcode Cloud에 영향이 없다([feature-windows.md](feature-windows.md)). 리소스 JSON의 원본은 이 저장소의 `eolla/Resources`다.
 
 ## 상점 스위치 (1.0은 앱 내 구입 없이)
 
