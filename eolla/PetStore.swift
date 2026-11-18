@@ -4,12 +4,14 @@ import Combine
 import UserNotifications
 
 struct PetRecord: Codable, Equatable, Identifiable {
+    // 금빛 특별 무늬가 붙을 확률은 1/rareOdds(5%)다. 도감의 확률 화면(PetOddsView)이 이 값으로 숫자를 보인다.
+    static let rareOdds = 20
     var id = UUID()
     var species: String
     var color: String = PetPalette.defaultID
     var activeSeconds: Double = 0
     var adoptedAt = Date()
-    var isRare = Int.random(in: 0..<20) == 0
+    var isRare = Int.random(in: 0..<PetRecord.rareOdds) == 0
     // 이름이 없던 이전 저장 데이터도 읽을 수 있게 옵셔널로 둔다.
     var name: String?
     // 30분이 지나도 사용자가 눌러 깨기 전까지는 알로 기다린다. 값이 없는 이전 데이터(nil)는 깬 것으로 보되,

@@ -2,6 +2,34 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {},
+    "%lld가지 품종이 같은 확률로 나와요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld breeds, each equally likely"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld品種が同じ確率で出ます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld가지 품종이 같은 확률로 나와요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld个品种，概率相同"
+          }
+        }
+      }
+    },
     "iCloud에서 기록을 받는 중이에요" : {
       "localizations" : {
         "en" : {
@@ -290,34 +318,6 @@
       }
     },
     "%lld" : {},
-    "%lld / %lld종" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld of %lld species"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld / %2$lld種"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld / %lld종"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld / %2$lld种"
-          }
-        }
-      }
-    },
     "%lld/%lld" : {
       "localizations" : {
         "en" : {
@@ -1396,6 +1396,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "允许访问"
+          }
+        }
+      }
+    },
+    "그 종의 털색 가운데 하나가 같은 확률로 나와요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of the breed's colors, each equally likely"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その種の毛色からどれかが同じ確率で出ます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그 종의 털색 가운데 하나가 같은 확률로 나와요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从该品种的毛色中等概率选出一种"
+          }
+        }
+      }
+    },
+    "금빛 특별 무늬" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rare golden pattern"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金色の特別な模様"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금빛 특별 무늬"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金色特别花纹"
           }
         }
       }
@@ -2918,6 +2974,34 @@
         }
       }
     },
+    "무늬" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pattern"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模様"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "무늬"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "花纹"
+          }
+        }
+      }
+    },
     "물" : {
       "localizations" : {
         "en" : {
@@ -4044,6 +4128,90 @@
         }
       }
     },
+    "새 알 확률" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Egg Odds"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいタマゴの確率"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 알 확률"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新蛋概率"
+          }
+        }
+      }
+    },
+    "새 알 확률 보기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View egg odds"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいタマゴの確率を見る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 알 확률 보기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看新蛋概率"
+          }
+        }
+      }
+    },
+    "새 알은 무료예요. 알마다 위 확률로 따로 정해지고, 첫 알에서는 특별한 품종이 나오지 않아요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New eggs are free. Each egg rolls these odds on its own, and your first egg is never a special breed."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいタマゴは無料です。タマゴごとに上の確率で決まり、最初のタマゴから特別な品種は生まれません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 알은 무료예요. 알마다 위 확률로 따로 정해지고, 첫 알에서는 특별한 품종이 나오지 않아요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的蛋是免费的。每颗蛋都会单独按上面的概率决定，第一颗蛋不会孵出特别品种。"
+          }
+        }
+      }
+    },
     "새 알을 기다려요" : {
       "localizations" : {
         "en" : {
@@ -4261,6 +4429,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新宠物来了！可领取"
+          }
+        }
+      }
+    },
+    "색별 확률" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odds by color"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "色ごとの確率"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "색별 확률"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各颜色概率"
           }
         }
       }
@@ -4601,6 +4797,34 @@
         }
       }
     },
+    "실제 털색" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natural colors"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実際の毛色"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실제 털색"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "真实毛色"
+          }
+        }
+      }
+    },
     "실제 펫의 성장과 저장 데이터에는 영향을 주지 않아요." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4614,6 +4838,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "실제 펫의 성장과 저장 데이터에는 영향을 주지 않아요."
+          }
+        }
+      }
+    },
+    "실제에는 없는 색 %lld가지예요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld colors not found in nature"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実在しない%lld色です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실제에는 없는 색 %lld가지예요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld种现实中没有的颜色"
           }
         }
       }
@@ -4726,6 +4978,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "被你摸摸好开心"
+          }
+        }
+      }
+    },
+    "아직 만나지 못한 종족을 먼저 데려와요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Families you haven't met yet come first"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ出会っていない種族を先に連れてきます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 만나지 못한 종족을 먼저 데려와요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "优先带来还没遇见过的种族"
           }
         }
       }
@@ -5981,6 +6261,34 @@
         }
       }
     },
+    "일반 품종" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regular breeds"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通常の品種"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일반 품종"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "普通品种"
+          }
+        }
+      }
+    },
     "자는 중" : {
       "localizations" : {
         "en" : {
@@ -6342,6 +6650,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法读取存储的宠物。原始数据已妥善保留。"
+          }
+        }
+      }
+    },
+    "접힘" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapsed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "折りたたみ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "접힘"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已收起"
           }
         }
       }
@@ -6985,6 +7321,34 @@
         }
       }
     },
+    "털색" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coat color"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "毛色"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "털색"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "毛色"
+          }
+        }
+      }
+    },
     "털색 %lld/%lld" : {
       "localizations" : {
         "en" : {
@@ -7093,6 +7457,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "稀有花纹"
+          }
+        }
+      }
+    },
+    "특별한 색" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fantasy colors"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特別な色"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "특별한 색"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特别颜色"
+          }
+        }
+      }
+    },
+    "특별한 품종" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Special breeds"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特別な品種"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "특별한 품종"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "特别品种"
           }
         }
       }
@@ -7366,6 +7786,34 @@
         }
       }
     },
+    "펼침" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanded"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展開"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "펼침"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已展开"
+          }
+        }
+      }
+    },
     "포만감" : {
       "localizations" : {
         "en" : {
@@ -7418,6 +7866,90 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "哺乳动物"
+          }
+        }
+      }
+    },
+    "품종" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "品種"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "품종"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "品种"
+          }
+        }
+      }
+    },
+    "품종과 상관없이 모든 알에 같은 확률이에요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same odds for every egg, whatever the breed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "品種に関係なく、すべてのタマゴで同じ確率です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "품종과 상관없이 모든 알에 같은 확률이에요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与品种无关，每颗蛋概率相同"
+          }
+        }
+      }
+    },
+    "품종별 확률" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odds by breed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "品種ごとの確率"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "품종별 확률"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各品种概率"
           }
         }
       }
@@ -8621,118 +9153,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在成长和休息的宠物、尚未捡起的蛋以及成长记录都会被删除，且无法撤销。已长大的宠物会保留在“我的宠物”中。"
-          }
-        }
-      }
-    },
-    "새 알 안내" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "About new eggs"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新しいタマゴについて"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새 알 안내"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关于新的蛋"
-          }
-        }
-      }
-    },
-    "1. 새 알은 아직 만나지 못한 종족을 먼저 데려와요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1. New eggs bring families you haven't met yet first."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1. 新しいタマゴは、まだ出会っていない種族を先に連れてきます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1. 새 알은 아직 만나지 못한 종족을 먼저 데려와요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1. 新的蛋会优先带来还没遇见过的种族。"
-          }
-        }
-      }
-    },
-    "2. 새 알에서 3% 확률로 특별한 품종이 나와요. 상점에서 골라 받을 수도 있어요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2. A new egg has a 3% chance to hatch a special breed. You can also pick one in the Shop."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2. 新しいタマゴから3%の確率で特別な品種が生まれます。ショップで選んで受け取ることもできます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2. 새 알에서 3% 확률로 특별한 품종이 나와요. 상점에서 골라 받을 수도 있어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2. 新的蛋有3%的概率孵出特别品种，也可以在商店里挑选领取。"
-          }
-        }
-      }
-    },
-    "3. 5% 확률로 금빛 특별 무늬가 붙어요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3. There's a 5% chance of a rare golden pattern."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3. 5%の確率で金色の特別な模様がつきます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3. 5% 확률로 금빛 특별 무늬가 붙어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3. 有5%的概率带有金色的特别花纹。"
           }
         }
       }

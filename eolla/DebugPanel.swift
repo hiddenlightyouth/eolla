@@ -327,6 +327,7 @@ struct DebugPanelView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Toggle(isOn: $store.debugHoldGrowth) { Text(verbatim: "성장 멈춤 (지금 단계에 머물기)") }
                 Toggle(isOn: $shop.debugUnlockAll) { Text(verbatim: "유료 품종 전부 산 것으로 보기") }
+                Toggle(isOn: $shop.debugShowShop) { Text(verbatim: "상점 보이기 (1.0은 꺼 둠, BreedShop.enabled)") }
                 Toggle(isOn: $store.debugBounds) { Text(verbatim: "경계 보기 (창 테두리와 부위별 상자)") }
             }
             .toggleStyle(.switch).controlSize(.mini)

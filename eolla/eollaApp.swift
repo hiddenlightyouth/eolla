@@ -186,7 +186,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.store.homePage = nil
             self?.showHome(from: "care_reminder")
         }
-        BreedShop.shared.start()
+        // 상점이 꺼져 있으면(1.0) StoreKit을 시작하지 않는다(BreedShop.enabled).
+        if BreedShop.shared.isOpen { BreedShop.shared.start() }
         AppUpdate.shared.start()
         Task { await DebugAccess.shared.check() }
         let desktop = DesktopPetController(store: store)

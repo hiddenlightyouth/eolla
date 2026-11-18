@@ -95,7 +95,9 @@ struct ContentView: View {
             HStack(spacing: 8) {
                 headerButton("pawprint", "내 펫") { page = .pets }
                 headerButton("square.grid.2x2", "도감") { page = .collection }
-                headerButton("bag", "상점") { page = .shop }
+                // 1.0은 앱 내 구입 없이 내므로 상점 버튼을 숨긴다(BreedShop.enabled, 사용자 결정 2026-11-18).
+                // 상점 상태는 이 작은 뷰만 지켜본다. 관리 창 전체가 결제 상태가 바뀔 때마다 다시 그려지지 않게 한다.
+                ShopHeaderButton { headerButton("bag", "상점") { page = .shop } }
                 headerButton("slider.horizontal.3", "설정") { page = .settings }
                 shareButton
             }
@@ -579,6 +581,7 @@ struct PetSettingsView: View {
     @ObservedObject private var launchAtLogin = LaunchAtLogin.shared
     @ObservedObject private var careNotifications = PetCareNotifications.shared
     @ObservedObject private var update = AppUpdate.shared
+    @ObservedObject private var shop = BreedShop.shared
     @ObservedObject private var analytics = PetAnalytics.shared
     var onClose: () -> Void = {}
     @State private var confirmingAbandon = false
@@ -875,23 +878,26 @@ struct PetSettingsView: View {
                 row("펫을 잃어버렸어요", detail: "펫을 현재 화면의 오른쪽 아래로 불러옵니다") {
                     Button("불러오기") { store.desktop?.resetPosition() }.petPointer().disabled(store.current == nil)
                 }
-                line
                 // 앱 심사에 필요한 구매 복원(상점에도 있다). 다른 Mac에서 산 유료 품종을 불러온다.
-                row("구매 복원", detail: restoreResult ?? "구매 내역을 복원합니다") {
-                    Button {
-                        restoring = true
-                        Task {
-                            let done = await BreedShop.shared.restore()
-                            restoreResult = done ? "구매 내역을 복원했어요" : "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."
-                            restoring = false
+                // 상점이 꺼진 1.0에서는 살 것이 없으므로 숨긴다(BreedShop.enabled).
+                if shop.isOpen {
+                    line
+                    row("구매 복원", detail: restoreResult ?? "구매 내역을 복원합니다") {
+                        Button {
+                            restoring = true
+                            Task {
+                                let done = await BreedShop.shared.restore()
+                                restoreResult = done ? "구매 내역을 복원했어요" : "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."
+                                restoring = false
+                            }
+                        } label: {
+                            HStack(spacing: 5) {
+                                if restoring { ProgressView().controlSize(.mini) }
+                                Text("복원")
+                            }
                         }
-                    } label: {
-                        HStack(spacing: 5) {
-                            if restoring { ProgressView().controlSize(.mini) }
-                            Text("복원")
-                        }
+                        .petPointer().disabled(restoring)
                     }
-                    .petPointer().disabled(restoring)
                 }
             }
             Button("처음부터 다시", role: .destructive) { confirmingAbandon = true }
@@ -922,14 +928,27 @@ struct PetSettingsView: View {
     }
 }
 
+// 위쪽 버튼 줄의 상점 버튼. 상점이 열려 있을 때만(BreedShop.isOpen) 보인다.
+private struct ShopHeaderButton<Content: View>: View {
+    @ObservedObject private var shop = BreedShop.shared
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if shop.isOpen { content }
+    }
+}
+
 // 도감. 분류와 종족 단위로 나누고, 종족마다 모든 종의 칸을 보여 준다.
 // 만난 종은 가장 최근 친구의 모습, 이름, 만난 날, 모은 털색을, 아직 만나지 못한 종은 그림자와 물음표를 보여 준다.
 // 지금 친구는 어른이 되어 종이 드러난 뒤부터 "함께하는 중"으로 나온다. 새 종족은 종족 파일만 더하면 여기에 섹션이 생긴다.
 // 세 열의 캐릭터 칸이고 친구는 움직이지 않는 그림(PetPortrait)이다. 유료 품종을 사고 알을 받는 일은 상점(PetShopView)이 맡고, 여기서는 상점으로 가는 길만 둔다.
 struct PetCollectionView: View {
     @EnvironmentObject private var store: PetStore
+    @ObservedObject private var shop = BreedShop.shared
     var onShop: () -> Void = {}
     var onClose: () -> Void = {}
+    // 새 알 확률 화면. 설정의 저장된 위치처럼 같은 창 안에서 바꿔 보여 주고, 닫으면 도감으로 돌아온다.
+    @State private var showingOdds = false
 
     private struct Entry: Identifiable {
         let species: PetFamily.Species
@@ -961,7 +980,18 @@ struct PetCollectionView: View {
     }
 
     var body: some View {
-        // 종마다 만났는지를 한 번만 모아 진행도, 별 표시, 칸에 같이 쓴다.
+        ZStack {
+            if showingOdds {
+                PetOddsView(onClose: { showingOdds = false }).transition(.opacity)
+            } else {
+                collection.transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.22), value: showingOdds)
+    }
+
+    private var collection: some View {
+        // 종마다 만났는지를 한 번만 모아 칸에 쓴다.
         var count = 0
         let sections = PetContent.families.map { family in
             (family: family, list: entries(family).map { entry -> Entry in
@@ -971,49 +1001,25 @@ struct PetCollectionView: View {
                 return entry
             })
         }
-        // 진행 별은 만난 수만큼 왼쪽부터 켠다. 종 순서대로 켜면 처음 만난 종이 개일 때 가운데 별이 켜져 이상해 보였다(출시 전 점검, 2026-11-17).
-        let marks = sections.flatMap { $0.list.map(\.met) }.sorted { $0 && !$1 }
         return PetPage(title: "도감", width: 920, onClose: onClose) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 12) {
-                    Spacer()
-                    // 진행도: 종마다 별 하나. 만난 종의 별만 밝게 켜진다.
-                    HStack(spacing: 5) {
-                        ForEach(Array(marks.enumerated()), id: \.offset) { _, met in
-                            Image(systemName: "sparkle").font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(HabitatStyle.ink.opacity(met ? 1 : 0.18))
-                        }
-                    }
-                    .accessibilityHidden(true)
-                    Text("\(marks.filter { $0 }.count) / \(marks.count)종").petFont(14, .medium).monospacedDigit().foregroundStyle(HabitatStyle.secondary)
-                }
                 VStack(alignment: .leading, spacing: 44) {
                     ForEach(sections, id: \.family.id) { section in self.section(section.family, section.list) }
                 }
-                .padding(.top, 36)
-                guide.padding(.top, 56)
+                // 새 알 확률은 도감 맨 아래의 옅은 글자 링크로 둔다. 큰 앱의 안내 링크처럼 칸들과 다투지 않게 하고,
+                // 도감 칸의 "상점" 링크와 같은 글자와 꺾쇠 모양이다(사용자 의견, 2026-11-18: 고급스럽게, 진행 별과 종 수는 뺐다).
+                Button { showingOdds = true } label: {
+                    HStack(spacing: 4) {
+                        Text("새 알 확률 보기").petFont(12.5, .medium)
+                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                    }
+                    .foregroundStyle(HabitatStyle.muted).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).petPointer()
+                .frame(maxWidth: .infinity)
+                .padding(.top, 56)
             }
         }
-    }
-
-    // 도감 맨 아래의 안내. 새 알에서 무엇이 나오는지와 확률을 적는다(사용자 결정, 2026-11-18. 확률은 docs/eolla-rules.md 7절).
-    // 앱 안에 따로 도움말 화면이 없어서, 종을 모으는 곳인 도감 아래에 둔다.
-    private var guide: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("새 알 안내").petFont(14, .semibold).foregroundStyle(HabitatStyle.secondary)
-                .accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("1. 새 알은 아직 만나지 못한 종족을 먼저 데려와요.")
-                Text("2. 새 알에서 3% 확률로 특별한 품종이 나와요. 상점에서 골라 받을 수도 있어요.")
-                Text("3. 5% 확률로 금빛 특별 무늬가 붙어요.")
-            }
-            .petFont(12.5).foregroundStyle(HabitatStyle.muted)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 
     private func section(_ family: PetFamily, _ list: [Entry]) -> some View {
@@ -1025,7 +1031,8 @@ struct PetCollectionView: View {
                                 hiddenModel: family.modelID(stage: .grown, species: entry.species.id),
                                 together: entry.current != nil, coats: entry.coats, calm: store.reducedMotion,
                                 order: entry.order,
-                                shop: entry.species.paid ? onShop : nil)
+                                // 상점이 꺼져 있으면(1.0) 유료 칸도 아직 만나지 않은 무료 종처럼 그림자와 "???"만 보인다.
+                                shop: entry.species.paid && shop.isOpen ? onShop : nil)
                 }
             }
         }

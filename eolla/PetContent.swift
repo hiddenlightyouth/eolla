@@ -185,6 +185,8 @@ enum PetContent {
         guard let url = Bundle.main.url(forResource: "colors", withExtension: "json"), let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(Fantasy.self, from: data)
     }()
+    // 분양 때 판타지 색이 나올 확률(colors.json의 fantasyChance, 20%). 도감의 확률 화면이 쓴다.
+    static var fantasyChance: Double { fantasy?.fantasyChance ?? 0 }
     static let fantasyColors: [PetFamily.Species.Color] = (fantasy?.fantasy ?? []).map { item in
         let body = PetTint(item.palette).body.usingColorSpace(.sRGB) ?? .gray
         let hex = String(format: "%02X%02X%02X", Int(round(body.redComponent * 255)), Int(round(body.greenComponent * 255)), Int(round(body.blueComponent * 255)))

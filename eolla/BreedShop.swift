@@ -39,7 +39,20 @@ final class BreedShop: ObservableObject {
     // 모든 유료 품종: (종 id, 상품 id)
     static let catalog: [(species: String, product: String)] = PetContent.families.flatMap { family in family.species.compactMap { item in item.product.map { (item.id, $0) } } }
 
-    // 앱이 켜질 때 한 번 부른다. 다른 기기에서 산 것, 환불, 가족 공유 변경이 오면 바로 반영한다.
+    // 상점 스위치(사용자 결정, 2026-11-18). 앱 내 구입은 승인이 늦어 1.0에서 빼고 1.1에서 상품과 함께 심사에 낸다.
+    // 꺼져 있으면 StoreKit을 시작하지 않고, 위쪽 상점 버튼, 설정의 구매 복원, 도감 유료 칸의 상점 링크를 숨긴다.
+    // 원격으로 켜는 방식은 숨은 기능으로 보일 수 있어 쓰지 않는다(App Store 심사 지침 2.3.1). 1.1에서 true로 바꾸고 버전을 올린다.
+    static let enabled = false
+    // 지금 상점을 보여 주는지. 개발 빌드에서는 디버그 창 관리자 탭의 토글로 켜 볼 수 있다(DebugAccess).
+    var isOpen: Bool { Self.enabled || (debugShowShop && DebugAccess.shared.allowed) }
+    @Published var debugShowShop = UserDefaults.standard.bool(forKey: "debug.showShop") {
+        didSet {
+            UserDefaults.standard.set(debugShowShop, forKey: "debug.showShop")
+            if isOpen { start() }
+        }
+    }
+
+    // 앱이 켜질 때 한 번 부른다(상점이 열려 있을 때만). 다른 기기에서 산 것, 환불, 가족 공유 변경이 오면 바로 반영한다.
     func start() {
         guard updates == nil else { return }
         updates = Task { [weak self] in
