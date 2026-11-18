@@ -163,12 +163,16 @@ struct ContentView: View {
     // 함께한 시간은 기록일 뿐이라 크게 두지 않는다. 주인공은 펫과 이름이다.
     private var identity: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TimelineView(.periodic(from: .now, by: 60)) { timeline in
-                Text(PetStore.togetherLabel(since: store.current?.adoptedAt ?? timeline.date, now: timeline.date))
-                    .petFont(13.5, .semibold).monospacedDigit()
-                    .foregroundStyle(HabitatStyle.muted)
+            // 알일 때는 함께한 시간이 흐르지 않는다. 알 상태는 이름 밑 표시가 알려 주므로 이 줄을 숨긴다.
+            if store.current?.hatched != false {
+                TimelineView(.periodic(from: .now, by: 60)) { timeline in
+                    Text(PetStore.togetherLabel(since: store.current?.togetherSince ?? timeline.date, now: timeline.date))
+                        .petFont(13.5, .semibold).monospacedDigit()
+                        .foregroundStyle(HabitatStyle.muted)
+                }
+                .padding(.bottom, 8)
             }
-            nameField.padding(.top, 8)
+            nameField
             PetStatusTags(tags: store.statusTags).padding(.top, 12)
         }
         // 부화나 자람처럼 화면을 보지 않으면 놓치는 순간은 VoiceOver가 소리 내어 알린다.
@@ -223,7 +227,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: lines.title).petFont(14, .semibold)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(room ? lines.detail : String(localized: "자라는 펫이 이미 3마리예요"))
+                    Text(room ? lines.detail : store.noRoomMessage)
                         .petFont(12).foregroundStyle(HabitatStyle.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -578,6 +582,8 @@ struct PetSettingsView: View {
     @ObservedObject private var analytics = PetAnalytics.shared
     var onClose: () -> Void = {}
     @State private var confirmingAbandon = false
+    @State private var restoring = false
+    @State private var restoreResult: LocalizedStringKey?
     @State private var language = AppLanguage.chosen
     @State private var confirmingRelaunch = false
     @State private var weatherMark: URL?
@@ -871,8 +877,21 @@ struct PetSettingsView: View {
                 }
                 line
                 // 앱 심사에 필요한 구매 복원(상점에도 있다). 다른 Mac에서 산 유료 품종을 불러온다.
-                row("구매 복원", detail: "구매 내역을 복원합니다") {
-                    Button("복원") { Task { await BreedShop.shared.restore() } }.petPointer()
+                row("구매 복원", detail: restoreResult ?? "구매 내역을 복원합니다") {
+                    Button {
+                        restoring = true
+                        Task {
+                            let done = await BreedShop.shared.restore()
+                            restoreResult = done ? "구매 내역을 복원했어요" : "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."
+                            restoring = false
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            if restoring { ProgressView().controlSize(.mini) }
+                            Text("복원")
+                        }
+                    }
+                    .petPointer().disabled(restoring)
                 }
             }
             Button("처음부터 다시", role: .destructive) { confirmingAbandon = true }

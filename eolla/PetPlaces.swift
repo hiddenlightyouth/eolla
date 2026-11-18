@@ -20,7 +20,8 @@ struct PlaceBook: Codable {
     }
 
     private static func name(_ latitude: Double, _ longitude: Double) -> String {
-        String(format: "%.2f,%.2f", (latitude / step).rounded() * step, (longitude / step).rounded() * step)
+        // 0 바로 아래 좌표가 "-0.00"이 되면 둘레 칸을 찾을 때의 "0.00"과 달라진다. 더하기 0으로 -0을 없앤다.
+        String(format: "%.2f,%.2f", (latitude / step).rounded() * step + 0, (longitude / step).rounded() * step + 0)
     }
 
     // 위치가 흔들려 옆 칸으로 잡혀도 낯설어하지 않도록 둘레 여덟 칸까지 본다.
@@ -144,6 +145,19 @@ final class PlaceWatcher: NSObject, CLLocationManagerDelegate {
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyReduced
+    }
+
+    // 설정의 "다시 시도"와 "권한 허용하기". start는 타이머가 있으면 그냥 지나가므로 따로 둔다.
+    func retry() {
+        switch manager.authorizationStatus {
+        case .notDetermined:
+            report(nil, .asking)
+            manager.requestWhenInUseAuthorization()
+        case .denied, .restricted:
+            report(nil, .denied)
+        default:
+            refresh()
+        }
     }
 
     func start() {

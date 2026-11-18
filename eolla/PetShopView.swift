@@ -154,7 +154,7 @@ struct PetShopView: View {
         let price = shop.price(species.id)
         let action: ShopCard.Action
         if owned {
-            action = .init(title: canAdopt ? String(localized: "알 받기") : String(localized: "자라는 펫이 이미 3마리예요"), enabled: canAdopt) { offered = species }
+            action = .init(title: canAdopt ? String(localized: "알 받기") : store.noRoomMessage, enabled: canAdopt) { offered = species }
         } else if let price {
             action = .init(title: price, enabled: true) {
                 Task {

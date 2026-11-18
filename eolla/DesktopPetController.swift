@@ -257,8 +257,9 @@ final class DesktopPetController {
     }
 
     // 사용자가 놓아 둔 자리. 옮긴 적이 없으면 화면 오른쪽 아래다.
+    // 기준은 메뉴 막대가 있는 첫 화면이다. NSScreen.main은 앞에 있는 창의 화면을 따라가서, 옮긴 적 없는 펫이 다른 모니터로 건너뛰었다.
     private func anchor(size: NSSize) -> NSPoint {
-        let frame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
+        let frame = NSScreen.screens.first?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
         if let pendingAnchor { return clamped(pendingAnchor, size: size) }
         return clamped(NSPoint(x: store.habitat.preferences.positionX ?? frame.maxX - size.width - 32,
                                y: store.habitat.preferences.positionY ?? frame.minY + 24), size: size)
