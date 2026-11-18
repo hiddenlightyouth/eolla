@@ -51,13 +51,19 @@ It never gets sick and never dies if you forget about it. A busy day is fine.
     <td align="center">Collection of pets you've met</td>
     <td align="center">Working along with you</td>
   </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/readme/odds.png" alt="Egg Odds screen: regular breeds 97%, special breeds 3%, natural colors 80%, fantasy colors 20%" /></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">Every egg's odds, out in the open</td>
+  </tr>
 </table>
 
 ---
 
 ## Growing Up
 
-Age only comes from how long the app has been on. Hiding the pet doesn't stop it from growing, but sleep and quitting the app do.
+Age only comes from how long the app has been on. Hiding the pet doesn't stop it from growing, but sleep and quitting the app do. The time you've been together starts when you hatch the egg.
 
 <p align="center">
   <img src="docs/images/readme/stages.png" alt="Growth stages of a ginger cat: egg, baby, little, grown, drawn at the same scale" width="100%" />
@@ -77,10 +83,10 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 4. **Snacks and water.** Fullness and water slowly go down. A thought bubble pops up when it's hungry or thirsty, and each species has favorite foods.
 5. **Pet it, pick it up.** Click to say hi, rub to pet, drag to move it somewhere else.
 6. **Up to three growing pets.** Only the pet that's out on the desktop grows. The others rest until you show them again from Switch Pet in the menu bar.
-7. **Collection and shop.** Three families (lizards, cats, dogs) and 17 species. Free species come from random eggs, and special breeds can be bought in the shop.
+7. **Collection and egg odds.** Three families (lizards, cats, dogs) and 17 species. Every egg is free. Most bring a regular breed, and about 3 in 100 bring one of nine special breeds (never your first egg). View egg odds at the bottom of the Collection lists the exact chance of every breed, color and golden pattern.
 8. **Menu bar first.** After the first launch, the window steps aside. Snacks, water, hiding and switching pets are all in the menu bar.
 9. **iCloud backup.** Optional. Without it, everything stays on this Mac. There is no account to sign up for.
-10. **English and Korean.** Follows your system language, or pick one in Settings.
+10. **Four languages.** English, Korean, Japanese and Simplified Chinese. Follows your system language, or pick one in Settings.
 11. **Accessible.** VoiceOver, Voice Control, sufficient contrast, Reduce Motion and Dark Mode are supported. See [ACCESSIBILITY.md](.github/ACCESSIBILITY.md).
 
 ### Privacy
@@ -123,7 +129,9 @@ One external package: Firebase Analytics (Swift Package Manager). `GoogleService
 eolla/
 ├── eollaApp.swift              # Entry point, menu bar, app lifecycle
 ├── ContentView.swift           # Onboarding, home, settings, collection
-├── PetShopView.swift           # Shop
+├── PetMyPetsView.swift         # My Pets (current, growing, grown)
+├── PetOddsView.swift           # Egg odds
+├── PetShopView.swift           # Shop (off in 1.0)
 ├── DesktopPetController.swift  # Transparent desktop panel, dragging, wandering
 ├── PetScene.swift              # SceneKit rendering and per-frame motion
 ├── PetStore.swift              # State, growth, feeding, reactions, saving
@@ -131,10 +139,10 @@ eolla/
 ├── PetWeather.swift            # WeatherKit
 ├── PetPlaces.swift             # Familiar places
 ├── PetWork.swift               # Work along (key press counter)
-├── BreedShop.swift             # StoreKit 2
+├── BreedShop.swift             # StoreKit 2 and the shop switch
 ├── PetAnalytics.swift          # Usage statistics (Firebase Analytics)
 ├── Resources/                  # Family JSON, generated models, foods, colors
-└── Localizable.xcstrings       # English and Korean
+└── Localizable.xcstrings       # English, Korean, Japanese, Simplified Chinese
 
 scripts/
 ├── models/                     # Voxel model generator (node scripts/models/build.mjs)
@@ -168,7 +176,7 @@ To regenerate pet models after editing a family in `scripts/models/species/`:
 node scripts/models/build.mjs
 ```
 
-The shop uses `eolla.storekit` as the scheme's StoreKit configuration, so purchases can be tested locally.
+Version 1.0 ships without in-app purchases, so the shop is switched off in code (`BreedShop.enabled = false`). In a Debug build you can turn it on with the 상점 보이기 (Show Shop) toggle in the debug window's admin tab. The shop uses `eolla.storekit` as the scheme's StoreKit configuration, so purchases can be tested locally. Selling special breeds is planned for 1.1.
 
 ---
 
