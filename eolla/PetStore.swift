@@ -1023,9 +1023,13 @@ final class PetStore: ObservableObject {
         return PetContent.family(pet.family)?.diet?.favorites?[pet.species] == food
     }
 
+    // 지금 먹이를 줄 수 있는지. 먹는 중, 깨어나는 중, 숨어 있을 때는 줄 수 없다.
+    // 숨어 있으면 먹는 모습이 어디에도 보이지 않아 빼 두었다(2026-11-19, 사용자 점검. Windows PetStore.CanFeed와 같다).
+    var canFeed: Bool { meal == nil && !hatching && isVisible && current != nil }
+
     // 10분 안에 간식을 3번 먹었으면 네 번째부터 귀엽게 거절한다. 물은 세지 않는다. 거절하면 횟수도 세지 않는다.
     func feed(_ id: String, side: Int? = nil) {
-        guard meal == nil, !hatching, let pet = current, let food = foods(.snack).first(where: { $0.id == id }) ?? foods(.drink).first(where: { $0.id == id }) else { return }
+        guard canFeed, let pet = current, let food = foods(.snack).first(where: { $0.id == id }) ?? foods(.drink).first(where: { $0.id == id }) else { return }
         let now = Date()
         recentSnacks.removeAll { now.timeIntervalSince($0) > Self.fullWindow }
         let favorite = PetContent.family(pet.family)?.diet?.favorites?[pet.species]
