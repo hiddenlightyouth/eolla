@@ -7,9 +7,12 @@ import SwiftUI
 // 확률이나 유료 품종 수를 바꾸면 이 화면은 저절로 맞는다. 규칙은 docs/eolla-rules.md 7절.
 struct PetOddsView: View {
     var onClose: () -> Void = {}
+    // 이미 만난 품종(PetStore.metSpecies). 못 만난 품종이 먼저 나오므로 지금 확률이 사람마다 다르다.
+    var met: Set<String> = []
     // 품종마다, 색마다의 세부 확률은 접어 두고 필요할 때만 펼친다(사용자 요청, 2026-11-18).
     @State private var showingBreeds = false
     @State private var showingColors = false
+    @State private var showingFree = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var paidBreeds: [PetFamily.Species] { PetContent.families.flatMap { $0.species.filter(\.paid) } }
@@ -22,14 +25,21 @@ struct PetOddsView: View {
         PetPage(title: "새 알 확률", width: 560, onClose: onClose) {
             VStack(alignment: .leading, spacing: 28) {
                 group("품종") {
-                    row("일반 품종", detail: "아직 만나지 못한 종족을 먼저 데려와요", value: 1 - paid)
+                    // 예전 설명("아직 만나지 못한 종족을 먼저")은 실제 뽑기와 달랐고, 97% 하나만 보여 품종마다 똑같이 나누는 줄 알기 쉬웠다(사용자 피드백, 2026-11-20).
+                    row("일반 품종", detail: "종족을 같은 확률로 고른 뒤, 아직 만나지 못한 품종이 먼저 나와요", value: 1 - paid)
+                    line
+                    disclosure("지금 종족별 확률", open: $showingFree)
+                    if showingFree {
+                        list(PetContent.familyOdds(excluding: met).map { (PetContent.localized($0.family.name), nil, $0.chance) })
+                            .padding(.top, -6)
+                    }
                     if !paidBreeds.isEmpty {
                         line
                         row("특별한 품종", detail: "\(paidBreeds.count)가지 품종이 같은 확률로 나와요", value: paid)
                         line
                         disclosure("품종별 확률", open: $showingBreeds)
                         if showingBreeds {
-                            list(paidBreeds.map { (PetContent.localized($0.name), nil) }, each: paid / Double(paidBreeds.count))
+                            list(paidBreeds.map { (PetContent.localized($0.name), nil, paid / Double(paidBreeds.count)) })
                                 .padding(.top, -6)
                         }
                     }
@@ -42,7 +52,7 @@ struct PetOddsView: View {
                         line
                         disclosure("색별 확률", open: $showingColors)
                         if showingColors {
-                            list(fantasyColors.map { ($0.name, $0.fill) }, each: fantasy / Double(fantasyColors.count))
+                            list(fantasyColors.map { ($0.name, $0.fill, fantasy / Double(fantasyColors.count)) })
                                 .padding(.top, -6)
                         }
                     }
@@ -83,7 +93,7 @@ struct PetOddsView: View {
     }
 
     // 세부 목록: 이름과 확률만 두 열로. 털색은 이름 앞에 작은 색 점 하나를 둔다(장식이라 읽지 않는다).
-    private func list(_ items: [(name: String, tint: Color?)], each: Double) -> some View {
+    private func list(_ items: [(name: String, tint: Color?, chance: Double)]) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 28), GridItem(.flexible(), spacing: 28)], alignment: .leading, spacing: 12) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(spacing: 8) {
@@ -92,7 +102,7 @@ struct PetOddsView: View {
                     }
                     Text(verbatim: item.name).petFont(13).foregroundStyle(HabitatStyle.secondary).lineLimit(1)
                     Spacer(minLength: 6)
-                    Text(verbatim: Self.percent(each)).petFont(13).monospacedDigit().foregroundStyle(HabitatStyle.muted)
+                    Text(verbatim: Self.percent(item.chance)).petFont(13).monospacedDigit().foregroundStyle(HabitatStyle.muted)
                 }
                 .accessibilityElement(children: .combine)
             }

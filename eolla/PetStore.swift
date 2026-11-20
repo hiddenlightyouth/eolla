@@ -49,8 +49,9 @@ struct PetRecord: Codable, Equatable, Identifiable {
     // 종족 데이터에 있는 종인지. 저장 데이터를 읽을 때 손상 여부를 가린다.
     var isKnownSpecies: Bool { PetContent.family(family)?.contains(species) == true }
     // 함께한 시간 대신 보일 알 문구. 깬 펫은 nil이다.
+    // 알 모습이면 늘 알 문구다. hatched가 빠진 이전 기록(nil)도 성장 시간이 30분 전이면 알이다(내 펫 화면에서 알에 "3일"이 붙었다).
     var eggLabel: String? {
-        guard hatched == false else { return nil }
+        guard stage == .egg else { return nil }
         return isEggWaiting ? String(localized: "깨워 주길 기다려요") : String(localized: "알 속에서 자라는 중")
     }
     // 함께한 시간을 세기 시작한 때.
@@ -150,11 +151,10 @@ enum EggPhase: String, CaseIterable {
     }
 }
 
-// 바탕화면 펫의 걷기 상태(PetStore.walking, walkingUp). 바탕화면 펫 화면(DesktopPetView)만 관찰한다.
+// 바탕화면 펫의 걷기 상태(PetStore.walking). 바탕화면 펫 화면(DesktopPetView)만 관찰한다.
 @MainActor
 final class DesktopMotion: ObservableObject {
     @Published var walking = 0
-    @Published var walkingUp = 0
 }
 
 @MainActor
@@ -187,10 +187,6 @@ final class PetStore: ObservableObject {
         get { motion.walking }
         set { if motion.walking != newValue { motion.walking = newValue } }
     }
-    var walkingUp: Int {
-        get { motion.walkingUp }
-        set { if motion.walkingUp != newValue { motion.walkingUp = newValue } }
-    }
     // 쓰다듬기. 펫 위에서 커서를 좌우로 문지르면 켜지고, 문지르기를 멈추면 0.9초 뒤 꺼진다(rub).
     @Published private(set) var petting = false
     private var rubLastX: CGFloat?
@@ -200,6 +196,9 @@ final class PetStore: ObservableObject {
     private var pettedAt: Date?
     // 배터리(PetBattery.swift). 노트북에서만 값이 있다. 낮으면 졸고, 충전을 시작하면 반긴다.
     @Published private(set) var battery: PetBattery.Reading?
+    // 바탕화면 펫의 그리기를 멈출 때와 전원 상태(updateRendering).
+    @Published private(set) var renderRest = false
+    @Published private(set) var power: PetPower = .plugged
     private var lastBatteryCheck = -10.0
     private var lockedAt: Date?
     private var sessionLocked = false
@@ -209,6 +208,10 @@ final class PetStore: ObservableObject {
     private var workStarted = 0.0
     private var workRestUntil = 0.0
     private var stretchUntil = 0.0
+    // 같이 일하다 잠깐 쉬기(TypingMeter.breakEvery). 사용자가 계속 쳐도 펫은 가끔 손을 멈춘다.
+    private var nextBreak = 0.0
+    private var breakUntil = 0.0
+    private var breakKind: PetWork = .stretch
     // 지금 먹고 있는 먹이. 먹는 동안은 돌아다니기, 잠, 인사가 끼어들지 않는다.
     @Published private(set) var meal: PetMeal?
     // 배부름 계산용 최근 간식 시각. 저장하지 않는다.
@@ -316,8 +319,14 @@ final class PetStore: ObservableObject {
         // 다 자란 펫을 데리고 나온 기록과 도감 기록이 겹친 이전 데이터를 정리한다(normalized).
         habitat = Self.normalized(habitat)
         admitWaiting()
+        ensureDoorEgg()
         // 부화 단계가 생기기 전에 분양받은 알도 아직 30분이 안 됐다면 눌러서 깨우도록 맞춘다.
-        if let pet = habitat.current, pet.hatched == nil, pet.activeSeconds < PetRecord.hatchSeconds { habitat.current?.hatched = false }
+        // 나온 펫만 맞추던 것을 쉬는 펫, 자리를 기다리는 펫, 문 앞 알에도 맞춘다(2026-11-20).
+        func settleEgg(_ pet: inout PetRecord) { if pet.hatched == nil, pet.activeSeconds < PetRecord.hatchSeconds { pet.hatched = false } }
+        if habitat.current != nil { settleEgg(&habitat.current!) }
+        for index in (habitat.resting ?? []).indices { settleEgg(&habitat.resting![index]) }
+        for index in (habitat.waiting ?? []).indices { settleEgg(&habitat.waiting![index]) }
+        if habitat.doorEgg != nil { settleEgg(&habitat.doorEgg!) }
         if let cloud, canPersist {
             cloudObserver = NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: cloud, queue: .main) { [weak self] note in
                 let reason = note.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int
@@ -727,12 +736,19 @@ final class PetStore: ObservableObject {
     // 아직 만나지 못한 종을 먼저 뽑는다. 지금 친구가 어른이라면 곧 보관될 것이므로 만난 종으로 센다.
     // allowPaid가 false면 유료 품종(3%)을 빼고 뽑는다. 첫 알은 무료 품종으로 시작한다.
     func drawSpecies(allowPaid: Bool = true) -> String {
-        var discovered = Set(habitat.collection.map(\.species))
-        if let pet = current { discovered.insert(pet.species) }
-        for pet in resting { discovered.insert(pet.species) }
-        if let egg = doorEgg { discovered.insert(egg.species) }
         // 종족 데이터는 앱 번들에 늘 들어 있다. 번들이 깨진 경우에만 첫 도마뱀 종으로 버틴다.
-        return PetContent.drawSpecies(excluding: discovered, allowPaid: allowPaid) ?? "gecko"
+        PetContent.drawSpecies(excluding: metSpecies, allowPaid: allowPaid) ?? "gecko"
+    }
+
+    // 뽑기에서 만난 종으로 치는 것. 새 알 확률 화면도 같은 값으로 지금 확률을 보여 준다.
+    // 자리를 기다리는 펫(waiting)도 넣는다. 빠져 있어서 기다리는 펫과 같은 종이 또 나올 수 있었다.
+    var metSpecies: Set<String> {
+        var met = Set(habitat.collection.map(\.species))
+        if let pet = current { met.insert(pet.species) }
+        for pet in resting { met.insert(pet.species) }
+        for pet in waitingPets { met.insert(pet.species) }
+        if let egg = doorEgg { met.insert(egg.species) }
+        return met
     }
 
     // 온보딩은 미리 뽑은 종과 사용자가 지은 이름을 넘긴다. 비우면 무작위로 정한다.
@@ -832,6 +848,17 @@ final class PetStore: ObservableObject {
         guard habitat.doorEgg == nil, current?.hatched != false else { return }
         let crossed = [PetStage.little.start, PetStage.grown.start].contains { before < $0 && after >= $0 }
         guard crossed else { return }
+        makeDoorEgg()
+    }
+
+    // 새 알 칸은 문 앞 알이 있을 때만 보인다(2026-11-20). 그 전 버전에서 알을 받지 않은 채 모두 어른이 된 기록은
+    // 자라는 펫도 문 앞 알도 없어 새 알을 받을 길이 없으므로, 불러올 때 알 하나를 찾아오게 한다.
+    private func ensureDoorEgg() {
+        guard habitat.doorEgg == nil, current?.isGrown == true, raisingCount == 0 else { return }
+        makeDoorEgg()
+    }
+
+    private func makeDoorEgg() {
         let species = drawSpecies()
         habitat.doorEgg = PetRecord(species: species, color: PetContent.randomColor(species: species), name: Self.randomNames.randomElement(), family: PetContent.family(of: species)?.id ?? PetContent.defaultFamily)
         habitat.doorEgg?.lucky = Self.isLucky(species, bought: false)
@@ -1118,6 +1145,18 @@ final class PetStore: ObservableObject {
         cheer(lines)
     }
 
+    // 하루 종일 켜 두는 앱이라 보는 사람이 없을 때는 그리지 않고, 배터리와 저전력 모드에서는 덜 그린다(출시 후 다듬기, 2026-11-20).
+    // 1. 화면이 잠겼거나 꺼졌을 때, 또는 10분 넘게 입력이 없어 푹 자는 동안은 자는 모습 그대로 멈춘다. 입력이 오면 1초 안에 다시 움직인다.
+    // 2. 전원 상태를 바탕화면 펫의 그리기 박자에 넘긴다(PetSceneController.refreshFrameRate).
+    private func updateRendering() {
+        let rest = sessionLocked || lockedAt != nil || (mood == .asleep && meal == nil && !petting && Self.idleSeconds > 600)
+        if renderRest != rest { renderRest = rest }
+        let info = ProcessInfo.processInfo
+        let next: PetPower = info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical ? .saver
+            : battery.map { !$0.onPower } == true ? .battery : .plugged
+        if power != next { power = next }
+    }
+
     // 배터리는 5초마다 읽는다. 전원을 꽂는 순간(배터리로 쓰다가) 반긴다.
     private func updateBattery(_ now: Double) {
         guard now - lastBatteryCheck >= 5 else { return }
@@ -1238,7 +1277,11 @@ final class PetStore: ObservableObject {
             if updated != pet { habitat.current = updated }
             if updated.activeSeconds != pet.activeSeconds { eggVisits(from: pet.activeSeconds, to: updated.activeSeconds) }
             // 부화(알에서 아기)는 hatch가 남긴다. 여기서는 꼬마, 어른이 되는 순간과 알이 깰 준비를 마친 순간이다.
-            if updated.stage != pet.stage { track("pet_stage_reached", petParameters(updated)) }
+            if updated.stage != pet.stage {
+                track("pet_stage_reached", petParameters(updated))
+                // 꼬마나 어른이 되는 순간 바탕화면에서도 반짝임을 퍼뜨린다. 예전에는 모델만 바뀌고 끝났다.
+                if pet.stage != .egg { celebration += 1 }
+            }
             // 나온 펫이 어른이 되면 자리 하나가 비므로 기다리던 펫이 들어온다.
             if updated.isGrown, !pet.isGrown { admitWaiting() }
             if pet.activeSeconds < PetRecord.hatchSeconds, updated.activeSeconds >= PetRecord.hatchSeconds, updated.hatched == false { track("egg_ready", petParameters(updated)) }
@@ -1334,7 +1377,10 @@ final class PetStore: ObservableObject {
     static func mergedRecord(_ mine: PetRecord, _ theirs: PetRecord, preferTheirs: Bool) -> PetRecord {
         var merged = preferTheirs ? theirs : mine
         merged.activeSeconds = max(theirs.activeSeconds, mine.activeSeconds)
-        if theirs.hatched != false || mine.hatched != false { merged.hatched = true }
+        // 한쪽이라도 깼으면 깬 것이다. hatched가 빠진 이전 기록(nil)은 성장 시간이 30분을 넘었을 때만 깬 것으로 본다.
+        // 예전에는 nil을 모두 깬 것으로 봐서 알 모습인 펫이 깬 펫으로 합쳐졌다.
+        let hatchedIn = { (pet: PetRecord) in pet.hatched == true || (pet.hatched == nil && pet.activeSeconds >= PetRecord.hatchSeconds) }
+        if hatchedIn(theirs) || hatchedIn(mine) { merged.hatched = true } else if merged.hatched == nil { merged.hatched = false }
         if theirs.favoriteFound == true || mine.favoriteFound == true { merged.favoriteFound = true }
         if theirs.meals != nil || mine.meals != nil { merged.meals = (theirs.meals ?? [:]).merging(mine.meals ?? [:], uniquingKeysWith: max) }
         if theirs.care != nil || mine.care != nil { merged.care = (mine.care ?? PetCareState()).merged(with: theirs.care ?? PetCareState()) }
@@ -1483,6 +1529,7 @@ final class PetStore: ObservableObject {
         }
         updateBattery(now)
         updateWork(now)
+        updateRendering()
         // 저장은 1분마다 한다. 저장할 때마다 관찰하는 화면이 다시 계산되므로 15초에서 늘렸다(출시 전 최적화, 2026-11-17).
         // 잠자기, 종료, 먹이, 단계 변화 같은 순간에는 따로 바로 저장한다. iCloud는 잦은 쓰기를 제한하므로 15분 간격으로만 올린다.
         // 5분이면 Mac이 깨어 있는 내내 하루 최대 288번 올렸다. 중요한 순간은 따로 바로 올리므로 늘려도 잃는 것이 거의 없다(출시 전 점검, 2026-11-18).
@@ -1515,6 +1562,7 @@ final class PetStore: ObservableObject {
         if work == nil {
             guard able, now >= workRestUntil, typing.keys(in: TypingMeter.window) >= TypingMeter.startKeys else { return }
             workStarted = now
+            nextBreak = now + .random(in: TypingMeter.breakEvery)
             next = .typing
         } else {
             if quiet >= TypingMeter.closeAfter { able = false }
@@ -1525,6 +1573,14 @@ final class PetStore: ObservableObject {
             }
             if now < stretchUntil {
                 next = .stretch
+            } else if now < breakUntil {
+                next = breakKind
+            } else if now >= nextBreak {
+                // 쉬는 동작은 기지개와 화면 보며 갸웃 중 하나다. 같은 동작만 이어지지 않게 번갈아 고른다.
+                breakKind = breakKind == .stretch ? .thinking : .stretch
+                breakUntil = now + .random(in: TypingMeter.breakFor)
+                nextBreak = now + .random(in: TypingMeter.breakEvery)
+                next = breakKind
             } else if now - workStarted >= TypingMeter.stretchEvery {
                 workStarted = now
                 stretchUntil = now + TypingMeter.stretchFor

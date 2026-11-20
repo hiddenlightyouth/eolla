@@ -179,6 +179,9 @@ struct DebugPanelView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            // 성장 막대에서 단계를 고른 뒤 그 단계에 머물게 한다. 관리자 탭 맨 아래에 있어서 찾기 어려웠다(2026-11-19 사용자 의견).
+            Toggle(isOn: $store.debugHoldGrowth) { Text(verbatim: "지금 단계 유지하기 (성장 멈춤)") }
+                .toggleStyle(.switch).controlSize(.mini)
             group("시간", note: "실제 기록이 바뀌어요") {
                 ForEach([("+1분", 60.0), ("+10분", 600), ("+1시간", 3600), ("+6시간", 21600)], id: \.0) { item in
                     pill(item.0) { store.debugAdvance(item.1) }
@@ -325,7 +328,6 @@ struct DebugPanelView: View {
                 pill("설정 기본값으로", tint: DebugStyle.warn) { store.debugResetDefaults() }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Toggle(isOn: $store.debugHoldGrowth) { Text(verbatim: "성장 멈춤 (지금 단계에 머물기)") }
                 Toggle(isOn: $shop.debugUnlockAll) { Text(verbatim: "유료 품종 전부 산 것으로 보기") }
                 Toggle(isOn: $shop.debugShowShop) { Text(verbatim: "상점 보이기 (1.0은 꺼 둠, BreedShop.enabled)") }
                 Toggle(isOn: $store.debugBounds) { Text(verbatim: "경계 보기 (창 테두리와 부위별 상자)") }

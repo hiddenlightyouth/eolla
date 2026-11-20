@@ -8,7 +8,8 @@ struct eollaApp: App {
 
     var body: some Scene {
         // 관리 창은 펫이 없는 첫 실행에만 저절로 뜬다. 그 뒤로는 메뉴 막대의 창 열기나 앱을 다시 실행했을 때만 뜬다.
-        Window("eolla", id: "home") {
+        // 창 메뉴, Mission Control, VoiceOver가 읽는 창 이름이다. 앱 이름과 같은 Eolla로 쓴다.
+        Window(Text(verbatim: "Eolla"), id: "home") {
             ContentView().environmentObject(delegate.store)
         }
         .windowStyle(.hiddenTitleBar)
