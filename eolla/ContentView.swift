@@ -167,7 +167,7 @@ struct ContentView: View {
     private var identity: some View {
         VStack(alignment: .leading, spacing: 0) {
             // 알일 때는 함께한 시간이 흐르지 않는다. 알 상태는 이름 밑 표시가 알려 주므로 이 줄을 숨긴다.
-            if store.current?.hatched != false {
+            if let pet = store.current, pet.stage != .egg {
                 TimelineView(.periodic(from: .now, by: 60)) { timeline in
                     Text(PetStore.togetherLabel(since: store.current?.togetherSince ?? timeline.date, now: timeline.date))
                         .petFont(13.5, .semibold).monospacedDigit()
@@ -205,22 +205,22 @@ struct ContentView: View {
                 .disabled(store.storageMessage != nil)
             }
             .padding(.top, 24)
-            // 다 자라면 새 친구로 이어지는 길. 글자 버튼만으로는 무슨 기능인지 몰라서(사용자 의견, 2026-11-17) 알 그림과 설명이 있는 칸으로 둔다.
-            if store.current?.isGrown == true { newEggCard.padding(.top, 20) }
+            // 새 알이 찾아왔을 때만 보이는 칸. 글자 버튼만으로는 무슨 기능인지 몰라서(사용자 의견, 2026-11-17) 알 그림과 설명이 있는 칸으로 둔다.
+            // 예전에는 펫이 어른이면 알이 오지 않았어도 늘 떠 있어서, 알을 끝없이 받을 수 있는 것처럼 보였다(사용자 결정, 2026-11-20).
+            // 자라는 펫이 셋이라 받을 수 없으면 숨긴다. 알은 내 펫 화면에서 흐리게 기다리다가 자리가 나면 여기 다시 뜬다(사용자 결정, 2026-11-20).
+            if store.doorEgg != nil, store.hasRoom { newEggCard.padding(.top, 20) }
             if let message = store.storageMessage {
                 Text(message).petFont(12).foregroundStyle(HabitatStyle.muted).padding(.top, 12)
             }
         }
     }
 
-    // 다 자란 뒤 새 알을 맞이하는 칸. 문 앞에 찾아온 알이 있으면 그 알의 색으로 그린다(adopt가 그 알을 데려온다).
+    // 새 알이 찾아왔을 때(문 앞 알) 맞이하는 칸. 그 알의 색으로 그리고 takeDoorEgg로 데려온다.
     // 알림처럼 들리던 "새로운 알이 도착했어요!"를 펫 이름을 넣은 말로 바꾸고, 누르면 확인 없이 바로 데려온다(사용자 결정, 2026-11-17).
     // 현재 펫은 도감과 내 펫으로 가서 언제든 다시 데리고 나올 수 있어 되돌릴 수 없는 동작이 아니다. 내 펫 화면의 알 카드도 확인 없이 데려온다.
-    // 아직 자라는 펫(쉬는 펫 포함)이 세 마리면 더 받을 수 없어 버튼을 끄고 까닭을 적는다. 다 자란 펫은 세지 않는다.
     // 왼쪽 글 묶음이 좁아 버튼을 옆에 두면 제목이 꺾였다. 버튼을 아래 한 줄로 내린다.
     private var newEggCard: some View {
         let egg = store.doorEgg
-        let room = store.hasRoom
         let lines = PetStore.newEggLines(name: store.name)
         return VStack(spacing: 12) {
             HStack(spacing: 12) {
@@ -230,14 +230,14 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: lines.title).petFont(14, .semibold)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(room ? lines.detail : store.noRoomMessage)
+                    Text(lines.detail)
                         .petFont(12).foregroundStyle(HabitatStyle.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            PetPrimaryButton(title: "알 받기", height: 32) { store.adopt() }
-                .disabled(!room)
+            // 꼬마일 때 찾아온 알도 받을 수 있게 문 앞 알을 데려오는 길(takeDoorEgg)로 받는다. adopt는 어른일 때만 받는다.
+            PetPrimaryButton(title: "알 받기", height: 32) { store.takeDoorEgg() }
         }
         .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 12)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -400,14 +400,14 @@ struct PetOnboardingView: View {
                 } else if step == 1 {
                     HStack(spacing: 10) {
                         PetSoftButton(title: "이 Mac에만", symbol: "laptopcomputer", height: 40) { keepInCloud = false; go(to: 2) }
-                        PetPrimaryButton(title: "iCloud에 백업", symbol: "icloud", height: 40) { keepInCloud = true; go(to: 2) }
+                        PetPrimaryButton(title: "iCloud에 백업", symbol: "icloud", height: 40) { keepInCloud = true; go(to: 2) }.keyboardShortcut(.defaultAction)
                     }
                     // 영어 "Back Up to iCloud"가 버튼 끝에 닿아서 넓혔다(2026-11-18).
                     .frame(width: 340).disabled(reveal < 4)
                 } else if step == 2 {
                     HStack(spacing: 10) {
                         PetSoftButton(title: "직접 열게요", symbol: "hand.point.up.left", height: 40) { launchAtLogin = false; go(to: 3) }
-                        PetPrimaryButton(title: "자동으로 시작", symbol: "power", height: 40) { launchAtLogin = true; go(to: 3) }
+                        PetPrimaryButton(title: "자동으로 시작", symbol: "power", height: 40) { launchAtLogin = true; go(to: 3) }.keyboardShortcut(.defaultAction)
                     }
                     .frame(width: 320).disabled(reveal < 4)
                 } else {
@@ -470,7 +470,7 @@ struct PetOnboardingView: View {
 
     private var detail: LocalizedStringKey {
         switch step {
-        case 0: "안에서 작은 기척이 느껴져요"
+        case 0: "안에서 작은 기척이 느껴져요\nEolla를 켜 두는 동안 자라요."
         case 2: "로그인하면 Eolla가 저절로 열려 펫이 바로 바탕화면에 나와요.\n설정에서 언제든 바꿀 수 있어요."
         default: "다른 Mac에서도 이어서 키울 수 있어요.\n설정에서 언제든 바꿀 수 있어요."
         }
@@ -597,6 +597,7 @@ struct PetSettingsView: View {
     static var terms: URL { PetContent.site("terms/") }
     // 저장된 위치 목록. 내 펫 화면처럼 같은 창 안에서 바꿔 보여 주고, 닫으면 설정으로 돌아온다.
     @State private var showingPlaces = false
+    @State private var confirmingForget = false
 
     // 행: 왼쪽에 제목과 설명, 오른쪽 끝에 조작. 카드 안에서 같은 높이 리듬으로 쌓인다.
     private func row<Trailing: View>(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, @ViewBuilder trailing: () -> Trailing) -> some View {
@@ -671,6 +672,7 @@ struct PetSettingsView: View {
                         if let weatherMark {
                             AsyncImage(url: weatherMark) { image in image.resizable().scaledToFit() } placeholder: { Text(verbatim: "\u{F8FF} Weather") }
                                 .frame(height: 11)
+                                .accessibilityLabel(Text(verbatim: "Apple Weather"))
                         } else {
                             Text(verbatim: "\u{F8FF} Weather").petFont(11, .medium)
                         }
@@ -704,7 +706,13 @@ struct PetSettingsView: View {
                 HStack(spacing: 16) {
                     Button("저장된 위치 확인하기") { store.viewedPlaces(); showingPlaces = true }.buttonStyle(.link).petPointer()
                     if !store.places.seconds.isEmpty {
-                        Button("기억한 장소 지우기") { store.forgetPlaces() }.buttonStyle(.link).petPointer()
+                        Button("기억한 장소 지우기") { confirmingForget = true }.buttonStyle(.link).petPointer()
+                            // 되돌릴 수 없고 바로 옆 버튼과 모양이 같아 잘못 누르기 쉬워서 한 번 묻는다.
+                            .confirmationDialog("기억한 장소를 모두 지울까요?", isPresented: $confirmingForget) {
+                                Button("지우기", role: .destructive) { store.forgetPlaces() }
+                            } message: {
+                                Text("머문 시간 기록이 사라지며 되돌릴 수 없습니다.")
+                            }
                     }
                 }
                 .petFont(13).foregroundStyle(HabitatStyle.muted)
@@ -789,6 +797,7 @@ struct PetSettingsView: View {
                         Image(systemName: "pawprint.fill").font(.system(size: 9)).foregroundStyle(HabitatStyle.muted).accessibilityHidden(true)
                         Slider(value: Binding(get: { store.habitat.preferences.size }, set: { value in store.updatePreferences { $0.size = value } }), in: PetPreferences.sizeRange).tint(HabitatStyle.ink)
                             .accessibilityLabel("펫 크기")
+                            .accessibilityValue(Text(verbatim: "\(Int(store.habitat.preferences.size * 100))%"))
                         Image(systemName: "pawprint.fill").font(.system(size: 15)).foregroundStyle(HabitatStyle.muted).accessibilityHidden(true)
                     }
                 }
@@ -985,7 +994,7 @@ struct PetCollectionView: View {
     var body: some View {
         ZStack {
             if showingOdds {
-                PetOddsView(onClose: { showingOdds = false }).transition(.opacity)
+                PetOddsView(onClose: { showingOdds = false }, met: store.metSpecies).transition(.opacity)
             } else {
                 collection.transition(.opacity)
             }

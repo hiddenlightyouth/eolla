@@ -261,7 +261,17 @@ struct PetStateChecks {
             precondition(item.freeSpecies.count == 3 && item.species.filter(\.paid).count >= 4 && item.species.allSatisfy { ($0.colors?.count ?? 0) >= 2 && Set($0.colors!.map(\.id)).isDisjoint(with: PetContent.fantasyColors.map(\.id)) }, "\(family) 무료 셋, 유료 넷 이상, 종마다 털색 둘 이상, 털색 이름이 판타지 색과 겹치지 않음")
             for _ in 0..<200 { precondition(PetContent.species(item.draw(excluding: []))?.paid == false, "\(family) 유료 품종은 무작위로 나오지 않음") }
         }
-        for _ in 0..<200 { precondition(PetContent.drawSpecies(excluding: []).flatMap(PetContent.species)?.paid == false, "전체 뽑기에서도 유료 품종 없음") }
+        // 무료 알에서 유료 품종은 3%로만 나온다(2026-11-18). 첫 알처럼 allowPaid가 false면 나오지 않는다.
+        for _ in 0..<200 { precondition(PetContent.drawSpecies(excluding: [], allowPaid: false).flatMap(PetContent.species)?.paid == false, "첫 알 뽑기에서는 유료 품종 없음") }
+        // 새 알 확률 화면의 종족별 확률은 합이 97%이고, 무료 품종을 다 만난 종족은 빠진다(PetContent.familyOdds).
+        let odds = PetContent.familyOdds(excluding: [])
+        precondition(abs(odds.reduce(0) { $0 + $1.chance } - (1 - PetFamily.paidChance)) < 0.0001, "종족별 확률의 합")
+        let catFree = Set(PetContent.family("cat")?.freeSpecies.map(\.id) ?? [])
+        precondition(!PetContent.familyOdds(excluding: catFree).contains { $0.family.id == "cat" }, "다 만난 종족은 확률에서 빠짐")
+        // hatched가 빠진 이전 기록: 30분 전이면 알로 합치고, 넘으면 깬 것으로 합친다.
+        var oldEgg = PetRecord(species: "gecko", color: "olive"); oldEgg.hatched = nil; oldEgg.activeSeconds = 60
+        var newEgg = oldEgg; newEgg.hatched = false
+        precondition(PetStore.mergedRecord(oldEgg, newEgg, preferTheirs: false).hatched == false && oldEgg.eggLabel != nil, "이전 기록의 알은 알로 남음")
         precondition(!BreedShop.shared.owns("corgi") && PetContent.species("corgi")?.product == "dev.hidly.eolla.breed.corgi", "산 적 없는 유료 품종")
         // 판타지 색: 예전 9색 중 파랑, 보라, 분홍, 청록, 초록은 그대로 판타지 색이고, 무작위 색의 일부(약 20%)는 판타지 색이다.
         precondition(PetContent.resolveColor(species: "cheese", "iris") == "iris" && PetContent.resolveColor(species: "gecko", "lavender") == "iris" && PetContent.color(species: "corgi", "rose")?.id == "rose" && PetContent.resolveColor(species: "cheese", "ember") != "ember", "판타지 색")

@@ -37,6 +37,17 @@
 5. 캐릭터, 그림체, 단계, 종족, 품종, 성격에 관한 결정이 바뀌면 같은 작업 안에서 `docs/eolla-rules.md`를 먼저 고친다. 사용자가 늘 최신으로 두라고 했다.
 6. `CLAUDE.md`는 `@AGENTS.md`만 담는다. Claude와 Codex가 같은 지시를 읽도록 에이전트 지시는 항상 이 파일에 쓴다.
 
+## 두 앱을 함께 고친다 (필수)
+
+macOS 앱은 이 저장소(`eolla`)에, Windows 앱은 별도 저장소 `eolla-windows`에 있다. 로컬 경로는 이 저장소와 나란히 `../eolla-windows`다. 앞으로 모든 기능 추가와 동작 변경은 두 앱에 모두 반영한다.
+
+1. 사용자에게 보이는 기능, 펫 동작, 성장 규칙, 저장 형식, 리소스 JSON을 바꾸면 `../eolla-windows`도 같은 작업 안에서 고친다. 한쪽만 고치고 끝내지 않는다.
+2. 두 저장소의 커밋과 푸시는 항상 같이 한다. 이 저장소를 커밋하면 `eolla-windows`에도 대응하는 커밋을 만들고, 푸시도 둘 다 한다. 승인 규칙(Git 절 2번)은 두 저장소에 똑같이 적용한다.
+3. 리소스 원본은 이 저장소의 `eolla/Resources`다. `eolla-windows/Resources`는 복사본이라 직접 고치지 않는다. JSON을 바꾸면 동기화 스크립트로 복사본을 맞추고 같이 커밋한다.
+4. macOS 전용 기능(iCloud, StoreKit, WeatherKit, 메뉴 막대 등)을 Windows에서 바꾼 방식은 [docs/feature-windows.md](docs/feature-windows.md)에 있다. 대응이 없거나 일부러 뺀 기능은 같은 문서에 이유와 함께 적는다.
+5. Windows 앱을 빌드하거나 실행할 수 없어 반영을 못 하면, 건너뛰지 말고 `docs/feature-windows.md`의 "Windows에 아직 반영되지 않은 변경" 표에 적고 최종 답변에서 알린다.
+6. 새 기능을 시작하기 전에 [docs/feature-windows.md](docs/feature-windows.md)를 읽는다. `../eolla-windows`가 없으면 사용자에게 알린다.
+
 ## 스택
 
 Swift 5 언어 모드, SwiftUI, Xcode 27.2, macOS 15.0 이상. 외부 패키지는 사용 통계용 Firebase Analytics 하나만 쓴다(사용자 결정, 2026-11-17). 다른 패키지는 사용자에게 먼저 묻는다. 15보다 새로운 API는 `#available`로 감싸고 대체 모습을 둔다

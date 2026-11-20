@@ -185,13 +185,16 @@ struct PetCareRow: View {
                 }
                 .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain).petPointer()
                 .petGlass(in: Capsule())
-                .disabled(store.foods(.snack).isEmpty)
-                .opacity(store.isFull ? 0.55 : 1)
+                // 숨어 있는 동안은 먹는 모습이 보이지 않아 먹이를 줄 수 없다.
+                .disabled(store.foods(.snack).isEmpty || !store.isVisible)
+                .opacity(store.isFull || !store.isVisible ? 0.55 : 1)
                 .help(store.isFull ? "배불러요" : "간식")
                 // 흐려진 모습만으로는 알 수 없으니 배부른 상태를 말로도 알린다.
                 .accessibilityValue(store.isFull ? Text("배불러요") : Text(verbatim: ""))
                 if let water = store.foods(.drink).first {
                     PetSoftButton(title: "물", symbol: "drop", height: height) { store.feed(water.id) }
+                        .disabled(!store.isVisible)
+                        .opacity(store.isVisible ? 1 : 0.55)
                 }
             }
         }

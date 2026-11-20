@@ -40,6 +40,8 @@ struct TypingMeter {
     // 3. 덮기: 3분 멈춤. 다시 꺼내기까지 1분 쉰다
     // 4. 빨리 치기: 최근 30초 동안 키 80번(분당 160타)
     // 5. 기지개: 25분 연속으로 일하면 5초 동안
+    // 6. 잠깐 쉬기: 사용자가 계속 쳐도 5에서 8분마다 3에서 5초 동안 손을 멈추고 기지개나 화면 보며 갸웃을 한다.
+    //    같은 동작을 끝없이 되풀이하면 화면 구석에서 기계처럼 보였다(2026-11-19 사용자 결정).
     static let startKeys = 90
     static let thinkAfter: Double = 20
     static let closeAfter: Double = 180
@@ -47,4 +49,6 @@ struct TypingMeter {
     static let fastKeys = 80
     static let stretchEvery: Double = 1500
     static let stretchFor: Double = 5
+    static let breakEvery: ClosedRange<Double> = 300...480
+    static let breakFor: ClosedRange<Double> = 3...5
 }

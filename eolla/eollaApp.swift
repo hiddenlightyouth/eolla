@@ -8,7 +8,8 @@ struct eollaApp: App {
 
     var body: some Scene {
         // 관리 창은 펫이 없는 첫 실행에만 저절로 뜬다. 그 뒤로는 메뉴 막대의 창 열기나 앱을 다시 실행했을 때만 뜬다.
-        Window("eolla", id: "home") {
+        // 창 메뉴, Mission Control, VoiceOver가 읽는 창 이름이다. 앱 이름과 같은 Eolla로 쓴다.
+        Window(Text(verbatim: "Eolla"), id: "home") {
             ContentView().environmentObject(delegate.store)
         }
         .windowStyle(.hiddenTitleBar)
@@ -274,11 +275,11 @@ struct PetMenuView: View {
             ForEach(store.foods(.snack)) { food in
                 Button(food.localizedName) { menuAction("snack"); store.feed(food.id) }
             }
-        }.disabled(store.foods(.snack).isEmpty || store.meal != nil)
+        }.disabled(store.foods(.snack).isEmpty || !store.canFeed)
         Button("물 주기") {
             menuAction("water")
             if let water = store.foods(.drink).first { store.feed(water.id) }
-        }.disabled(store.foods(.drink).isEmpty || store.meal != nil)
+        }.disabled(store.foods(.drink).isEmpty || !store.canFeed)
         // 펫 바꾸기는 메뉴 막대에 두지 않고 관리 창의 "내 펫" 화면에서만 한다. 새 알은 관리 창 첫 화면의 알 도착 칸이 알린다(2026-11-17 사용자 결정).
         Divider()
         Button("종료") { menuAction("quit"); NSApp.terminate(nil) }.keyboardShortcut("q")
