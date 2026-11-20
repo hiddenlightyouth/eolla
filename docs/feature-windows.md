@@ -5,7 +5,7 @@
 
 ## 한 줄 요약
 
-Windows판은 C# (.NET) 네이티브 앱으로 따로 만들고, 펫 모델과 종족 데이터(JSON)는 macOS판과 함께 쓴다. Microsoft Store 없이 eolla-intro 사이트에서 exe로 배포한다. 첫 Windows판에는 스토어를 두지 않고, 나중에 Windows 전용 스토어를 사이트에 만든다.
+Windows판은 C# (.NET) 네이티브 앱으로 따로 만들고, 펫 모델과 종족 데이터(JSON)는 macOS판과 함께 쓴다. Microsoft Store 없이 eolla-intro 사이트에서 exe로 배포한다. 파일은 공개 저장소 hiddenlightyouth/eolla-downloads의 GitHub Release에 두고, 사이트의 `/download/windows/`가 그쪽으로 연결한다(2026-11-20). 첫 Windows판에는 스토어를 두지 않고, 나중에 Windows 전용 스토어를 사이트에 만든다.
 
 ## 구현 상태 (2026-11-19)
 
@@ -26,7 +26,7 @@ Windows판은 C# (.NET) 네이티브 앱으로 따로 만들고, 펫 모델과 �
 | 화면 언어 | 한국어, 영어, 일본어, 중국어 간체, 중국어 번체(시스템 따르기 포함). 일본어와 간체는 macOS 번역을 따른다. 번체는 Windows에만 있다(아래 Windows에만 있는 것) | 만듦 |
 | 디버그 창과 점검 기록 | `--debug` 또는 관리 창 Ctrl+Shift+D. `%LOCALAPPDATA%\Eolla\debug.log` | 만듦 |
 | 로그인 시 자동 실행 | 레지스트리 Run 키. 첫 만남과 설정에서 고른 사람만 | 만듦 |
-| 배포 | GitHub Actions에서 x64, ARM64 빌드와 Velopack 배포 파일. 서명 없이 낸다(결정한 것 5번) | 만듦 |
+| 배포 | GitHub Actions에서 x64, ARM64 빌드와 Velopack 배포 파일. `v` 태그를 올리면 eolla-downloads Release에 자동으로 공개하고 사이트 버튼과 앱 업데이트가 그 파일을 쓴다. 서명 없이 낸다(결정한 것 5번) | 만듦 |
 
 ## 결정한 것 (2026-11-16)
 
@@ -65,7 +65,6 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 | 2026-11-19 | 날씨 반응(비, 눈, 추위, 더위)과 비와 눈 효과 | WeatherKit을 Windows에서 쓸 수 없고 다른 날씨 출처와 위치 권한을 정해야 한다(정해야 할 것 2번) | 날씨 출처(Open-Meteo 등)와 `Windows.Devices.Geolocation`을 정해 넣는다 |
 | 2026-11-19 | 익숙한 곳과 낯선 곳(`feature-places.md`) | 위치 권한과 날씨를 같이 쓰는 기능이라 날씨와 함께 넣는다 | 날씨와 같이 넣는다 |
 | 2026-11-19 | 같이 일하기(키 누른 횟수와 블록 맥북) | 키 횟수를 세려면 저수준 키보드 훅이 필요하고 맥북 모델(`PetLaptop.swift`)을 옮겨야 한다 | 훅 사용 여부를 정하고 맥북 모델을 옮긴다 |
-| 2026-11-19 | 사이트 다운로드 버튼과 업데이트 파일 올리기 | 실기 확인 뒤에 한다 | Actions의 `releases-x64`, `releases-arm64`를 eolla-intro 사이트 `/download/windows/`에 올리고 다운로드 버튼을 켠다 |
 
 ### macOS 기능을 Windows에서 바꾼 방식
 
@@ -82,7 +81,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 | `SMAppService` 로그인 항목 | 레지스트리 `Run` 키 (MSIX를 쓰지 않으므로) |
 | 홈페이지 공유 | 홈에서 Windows 기본 공유 창을 열어 화면 언어에 맞는 홈페이지 주소를 넘긴다 |
 | 알림 | 실행 중인 트레이 아이콘에서 Windows 알림을 보낸다. 알림을 누르면 관리 창을 연다. macOS와 같은 설정 키와 돌봄 간격을 쓴다 |
-| Xcode Cloud와 App Store 배포 | Velopack으로 `Setup.exe`와 자동 업데이트 파일을 만들어 사이트에 올린다(Sparkle과 같은 역할). GitHub Actions가 만든다. 패키지 id는 `dev.hidly.eolla`라 설치 폴더(`%LOCALAPPDATA%\dev.hidly.eolla`)가 펫 기록 폴더(`%LOCALAPPDATA%\Eolla`)와 겹치지 않는다. 앱을 지워도 펫 기록은 남는다 |
+| Xcode Cloud와 App Store 배포 | Velopack으로 `Setup.exe`와 자동 업데이트 파일을 만든다(Sparkle과 같은 역할). GitHub Actions가 만들어 `v` 태그 때 eolla-downloads Release에 올리고, 사이트의 `/download/windows/`가 그 파일로 연결한다. 패키지 id는 `dev.hidly.eolla`라 설치 폴더(`%LOCALAPPDATA%\dev.hidly.eolla`)가 펫 기록 폴더(`%LOCALAPPDATA%\Eolla`)와 겹치지 않는다. 앱을 지워도 펫 기록은 남는다 |
 | `NSWorkspace` 동작 줄이기 | Windows 설정의 애니메이션 효과(`SPI_GETCLIENTAREAANIMATION`)가 꺼져 있으면 줄인다. 다만 일반 PC의 로컬 세션에서만 따른다. 원격 데스크톱과 Windows Server는 성능 때문에 이 값이 기본으로 꺼져 있어, 따르면 펫이 전혀 움직이지 않았다(2026-11-19, EC2 점검) |
 | `NSWorkspace` 잠자기와 깨어남, 화면 잠금 | `WM_POWERBROADCAST`, `WM_WTSSESSION_CHANGE`(숨은 창이 받는다) |
 | 화면 공유에서 숨기기(`sharingType`) | `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`(Windows 10 2004 이상) |
@@ -113,7 +112,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 
 ### 구현 순서
 
-위험이 큰 것부터 한다. 2026-11-19에 6번의 배포 설정까지 코드를 만들었다(실기 확인과 사이트 다운로드 버튼은 남음. 서명은 하지 않기로 했다).
+위험이 큰 것부터 한다. 2026-11-19에 6번의 배포 설정까지 코드를 만들었고, 2026-11-20에 사이트 다운로드 버튼과 자동 공개를 붙였다(실기 확인은 남음. 서명은 하지 않기로 했다).
 
 1. JSON 모델 렌더링과 투명 클릭 통과 창
 2. 성장 시간과 로컬 저장
