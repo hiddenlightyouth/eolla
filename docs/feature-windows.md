@@ -15,11 +15,15 @@ Windows판은 C# (.NET) 네이티브 앱으로 따로 만들고, 펫 모델과 �
 | --- | --- | --- |
 | 리소스(종족, 모델, 색, 음식 JSON, Pretendard) | `eolla-windows/Resources`. 이 저장소의 `eolla/Resources`를 `scripts/sync-resources.sh`(또는 `.ps1`)로 복사한다 | 만듦 |
 | 펫 그리기 | Direct3D 11(Vortice). macOS `PetSceneController`의 노드 구조, 부위와 피벗, 색 공식(`PetTint`), 조명, 카메라 구도를 숫자 그대로 옮겼다 | 만듦, Windows 러너와 Mac 확인용 CPU 렌더러에서 그림 확인 |
-| 움직임 | 숨쉬기, 깜빡임, 스스로 고르는 시선, 돌아서기와 거울상, 걷기, 달리기, 사다리 오르기, 매달리기, 헤엄, 잠, 졸음, 쓰다듬기, 하품과 혀와 기지개, 품종 버릇, 꼬리 떨어지기, 알의 금과 움찔, 부화, 등장, 펫 바꾸기 | 만듦 |
+| 움직임 | 숨쉬기, 깜빡임, 스스로 고르는 시선, 돌아서기와 거울상, 걷기(실제 속도에 맞춘 걸음 박자, 반대쪽 출발 때 먼저 돌아서기, 앞 기울기), 달리기, 매달리기, 헤엄, 잠, 졸음, 자다 깨면 기지개, 쓰다듬기, 하품과 혀, 추위 떨림, 낯가림, 품종 버릇, 꼬리 떨어지기, 알의 금과 움찔과 흔들림, 부화, 등장, 펫 바꾸기, 단계 오를 때 반짝임 | 만듦 |
 | 바탕화면 펫 창 | 레이어드 창 + `UpdateLayeredWindow`, 픽셀 알파로 클릭 통과, 끌기, 클릭 인사, 오른쪽 클릭 메뉴, 머리 위 말풍선 | 만듦, 투명하게 뜨는 것은 Windows 러너에서 확인, 마우스 조작은 확인 필요 |
 | 돌아다니기 | macOS `DesktopPetController`의 숫자(옆 110, 위아래 55, 초당 45와 110과 28)를 화면 픽셀로 옮김 | 만듦 |
 | 성장과 저장 | `%LOCALAPPDATA%\Eolla\habitat.json`. macOS `SavedHabitat`과 바이트까지 같은 JSON(Swift `JSONEncoder`로 만든 기록으로 테스트) | 만듦 |
 | 반응 | 유휴 시간(`GetLastInputInfo`), 배터리(`GetSystemPowerStatus`), 발열 대신 CPU 사용률, 화면 잠금, 시스템 잠자기 | 만듦 |
+| 날씨 반응 | 비, 눈, 추위, 더위와 비와 눈 효과. WeatherKit 대신 MET Norway, 위치는 `Windows.Devices.Geolocation` | 만듦(2026-11-21), 실제 PC 확인 필요 |
+| 익숙한 곳과 낯선 곳 | 3km 칸, 3시간이면 익숙한 곳, 낯선 곳 15분 낯가림, 귀가 반김, 저장된 위치 목록(동네 이름은 OpenStreetMap Nominatim), 기억한 장소 지우기. `%LOCALAPPDATA%\Eolla\places.json` | 만듦(2026-11-21), 실제 PC 확인 필요 |
+| 함께 일하기 | 키 누른 횟수(Raw Input)와 블록 노트북. 따라 치기, 빨리 치기, 생각, 기지개, 쉬기 | 만듦(2026-11-21), 실제 PC 확인 필요 |
+| 그리기 쉬기와 전원 | 잠금이나 깊은 잠에서 그리기 멈춤, 배터리와 절전 모드(또는 발열)에서 덜 그리기 | 만듦(2026-11-21) |
 | 먹이와 돌봄 게이지 | 오른쪽 클릭, 트레이, 홈에서 먹이. 배부름 거절, 좋아하는 음식, 열 칸 게이지, 시무룩한 눈물, 먹이와 물 생각 풍선 | 만듦 |
 | 트레이 | 메뉴 막대 대신 알림 영역 아이콘과 메뉴. macOS의 알 그림 네 가지와 흔들림, 숨김과 등장, 반김 동작을 프레임별 아이콘으로 표시한다 | 만듦 |
 | 관리 창 | WinUI 3. 첫 만남, 홈, 내 펫, 도감, 새 알 확률, 설정 | 만듦, 페이지마다 그려지는 것은 Windows 러너에서 확인, 조작은 확인 필요 |
@@ -62,13 +66,6 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 | 날짜 | 변경 | 이유 | 해야 할 일 |
 | --- | --- | --- | --- |
 | 2026-11-19 | Windows판의 손 조작 확인 | Mac에서는 Windows 앱을 실행할 수 없다. 공통 로직 테스트(Mac과 Windows에서 통과), GitHub Actions Windows 빌드(x64, ARM64), Windows 러너에서 앱을 켜 바탕화면 펫과 관리 창 페이지마다 화면을 찍는 확인까지만 했다. 마우스 조작은 확인하지 못했다 | Windows PC에서 클릭 통과, 끌기, 클릭 인사, 쓰다듬기, 오른쪽 클릭과 트레이 메뉴, 먹이, 여러 모니터와 배율, 로그인 시 자동 실행, Velopack 설치와 업데이트를 확인한다 |
-| 2026-11-19 | 날씨 반응(비, 눈, 추위, 더위)과 비와 눈 효과 | WeatherKit을 Windows에서 쓸 수 없고 다른 날씨 출처와 위치 권한을 정해야 한다(정해야 할 것 2번) | 날씨 출처(Open-Meteo 등)와 `Windows.Devices.Geolocation`을 정해 넣는다 |
-| 2026-11-19 | 익숙한 곳과 낯선 곳(`feature-places.md`) | 위치 권한과 날씨를 같이 쓰는 기능이라 날씨와 함께 넣는다 | 날씨와 같이 넣는다 |
-| 2026-11-19 | 같이 일하기(키 누른 횟수와 블록 맥북) | 키 횟수를 세려면 저수준 키보드 훅이 필요하고 맥북 모델(`PetLaptop.swift`)을 옮겨야 한다 | 훅 사용 여부를 정하고 맥북 모델을 옮긴다 |
-| 2026-11-19 | 위아래 오르내리기 삭제, 추위 떨기를 처음 한 번 크게와 1에서 2분마다 작게로, 맥북 치기 중 5에서 8분마다 쉬기 | 이 Mac에 `../eolla-windows`가 없어 같이 고치지 못했다 | 오르내리기가 있으면 빼고, 추위 박자를 `PetScene.swift` cold와 같게 맞춘다 |
-| 2026-11-20 | 쉬는 동작과 추위 떨림의 다음 때를 따로 기억(`momentAt`, `shiverAt`), 자세 0.3초에 걸쳐 옮기기, 걸음 박자를 실제 속도에 맞추기와 반대쪽 출발 때 먼저 돌아서기, 자다 깨면 기지개, 단계 오를 때 반짝임, 알 흔들림을 매번 다르게, 걸을 때 앞 기울기 0.12, 먹이 알아볼 때 거울 뒤집기 없애기 | 같다 | `pet-development.md` 2026-11-20 기록대로 Windows 펫 동작에 옮긴다 |
-| 2026-11-20 | 자리를 비우거나 화면이 잠기면 그리기 멈춤, 배터리와 절전 모드에서 덜 그리기 | 같다 | Windows의 잠금, 절전(PowerManager), 유휴 시간으로 같은 규칙을 넣는다 |
-| 2026-11-20 | 새 알 칸은 문 앞 알이 와 있고 자리가 있을 때만, 새 알 확률 화면의 설명과 "지금 종족별 확률", 알 모습이면 늘 알 문구, 온보딩 성장 안내 한 줄, 장소 지우기 확인 | 같다 | 관리 창과 확률 화면, 온보딩 문구를 macOS와 같게 맞추고 새 번역을 옮긴다 |
 
 ### macOS 기능을 Windows에서 바꾼 방식
 
@@ -76,22 +73,27 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 | --- | --- |
 | `NSPanel` 바탕화면 펫 | 테두리 없는 최상위 도구 창(`WS_EX_TOOLWINDOW`, `WS_EX_TOPMOST`), 레이어드 창과 `UpdateLayeredWindow`로 투명 |
 | 메뉴 막대 아이콘과 창 | 알림 영역(트레이) 아이콘과 그 옆에 뜨는 작은 창. 트레이 아이콘은 사용자 정의 뷰를 못 그려서 아이콘을 바꾸는 방식만 된다 |
-| 입력 감지 | `GetLastInputInfo`(유휴 시간), 필요하면 저수준 키보드 훅 |
+| 입력 감지 | `GetLastInputInfo`(유휴 시간) |
+| `CGEventSource` 키 누른 누적 횟수(함께 일하기) | 저수준 키보드 훅 대신 Raw Input(`RegisterRawInputDevices`, `RIDEV_INPUTSINK`)으로 숨은 창이 키보드 입력을 받아 누른 횟수만 센다. 길게 눌러 반복되는 입력은 한 번으로 센다(누르고 있는 키만 잠깐 구분). 훅은 모든 입력을 늦출 수 있고 보안 프로그램이 키로거로 오인하기 쉬워 쓰지 않았다. 설정에서 끄면 등록을 푼다 |
+| `ProcessInfo.isLowPowerModeEnabled` | `SYSTEM_POWER_STATUS.SystemStatusFlag`(Windows 절전 모드). 발열은 CPU 사용률로 대신한 값(`IsHot`)을 같이 본다 |
 | `IOKit` 배터리 | `GetSystemPowerStatus` |
 | `thermalState` 발열 | 직접 대응하는 API가 없어 CPU 사용률(PDH)로 대신한다 |
-| `CLLocationManager` | `Windows.Devices.Geolocation`(아직 없음, 날씨와 같이 넣는다) |
-| WeatherKit | REST API는 있지만 서명 키를 앱에 넣을 수 없어 서버가 필요하다. Open-Meteo 같은 다른 출처가 현실적이다(아직 없음) |
+| `CLLocationManager`(대략적인 위치) | `Windows.Devices.Geolocation.Geolocator`(`DesiredAccuracyInMeters` 3000). 권한은 Windows 설정의 개인 정보 및 보안, 위치에서 정한다. 거절이면 설정의 "위치 설정 열기"가 `ms-settings:privacy-location`을 열고, 관리 창으로 돌아오면 다시 묻는다 |
+| WeatherKit | MET Norway Locationforecast 2.0(`api.met.no`, 2026-11-21). WeatherKit REST는 서명 키를 앱에 넣을 수 없어 서버가 필요하다. Open-Meteo는 무료 사용이 비상업 용도로 묶여 있어(Eolla는 유료 품종을 판다) 고르지 않았다. MET Norway는 키 없이 상업 이용이 되고 CC BY 4.0이라 설정에 "날씨 데이터: MET Norway"와 이용 조건 링크를 보인다(Apple 날씨 표시 자리). 날씨 기호 이름(`lightrainshowers_day`, `heavysnow` 등)을 macOS와 같은 낱말 규칙으로 나눈다. 좌표는 소수 둘째 자리로 줄여 보내고, 앱을 알리는 User-Agent만 붙인다 |
+| `CLGeocoder`(저장된 위치의 동네 이름) | OpenStreetMap Nominatim 역지오코딩(ODbL). 사용 규칙대로 목록을 열었을 때만 하나씩 1초에 한 번보다 드물게 묻고, 목록 아래에 "© OpenStreetMap 기여자"를 보인다. 이름은 저장하지 않는다. 주소 칸은 state, city(town, village), borough(city_district, suburb)를 macOS의 administrativeArea, locality, subLocality 자리에 쓴다. 번체 화면도 큰 지역부터 띄어 쓴다 |
+| `UserDefaults` 익숙한 곳(`eolla.places.v1`) | `%LOCALAPPDATA%\Eolla\places.json`(같은 JSON) |
 | iCloud 보관 | 없음. `%LOCALAPPDATA%\Eolla\habitat.json`에 로컬로만 저장한다. 저장 JSON 형식은 macOS와 바이트까지 같게 맞춰 나중에 동기화할 여지를 남긴다. macOS에서 온 `cloudSync` 같은 값은 지우지 않고 그대로 다시 쓴다 |
 | `SMAppService` 로그인 항목 | 레지스트리 `Run` 키 (MSIX를 쓰지 않으므로) |
-| 관리 창 화면(SwiftUI, Liquid Glass) | WinUI 3로 같은 배치와 숫자(여백, 글자 크기, 버튼 높이, 색)를 옮겼다. Windows에는 유리 효과가 없어 macOS 15의 모습(흰색 옅은 바탕과 테두리 캡슐)을 쓴다(사용자 결정, 2026-11-20). SF Symbols 대신 비슷한 모양의 선 그림을 쓰고, 한국어 Pretendard는 굵기마다 그 굵기의 파일을 쓴다. 창 뒤 데스크톱을 흐리게 비치는 바탕(HabitatBackdrop)은 macOS의 투명도 줄이기 모습처럼 불투명한 흑연색이다 |
+| 관리 창 화면(SwiftUI, Liquid Glass) | WinUI 3로 같은 배치와 숫자(여백, 글자 크기, 버튼 높이, 색)를 옮겼다. Windows에는 유리 효과가 없어 macOS 15의 모습(흰색 옅은 바탕과 테두리 캡슐)을 쓴다(사용자 결정, 2026-11-20). SF Symbols 대신 비슷한 모양의 선 그림을 쓰고, 한국어 Pretendard는 굵기마다 그 굵기의 파일을 쓴다. macOS는 한국어 밖에서 시스템 글꼴(SF, 히라기노, 핑팡)을 쓰지만 Windows 기본 글꼴(Segoe, Yu Gothic, YaHei)은 결이 달라, 영어는 Pretendard, 일본어는 Pretendard JP, 중국어는 Noto Sans SC와 TC를 앱에 담았다(사용자 요청, 2026-11-21). 오른쪽 위에 Windows 창 단추가 있어 홈의 버튼 줄은 macOS보다 24 아래(위에서 44)에 놓는다 창 뒤 데스크톱을 흐리게 비치는 바탕(HabitatBackdrop)은 macOS의 투명도 줄이기 모습처럼 불투명한 흑연색이다 |
 | 홈페이지 공유 | 홈에서 Windows 기본 공유 창을 열어 화면 언어에 맞는 홈페이지 주소를 넘긴다 |
 | 알림 | 실행 중인 트레이 아이콘에서 Windows 알림을 보낸다. 알림을 누르면 관리 창을 연다. macOS와 같은 설정 키와 돌봄 간격을 쓴다 |
 | Xcode Cloud와 App Store 배포 | Velopack으로 `Setup.exe`와 자동 업데이트 파일을 만든다(Sparkle과 같은 역할). GitHub Actions가 만들어 `v` 태그 때 eolla-downloads Release에 올리고, 사이트의 `/download/windows/`가 그 파일로 연결한다. 패키지 id는 `dev.hidly.eolla`라 설치 폴더(`%LOCALAPPDATA%\dev.hidly.eolla`)가 펫 기록 폴더(`%LOCALAPPDATA%\Eolla`)와 겹치지 않는다. 앱을 지워도 펫 기록은 남는다 |
 | `NSWorkspace` 동작 줄이기 | Windows 설정의 애니메이션 효과(`SPI_GETCLIENTAREAANIMATION`)가 꺼져 있으면 줄인다. 다만 일반 PC의 로컬 세션에서만 따른다. 원격 데스크톱과 Windows Server는 성능 때문에 이 값이 기본으로 꺼져 있어, 따르면 펫이 전혀 움직이지 않았다(2026-11-19, EC2 점검) |
 | `NSWorkspace` 잠자기와 깨어남, 화면 잠금 | `WM_POWERBROADCAST`, `WM_WTSSESSION_CHANGE`(숨은 창이 받는다) |
 | 화면 공유에서 숨기기(`sharingType`) | `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`(Windows 10 2004 이상) |
-| Firebase 사용 통계 | 없음. Windows판은 사용 통계를 보내지 않는다 |
+| Firebase 사용 통계 | Windows 설치판은 소개 사이트 Worker를 통해 GA4 웹 스트림에 사용 시간을 비롯한 이벤트를 보낸다. 설정의 개인정보에서 끌 수 있다. macOS는 Firebase SDK를 쓴다 |
 | 상점(StoreKit) | 없음(결정한 것 2번). 무료 알에서 3%로 나오는 유료 품종은 macOS와 같이 나온다 |
+| 노트북 화면 빛(`PetLaptop`의 방향광, 펫만 비춤) | 없음. Windows 렌더러는 macOS와 같은 고정 조명 셋만 쓴다. 대신 화면 면을 조명 없이 밝은 색으로 그려 켜진 화면으로 보이게 했다 |
 
 ### 서명
 
@@ -171,7 +173,6 @@ Mac과 Windows 구매를 잇지 않기로 했지만, 나중에 다시 볼 때를
 ## 정해야 할 것
 
 1. 첫 Windows판에서 유료 품종을 어떻게 보일지. 지금은 macOS 1.0처럼 상점 없이, 도감에서 못 만난 종과 같은 그림자로 보인다(2026-11-19 에이전트 선택, 바꿀 수 있음)
-2. 첫 Windows판에 날씨 반응을 넣을지, 넣는다면 어떤 날씨 출처를 쓸지
-3. 스토어를 만들 때 가격 방식(묶음이나 패스, 또는 사업자등록 후 국내 결제 대행사)
-4. 스토어를 만들 때 결제 서비스(Paddle 또는 Lemon Squeezy). 개인 판매자 가입 조건과 한국 정산 지원을 확인한다
-5. 로그인 방식(이메일 인증만, 또는 소셜 로그인 추가)
+2. 스토어를 만들 때 가격 방식(묶음이나 패스, 또는 사업자등록 후 국내 결제 대행사)
+3. 스토어를 만들 때 결제 서비스(Paddle 또는 Lemon Squeezy). 개인 판매자 가입 조건과 한국 정산 지원을 확인한다
+4. 로그인 방식(이메일 인증만, 또는 소셜 로그인 추가)

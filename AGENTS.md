@@ -68,8 +68,8 @@ Swift 5 언어 모드, SwiftUI, Xcode 27.2, macOS 15.0 이상. 외부 패키지�
 
 ## Git
 
-1. 기본 브랜치는 `develop`이다. 작업은 `develop`에 계속 병합하고, 마지막에 `develop`에서 `main`으로 PR을 올려 반영한다. 기능 PR의 base는 항상 `develop` (자세한 내용은 [docs/github-convention.md](docs/github-convention.md))
-2. 커밋, 푸시, PR 생성과 머지는 에이전트가 먼저 무엇을 할지 물어보고 사용자가 승인한 뒤에만 한다. 사용자가 요청에서 미리 승인했다면 묻지 않고 그 범위 안에서 한다. 승인은 그 작업에만 해당하고 다음 작업으로 이어지지 않는다. `develop`에서 `main`으로 가는 PR은 `gh`로 만들고 merge commit 방식으로 머지한다. `main`에 머지하면 Xcode Cloud가 App Store Connect로 업로드한다
+1. 브랜치는 작업 브랜치(`feat/*`, `fix/*` 등), `develop`, `stage`, `main` 순서로 한 단계씩 PR로 올린다. 작은 수정도 `develop`에 바로 커밋하지 않고 매번 `develop`에서 작업 브랜치를 따서 `develop`으로 PR을 올린다. `stage`는 TestFlight 내부 테스트, `main`은 App Store 출시용이다. 단계를 건너뛰지 않는다. `eolla-windows`는 베타라 당분간 지금처럼 `develop`에서 `main`으로 올린다 (자세한 내용은 [docs/github-convention.md](docs/github-convention.md))
+2. 커밋, 푸시, PR 생성과 머지는 에이전트가 먼저 무엇을 할지 물어보고 사용자가 승인한 뒤에만 한다. 사용자가 요청에서 미리 승인했다면 묻지 않고 그 범위 안에서 한다. 승인은 그 작업에만 해당하고 다음 작업으로 이어지지 않는다. `develop`에서 `stage`로, `stage`에서 `main`으로 가는 PR은 `gh`로 만들고 merge commit 방식으로 머지한다. `stage`에 머지하면 Xcode Cloud가 TestFlight 내부 테스트로, `main`에 머지하면 App Store Connect로 올린다([docs/architecture.md](docs/architecture.md)의 배포)
 3. 커밋 메시지를 쓰거나 제안할 때는 반드시 [docs/commit-convention.md](docs/commit-convention.md)를 따른다
 4. Issue나 PR을 작성하거나 초안을 제안할 때는 [docs/github-convention.md](docs/github-convention.md)를 따른다
 5. 커밋 메시지와 PR 본문에 `Co-Authored-By`나 "Generated with ..." 같은 AI 표기를 절대 넣지 않는다. 에이전트 기본 템플릿에 있어도 제거한다
