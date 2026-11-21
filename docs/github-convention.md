@@ -5,14 +5,31 @@
 
 ## 브랜치 전략
 
-| 브랜치 | 역할 |
-| --- | --- |
-| `develop` | 기본 브랜치. 모든 작업을 이 브랜치에 계속 병합하면서 진행한다 |
-| `main` | 최종 반영용. 마지막에 `develop`에서 `main`으로 올리는 PR로만 반영한다 |
+작업 브랜치에서 `develop`, `stage`, `main` 순서로 한 단계씩 올린다(사용자 결정, 2026-11-22).
 
-- 기능 작업 PR의 base는 항상 `develop`이다. `main`을 base로 기능 PR을 올리지 않는다.
-- `main`에는 직접 커밋하거나 푸시하지 않는다.
-- 기본 브랜치를 `develop`으로 바꾸는 작업은 사용자가 직접 한다.
+| 브랜치 | 역할 | 들어오는 곳 |
+| --- | --- | --- |
+| `feat/*`, `fix/*` 등 | 작업 브랜치. 작은 수정도 매번 여기서 한다 | `develop`에서 딴다 |
+| `develop` | 기본 브랜치. 작업 브랜치를 모으는 곳 | 작업 브랜치의 PR |
+| `stage` | 내부 테스트. Xcode Cloud가 TestFlight 내부 테스트로 올린다 | `develop`에서 올리는 PR |
+| `main` | App Store 출시. Xcode Cloud가 App Store Connect로 올린다 | `stage`에서 올리는 PR |
+
+1. 작업 브랜치
+   1. 작은 수정도 `develop`에 바로 커밋하지 않고 매번 작업 브랜치를 딴다.
+   2. 이름은 `태그/짧은-설명`이다. 태그는 [commit-convention.md](commit-convention.md)의 커밋 태그를 쓴다. 기능은 `feat/`, 버그는 `fix/`, 문서만이면 `docs/`, 리팩토링은 `refactor/`. 설명은 영어 소문자와 하이픈으로 쓴다. 예: `feat/feeding-menu`, `fix/egg-wobble`
+   3. 이슈가 있으면 번호를 붙인다. 예: `feat/12-feeding-menu`
+   4. PR의 base는 항상 `develop`이다. 머지한 브랜치는 지운다.
+2. 올리는 순서
+   1. `develop`에서 `stage`로 PR을 올려 TestFlight 내부 테스트를 한다.
+   2. 내부 테스트를 마치면 `stage`에서 `main`으로 PR을 올려 App Store에 낸다.
+   3. 단계를 건너뛰지 않는다. `develop`이나 작업 브랜치에서 `main`으로 바로 PR을 올리지 않고, 작업 브랜치에서 `stage`로도 올리지 않는다.
+   4. `develop`에서 `stage`로, `stage`에서 `main`으로 가는 PR은 `gh`로 만들고 merge commit 방식으로 머지한다.
+3. 지킬 것
+   1. `develop`, `stage`, `main`에는 직접 커밋하거나 푸시하지 않는다. 로컬에서 머지해 푸시하지도 않는다.
+   2. 출시한 뒤 급한 수정도 `fix/` 브랜치를 `develop`에서 따서 같은 순서로 올린다.
+   3. 비공개 저장소라 브랜치 보호를 걸 수 없다(무료 플랜). 지금은 이 규칙으로만 지킨다. 공개로 바꾸면 `develop`, `stage`, `main`에 PR 필수 보호를 건다.
+   4. GitHub 기본 브랜치를 `develop`으로 바꾸는 작업은 사용자가 직접 한다. Xcode Cloud 워크플로(Stage, Release)의 설정은 [architecture.md](architecture.md)의 배포 절에 있다.
+4. Windows 저장소 `eolla-windows`는 베타라 당분간 지금 방식(`develop`에서 `main`으로 PR, `stage` 없음)을 그대로 쓴다(사용자 결정, 2026-11-22). 정식 출시 때 이 순서로 맞춘다. 두 저장소를 같이 커밋할 때는 이 저장소만 작업 브랜치와 `stage`를 거친다.
 
 ## Issue
 
