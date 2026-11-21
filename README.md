@@ -26,6 +26,8 @@ Eolla is a macOS desktop pet for people who keep their computer on all day. You 
 
 It never gets sick and never dies if you forget about it. A busy day is fine.
 
+This repository is the macOS app. A Windows version is in beta in a separate repository and shares the same pet models and species data.
+
 ---
 
 ## Screenshots
@@ -78,13 +80,13 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 ## Features
 
 1. **Lives on your desktop.** A transparent panel with only the pet on it. Clicks pass through everywhere except the pet itself, so it never gets in the way.
-2. **Reacts to your Mac.** It types on a tiny MacBook while you type, gets hot when your Mac heats up, dozes off when you step away, and hides during screen capture if you want.
+2. **Reacts to your Mac.** It types on a tiny MacBook while you type, gets hot when your Mac heats up, dozes off when you step away or the battery runs low, cheers when you plug in the charger, and hides during screen capture if you want.
 3. **Reacts to the world.** With your permission, it feels the rain, snow and cold through WeatherKit, and acts a little shy in a place it hasn't been before. Only an approximate location is used.
-4. **Snacks and water.** Fullness and water slowly go down. A thought bubble pops up when it's hungry or thirsty, and each species has favorite foods.
+4. **Snacks and water.** Fullness and water slowly go down. A thought bubble pops up when it's hungry or thirsty, and each species has favorite foods. Care notifications can remind you, and you choose how often in Settings.
 5. **Pet it, pick it up.** Click to say hi, rub to pet, drag to move it somewhere else.
-6. **Up to three growing pets.** Only the pet that's out on the desktop grows. The others rest until you show them again from Switch Pet in the menu bar.
+6. **Up to three growing pets.** Only the pet that's out on the desktop grows. The others rest in My Pets in the main window until you bring them out again. Grown pets stay there too, and you can bring any of them back.
 7. **Collection and egg odds.** Three families (lizards, cats, dogs) and 17 species. Every egg is free. Most bring a regular breed, and about 3 in 100 bring one of nine special breeds (never your first egg). View egg odds at the bottom of the Collection lists the exact chance of every breed, color and golden pattern.
-8. **Menu bar first.** After the first launch, the window steps aside. Snacks, water, hiding and switching pets are all in the menu bar.
+8. **Menu bar first.** After the first launch, the window steps aside. Snacks, water and hiding are in the menu bar, which also tells you when a new version is on the App Store. Switching pets and picking up new eggs happen in the main window.
 9. **iCloud backup.** Optional. Without it, everything stays on this Mac. There is no account to sign up for.
 10. **Four languages.** English, Korean, Japanese and Simplified Chinese. Follows your system language, or pick one in Settings.
 11. **Accessible.** VoiceOver, Voice Control, sufficient contrast, Reduce Motion and Dark Mode are supported. See [ACCESSIBILITY.md](.github/ACCESSIBILITY.md).
@@ -94,7 +96,8 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 1. No tracking and no ads. Anonymous usage statistics (how long Eolla stays open and which features are used) are sent with Firebase Analytics so the app can get better. Your pet's name, your location and what you type are never sent. Turn it off in Settings, Privacy, Share usage statistics. Firebase may estimate a rough region from the network address, as with any web request.
 2. "Work along" only counts how many keys you press. It never knows which keys.
 3. Location is approximate and only used for weather and familiar places. Both can be turned off. Familiar places stay on your Mac. You can see them in Settings, See Saved Places, which looks up neighborhood names from Apple only while the list is open.
-4. Full privacy policy: https://eolla.hidly.dev/privacy/ (also linked in Settings, Privacy).
+4. To check for updates, Eolla asks Apple's public App Store lookup for the latest version, sending only the app's bundle ID.
+5. Full privacy policy: https://eolla.hidly.dev/privacy/ (also linked in Settings, Privacy).
 
 ---
 
@@ -139,6 +142,9 @@ eolla/
 ├── PetWeather.swift            # WeatherKit
 ├── PetPlaces.swift             # Familiar places
 ├── PetWork.swift               # Work along (key press counter)
+├── PetBattery.swift            # Battery level and charger (laptops only)
+├── PetCareNotifications.swift  # Care notifications
+├── AppUpdate.swift             # New version check
 ├── BreedShop.swift             # StoreKit 2 and the shop switch
 ├── PetAnalytics.swift          # Usage statistics (Firebase Analytics)
 ├── Resources/                  # Family JSON, generated models, foods, colors
@@ -192,6 +198,8 @@ Design and development notes live in [`docs/`](docs) (written in Korean).
 | [pet-development.md](docs/pet-development.md) | Models, parts, motion and the render tools |
 | [roadmap.md](docs/roadmap.md) | What comes next |
 | [accessibility.md](docs/accessibility.md) | Accessibility rules for building screens |
+| [feature-windows.md](docs/feature-windows.md) | Windows version: what matches the Mac app and what differs |
+| [github-convention.md](docs/github-convention.md) | Branches, issues and pull requests |
 
 ---
 
