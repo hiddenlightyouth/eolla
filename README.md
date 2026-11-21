@@ -212,7 +212,7 @@ Design and development notes live in [`docs/`](docs) (written in Korean).
 
 ## Contributing
 
-1. Branch from `develop` and open pull requests into `develop`. `develop` is merged into `main` for release.
+1. Branch from `develop` with a `feat/`, `fix/` or other commit-tag prefix and open pull requests into `develop`. `develop` is merged into `stage` for internal TestFlight testing, then `stage` into `main` for the App Store.
 2. Commit messages follow [commit-convention.md](docs/commit-convention.md): `feat:`, `fix:`, `docs:`, `refactor:`, `build:`, `ci:`, `chore:`, `remove:`.
 3. Issue and PR templates are in [`.github/`](.github), and the rules are in [github-convention.md](docs/github-convention.md).
 4. If you change a screen, follow the checklist in [accessibility.md](docs/accessibility.md#화면을-만들-때-지킬-것) so VoiceOver, Voice Control and contrast keep working.
