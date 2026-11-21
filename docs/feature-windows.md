@@ -91,7 +91,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 | `NSWorkspace` 동작 줄이기 | Windows 설정의 애니메이션 효과(`SPI_GETCLIENTAREAANIMATION`)가 꺼져 있으면 줄인다. 다만 일반 PC의 로컬 세션에서만 따른다. 원격 데스크톱과 Windows Server는 성능 때문에 이 값이 기본으로 꺼져 있어, 따르면 펫이 전혀 움직이지 않았다(2026-11-19, EC2 점검) |
 | `NSWorkspace` 잠자기와 깨어남, 화면 잠금 | `WM_POWERBROADCAST`, `WM_WTSSESSION_CHANGE`(숨은 창이 받는다) |
 | 화면 공유에서 숨기기(`sharingType`) | `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`(Windows 10 2004 이상) |
-| Firebase 사용 통계 | 없음. Windows판은 사용 통계를 보내지 않는다 |
+| Firebase 사용 통계 | Windows 설치판은 소개 사이트 Worker를 통해 GA4 웹 스트림에 사용 시간을 비롯한 이벤트를 보낸다. 설정의 개인정보에서 끌 수 있다. macOS는 Firebase SDK를 쓴다 |
 | 상점(StoreKit) | 없음(결정한 것 2번). 무료 알에서 3%로 나오는 유료 품종은 macOS와 같이 나온다 |
 | 노트북 화면 빛(`PetLaptop`의 방향광, 펫만 비춤) | 없음. Windows 렌더러는 macOS와 같은 고정 조명 셋만 쓴다. 대신 화면 면을 조명 없이 밝은 색으로 그려 켜진 화면으로 보이게 했다 |
 
