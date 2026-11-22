@@ -172,6 +172,11 @@ final class PetStore: ObservableObject {
     @Published private(set) var greetingLine = ""
     // 첫 만남이 끝나 바탕화면에 알이 처음 나왔을 때 한 번 콩닥 뛰게 한다(연출 1번).
     @Published private(set) var welcomeBeats = 0
+    // 4초 안에 다시 누르면 반응이 점점 작아진다. 0은 폴짝과 버릇, 1은 갸웃, 2는 깜빡이며 살짝 돌아앉기(2026-11-22 사용자 결정).
+    // 0일 때만 기분(.happy)을 바꾸고, 1과 2는 greets를 올려 바탕화면 펫이 작은 반응만 하게 한다.
+    @Published private(set) var greets = 0
+    @Published private(set) var greetLevel = 0
+    private var greetedAt = Date.distantPast
     func welcome() { welcomeBeats += 1 }
     // 알이 깨지는 짧은 연출이 도는 동안 true. 연출이 끝나면 아기로 바뀐다.
     @Published var hatching = false
@@ -194,6 +199,12 @@ final class PetStore: ObservableObject {
     private var rubTurns: [Double] = []
     private var lastRubAt = 0.0
     private var pettedAt: Date?
+    private var wokeAt: Date?
+    // 달리기를 3번에 1번으로 올리는 때: 깨어난 직후, 맛있게 먹은 뒤, 쓰다듬은 뒤 1분(2026-11-22 사용자 결정). 평소에는 10번에 1번이다.
+    var feelsLively: Bool {
+        let recent = { (date: Date?) in date.map { Date().timeIntervalSince($0) < 60 } ?? false }
+        return recent(wokeAt) || recent(pettedAt) || (lastMeal?.reaction != .full && recent(lastMeal?.at))
+    }
     // 배터리(PetBattery.swift). 노트북에서만 값이 있다. 낮으면 졸고, 충전을 시작하면 반긴다.
     @Published private(set) var battery: PetBattery.Reading?
     // 바탕화면 펫의 그리기를 멈출 때와 전원 상태(updateRendering).
@@ -1134,6 +1145,10 @@ final class PetStore: ObservableObject {
         if current?.isEggWaiting == true { hatch(); return }
         guard meal == nil else { return }
         track("pet_greeted", ["stage": current?.stage.rawValue ?? "none", "mood": mood.rawValue])
+        let now = Date()
+        greetLevel = current?.stage != .egg && now.timeIntervalSince(greetedAt) < 4 ? min(greetLevel + 1, 2) : 0
+        greetedAt = now
+        guard greetLevel == 0 else { greets += 1; return }
         menuBarHops += 1
         reactionUntil = Date().addingTimeInterval(2)
         mood = .happy
@@ -1539,6 +1554,7 @@ final class PetStore: ObservableObject {
                 }
                 if date < napUntil { next = date.timeIntervalSince(napFrom) < 20 ? .sleepy : .asleep }
             }
+            if mood == .asleep, next != .asleep { wokeAt = date }
             if mood != next { mood = next }
         } else if napUntil > Date() {
             // 인사, 들기, 먹이 같은 반응이 시작되면 낮잠에서 깬다.
