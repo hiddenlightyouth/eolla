@@ -304,6 +304,8 @@ struct PetStateChecks {
         store.hold(true)
         store.hold(false)
         precondition(store.meal == nil, "끌면 먹기를 멈춤")
+        store.feed("water", side: 1)
+        precondition(store.meal == nil && store.mealResting && !store.canFeed, "끌어서 멈춰도 먹이를 준 뒤 5초 안에는 다시 주지 못함")
         store.feed("bone", side: 1)
         precondition(store.meal == nil, "종족이 먹지 않는 음식은 주지 못함")
         precondition(store.current?.meals == ["fruit": 1, "cricket": 1, "greens": 1, "water": 2], "거절한 간식은 세지 않고 먹은 횟수 저장: \(store.current?.meals ?? [:])")

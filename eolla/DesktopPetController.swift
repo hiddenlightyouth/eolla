@@ -330,7 +330,7 @@ final class DesktopPetController {
 
     func greet() { store.greet() }
     var isEggWaiting: Bool { store.isEggWaiting }
-    var isEating: Bool { store.meal != nil }
+    var canFeed: Bool { store.canFeed }
     func foods(_ kind: PetFood.Kind) -> [PetFood] { store.foods(kind) }
     func feed(_ id: String) { store.feed(id, side: feedingSide) }
 

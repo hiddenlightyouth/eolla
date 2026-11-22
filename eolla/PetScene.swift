@@ -633,6 +633,8 @@ final class PetSceneController {
     private var bigShiverAt: CFTimeInterval = -1000
     private var wokeAt: CFTimeInterval = -10
     private var growing = false
+    // 자거나 졸다가 먹이를 받았을 때의 기분. 먹이 연출 앞에 깨어나는 순간을 넣는다(startMeal, Windows PetScene.mealWake와 같다).
+    private var mealWake: PetMood?
     // 맥북 자세로 옮겨 가는 정도(0에서 1)와, 기지개 때문에 눈을 감겨 둔 상태.
     private var workBlend: CGFloat = 0
     // 바탕화면 걸음의 빠르기 비율(DesktopPetController.stridePace). 다른 곳에서는 1이다.
@@ -1385,6 +1387,7 @@ final class PetSceneController {
         if mood == .held, liveMood != .held { dropLaptop(animated: !reduced) }
         // 푹 자다 깨면 기지개를 한 번 켠다. 잠 모델에서 앉은 모델로 바로 바뀌어 깨는 순간이 없었다.
         if liveMood == .asleep, mood != .asleep, mood != .held, mood.roams { wokeAt = CACurrentMediaTime() }
+        mealWake = liveMood == .asleep || liveMood == .sleepy ? liveMood : nil
         liveMood = mood
         if walking != 0 {
             walkSide = walking < 0 ? -1 : 1
@@ -2135,7 +2138,13 @@ final class PetSceneController {
             distance = max(3, min(6, edge - reach - 5.2 * k))
         }
         resetPose()
-        if !reduced { blink() }
+        // 자다가 받으면 눈을 감고 고개를 떨군 채로 음식이 떨어진다. 바로 꼿꼿이 앉아 먹으면 벌떡 일어난 것처럼 어색했다(2026-11-22, 사용자 점검).
+        let wake = reduced ? nil : mealWake
+        if wake != nil {
+            parts["eyesClosed"]?.isHidden = false
+            parts["head"]?.eulerAngles.x = 0.22
+            body.scale.y = 0.92
+        } else if !reduced { blink() }
         let front = side > 0 ? bounds.maxX : bounds.minX
         let node = SCNNode()
         node.addChildNode(model.node())
@@ -2156,6 +2165,17 @@ final class PetSceneController {
         mealTask = Task { @MainActor [weak self] in
             guard let self else { return }
             let pause = { (seconds: Double) in await self.mealContinues(after: seconds, id: meal.id) }
+            if let wake {
+                // 깨어나기: 잠시 뒤 눈을 뜨고 고개를 든다. 푹 자던 중이면 기지개까지 켜고, 졸던 중이면 짧게 넘어간다.
+                guard await pause(wake == .asleep ? 0.6 : 0.3) else { return }
+                self.parts["eyesClosed"]?.isHidden = true
+                self.blink()
+                let lift = SCNAction.rotateTo(x: 0, y: 0, z: 0, duration: 0.3)
+                lift.timingMode = .easeOut
+                self.play(self.parts["head"], lift)
+                if wake == .asleep { self.playStretch() } else { self.play(self.body, .scale(to: 1, duration: 0.3)) }
+                guard await pause(wake == .asleep ? 1.3 : 0.3) else { return }
+            }
             guard await pause(reduced ? 0.3 : 0.55) else { return }
             if !reduced {
                 // 알아보기: 음식 쪽으로 고개와 몸을 돌리고 반가워 살짝 들썩인다. 어느 쪽을 보고 있었든 음식이 놓인 쪽으로 돌아선다.
@@ -2731,7 +2751,7 @@ final class PetSCNView: SCNView {
         guard containsPet(at: convert(event.locationInWindow, from: nil)) else { return }
         interaction.trackContextMenu {
             let menu = NSMenu()
-            // 먹이: 간식은 이 펫의 종족이 먹는 음식을 하위 메뉴로 펼치고, 물은 바로 준다. 알과 먹는 중에는 없거나 꺼진다.
+            // 먹이: 간식은 이 펫의 종족이 먹는 음식을 하위 메뉴로 펼치고, 물은 바로 준다. 알이면 없고, 먹이를 줄 수 없을 때(PetStore.canFeed)는 꺼진다.
             let snacks = interaction.foods(.snack)
             if !snacks.isEmpty {
                 let item = menu.addItem(withTitle: String(localized: "간식 주기"), action: nil, keyEquivalent: "")
@@ -2740,16 +2760,16 @@ final class PetSCNView: SCNView {
                     let entry = submenu.addItem(withTitle: food.localizedName, action: #selector(feedPet(_:)), keyEquivalent: "")
                     entry.target = self
                     entry.representedObject = food.id
-                    entry.isEnabled = !interaction.isEating
+                    entry.isEnabled = interaction.canFeed
                 }
                 item.submenu = submenu
-                item.isEnabled = !interaction.isEating
+                item.isEnabled = interaction.canFeed
             }
             if let water = interaction.foods(.drink).first {
                 let item = menu.addItem(withTitle: String(localized: "물 주기"), action: #selector(feedPet(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = water.id
-                item.isEnabled = !interaction.isEating
+                item.isEnabled = interaction.canFeed
             }
             // 숨기기는 알도 할 수 있다. 다시 보이기는 메뉴 막대와 관리 창에서 한다.
             if !menu.items.isEmpty { menu.addItem(.separator()) }

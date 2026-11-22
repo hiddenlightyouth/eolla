@@ -1050,9 +1050,26 @@ final class PetStore: ObservableObject {
         return PetContent.family(pet.family)?.diet?.favorites?[pet.species] == food
     }
 
-    // 지금 먹이를 줄 수 있는지. 먹는 중, 깨어나는 중, 숨어 있을 때는 줄 수 없다.
+    // 지금 먹이를 줄 수 있는지. 먹는 중, 먹다가 들려 쉬는 중, 들려 있을 때, 깨어나는 중, 숨어 있을 때는 줄 수 없다.
     // 숨어 있으면 먹는 모습이 어디에도 보이지 않아 빼 두었다(2026-11-19, 사용자 점검. Windows PetStore.CanFeed와 같다).
-    var canFeed: Bool { meal == nil && !hatching && isVisible && current != nil }
+    var canFeed: Bool { meal == nil && !mealResting && mood != .held && !hatching && isVisible && current != nil }
+
+    // 먹다가 들려 연출이 끊겨도, 먹기가 원래 끝났을 때(먹이를 준 뒤 mealLength초)까지는 다음 먹이를 줄 수 없다.
+    // 들었다 놓으면 바로 또 줄 수 있어서, 물처럼 횟수 제한이 없는 먹이로 게이지를 한 번에 채울 수 있었다(2026-11-22, 사용자 점검. Windows PetStore.MealResting과 같다).
+    @Published private(set) var mealResting = false
+    static let mealLength: Double = 5
+
+    private func restAfterMeal() {
+        guard let at = lastMeal?.at else { return }
+        let left = Self.mealLength - Date().timeIntervalSince(at)
+        guard left > 0 else { return }
+        mealResting = true
+        let token = mealCount
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(left))
+            if self?.mealCount == token { self?.mealResting = false }
+        }
+    }
 
     // 10분 안에 간식을 3번 먹었으면 네 번째부터 귀엽게 거절한다. 물은 세지 않는다. 거절하면 횟수도 세지 않는다.
     func feed(_ id: String, side: Int? = nil) {
@@ -1098,7 +1115,7 @@ final class PetStore: ObservableObject {
     }
 
     // 지금 먹는 것이 물인지. 물은 "먹는 중"이 아니라 "마시는 중"으로 적는다.
-    var isDrinking: Bool { meal.flatMap { PetFood.find($0.food) }?.kind == .drink }
+    var isDrinking: Bool { (meal?.food ?? (mealResting ? lastMeal?.food : nil)).flatMap { PetFood.find($0) }?.kind == .drink }
 
     func finishMeal(_ id: Int) {
         guard meal?.id == id else { return }
@@ -1246,7 +1263,7 @@ final class PetStore: ObservableObject {
 
     func hold(_ held: Bool) {
         if held, mood != .held { track("pet_picked_up", ["stage": current?.stage.rawValue ?? "none"]) }
-        if held, let meal { finishMeal(meal.id) }
+        if held, let meal { finishMeal(meal.id); restAfterMeal() }
         reactionUntil = held ? .distantFuture : Date().addingTimeInterval(1)
         mood = held ? .held : .happy
     }
