@@ -47,8 +47,9 @@ function features(size, breed) {
       return undefined
     },
     // 걷는 몸통: 옆구리와 등에 세로 줄무늬(앉은 몸통과 같은 줄무늬 품종만). 마지막 칸은 비워 엉덩이 쪽이 단정하다.
-    walkPaint: (x, y, z, w) => (breed.striped && y > w.y0 && z > w.z0 && z < w.z1 - 1 && (w.z1 - z) % 2 === 0 ? 'stripe' : undefined),
-    torsoPaint: (x, y, z, hw, z0) => (breed.striped && (z === z0 || Math.abs(x) === hw) && y % 2 === 0 && y > 1 ? 'stripe' : undefined),
+    // 줄무늬는 두 칸씩 띄운다. 한 칸 간격이면 바탕화면 크기에서 바코드처럼 떨려 보였다(2026-11-22, 디자인 점검).
+    walkPaint: (x, y, z, w) => (breed.striped && y > w.y0 && z > w.z0 && z < w.z1 - 1 && (w.z1 - z) % 3 === 0 ? 'stripe' : undefined),
+    torsoPaint: (x, y, z, hw, z0) => (breed.striped && (z === z0 || Math.abs(x) === hw) && y % 3 === 0 && y > 1 ? 'stripe' : undefined),
     parts: (b) => {
       for (const s of [-1, 1]) {
         // 귀. 꼬마는 귀가 낮고, 어른이 되어야 솟고 끝이 뾰족해진다. 크게 선 귀(러시안블루)와 귀 끝 털 귀(메인쿤)는 한 칸 넓고 높다.
@@ -83,7 +84,8 @@ function features(size, breed) {
       // 꼬마 꼬리는 짧고, 어른 꼬리는 길게 솟는다. 굵은 꼬리(bushy)는 끝까지 굵고, 어른은 굵기 4다.
       const k = t >= 1 ? 1.1 : 0.45 + 0.35 * t
       const lift = Math.min(1, (H.y0 - 1) / (11 * k))
-      const pts = [[1, 1, zb - 1], [hw, 1, zb - 2], [hw + 4 * k, 1, zb], [hw + 6 * k, 1, 1], [hw + 6 * k, 3 * k, 3 * k], [hw + 6 * k, 7 * k, 4 * k], [hw + 5 * k, 10 * k, 4 * k], [hw + 3 * k, 11 * k, 4 * k]]
+      const pts = [[1, 1, zb - 1], [hw, 1, zb - 2], [hw + 4 * k, 1, zb], [hw + 6 * k, 1, 1], [hw + 6 * k, 3 * k, 3 * k], [hw + 6 * k, 7 * k, 4 * k], [hw + 6 * k, 9.5 * k, 4 * k], [hw + 5.4 * k, 10.6 * k, 4 * k]]
+      // 끝은 곧게 세우고 마지막만 살짝 안쪽으로 기운다. 옆으로 꺾어 말면 끝이 깃발처럼 따로 붙은 칸으로 보였다(2026-11-22, 확대 점검).
       const bushy = shape.tail === 'bushy'
       tailLine(b, pts.map(([x, y, z]) => [x, Math.max(1, y * lift), z]), bushy ? (t >= 1 ? 4 : 3) : 2, bushy ? (t >= 1 ? 3 : 2) : t >= 1 ? 2 : 1, tailPaint)
     },

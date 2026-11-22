@@ -12,9 +12,10 @@ export const SIZES = {
     head: { x: 3, y0: 5, y1: 10, z0: -2, z1: 3, r: 1, rb: 0.6 }, eye: { x: 1.25, y: 7.6 },
     torso: [[1, 2, 3, -2, 2, 2], [3, 4, 3, -2, 2, 2]], hip: { x0: 2, x1: 3, z0: -1, z1: 1 }, leg: { x: 1, top: 3 }, trait: 0.5,
   },
+  // 꼬마는 몸을 한 칸 낮춰 머리가 큰 아이 비율로 둔다. 꼬마와 어른이 크기만 다르고 비율이 같아 자란 보람이 약했다(2026-11-22, 디자인 점검).
   little: {
-    head: { x: 4, y0: 7, y1: 13, z0: -3, z1: 3, r: 1.4, rb: 0.6 }, eye: { x: 2, y: 9.9 },
-    torso: [[1, 3, 4, -3, 2, 3], [4, 5, 3, -3, 2, 2], [6, 6, 3, -2, 2, 2]], hip: { x0: 2, x1: 5, z0: -2, z1: 1, h: 2 }, leg: { x: 2, top: 5 }, trait: 0.75,
+    head: { x: 4, y0: 6, y1: 12, z0: -3, z1: 3, r: 1.4, rb: 0.6 }, eye: { x: 2, y: 8.9 },
+    torso: [[1, 3, 4, -3, 2, 3], [4, 5, 3, -3, 2, 2]], hip: { x0: 2, x1: 5, z0: -2, z1: 1, h: 2 }, leg: { x: 2, top: 4 }, trait: 0.75,
   },
   grown: {
     head: { x: 5, y0: 9, y1: 16, z0: -3, z1: 4, r: 1.6, rb: 0.6 }, eye: { x: 2.5, y: 12.1 },
@@ -63,11 +64,13 @@ export function sitMammal(o) {
 
   // 어른의 가슴 털(턱받이): 턱 아래 가슴 앞에 밝은 털이 들쭉날쭉 덮인다. 꼬마와 어른이 크기만 다르지 않게 하는 어른 표시다.
   if (o.trait >= 1) {
-    const front = o.torso[0][4] + 0.5, top = H.y0 - 0.5
+    // bibGap: 주둥이가 나온 종족(강아지)은 가슴 털을 턱 아래 한 칸 띄워 시작한다. 붙이면 주둥이와 이어져 하얀 수염처럼 보였다(2026-11-22).
+    const front = o.torso[0][4] + 0.5, top = H.y0 - 0.5 - (o.bibGap ?? 0)
     // 몸 색 위까지 넓게 덮고 아래 끝을 들쭉날쭉하게 해 밝은 가슴과 구분되는 털 뭉치로 보이게 한다.
     for (let x = -4; x <= 4; x++) {
       const drop = [2.4, 1.6, 2.8, 1.8, 3][Math.abs(x)] ?? 1.6
-      b.half(x, top - drop / 2, front + 0.55 - Math.abs(x) * 0.15, [1, drop, 1.1], 'belly', 'body')
+      // 가슴 앞으로 한 칸쯤 도드라지게 내밀어 옆에서 봐도 어른의 풍성한 가슴 털이 보이게 한다(2026-11-22, 디자인 점검).
+      b.half(x, top - drop / 2, front + 1 - Math.abs(x) * 0.2, [1, drop + 0.4, 1.4], 'belly', 'body')
     }
   }
   // 긴 털(페르시안, 메인쿤, 포메라니안 등): 몸통 옆과 앞으로 털 뭉치가 삐죽 나와 몸이 둥글고 풍성해 보인다.
@@ -102,7 +105,8 @@ export function cloud(b, H, t, o = {}) {
         if (fresh) b.cells.get(k).fluff = true
       }
   // 둘레에 삐죽 나온 털끝(옆, 정면 가장자리)
-  for (let a = Math.PI / 12; o.tufts !== false && a < Math.PI * 2; a += Math.PI / 6) {
+  // 털끝은 여덟 군데만 낸다. 열두 군데면 가장자리가 들쭉날쭉해 작은 크기에서 지글거렸다(2026-11-22, 디자인 점검).
+  for (let a = Math.PI / 8; o.tufts !== false && a < Math.PI * 2; a += Math.PI / 4) {
     const y = cy + Math.sin(a) * (ey + 0.2), low = Math.sin(a) < -0.3
     if (y > yTop || y < 1) continue
     b.half(Math.cos(a) * (ex + 0.25), y, cz + 0.5, [1.2, 1.2, 2.4], low ? chest : tip, 'head')

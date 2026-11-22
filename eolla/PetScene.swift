@@ -77,8 +77,9 @@ struct PetTint {
     // 배는 밝게, 줄무늬와 얼룩(mark)은 진하게, 발가락 선은 배와 몸 사이, 알 껍질은 밝은 파스텔.
     // 아주 밝은 몸(흰 털)의 알은 점이 묻히므로 줄무늬 색으로 점을 찍는다. 눈과 선은 몸색의 색상으로 아주 짙게(얼굴 공식).
     private init(base: NSColor, coat: [String: String]) {
-        let (h, s, l) = Self.hsl(base)
-        body = base
+        // 흰 털은 따뜻한 크림으로 조금 내린다. 너무 하얀 몸은 밝은 바탕화면에서 윤곽이 사라졌다(2026-11-22, 디자인 점검. docs/eolla-rules.md 6절).
+        let (h, s, l) = Self.cream(Self.hsl(base))
+        body = Self.color(h, s, l)
         belly = coat["belly"].flatMap(Self.hex) ?? Self.color(h, s * 0.55, min(0.95, l + 0.28))
         // 무늬와 얼룩은 몸보다 진하되 채도에 상한을 둔다. 상한이 없으면 판타지 색의 무늬가 원색처럼 튀었다.
         stripe = coat["stripe"].flatMap(Self.hex) ?? Self.color(h, min(0.6, s * 0.85), max(0.2, l - 0.18))
@@ -111,6 +112,12 @@ struct PetTint {
             default: extra[slot] = color
             }
         }
+    }
+
+    private static func cream(_ hsl: (CGFloat, CGFloat, CGFloat)) -> (CGFloat, CGFloat, CGFloat) {
+        let (h, s, l) = hsl
+        guard l > 0.86 else { return hsl }
+        return (s < 0.15 ? 0.1 : h, max(s, 0.28), 0.86)
     }
 
     private static func hex(_ value: String) -> NSColor? {
@@ -356,7 +363,7 @@ final class PetSceneController {
 
     private static var bulks: [String: (top: CGFloat, length: CGFloat)] = [:]
     private static func bulk(_ id: String) -> (top: CGFloat, length: CGFloat) {
-        let base = id.replacingOccurrences(of: "-walk", with: "").replacingOccurrences(of: "-sleep", with: "")
+        let base = Self.baseID(id)
         if let known = bulks[base] { return known }
         let top = CGFloat(model(base)?.cells.map { $0.p[1] + $0.s[1] / 2 }.max() ?? 0)
         let zs = model(base + "-walk")?.cells.map { CGFloat($0.p[2]) } ?? []
@@ -417,7 +424,8 @@ final class PetSceneController {
     // 전에는 tick마다 문자열 끝을 비교하고 모델 사전을 찾았다(120Hz에서 초당 수백 번).
     private var key = "" {
         didSet {
-            keyIsWalk = key.hasSuffix("-walk")
+            // 들림 자세(-hold)도 걷기와 같은 부위(다리 넷)라 같이 다룬다.
+            keyIsWalk = key.hasSuffix("-walk") || key.hasSuffix("-hold")
             keyIsSleep = key.hasSuffix("-sleep")
             let model = Self.model(key)
             keySwims = model?.gait == "swim"
@@ -488,7 +496,8 @@ final class PetSceneController {
         scene.rootNode.addChildNode(camera)
         // 원본 시안의 조명: 위에서 오는 흰 하늘빛, 앞 위에서 비추는 주광, 왼쪽의 채움 빛, 아래에서 받는 그늘빛.
         // 그늘빛은 회색 대신 몸과 같은 색상의 진한 톤이다(update에서 칠한다). 그늘이 회색이면 칙칙해 보인다.
-        addLight(.ambient, intensity: 250)
+        // 주변광을 조금 줄여 윗면, 앞면, 옆면의 밝기 차를 키운다. 면이 한 덩어리로 뭉쳐 납작해 보였다(2026-11-22, 디자인 점검).
+        addLight(.ambient, intensity: 190)
         addLight(.directional, intensity: 1380, from: SCNVector3(0.35, 1, 0.8))
         addLight(.directional, intensity: 480, from: SCNVector3(-0.8, 0.3, 0.6))
         ground = addLight(.directional, intensity: 520, from: SCNVector3(0, -1, 0.3))
@@ -524,7 +533,7 @@ final class PetSceneController {
     // 2. 쉬기: 고개와 꼬리가 멈추지 않고 살랑인다. 가끔 반대쪽이나 정면을 두리번거린다(늘 한쪽만 보지 않게).
     //    커서 쪽을 쳐다보는 동작은 고개만 돌린 것도, 몸 전체로 돈 것도 어색해서 뺐다(사용자 의견).
     // 3. 걷기와 달리기: 대각선 발을 번갈아 내딛고, 다리를 옆으로 벌린 채 걸음마다 몸과 꼬리를 좌우로 흔든다. 달릴 때는 발이 빨라지고 뒤로 흔적이 날린다.
-    // 4. 들림: 네 발 모델을 세워 목덜미를 잡힌 것처럼 매달린다. 네 발을 버둥거리고 가끔 눈을 질끈 감는다. 좌우로 흔들리지는 않는다.
+    // 4. 들림: 네 발 모델을 세워 목덜미를 잡힌 것처럼 매달린다. 네 발을 버둥거리고 눈은 뜬 채 깜빡인다. 좌우로 흔들리지는 않는다.
     //    짧은 시간에 여러 번 아주 세게 흔들어야 꼬리가 떨어지고 1분 뒤 다시 자란다. 네 발 모델이 없는 알은 살짝 들리기만 한다.
     // 5. 자세 모델이 바뀌는 순간(앉기, 걷기, 잠)과 놓은 직후 살짝 눌렸다 펴진다.
     // 6. 바닥 그림자: 바탕화면 펫 아래에 가장자리가 흐린 그림자를 깐다. 높이 뜰수록 작고 옅어진다.
@@ -618,6 +627,7 @@ final class PetSceneController {
     private var heartAt: CFTimeInterval = -9
     var heartbeats = 0
     func heartbeat() { heartAt = CACurrentMediaTime(); boost(0.6) }
+
     private static func beat(_ x: Double) -> CGFloat {
         if x < 0 { return 0 }
         if x < 0.16 { return CGFloat(sin(.pi * x / 0.16)) }
@@ -1010,14 +1020,17 @@ final class PetSceneController {
             wantYaw = facing * (0.15 + sin(t * 2.5) * 0.04)
             body.eulerAngles = SCNVector3(stand * rise, 0, sin(t * 9) * 0.05)
             parts["head"]?.eulerAngles = SCNVector3(Self.headTurn * rise, 0, sin(t * 9 + 1) * 0.05)
+            // 들림 전용 자세(-hold)는 앞발을 가슴 앞으로 살짝 내밀고 작게 허우적인다. 위로 세우고 바깥으로 벌리면
+            // 좁힌 몸통에서 어깨가 떨어져 앞다리가 끊긴 토막처럼 보였다(2026-11-22, 사용자 점검).
+            let hold = key.hasSuffix("-hold")
             for (index, name) in legs.enumerated() {
                 let front = index < 2
                 let phase: CGFloat = index % 2 == 1 ? .pi : 0
-                parts[name]?.eulerAngles = SCNVector3(front ? stand + sin(t * 16 + phase) * 0.55 : -stand + sin(t * 13 + phase) * 0.6, 0, outward(index) * (front ? 0.5 : 0.25))
+                let lift = hold ? -0.55 + sin(t * 16 + phase) * 0.3 : stand + sin(t * 16 + phase) * 0.55
+                parts[name]?.eulerAngles = SCNVector3(front ? lift : -stand + sin(t * 13 + phase) * 0.6, 0, outward(index) * (front ? (hold ? 0.12 : 0.5) : 0.25))
             }
             parts["tail"]?.eulerAngles.y = sin(t * 7) * 0.35
-            // 싫다는 듯 가끔 눈을 질끈 감는다.
-            parts["eyesClosed"]?.isHidden = Int(t * 2.5) % 4 != 3
+            // 눈은 뜬 채 평소처럼 깜빡인다. 1.6초마다 질끈 감던 것은 눈 뜬 얼굴이 더 귀엽다는 의견으로 뺐다(2026-11-22, 사용자 결정).
         } else if held && swimmer && walkModel {
             // 바다거북을 들면 물속처럼 지느러미를 빠르게 저으며 버둥거린다. 몸은 수평 그대로 살짝 흔들린다.
             wantYaw = restYaw(key) * 0.4 + sin(t * 2.5) * 0.1
@@ -1406,11 +1419,13 @@ final class PetSceneController {
         let shown = mood == .asleep && Self.hasModel(modelID + "-sleep") ? modelID + "-sleep"
             : walking != 0 && mood.roams && Self.hasModel(modelID + "-walk") ? modelID + "-walk"
             // 들렸을 때는 네 발 모델을 세워서 쓴다(프레임 구동). 움직임 줄이기에서는 앉은 모습 그대로다.
+            // 고양이와 강아지는 몸통이 짧은 들림 전용 자세(-hold)를 쓴다. 걷기 몸을 세우면 상자처럼 길게 늘어났다(2026-11-22).
+            : !reduced && mood == .held && Self.hasModel(modelID + "-hold") ? modelID + "-hold"
             : !reduced && mood == .held && Self.hasModel(modelID + "-walk") ? modelID + "-walk" : modelID
         if key != shown {
             arriving = key == "egg" && previousEgg == .hatching
             // 단계가 올라 모델이 바뀔 때는 카메라 크기도 천천히 옮긴다(아기와 꼬마 18, 어른 19.5). 한 프레임에 바뀌면 펫이 툭 작아졌다.
-            let base = { (id: String) in id.replacingOccurrences(of: "-walk", with: "").replacingOccurrences(of: "-sleep", with: "") }
+            let base = Self.baseID
             growing = !reduced && !switching && !key.isEmpty && key != "egg" && base(key) != base(shown)
             rebuild(shown)
             growing = false
@@ -1428,7 +1443,7 @@ final class PetSceneController {
             placeShadow(height: 0, hidden: false, faint: false)
         }
         // 걷기 모델은 오른쪽을 보고 만들어져 있다. 왼쪽으로 걸을 때는 반대로 돌린다.
-        if shown.hasSuffix("-walk"), let model = Self.model(shown) {
+        if shown.hasSuffix("-walk") || shown.hasSuffix("-hold"), let model = Self.model(shown) {
             if !driving { turn.eulerAngles.y = CGFloat(walking < 0 ? -model.yaw : model.yaw); mirrorForYaw() }
         } else if !driving {
             // 움직임 줄이기: 프레임 구동이 없으므로 바라보는 쪽을 여기서 바로 맞춘다.
@@ -1525,7 +1540,9 @@ final class PetSceneController {
             }
             let front = torso.map { $0.p[2] + $0.s[2] / 2 }.max() ?? 0
             let bottom = torso.map { $0.p[1] - $0.s[1] / 2 }.min() ?? 0, top = torso.map { $0.p[1] + $0.s[1] / 2 }.max() ?? 0
-            shape.neck = SCNVector3(0, CGFloat((bottom + top) / 2 - (near + far) / 2), CGFloat(front - 1 - low))
+            // 들림 자세(-hold)는 머리를 화면 쪽으로 한 칸 반 내민다. 머리와 몸이 같은 면에 붙어 한 덩어리로 보였다(2026-11-22, 사용자 점검).
+            let forward: Float = model.id.hasSuffix("-hold") ? 1.5 : 0
+            shape.neck = SCNVector3(0, CGFloat((bottom + top) / 2 - (near + far) / 2 - forward), CGFloat(front - 1 - low))
         }
         shapes[model.id] = shape
         return shape
@@ -1624,7 +1641,7 @@ final class PetSceneController {
         stride = 0
         // 다른 펫이나 다음 단계로 바뀌면 앞 모델의 부위 도형을 버린다. 바탕화면 장면은 앱이 끝날 때까지 살아 있어서,
         // 버리지 않으면 자라거나 펫을 바꿀 때마다 본 모델의 도형과 그래픽 메모리가 쌓였다(출시 전 점검, 2026-11-17).
-        let base = id.replacingOccurrences(of: "-walk", with: "").replacingOccurrences(of: "-sleep", with: "")
+        let base = Self.baseID(id)
         if built.keys.contains(where: { !Self.samePet($0, base) }) { built = built.filter { Self.samePet($0.key, base) } }
         for (part, template) in templates(for: model) {
             let pivot = model.pivots[part] ?? [0, 0, 0]
@@ -1640,7 +1657,7 @@ final class PetSceneController {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 var fresh: [SCNNode] = []
-                for other in [base, base + "-walk", base + "-sleep"] where self.built[other] == nil {
+                for other in [base, base + "-walk", base + "-sleep", base + "-hold"] where self.built[other] == nil {
                     if let model = Self.model(other) {
                         fresh += self.templates(for: model).values
                         _ = Self.shape(of: model)
@@ -1665,7 +1682,12 @@ final class PetSceneController {
     // 한 번 만든 모델은 기억해 두고 복제해 쓴다(자세가 바뀔 때마다 블록 수천 개를 다시 쌓으면 프레임이 끊긴다).
     private var built: [String: [String: SCNNode]] = [:]
     // 같은 펫의 자세 모델인지(앉기, 걷기, 잠).
-    private static func samePet(_ id: String, _ base: String) -> Bool { id == base || id == base + "-walk" || id == base + "-sleep" }
+    private static func samePet(_ id: String, _ base: String) -> Bool { baseID(id) == base }
+    // 자세 모델 이름에서 앉은 모델 이름을 얻는다.
+    static func baseID(_ id: String) -> String {
+        for suffix in ["-walk", "-sleep", "-hold"] where id.hasSuffix(suffix) { return String(id.dropLast(suffix.count)) }
+        return id
+    }
     private func templates(for model: VoxelModel) -> [String: SCNNode] {
         if let ready = built[model.id] { return ready }
         // 꼭짓점 데이터는 모든 장면이 같이 쓰고(Self.meshes), 장면마다 제 재질만 끼운다.
@@ -1780,6 +1802,8 @@ final class PetSceneController {
         if mood == .sleepy { parts["head"]?.eulerAngles.x = 0.22; body.scale.y = 0.92 }
         // 졸거나 잘 때는 눈을 감고, 깨어 있을 때는 몇 초마다 깜빡인다(눈꺼풀이 0.12초 덮였다 사라진다).
         let resting = mood == .sleepy || mood == .asleep
+        // 푹 잘 때는 고개를 옆으로 조금 눕힌다. 똑바로 앞을 보면 자는 얼굴이 아니라 앉은 얼굴처럼 보였다(2026-11-22, 디자인 점검).
+        if mood == .asleep, keyIsSleep { parts["head"]?.eulerAngles.z = 0.22 }
         parts["eyesClosed"]?.isHidden = !resting
         // 쓰다듬는 동안은 눈을 감고 있으므로 깜빡이지 않는다.
         if !reduced, !resting, !livePetting { blink() }
