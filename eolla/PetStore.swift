@@ -1147,9 +1147,11 @@ final class PetStore: ObservableObject {
 
     // 하루 종일 켜 두는 앱이라 보는 사람이 없을 때는 그리지 않고, 배터리와 저전력 모드에서는 덜 그린다(출시 후 다듬기, 2026-11-20).
     // 1. 화면이 잠겼거나 꺼졌을 때, 또는 10분 넘게 입력이 없어 푹 자는 동안은 자는 모습 그대로 멈춘다. 입력이 오면 1초 안에 다시 움직인다.
+    //    비나 눈이 내리는 동안은 푹 자도 멈추지 않는다. 빗줄기가 허공에 멈춰 보였다(EOLLA-25). 화면이 잠기거나 꺼지면 그래도 멈춘다.
     // 2. 전원 상태를 바탕화면 펫의 그리기 박자에 넘긴다(PetSceneController.refreshFrameRate).
     private func updateRendering() {
-        let rest = sessionLocked || lockedAt != nil || (mood == .asleep && meal == nil && !petting && Self.idleSeconds > 600)
+        let falling = (weather == .rain || weather == .snow) && !reducedMotion
+        let rest = sessionLocked || lockedAt != nil || (mood == .asleep && meal == nil && !petting && !falling && Self.idleSeconds > 600)
         if renderRest != rest { renderRest = rest }
         let info = ProcessInfo.processInfo
         let next: PetPower = info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical ? .saver
