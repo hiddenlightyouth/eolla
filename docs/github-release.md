@@ -2,16 +2,17 @@
 
 `main`에 올라간 버전을 이 저장소의 GitHub Release로 남기는 순서. 사용자가 "릴리스 해줘", "main 릴리스", "깃허브 릴리스 만들어줘"처럼 요청할 때만 한다. 머지나 출시를 했다고 저절로 만들지 않는다.
 
-> 마지막 갱신: 2026-11-24, 처음 작성. 같은 날 첫 릴리스 `v1.0`을 이 순서로 만들었다.
+> 마지막 갱신: 2026-11-24, 심사를 통과하기 전에 낸 `v1.0`을 철회하고 "심사를 통과한 버전만 낸다"는 원칙(3번)과 확인 순서(2번)를 더했다. 그 전: 같은 날 처음 작성하고 첫 릴리스 `v1.0`을 이 순서로 만들었다.
 
 ## 원칙
 
 1. 요청이 곧 승인이다. "릴리스 해줘"라고 하면 태그와 릴리스를 만드는 데까지 묻지 않고 한다. 고치거나 지우는 일은 다시 묻는다.
 2. 대상은 늘 `origin/main`의 최신 커밋이다. `develop`이나 `stage`에만 있는 변경은 노트에 넣지 않는다.
-3. 앱은 App Store로만 배포하므로 첨부 파일(dmg, zip)은 올리지 않는다.
-4. 노트는 README와 같이 영어로 쓴다. PR 목록은 GitHub가 만든 한국어 제목을 그대로 쓴다.
-5. 노트에도 AGENTS.md의 작성 규칙을 지킨다. 가운데점, 긴 대시, 화살표를 쓰지 않는다. "Generated with ..." 같은 AI 표기는 넣지 않는다.
-6. Windows판은 이 순서를 쓰지 않는다. `eolla-windows`에 `v` 태그를 올리면 GitHub Actions가 `eolla-downloads` Release에 exe를 올린다([feature-windows.md](feature-windows.md)의 배포). 사용자가 함께 해 달라고 할 때만 한다.
+3. App Store 심사를 통과한 버전만 낸다. 심사 대기, 심사 중, 반려 상태면 요청을 받아도 만들지 않고 사용자에게 알린다. 반려되면 고친 커밋이 `main`에 들어가 태그가 가리킬 커밋이 바뀌기 때문이다. 미리 내 달라고 하면 Pre-release로 낸다.
+4. 앱은 App Store로만 배포하므로 첨부 파일(dmg, zip)은 올리지 않는다.
+5. 노트는 README와 같이 영어로 쓴다. PR 목록은 GitHub가 만든 한국어 제목을 그대로 쓴다.
+6. 노트에도 AGENTS.md의 작성 규칙을 지킨다. 가운데점, 긴 대시, 화살표를 쓰지 않는다. "Generated with ..." 같은 AI 표기는 넣지 않는다.
+7. Windows판은 이 순서를 쓰지 않는다. `eolla-windows`에 `v` 태그를 올리면 GitHub Actions가 `eolla-downloads` Release에 exe를 올린다([feature-windows.md](feature-windows.md)의 배포). 사용자가 함께 해 달라고 할 때만 한다.
 
 ## 이름
 
@@ -37,13 +38,15 @@
    1. 버전의 태그가 이미 있으면 멈추고 사용자에게 알린다.
    2. 직전 릴리스가 있으면 그 태그부터 `main`까지가 이번 범위다.
 
-2. App Store에 나왔는지 본다. 번들 ID만 보낸다.
+2. App Store 심사를 통과했는지 본다. 번들 ID만 보낸다.
 
    ```bash
    curl -s "https://itunes.apple.com/lookup?bundleId=dev.hidly.eolla&country=kr"
    ```
 
-   결과가 있으면 `trackViewUrl`을 설치 안내에 넣는다. 없으면 "once it's published there" 문장을 쓴다.
+   1. 결과가 있고 `version`이 이번 버전이면 `trackViewUrl`을 설치 안내에 넣는다.
+   2. 결과가 없거나 버전이 다르면 멈추고 사용자에게 App Store Connect에서 이번 버전이 "판매 준비 완료"나 "개발자 출시 대기"인지 묻는다. 통과했으면 "once it's published there" 문장을 쓴다. 심사 대기, 심사 중, 반려면 만들지 않는다(원칙 3번).
+   3. [app-review.md](app-review.md)의 남은 일에 반려 대응이 남아 있는지도 같이 본다.
 
 3. GitHub가 만드는 PR 목록을 받는다. 직전 태그가 있으면 `previous_tag_name`을 붙인다.
 
@@ -106,4 +109,5 @@ PR 줄의 `@아이디` 언급 덕분에 릴리스 페이지 아래에 Contributo
 
 | 날짜 | 태그 | 커밋 | 범위 | 메모 |
 | --- | --- | --- | --- | --- |
-| 2026-11-24 | `v1.0` | `e68d5e1` | PR #1부터 #35 | 첫 릴리스. App Store 조회에 아직 없어 설치 안내는 "published there" 문장. 첨부 없음 |
+| 2026-11-24 | `v1.0` | `e68d5e1` | PR #1부터 #35 | 첫 릴리스. App Store 조회에 아직 없어 설치 안내는 "published there" 문장. 첨부 없음. 같은 날 철회 |
+| 2026-11-24 | `v1.0` 철회 | | | 1.0 (34)가 반려되어(EOLLA-38) 릴리스와 태그를 지웠다. 저장소가 비공개일 때라 밖에서 본 사람은 없다. 심사를 통과하면 그때의 `main` 커밋에 `v1.0`을 다시 만든다. 범위는 PR #1부터 그때까지 |
