@@ -32,11 +32,14 @@ export const CAT_BREEDS = [
 function features(size, breed) {
   const H = size.head, E = size.eye, t = size.trait, shape = breed.shape ?? {}
   const point = shape.points ? 'stripe' : 'body'
-  const tailPaint = (f) => (shape.points ? (f < 0.12 ? 'mark' : 'stripe') : f > 0.86 && breed.lightTip ? 'belly' :  breed.striped && Math.floor(f * 9) % 2 ? 'stripe' : 'body')
+  // 꼬리 색은 끝 색(포인트, 흰 끝)과 줄무늬로 나눈다. 잠 자세는 굵은 꼬리에 줄무늬를 두면 벽돌처럼 보여 끝 색만 쓴다(EOLLA-34).
+  const tailTip = (f) => (shape.points ? (f < 0.12 ? 'mark' : 'stripe') : f > 0.86 && breed.lightTip ? 'belly' : undefined)
+  const tailPaint = (f) => tailTip(f) ?? (breed.striped && Math.floor(f * 9) % 2 ? 'stripe' : 'body')
   const ear = shape.ear ?? 'round'
   return {
     tailW: [2, 1],
     tailLinePaint: tailPaint,
+    tailTipPaint: tailTip,
     tailKind: shape.tail, // 걷기와 잠 자세의 품종 꼬리(poses.mjs)
     fur: shape.fur,
     longBody: !!shape.mane, // 메인쿤: 걷는 몸이 다른 고양이보다 두 칸 길다(poses.mjs)
