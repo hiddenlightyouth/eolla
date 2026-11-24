@@ -336,7 +336,7 @@ struct DebugPanelView: View {
         }
     }
 
-    // 성장 막대: 다섯 단계를 같은 폭으로 나누고 단계 안의 진행을 채운다. 단계를 누르면 그 시작으로 옮긴다.
+    // 성장 막대: 네 단계(PetStage)를 같은 폭으로 나누고 단계 안의 진행을 채운다. 단계를 누르면 그 시작으로 옮긴다.
     private var growth: some View {
         let age = store.current?.activeSeconds ?? 0
         let stages = PetStore.stageStarts
