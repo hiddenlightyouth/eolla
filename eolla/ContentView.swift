@@ -1006,8 +1006,8 @@ private struct ShopHeaderButton<Content: View>: View {
 }
 
 // 도감. 분류와 종족 단위로 나누고, 종족마다 모든 종의 칸을 보여 준다.
-// 만난 종은 가장 최근 친구의 모습, 이름, 만난 날, 모은 털색을, 아직 만나지 못한 종은 그림자와 물음표를 보여 준다.
-// 지금 친구는 어른이 되어 종이 드러난 뒤부터 "함께하는 중"으로 나온다. 새 종족은 종족 파일만 더하면 여기에 섹션이 생긴다.
+// 만난 종은 나온 펫이나 가장 최근에 나온 펫의 지금 단계 모습, 이름, 만난 날, 모은 털색을, 아직 만나지 못한 종은 그림자와 물음표를 보여 준다.
+// 아기부터 칸에 오르고(PetStore.dexPets), 지금 친구는 "함께하는 중"으로 나온다. 새 종족은 종족 파일만 더하면 여기에 섹션이 생긴다.
 // 세 열의 캐릭터 칸이고 친구는 움직이지 않는 그림(PetPortrait)이다. 유료 품종을 사고 알을 받는 일은 상점(PetShopView)이 맡고, 여기서는 상점으로 가는 길만 둔다.
 struct PetCollectionView: View {
     @EnvironmentObject private var store: PetStore
@@ -1019,30 +1019,28 @@ struct PetCollectionView: View {
 
     private struct Entry: Identifiable {
         let species: PetFamily.Species
+        // 이 종의 도감 펫. 나온 펫이 먼저, 그다음 최근에 나온 순서다(PetStore.dexPets).
         let pets: [PetRecord]
-        let current: PetRecord?
+        let together: Bool
         // 도감 전체에서 몇 번째 칸인지. 그림을 그리는 순서다.
         var order = 0
         var id: String { species.id }
-        var shown: PetRecord? { current ?? pets.last }
+        var shown: PetRecord? { pets.first }
         var met: Bool { shown != nil }
         // 털색 점. 종의 실제 털색은 늘 자리를 두고(만난 색만 칠한다), 판타지 색은 만났을 때만 덧붙인다.
         // 몇 번 만났는지 숫자 대신 모은 털색으로 보여 준다(사용자 의견, 2026-11-17).
         var coats: [CoatDot] {
-            let met = Set((pets + [current].compactMap { $0 }).map { PetContent.resolveColor(species: species.id, $0.color) })
+            let met = Set(pets.map { PetContent.resolveColor(species: species.id, $0.color) })
             let own = (species.colors ?? []).map { CoatDot(color: $0, met: met.contains($0.id)) }
             return own + PetContent.fantasyColors.filter { met.contains($0.id) }.map { CoatDot(color: $0, met: true) }
         }
     }
 
     private func entries(_ family: PetFamily) -> [Entry] {
-        let current = store.current.flatMap { pet in
-            (pet.family ?? PetContent.defaultFamily) == family.id && pet.stage.revealsSpecies ? pet : nil
-        }
+        let dex = store.dexPets.filter { ($0.family ?? PetContent.defaultFamily) == family.id }
         return family.species.map { species in
-            Entry(species: species,
-                  pets: store.habitat.collection.filter { ($0.family ?? PetContent.defaultFamily) == family.id && $0.species == species.id },
-                  current: current?.species == species.id ? current : nil)
+            let pets = dex.filter { $0.species == species.id }
+            return Entry(species: species, pets: pets, together: pets.first.map { $0.id == store.current?.id } ?? false)
         }
     }
 
@@ -1096,7 +1094,7 @@ struct PetCollectionView: View {
                 ForEach(Array(list.enumerated()), id: \.element.id) { index, entry in
                     SpeciesCard(number: index + 1, speciesName: PetContent.localized(entry.species.name), pet: entry.shown,
                                 hiddenModel: family.modelID(stage: .grown, species: entry.species.id),
-                                together: entry.current != nil, coats: entry.coats, calm: store.reducedMotion,
+                                together: entry.together, coats: entry.coats, calm: store.reducedMotion,
                                 order: entry.order,
                                 // 상점이 꺼져 있으면(1.0) 유료 칸도 아직 만나지 않은 무료 종처럼 그림자와 "???"만 보인다.
                                 shop: entry.species.paid && shop.isOpen ? onShop : nil)
