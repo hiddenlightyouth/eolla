@@ -41,6 +41,11 @@ struct PetRecord: Codable, Equatable, Identifiable {
     var stage: PetStage { hatched == false ? .egg : PetStage(activeSeconds: activeSeconds) }
     // 단계와 종에 맞는 모델 이름은 종족 데이터가 정한다.
     var modelID: String { PetContent.family(family)?.modelID(stage: stage, species: species) ?? stage.rawValue }
+    // 다음 단계의 모델 이름. 다 자랐으면 nil이다. 바탕화면 장면이 미리 풀어 두어 알이 깨거나 자라는 순간 멈칫하지 않는다(EOLLA-42).
+    var nextModelID: String? {
+        guard let next = PetStage.allCases.first(where: { $0 > stage }) else { return nil }
+        return PetContent.family(family)?.modelID(stage: next, species: species) ?? next.rawValue
+    }
     var isGrown: Bool { activeSeconds >= PetStage.grown.start }
     // 장면에 칠할 색 이름("종/털색"). 상점에서 산 품종의 알은 금빛 별이 붙는다("paid:" 앞머리). 무료 알에서 나온 유료 품종은 붙지 않는다.
     var sceneColor: String {
@@ -220,8 +225,8 @@ final class PetStore: ObservableObject {
     @Published private(set) var renderRest = false
     @Published private(set) var power: PetPower = .plugged
     private var lastBatteryCheck = -10.0
-    private var lockedAt: Date?
-    private var sessionLocked = false
+    private var lockedAt: Date? { didSet { updateOutsideRest() } }
+    private var sessionLocked = false { didSet { updateOutsideRest() } }
     // 맥북 보기(PetWork.swift). nil이면 맥북이 없다. 일하는 동안은 돌아다니지 않고 낮잠도 미룬다.
     @Published private(set) var work: PetWork?
     private var typing = TypingMeter()
@@ -288,7 +293,7 @@ final class PetStore: ObservableObject {
     private var napFrom = Date.distantPast
     private var napUntil = Date.distantPast
     private var nextNap = Date().addingTimeInterval(.random(in: 1500...2700))
-    private var sleeping = false
+    private var sleeping = false { didSet { updateOutsideRest() } }
     private var observers: [NSObjectProtocol] = []
     private var canPersist = true
     private static let key = "eolla.habitat.v1"
@@ -959,6 +964,12 @@ final class PetStore: ObservableObject {
         if on { startWeather() } else { weatherWatcher?.stop(); weatherWatcher = nil }
     }
 
+    // 화면이 잠겼거나 꺼졌거나 시스템이 잠든 동안은 아무도 펫을 보지 않으므로 날씨를 받지 않는다(최적화, EOLLA-41).
+    // 그동안 건너뛴 차례가 있으면 풀리는 즉시 받는다. 자리만 비운 경우는 돌아왔을 때 반응이 늦지 않도록 그대로 받는다.
+    private func updateOutsideRest() {
+        weatherWatcher?.resting = sessionLocked || lockedAt != nil || sleeping
+    }
+
     private func startWeather() {
         if weatherWatcher == nil {
             weatherWatcher = WeatherWatcher { [weak self] weather, access in
@@ -968,6 +979,7 @@ final class PetStore: ObservableObject {
                 self?.weatherAccess = access
             }
         }
+        updateOutsideRest()
         weatherWatcher?.start()
     }
 

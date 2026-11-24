@@ -236,8 +236,9 @@ struct FoodModel: Decodable {
     }
 }
 
-struct VoxelModel: Decodable {
-    struct Cell: Decodable {
+// 메인 스레드 밖에서도 풀 수 있게 격리하지 않는다. 바탕화면 장면이 다음에 쓸 자세 모델을 백그라운드에서 미리 푼다(PetSceneController.predecode).
+nonisolated struct VoxelModel: Decodable, Sendable {
+    nonisolated struct Cell: Sendable {
         let p: [Float]
         let s: [Float]
         let slot: String
@@ -260,6 +261,48 @@ struct VoxelModel: Decodable {
     let sheds: Bool?
     let pivots: [String: [Float]]
     let cells: [Cell]
+
+    // 파일은 압축 형식이다(2026-11-25, EOLLA-43, scripts/models/build.mjs의 compact). 칸 종류 표(kinds)와,
+    // 같은 종류가 이어지는 칸 묶음(runs: [종류 번호, x, y, z, x, y, z, ...])을 읽어 예전과 같은 순서의 칸 목록으로 되살린다.
+    // 크기가 없으면 [1, 1, 1], 회전이 없으면 nil이다. 숫자 글자는 예전과 같아서 풀린 값도 비트까지 같다.
+    private enum CodingKeys: String, CodingKey { case id, name, yaw, tone, stage, coat, quirk, gait, sheds, pivots, kinds, runs }
+    private struct Kind: Decodable {
+        let part: String
+        let slot: String
+        let s: [Float]?
+        let r: [Float]?
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        yaw = try container.decode(Float.self, forKey: .yaw)
+        tone = try container.decodeIfPresent([String: Float].self, forKey: .tone)
+        stage = try container.decodeIfPresent(String.self, forKey: .stage)
+        coat = try container.decodeIfPresent([String: String].self, forKey: .coat)
+        quirk = try container.decodeIfPresent(String.self, forKey: .quirk)
+        gait = try container.decodeIfPresent(String.self, forKey: .gait)
+        sheds = try container.decodeIfPresent(Bool.self, forKey: .sheds)
+        pivots = try container.decode([String: [Float]].self, forKey: .pivots)
+        let kinds = try container.decode([Kind].self, forKey: .kinds)
+        let runs = try container.decode([[Float]].self, forKey: .runs)
+        let unit: [Float] = [1, 1, 1]
+        var cells: [Cell] = []
+        cells.reserveCapacity(runs.reduce(0) { $0 + $1.count / 3 })
+        for run in runs {
+            guard let first = run.first, let index = Int(exactly: first), kinds.indices.contains(index), run.count % 3 == 1 else {
+                throw DecodingError.dataCorruptedError(forKey: .runs, in: container, debugDescription: "칸 묶음 형식이 맞지 않는다")
+            }
+            let kind = kinds[index]
+            var at = 1
+            while at < run.count {
+                cells.append(Cell(p: [run[at], run[at + 1], run[at + 2]], s: kind.s ?? unit, slot: kind.slot, part: kind.part, r: kind.r))
+                at += 3
+            }
+        }
+        self.cells = cells
+    }
 
     // 모델 배열 JSON을 풀지 않고 훑어서 모델마다 바이트 조각으로 나눈다. 이름은 조각 맨 앞의 "id" 값에서 읽는다.
     // 생성기(scripts/models/build.mjs)는 JSON.stringify로 id를 맨 앞에 쓴다. 다른 순서면 그 조각만 풀어 이름을 얻는다.
@@ -320,7 +363,7 @@ final class FrameLink: NSObject {
 
 @MainActor
 final class PetSceneController {
-    // 모델 파일(pet-models.json, 157개, 약 10MB)은 한 번에 풀지 않는다(앱 최적화, 2026-11-17).
+    // 모델 파일(pet-models.json, 206개, 약 2.2MB의 압축 형식)은 한 번에 풀지 않는다(앱 최적화, 2026-11-17).
     // 전에는 처음 쓸 때 모두 풀어서 메인 스레드가 0.4초쯤 멈추고 쓰지 않는 모델까지 메모리에 올렸다.
     // 이제 파일을 메모리에 비추기만(mapped) 하고, 한 번 훑어 모델마다 바이트 범위와 이름만 적어 둔다. 모델은 처음 찾을 때 그것만 풀어 기억한다.
     private static let source: (order: [String], ranges: [String: Data]) = {
@@ -334,9 +377,23 @@ final class PetSceneController {
     // 이름으로 찾는다. 돌아다니기와 장면 갱신이 자주 묻는다. 처음 한 번만 풀고 그 뒤로는 기억한 것을 준다.
     static func model(_ id: String) -> VoxelModel? {
         if let model = decoded[id] { return model }
-        guard let slice = source.ranges[id], let model = try? JSONDecoder().decode(VoxelModel.self, from: slice) else { return nil }
+        guard let slice = source.ranges[id], let model = decode(slice) else { return nil }
         decoded[id] = model
         return model
+    }
+    nonisolated private static func decode(_ slice: Data) -> VoxelModel? { try? JSONDecoder().decode(VoxelModel.self, from: slice) }
+    // 아직 풀지 않은 모델을 백그라운드에서 풀어 기억하고 메인 스레드에서 done을 부른다. 모델 하나를 푸는 데 3에서 10ms가 든다.
+    // 바탕화면 펫이 자세나 단계를 바꾸는 프레임에서 이 시간이 빠지도록 미리 풀어 둔다(앱 최적화 4차, EOLLA-42).
+    static func predecode(_ ids: [String], then done: @escaping @MainActor @Sendable () -> Void) {
+        let work = ids.filter { decoded[$0] == nil }.compactMap { id in source.ranges[id].map { (id, $0) } }
+        guard !work.isEmpty else { done(); return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let models = work.compactMap { id, slice in decode(slice).map { (id, $0) } }
+            DispatchQueue.main.async {
+                for (id, model) in models where decoded[id] == nil { decoded[id] = model }
+                done()
+            }
+        }
     }
     static func hasModel(_ id: String) -> Bool { source.ranges[id] != nil }
     // 도감과 상점을 보고 나면 풀어 둔 모델과 꼭짓점이 앱이 끝날 때까지 남아 수십 MB가 된다.
@@ -541,6 +598,8 @@ final class PetSceneController {
     // 6. 바닥 그림자: 바탕화면 펫 아래에 가장자리가 흐린 그림자를 깐다. 높이 뜰수록 작고 옅어진다.
     // 움직임 줄이기에서는 돌지 않는다. 먹이 연출 중에는 그 연출이 자세를 정하므로 쉰다.
     weak var view: SCNView?
+    // 지금 펫의 다음 단계 모델 이름(PetRecord.nextModelID). 바탕화면 장면이 미리 풀어 둔다. 다 자랐으면 nil이다.
+    var upcoming: String?
     private var driver: Timer?
     // 화면이 그려지는 박자에 맞춰 tick을 부른다. 타이머로 돌리면 그리는 박자와 어긋나 움직임이 끊겨 보였다.
     private var link: CADisplayLink?
@@ -1735,17 +1794,17 @@ final class PetSceneController {
         }
         // 바탕화면과 작업실은 앉기, 걷기, 잠 모델을 미리 만들고 그래픽 메모리에도 올려 둔다.
         // 들거나 놓는 순간의 끊김을 줄인다. 관리 화면과 도감은 사용하지 않는 자세를 준비하지 않는다.
+        // 모델은 백그라운드에서 풀고, 부위 도형은 한 프레임에 자세 하나씩 만든다. 전에는 세 자세를 한 번에 풀고 만들어
+        // 펫이 바뀐 직후 메인 스레드가 10에서 17ms 멈췄다(앱 최적화 4차, EOLLA-42). 다음 단계 모델(upcoming)도 미리 풀어 자라는 순간을 가볍게 한다.
+        // 백그라운드 풀기는 이 프레임의 일이 끝난 뒤 시작한다. 같이 돌면 메인 스레드의 모델 풀기가 3에서 5ms 느려졌다.
         if driving, !silhouette, !displayOnly {
+            let poses = [base, base + "-walk", base + "-sleep", base + "-hold"]
+            let next = upcoming.map { [$0, $0 + "-walk"] } ?? []
             DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                var fresh: [SCNNode] = []
-                for other in [base, base + "-walk", base + "-sleep", base + "-hold"] where self.built[other] == nil {
-                    if let model = Self.model(other) {
-                        fresh += self.templates(for: model).values
-                        _ = Self.shape(of: model)
-                    }
+                Self.predecode(poses + next) {
+                    self?.preparePoses(poses[...], base: base)
+                    self?.prepareUpcoming()
                 }
-                if !fresh.isEmpty { self.view?.prepare(fresh, completionHandler: nil) }
             }
         }
         finishRebuild(id)
@@ -1758,6 +1817,24 @@ final class PetSceneController {
                 sway.position = SCNVector3(swapOffset.x, raise + lift + swapOffset.y, 0)
             }
         }
+    }
+
+    // 자세 모델의 부위 도형을 한 프레임에 하나씩 만들어 그래픽 메모리에 올린다. 그 사이 다른 펫으로 바뀌면 멈춘다.
+    private func preparePoses(_ ids: ArraySlice<String>, base: String) {
+        guard let id = ids.first, Self.baseID(key) == base else { return }
+        if built[id] == nil, let model = Self.model(id) {
+            let fresh = Array(templates(for: model).values)
+            _ = Self.shape(of: model)
+            if !fresh.isEmpty { view?.prepare(fresh, completionHandler: nil) }
+        }
+        DispatchQueue.main.async { [weak self] in self?.preparePoses(ids.dropFirst(), base: base) }
+    }
+
+    // 다음 단계 모델의 카메라 배율은 같은 단계의 치즈 고양이와 견줘 정한다(viewScale). 그 모델도 미리 풀고 배율을 계산해 둔다.
+    private func prepareUpcoming() {
+        guard let upcoming, let stage = Self.model(upcoming)?.stage, upcoming.hasPrefix("cat-") || upcoming.hasPrefix("dog-") else { return }
+        let reference = "cat-\(stage)-cheese"
+        Self.predecode([reference, reference + "-walk"]) { _ = Self.viewScale(upcoming) }
     }
 
     // 모델의 부위별 블록을 합친 노드. 같은 부위의 블록을 합쳐 렌더링 호출을 줄이고 관절 축은 보존한다.
@@ -2135,7 +2212,7 @@ final class PetSceneController {
         }
         let stretch = SCNAction.run { [weak self] _ in DispatchQueue.main.async { self?.playStretch() } }
         let habit = SCNAction.run { [weak self] _ in DispatchQueue.main.async { self?.playQuirk() } }
-        // 관리 화면과 도감은 잠깐 들여다보는 곳이라 10에서 26초마다 보여 준다.
+        // 관리 화면과 도감은 잠깐 들여다보는 곳이라 2에서 34초(평균 18초)마다 보여 준다. 바탕화면은 15에서 115초마다다.
         // 품종 버릇이 있으면 하품, 혀, 기지개 사이에 끼워 넣는다(몇 분에 한 번).
         let order = Self.model(key)?.quirk == nil ? [yawn, flick, stretch] : [yawn, habit, flick, stretch, habit]
         // 다음 때를 따로 기억해 두고 남은 만큼만 기다린다. 바탕화면에서는 6에서 15초마다 걷고 앉을 때 animate가 동작을 모두 지우는데,
@@ -2740,6 +2817,8 @@ struct PetSceneView: NSViewRepresentable {
     var displayOnly = false
     // displayOnly 장면 가운데 크게 보이는 것만 4배 안티앨리어싱으로 그린다.
     var crisp = false
+    // 다음 단계 모델 이름. 바탕화면 장면이 미리 풀어 자라는 순간 멈칫하지 않게 한다.
+    var upcoming: String? = nil
 
     func makeCoordinator() -> PetSceneController { PetSceneController() }
     func makeNSView(context: Context) -> SCNView {
@@ -2774,6 +2853,7 @@ struct PetSceneView: NSViewRepresentable {
 
     func updateNSView(_ view: SCNView, context: Context) {
         context.coordinator.switchPet(petID, reduced: reducedMotion)
+        context.coordinator.upcoming = upcoming
         context.coordinator.update(modelID: modelID, color: color, mood: mood, reduced: reducedMotion, rare: rare, egg: egg, walking: walking, meal: meal, work: work, petting: petting, craving: craving)
         context.coordinator.updateWeather(weather, reduced: reducedMotion)
         context.coordinator.celebrate(celebration, reduced: reducedMotion)

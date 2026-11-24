@@ -65,6 +65,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 
 | 날짜 | 변경 | 이유 | 해야 할 일 |
 | --- | --- | --- | --- |
+| 2026-11-25 | `pet-models.json` 압축 형식(EOLLA-43): 모델마다 칸 종류 표 `kinds`와 이어지는 칸 묶음 `runs`(`[종류 번호, x, y, z, ...]`), 크기 [1, 1, 1]과 회전 없음 생략. 12.3MB에서 2.2MB | 이번 최적화는 Windows를 다루지 않기로 했다(사용자 결정, 2026-11-24) | `src/Eolla.Core/Models/VoxelModel.cs`와 `ContentLibrary.cs`가 `kinds`와 `runs`를 읽어 칸 목록으로 되살리게 고친 뒤 `scripts/sync-resources.sh`로 복사본을 맞춘다. 그 전에는 동기화하지 않는다(돌리면 Windows가 모델을 못 읽는다). macOS 쪽 읽기는 `VoxelModel.init(from:)`, 쓰기는 `scripts/models/build.mjs`의 `compact` |
 | 2026-11-24 | 내 펫 카드 둘째 줄을 모든 카드에서 "종, 단계"로 통일(EOLLA-31, `PetSwitchCard.kind`). 알은 단계만 | 사용자가 이번에는 Mac만 고치라고 했다 | `HomeWindow.Pets.StageLine`에서 `IsGrown`이면 종 이름만 돌려주는 줄을 지운다 |
 | 2026-11-24 | 도감에 아기와 꼬마도 오름(EOLLA-26): 종은 아기부터 드러나고(`PetStage.revealsSpecies`), 도감 펫은 `PetStore.dexPets`(알이 아닌 모든 내 펫, 나온 펫 먼저, 그다음 최근에 나온 순서), 칸은 그 종의 첫 펫을 지금 단계 모습으로, 털색 점은 그 종의 모든 도감 펫 색 | 사용자가 이번에는 Mac만 고치라고 했다 | `PetStageExtensions.RevealsSpecies`를 Baby부터로, `HomeWindow.Pets.MetPets`와 `SpeciesCard`의 보여 줄 펫 고르기(지금은 가장 먼저 데려온 펫)를 Mac과 같게, Core로 옮겨 테스트 |
 | 2026-11-19 | Windows판의 손 조작 확인 | Mac에서는 Windows 앱을 실행할 수 없다. 공통 로직 테스트(Mac과 Windows에서 통과), GitHub Actions Windows 빌드(x64, ARM64), Windows 러너에서 앱을 켜 바탕화면 펫과 관리 창 페이지마다 화면을 찍는 확인까지만 했다. 마우스 조작은 확인하지 못했다 | Windows PC에서 클릭 통과, 끌기, 클릭 인사, 쓰다듬기, 오른쪽 클릭과 트레이 메뉴, 먹이, 여러 모니터와 배율, 로그인 시 자동 실행, Velopack 설치와 업데이트를 확인한다 |

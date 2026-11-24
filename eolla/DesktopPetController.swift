@@ -468,15 +468,14 @@ struct DesktopPetView: View {
     }
 
     var body: some View {
-        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, petID: store.current?.id, meal: store.meal, work: store.work, petting: store.petting, paused: store.renderRest, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats, greets: store.greets, greetLevel: store.greetLevel, power: store.power)
+        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, petID: store.current?.id, meal: store.meal, work: store.work, petting: store.petting, paused: store.renderRest, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats, greets: store.greets, greetLevel: store.greetLevel, power: store.power, upcoming: store.current?.nextModelID)
             // 디버그: 투명 창의 테두리. 이 사각형 안이라도 펫 표면이 아니면 클릭은 뒤 앱으로 지나간다.
             .overlay { if showBounds { Rectangle().stroke(.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])).allowsHitTesting(false) } }
             .overlay {
                 GeometryReader { geometry in
                     if store.isEggWaiting {
-                        EggCallBubble(reducedMotion: store.reducedMotion)
+                        EggCallBubble(reducedMotion: store.reducedMotion, area: geometry.size, top: max(0, geometry.size.height * PetSceneController.headroom(modelID: "egg") - 40))
                             .frame(maxWidth: .infinity)
-                            .offset(y: max(0, geometry.size.height * PetSceneController.headroom(modelID: "egg") - 40))
                             .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
                     } else if store.greeting {
                         // 말풍선(높이 약 32)을 머리 바로 위에 둔다. 인사할 때 뛰는 높이만큼 틈을 남긴다.
@@ -522,18 +521,102 @@ struct SpeechBubble: View {
 }
 
 // 다 자란 알이 머리 위에 띄우는 느낌표. 누르면 깨어난다는 신호다. 입력은 받지 않는다.
+// 위아래로 3pt 오르내리는 움직임(0.8초 easeInOut, 왕복 반복)은 Core Animation이 렌더 서버에서 돌린다(최적화, EOLLA-41).
+// SwiftUI의 repeatForever는 알이 기다리는 내내 앱이 매 프레임 화면을 다시 계산해 CPU를 약 3% 썼고, 이 방식은 0%다.
+// 곡선, 길이, 거리는 예전 SwiftUI 애니메이션(.offset(y: 1)에서 -2까지)과 같다.
+// 레이아웃 자리는 보이지 않는 말풍선이 잡고, 실제 말풍선은 놓일 곳(area) 전체 크기의 층에 예전과 같은 배치로 그린다.
+// 말풍선만 담은 층을 띄우면 AppKit이 층의 위치를 정수 pt로 맞춰 꼬리가 0.25pt 어긋났다. 전체 크기 층은 원점이 0이라 그대로다.
+// 예전 것과 나란히 띄워 찍어 보니 멈춘 상태와 나타나는 전환은 픽셀까지 같았다. 흔들리는 동안은 둘 다 픽셀 사이까지
+// 부드럽게 옮겨 그리고, 같은 순간끼리 맞대면 가장자리 몇 픽셀의 밝기만 조금 다르다(255단계 중 대부분 8 이하).
 struct EggCallBubble: View {
     var reducedMotion = false
-    @State private var bob = false
+    // 말풍선을 놓는 곳의 크기와, 그 위에서 말풍선 윗변까지의 거리.
+    var area: CGSize
+    var top: CGFloat
 
     var body: some View {
-        SpeechBubble(text: "!")
-        .offset(y: bob ? -2 : 1)
-        .onAppear {
-            guard !reducedMotion else { return }
-            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { bob = true }
-        }
-        .accessibilityHidden(true)
+        SpeechBubble(text: "!").hidden()
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .topLeading) {
+                BobbingLayer(animated: !reducedMotion) {
+                    SpeechBubble(text: "!").offset(y: 1)
+                        .frame(maxWidth: .infinity)
+                        .offset(y: top)
+                        .frame(width: area.width, height: area.height, alignment: .topLeading)
+                }
+                .frame(width: area.width, height: area.height)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+// 안의 SwiftUI 내용을 층 애니메이션으로 위아래로 흔든다. 누름과 손쉬운 사용은 받지 않고 뒤로 넘긴다.
+private struct BobbingLayer<Content: View>: NSViewRepresentable {
+    var animated: Bool
+    @ViewBuilder var content: Content
+
+    func makeNSView(context: Context) -> BobbingView<Content> {
+        BobbingView(rootView: content, animated: animated)
+    }
+
+    func updateNSView(_ view: BobbingView<Content>, context: Context) {
+        view.hosting.rootView = content
+        view.animated = animated
+    }
+}
+
+private final class InertHostingView<Content: View>: NSHostingView<Content> {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func isAccessibilityElement() -> Bool { false }
+    override func accessibilityChildren() -> [Any]? { [] }
+}
+
+private final class BobbingView<Content: View>: NSView {
+    private static var key: String { "eggBob" }
+    let hosting: InertHostingView<Content>
+    var animated: Bool { didSet { if animated != oldValue { refresh() } } }
+
+    init(rootView: Content, animated: Bool) {
+        hosting = InertHostingView(rootView: rootView)
+        self.animated = animated
+        super.init(frame: .zero)
+        wantsLayer = true
+        hosting.wantsLayer = true
+        addSubview(hosting)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func isAccessibilityElement() -> Bool { false }
+    override func accessibilityChildren() -> [Any]? { [] }
+
+    override func layout() {
+        super.layout()
+        hosting.frame = bounds
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        refresh()
+    }
+
+    private func refresh() {
+        guard let layer = hosting.layer else { return }
+        guard animated, window != nil else { layer.removeAnimation(forKey: Self.key); return }
+        guard layer.animation(forKey: Self.key) == nil else { return }
+        // 화면에서 3pt 위로 올라갔다 내려온다. 이 뷰는 뒤집히지 않은 좌표라 위가 양수다.
+        let bob = CABasicAnimation(keyPath: "transform.translation.y")
+        bob.fromValue = 0
+        bob.toValue = isFlipped ? -3 : 3
+        bob.duration = 0.8
+        bob.autoreverses = true
+        bob.repeatCount = .infinity
+        // SwiftUI의 .easeInOut과 같은 곡선이다.
+        bob.timingFunction = CAMediaTimingFunction(controlPoints: 0.42, 0, 0.58, 1)
+        bob.isRemovedOnCompletion = false
+        layer.add(bob, forKey: Self.key)
     }
 }
 
@@ -548,7 +631,9 @@ private struct BubbleTail: Shape {
     }
 }
 
-#Preview("느낌표") { EggCallBubble().padding(30) }
+#Preview("느낌표") {
+    GeometryReader { geometry in EggCallBubble(area: geometry.size, top: 30) }.frame(width: 120, height: 90)
+}
 
 #Preview {
     let store = PetStore(startTimer: false)
