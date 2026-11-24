@@ -1392,11 +1392,18 @@ final class PetSceneController {
     // aspect는 화면의 가로 대 세로 비율이다. 넓은 자세(걷기, 잠)도 가로 85% 안에 들어온다.
     func fit(aspect: CGFloat, fill: CGFloat) {
         if displayOnly, let fitted, fitted.model == key, fitted.aspect == aspect, fitted.fill == fill { return }
+        // 몸에 걸린 연출(부화 뒤 0.6배에서 커지기, 펫 바꾸기의 0.01배, 졸 때 낮아지기, 기울기)은 빼고 제 크기로 잰다.
+        // 연출 도중에 재면 작아진 몸에 맞춰 카메라가 다가간 채 그 값을 기억해, 연출이 끝난 뒤 아기와 새 알이 크게 남았다(2026-11-24).
+        let (scale, angles) = (body.scale, body.eulerAngles)
+        body.scale = SCNVector3(1, 1, 1)
+        body.eulerAngles = SCNVector3Zero
         let bounds = worldBounds()
+        body.scale = scale
+        body.eulerAngles = angles
         let height = bounds.maxY - bounds.minY, width = bounds.maxX - bounds.minX
         guard height > 0 else { return }
-        let scale = max(height / 2 / fill, width / 2 / 0.85 / aspect, 6)
-        frame(scale: scale, height: (bounds.minY + bounds.maxY) / 2 + scale * 0.06)
+        let lens = max(height / 2 / fill, width / 2 / 0.85 / aspect, 6)
+        frame(scale: lens, height: (bounds.minY + bounds.maxY) / 2 + lens * 0.06)
         camera.position.x = (bounds.minX + bounds.maxX) / 2
         fitted = (key, aspect, fill)
     }
