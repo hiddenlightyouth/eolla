@@ -144,10 +144,10 @@ struct PetSwitchCard: View {
 
     private var speciesName: String { PetContent.species(pet.species).map { PetContent.localized($0.name) } ?? "" }
 
-    // 둘째 줄. 다 자란 펫은 "성장 완료" 묶음에 있으니 단계를 빼고 종 이름만 적는다(사용자 결정, 2026-11-17).
+    // 둘째 줄은 모든 카드가 "종, 단계"다(EOLLA-31). 알은 종을 숨겨 단계만 적는다.
+    // 전에는 다 자란 펫이 "성장 완료" 묶음에 있다고 보고 종 이름만 적어(2026-11-17), 맨 위 "현재 펫" 칸의 어른은 단계가 어디에도 보이지 않았다.
     private var kind: String {
-        if pet.isGrown { return speciesName }
-        return pet.stage.revealsSpecies ? speciesName + PetContent.listSeparator + pet.stage.title : pet.stage.title
+        pet.stage.revealsSpecies ? speciesName + PetContent.listSeparator + pet.stage.title : pet.stage.title
     }
 
     // 셋째 줄. 성장까지 남은 시간은 보이지 않기로 해서(사용자 결정, 2026-11-17) 그 펫과 함께한 시간을 적는다. 알은 깬 뒤부터 세므로 알 문구를 적는다.
