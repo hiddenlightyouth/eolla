@@ -95,7 +95,7 @@ struct SavedHabitat: Codable, Equatable {
     // 자리를 기다리는 펫. 두 Mac이 서로 모르는 채 각각 펫을 받아 iCloud로 합쳤을 때 자라는 펫이 셋을 넘으면,
     // 가장 많이 자란 셋만 자리에 두고 나머지는 여기서 기다린다. 자리가 나면 많이 자란 순서로 들어간다(2026-11-18 사용자 결정).
     var waiting: [PetRecord]?
-    // "처음부터 다시"를 누른 시각. iCloud를 합칠 때 그 전에 데려온 친구를 되살리지 않는다.
+    // "재설정하기"를 누른 시각. iCloud를 합칠 때 그 전에 데려온 친구를 되살리지 않는다.
     var resetAt: Date?
     // 이전 앱이 기록한 초기화만 시각으로 판정한다. 새 초기화는 화면에서 비운 개체만 지운다.
     var removedPetIDs: [UUID]?
@@ -806,7 +806,7 @@ final class PetStore: ObservableObject {
         track("pet_adopted", petParameters(pet).merging(["source": source, "paid": isPaidChoice, "first_pet": first, "cloud_sync": cloudSync]) { $1 })
     }
 
-    // 나온 친구가 바뀔 때 부른다(데리고 나오기, 처음부터 다시, iCloud 합치기).
+    // 나온 친구가 바뀔 때 부른다(데리고 나오기, 재설정하기, iCloud 합치기).
     private func clearPetInteraction() {
         // 앞 친구의 순간 상태(깨는 연출, 먹던 것, 배부름, 쓰다듬은 기분, 디버그 되돌리기)는 새 친구에게 넘기지 않는다.
         // 깨던 알은 깨지 않은 채 우리 집에서 기다리고, 다시 데려오면 눌러 깨운다.
@@ -973,7 +973,7 @@ final class PetStore: ObservableObject {
         if on { startPlaces() } else { placeWatcher?.stop(); placeWatcher = nil; shyUntil = .distantPast }
     }
 
-    // 설정의 위치 권한 버튼. 거절했으면 시스템 설정의 위치 서비스를 열고, 아직 답하지 않았으면 허용 창을 다시 띄운다.
+    // 설정의 위치 권한 버튼. 거절했으면 시스템 설정의 위치 서비스를 열고, 아직 답하지 않았으면 시스템 창을 다시 띄운다.
     // 날씨 받기에 실패했을 때의 다시 시도도 같은 길이다.
     func requestLocation() {
         if weatherAccess == .denied || placeAccess == .denied {
@@ -1451,7 +1451,7 @@ final class PetStore: ObservableObject {
 
     // 두 기록을 합친 결과. 어느 쪽이 더 최근인지로 나온 친구, 우리 집, 문 앞 알을 정하되, 키우던 친구는 잃지 않는다.
     // 한쪽에만 있는 친구(다른 Mac에서 바꿔 나온 친구, 우리 집 칸이 없는 이전 버전 기록)는 우리 집(어른이면 도감)에 남긴다.
-    // "처음부터 다시" 전에 데려온 친구는 되살리지 않는다(resetAt).
+    // "재설정하기" 전에 데려온 친구는 되살리지 않는다(resetAt).
     // 같은 펫의 두 기록을 합친다. 더 많이 자란 시간, 깬 것, 좋아하는 음식, 음식별 큰 횟수, 돌봄, 늦게 나온 때를 남긴다.
     static func mergedRecord(_ mine: PetRecord, _ theirs: PetRecord, preferTheirs: Bool) -> PetRecord {
         var merged = preferTheirs ? theirs : mine
