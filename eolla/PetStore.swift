@@ -220,8 +220,8 @@ final class PetStore: ObservableObject {
     @Published private(set) var renderRest = false
     @Published private(set) var power: PetPower = .plugged
     private var lastBatteryCheck = -10.0
-    private var lockedAt: Date?
-    private var sessionLocked = false
+    private var lockedAt: Date? { didSet { updateOutsideRest() } }
+    private var sessionLocked = false { didSet { updateOutsideRest() } }
     // 맥북 보기(PetWork.swift). nil이면 맥북이 없다. 일하는 동안은 돌아다니지 않고 낮잠도 미룬다.
     @Published private(set) var work: PetWork?
     private var typing = TypingMeter()
@@ -288,7 +288,7 @@ final class PetStore: ObservableObject {
     private var napFrom = Date.distantPast
     private var napUntil = Date.distantPast
     private var nextNap = Date().addingTimeInterval(.random(in: 1500...2700))
-    private var sleeping = false
+    private var sleeping = false { didSet { updateOutsideRest() } }
     private var observers: [NSObjectProtocol] = []
     private var canPersist = true
     private static let key = "eolla.habitat.v1"
@@ -959,6 +959,12 @@ final class PetStore: ObservableObject {
         if on { startWeather() } else { weatherWatcher?.stop(); weatherWatcher = nil }
     }
 
+    // 화면이 잠겼거나 꺼졌거나 시스템이 잠든 동안은 아무도 펫을 보지 않으므로 날씨를 받지 않는다(최적화, EOLLA-41).
+    // 그동안 건너뛴 차례가 있으면 풀리는 즉시 받는다. 자리만 비운 경우는 돌아왔을 때 반응이 늦지 않도록 그대로 받는다.
+    private func updateOutsideRest() {
+        weatherWatcher?.resting = sessionLocked || lockedAt != nil || sleeping
+    }
+
     private func startWeather() {
         if weatherWatcher == nil {
             weatherWatcher = WeatherWatcher { [weak self] weather, access in
@@ -968,6 +974,7 @@ final class PetStore: ObservableObject {
                 self?.weatherAccess = access
             }
         }
+        updateOutsideRest()
         weatherWatcher?.start()
     }
 

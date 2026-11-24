@@ -310,8 +310,10 @@ struct PetLabView: View {
             Text("펫 작업실").font(.title2)
             Text("실제 펫의 성장과 저장 데이터에는 영향을 주지 않아요.").font(.caption).foregroundStyle(.secondary)
             PetSceneView(modelID: model, color: color, mood: mood, reducedMotion: reduced, rare: rare, egg: egg).frame(height: 350)
-                .overlay(alignment: .top) {
-                    if model == "egg" && egg == .ready { EggCallBubble(reducedMotion: reduced).padding(.top, 24) }
+                .overlay {
+                    GeometryReader { geometry in
+                        if model == "egg" && egg == .ready { EggCallBubble(reducedMotion: reduced, area: geometry.size, top: 24) }
+                    }
                 }
             if model == "egg" {
                 // 부화를 다시 보려면 다른 단계를 골랐다가 hatching을 고른다.
