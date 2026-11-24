@@ -321,7 +321,7 @@ final class FrameLink: NSObject {
 
 @MainActor
 final class PetSceneController {
-    // 모델 파일(pet-models.json, 157개, 약 10MB)은 한 번에 풀지 않는다(앱 최적화, 2026-11-17).
+    // 모델 파일(pet-models.json, 206개, 약 12MB)은 한 번에 풀지 않는다(앱 최적화, 2026-11-17).
     // 전에는 처음 쓸 때 모두 풀어서 메인 스레드가 0.4초쯤 멈추고 쓰지 않는 모델까지 메모리에 올렸다.
     // 이제 파일을 메모리에 비추기만(mapped) 하고, 한 번 훑어 모델마다 바이트 범위와 이름만 적어 둔다. 모델은 처음 찾을 때 그것만 풀어 기억한다.
     private static let source: (order: [String], ranges: [String: Data]) = {
@@ -2170,7 +2170,7 @@ final class PetSceneController {
         }
         let stretch = SCNAction.run { [weak self] _ in DispatchQueue.main.async { self?.playStretch() } }
         let habit = SCNAction.run { [weak self] _ in DispatchQueue.main.async { self?.playQuirk() } }
-        // 관리 화면과 도감은 잠깐 들여다보는 곳이라 10에서 26초마다 보여 준다.
+        // 관리 화면과 도감은 잠깐 들여다보는 곳이라 2에서 34초(평균 18초)마다 보여 준다. 바탕화면은 15에서 115초마다다.
         // 품종 버릇이 있으면 하품, 혀, 기지개 사이에 끼워 넣는다(몇 분에 한 번).
         let order = Self.model(key)?.quirk == nil ? [yawn, flick, stretch] : [yawn, habit, flick, stretch, habit]
         // 다음 때를 따로 기억해 두고 남은 만큼만 기다린다. 바탕화면에서는 6에서 15초마다 걷고 앉을 때 animate가 동작을 모두 지우는데,
