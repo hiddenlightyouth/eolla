@@ -16,9 +16,10 @@ export function sideTail(pts, side = 1, o = {}) {
   const x = side * x0, L1 = L
   // 끝은 머리 아래 끝(o.maxY)보다 높이 솟지 않는다(비율 상한, docs/eolla-rules.md 4절).
   const rise = o.maxY ? Math.min(1, (o.maxY - y) / (L1 * 0.38)) : 1
-  // 바닥으로 절반쯤 가서 벌린 뒷발 밖으로 나온 뒤에 솟는다. 끝은 안쪽으로 살짝 말린다.
+  // 바닥으로 절반쯤 가서 벌린 뒷발 밖으로 나온 뒤에 솟는다. 끝은 위로 살짝만 휜다.
+  // 끝을 몸 쪽으로 꺾어 말면 한 칸 굵기 끝이 계단처럼 갈라져 손가락처럼 보였다(2026-11-22, 디자인 점검).
   const at = (along, up, back) => [x + side * L1 * along, y + L1 * up * rise, z - back]
-  return [[x, y, z], at(0.25, 0, 1.4), at(0.5, 0, 2.4), at(0.66, 0.03, 2.2), at(0.76, 0.12, 1.4), at(0.8, 0.22, 0.4), at(0.76, 0.3, -0.4)]
+  return [[x, y, z], at(0.25, 0, 1.4), at(0.5, 0, 2.4), at(0.66, 0.03, 2.2), at(0.78, 0.11, 1.4), at(0.86, 0.2, 0.8)]
 }
 
 export function tailLine(b, pts, w0, w1, paintAt, part = 'tail') {

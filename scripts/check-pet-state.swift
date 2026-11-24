@@ -97,6 +97,12 @@ struct PetStateChecks {
         try await Task.sleep(for: .seconds(2))
         precondition(!store.hatching && store.current?.hatched == true && store.current?.stage == .baby, "부화 후 아기")
         precondition(PetStore(defaults: defaults, startTimer: false).current?.hatched == true, "부화 상태 저장")
+        // 4초 안에 다시 누르면 반응이 점점 작아진다: 폴짝(기분 .happy), 갸웃, 깜빡이며 돌아앉기.
+        store.greet()
+        precondition(store.greetLevel == 0 && store.mood == .happy && store.greeting, "첫 인사는 폴짝과 말풍선")
+        let greetsBefore = store.greets
+        store.greet(); store.greet(); store.greet()
+        precondition(store.greetLevel == 2 && store.greets == greetsBefore + 3, "연달아 누르면 갸웃 뒤 깜빡임으로 작아짐")
         for _ in 0..<1 {
             store.habitat.current?.activeSeconds = 259200
             store.habitat.current?.hatched = true
@@ -343,6 +349,8 @@ struct PetStateChecks {
         store.hold(true)
         store.hold(false)
         precondition(store.meal == nil, "끌면 먹기를 멈춤")
+        store.feed("water", side: 1)
+        precondition(store.meal == nil && store.mealResting && !store.canFeed, "끌어서 멈춰도 먹이를 준 뒤 5초 안에는 다시 주지 못함")
         store.feed("bone", side: 1)
         precondition(store.meal == nil, "종족이 먹지 않는 음식은 주지 못함")
         precondition(store.current?.meals == ["fruit": 1, "cricket": 1, "greens": 1, "water": 2], "거절한 간식은 세지 않고 먹은 횟수 저장: \(store.current?.meals ?? [:])")

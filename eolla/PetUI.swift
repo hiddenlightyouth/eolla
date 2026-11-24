@@ -165,7 +165,8 @@ struct PetCareRow: View {
     var height: CGFloat = 34
 
     var body: some View {
-        if store.meal != nil {
+        // 먹다가 들려 쉬는 동안(mealResting)도 먹는 중으로 보인다. 버튼을 눌러도 받지 않아서다.
+        if store.meal != nil || store.mealResting {
             Label(store.isDrinking ? LocalizedStringKey("마시는 중") : LocalizedStringKey("먹는 중"), systemImage: store.isDrinking ? "drop" : "fork.knife").labelStyle(CareLabelStyle()).foregroundStyle(HabitatStyle.secondary)
                 .frame(height: height)
                 .background(.white.opacity(0.05), in: Capsule())

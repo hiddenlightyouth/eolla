@@ -181,6 +181,11 @@ final class PetStore: ObservableObject {
     @Published private(set) var greetingLine = ""
     // 첫 만남이 끝나 바탕화면에 알이 처음 나왔을 때 한 번 콩닥 뛰게 한다(연출 1번).
     @Published private(set) var welcomeBeats = 0
+    // 4초 안에 다시 누르면 반응이 점점 작아진다. 0은 폴짝과 버릇, 1은 갸웃, 2는 깜빡이며 살짝 돌아앉기(2026-11-22 사용자 결정).
+    // 0일 때만 기분(.happy)을 바꾸고, 1과 2는 greets를 올려 바탕화면 펫이 작은 반응만 하게 한다.
+    @Published private(set) var greets = 0
+    @Published private(set) var greetLevel = 0
+    private var greetedAt = Date.distantPast
     func welcome() { welcomeBeats += 1 }
     // 알이 깨지는 짧은 연출이 도는 동안 true. 연출이 끝나면 아기로 바뀐다.
     @Published var hatching = false
@@ -203,6 +208,12 @@ final class PetStore: ObservableObject {
     private var rubTurns: [Double] = []
     private var lastRubAt = 0.0
     private var pettedAt: Date?
+    private var wokeAt: Date?
+    // 달리기를 3번에 1번으로 올리는 때: 깨어난 직후, 맛있게 먹은 뒤, 쓰다듬은 뒤 1분(2026-11-22 사용자 결정). 평소에는 10번에 1번이다.
+    var feelsLively: Bool {
+        let recent = { (date: Date?) in date.map { Date().timeIntervalSince($0) < 60 } ?? false }
+        return recent(wokeAt) || recent(pettedAt) || (lastMeal?.reaction != .full && recent(lastMeal?.at))
+    }
     // 배터리(PetBattery.swift). 노트북에서만 값이 있다. 낮으면 졸고, 충전을 시작하면 반긴다.
     @Published private(set) var battery: PetBattery.Reading?
     // 바탕화면 펫의 그리기를 멈출 때와 전원 상태(updateRendering).
@@ -1070,9 +1081,26 @@ final class PetStore: ObservableObject {
         return PetContent.family(pet.family)?.diet?.favorites?[pet.species] == food
     }
 
-    // 지금 먹이를 줄 수 있는지. 먹는 중, 깨어나는 중, 숨어 있을 때는 줄 수 없다.
+    // 지금 먹이를 줄 수 있는지. 먹는 중, 먹다가 들려 쉬는 중, 들려 있을 때, 깨어나는 중, 숨어 있을 때는 줄 수 없다.
     // 숨어 있으면 먹는 모습이 어디에도 보이지 않아 빼 두었다(2026-11-19, 사용자 점검. Windows PetStore.CanFeed와 같다).
-    var canFeed: Bool { meal == nil && !hatching && isVisible && current != nil }
+    var canFeed: Bool { meal == nil && !mealResting && mood != .held && !hatching && isVisible && current != nil }
+
+    // 먹다가 들려 연출이 끊겨도, 먹기가 원래 끝났을 때(먹이를 준 뒤 mealLength초)까지는 다음 먹이를 줄 수 없다.
+    // 들었다 놓으면 바로 또 줄 수 있어서, 물처럼 횟수 제한이 없는 먹이로 게이지를 한 번에 채울 수 있었다(2026-11-22, 사용자 점검. Windows PetStore.MealResting과 같다).
+    @Published private(set) var mealResting = false
+    static let mealLength: Double = 5
+
+    private func restAfterMeal() {
+        guard let at = lastMeal?.at else { return }
+        let left = Self.mealLength - Date().timeIntervalSince(at)
+        guard left > 0 else { return }
+        mealResting = true
+        let token = mealCount
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(left))
+            if self?.mealCount == token { self?.mealResting = false }
+        }
+    }
 
     // 10분 안에 간식을 3번 먹었으면 네 번째부터 귀엽게 거절한다. 물은 세지 않는다. 거절하면 횟수도 세지 않는다.
     func feed(_ id: String, side: Int? = nil) {
@@ -1118,7 +1146,7 @@ final class PetStore: ObservableObject {
     }
 
     // 지금 먹는 것이 물인지. 물은 "먹는 중"이 아니라 "마시는 중"으로 적는다.
-    var isDrinking: Bool { meal.flatMap { PetFood.find($0.food) }?.kind == .drink }
+    var isDrinking: Bool { (meal?.food ?? (mealResting ? lastMeal?.food : nil)).flatMap { PetFood.find($0) }?.kind == .drink }
 
     func finishMeal(_ id: Int) {
         guard meal?.id == id else { return }
@@ -1137,6 +1165,10 @@ final class PetStore: ObservableObject {
         if current?.isEggWaiting == true { hatch(); return }
         guard meal == nil else { return }
         track("pet_greeted", ["stage": current?.stage.rawValue ?? "none", "mood": mood.rawValue])
+        let now = Date()
+        greetLevel = current?.stage != .egg && now.timeIntervalSince(greetedAt) < 4 ? min(greetLevel + 1, 2) : 0
+        greetedAt = now
+        guard greetLevel == 0 else { greets += 1; return }
         menuBarHops += 1
         reactionUntil = Date().addingTimeInterval(2)
         mood = .happy
@@ -1269,7 +1301,7 @@ final class PetStore: ObservableObject {
 
     func hold(_ held: Bool) {
         if held, mood != .held { track("pet_picked_up", ["stage": current?.stage.rawValue ?? "none"]) }
-        if held, let meal { finishMeal(meal.id) }
+        if held, let meal { finishMeal(meal.id); restAfterMeal() }
         reactionUntil = held ? .distantFuture : Date().addingTimeInterval(1)
         mood = held ? .held : .happy
     }
@@ -1551,6 +1583,7 @@ final class PetStore: ObservableObject {
                 }
                 if date < napUntil { next = date.timeIntervalSince(napFrom) < 20 ? .sleepy : .asleep }
             }
+            if mood == .asleep, next != .asleep { wokeAt = date }
             if mood != next { mood = next }
         } else if napUntil > Date() {
             // 인사, 들기, 먹이 같은 반응이 시작되면 낮잠에서 깬다.

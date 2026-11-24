@@ -203,7 +203,7 @@ final class DesktopPetController {
             }
             if let walkAnchor { moveWhileWalking(panel, to: NSPoint(x: walkAnchor.x + wanderOffset, y: walkAnchor.y)) }
         } else if Date() >= restUntil {
-            // 화면 가장자리와 앵커 둘레 안에서 갈 수 있는 쪽으로 걷는다. 갈 곳이 좁으면 이번에는 쉰다. 네 번에 한 번은 달린다.
+            // 화면 가장자리와 앵커 둘레 안에서 갈 수 있는 쪽으로 걷는다. 갈 곳이 좁으면 이번에는 쉰다. 열 번에 한 번 달리고, 기분 좋을 때(PetStore.feelsLively)는 세 번에 한 번 달린다.
             let (low, high) = wanderLimits(size: panel.frame.size)
             let length = CGFloat.random(in: 40...110) * scale
             var direction: CGFloat = Bool.random() ? 1 : -1
@@ -226,7 +226,7 @@ final class DesktopPetController {
             }
             if let plan {
                 walkAnchor = anchor(size: panel.frame.size)
-                wanderRuns = store.craving.isEmpty && Double.random(in: 0..<1) < 0.25
+                wanderRuns = store.craving.isEmpty && Double.random(in: 0..<1) < (store.feelsLively ? 1.0 / 3 : 0.1)
                 wanderTarget = plan.target
                 wanderReturn = plan.back
                 // 앉아 있을 때는 화면 가운데 쪽을 본다. 그 반대로 출발하면 먼저 제자리에서 돌아선다. 바로 걸으면 0.3초쯤 뒷걸음질했다.
@@ -330,7 +330,7 @@ final class DesktopPetController {
 
     func greet() { store.greet() }
     var isEggWaiting: Bool { store.isEggWaiting }
-    var isEating: Bool { store.meal != nil }
+    var canFeed: Bool { store.canFeed }
     func foods(_ kind: PetFood.Kind) -> [PetFood] { store.foods(kind) }
     func feed(_ id: String) { store.feed(id, side: feedingSide) }
 
@@ -468,7 +468,7 @@ struct DesktopPetView: View {
     }
 
     var body: some View {
-        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, petID: store.current?.id, meal: store.meal, work: store.work, petting: store.petting, paused: store.renderRest, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats, power: store.power)
+        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, petID: store.current?.id, meal: store.meal, work: store.work, petting: store.petting, paused: store.renderRest, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats, greets: store.greets, greetLevel: store.greetLevel, power: store.power)
             // 디버그: 투명 창의 테두리. 이 사각형 안이라도 펫 표면이 아니면 클릭은 뒤 앱으로 지나간다.
             .overlay { if showBounds { Rectangle().stroke(.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])).allowsHitTesting(false) } }
             .overlay {

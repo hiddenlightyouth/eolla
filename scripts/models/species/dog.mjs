@@ -41,6 +41,7 @@ function features(size, breed) {
   const half = shape.muzzle === 'fox' ? 1 : shape.muzzle === 'tiny' ? 1 : t >= 0.75 ? 2 : 1
   return {
     tailW: [2, 2],
+    bibGap: 1,
     tailLinePaint: (f) => (f > 0.75 ? 'belly' : 'body'),
     tailKind: shape.tail ?? 'dog', // 걷기와 잠 자세의 품종 꼬리(poses.mjs). 기본은 짧게 솟는 강아지 꼬리
     fur: shape.fur === 'long' ? 'long' : undefined,
@@ -50,12 +51,15 @@ function features(size, breed) {
       return undefined
     },
     // 걷는 몸통: 점박이는 등 뒤쪽 한쪽에 얼룩, 흰 엉덩이 품종(웰시코기)은 엉덩이 아래가 밝다.
-    walkPaint: (x, y, z, w) => (shape.butt && z <= w.z0 + 1 && y <= w.y0 + 2 ? 'belly' : breed.patch && x >= 1 && y >= w.y1 - 1 && z >= w.z0 + 1 && z <= w.z0 + 3 ? 'mark' : undefined),
-    torsoPaint: (x, y, z, hw, z0, y1) => (shape.butt && z === z0 && y <= 4 ? 'belly' : breed.patch && z <= z0 + 1 && x >= 1 && y >= y1 - 1 ? 'mark' : undefined), // 점박이 등 얼룩
+    // 점박이: 양 옆구리에 큰 얼룩 하나씩과 등에 얼룩 하나. 예전에는 화면에서 안 보이는 쪽 등에만 작게 있어 점박이인데 점이 없었다(2026-11-22).
+    walkPaint: (x, y, z, w) => (shape.butt && z <= w.z0 + 1 && y <= w.y0 + 2 ? 'belly' : breed.patch && ((y >= w.y1 - 1 && z >= w.z0 + 1 && z <= w.z0 + 3) || (Math.abs(x) === w.half && y >= w.y0 + 1 && y <= w.y0 + 3 && z >= w.z1 - 4 && z <= w.z1 - 2)) ? 'mark' : undefined),
+    // 앉은 몸은 옆구리가 엉덩이와 꼬리에 가려, 위에서 보이는 등과 화면 쪽(-x) 어깨에 얼룩을 둔다.
+    torsoPaint: (x, y, z, hw, z0, y1) => (shape.butt && z === z0 && y <= 4 ? 'belly' : breed.patch && ((z <= z0 + 1 && y >= y1 - 1) || (x <= -hw + 1 && y >= y1 - 2 && z >= z0 + 1)) ? 'mark' : undefined),
     parts: (b) => {
       // 주둥이: 기본은 짧고 통통하게, 여우 주둥이는 좁고 길게, 작은 주둥이는 코만 살짝. 아기는 한 칸 위에 둔다.
       const m0 = H.y0 + (t < 0.75 ? 1 : 0), m1 = m0 + (shape.muzzle === 'tiny' ? 0 : rows - 1)
-      const len = shape.muzzle === 'fox' ? 2 : shape.muzzle === 'tiny' ? 0 : 1
+      // 기본 주둥이는 꼬마부터 두 칸 내민다. 한 칸이면 코가 눈 바로 밑에 붙어 햄스터처럼 보였다(2026-11-22, 디자인 점검).
+      const len = shape.muzzle === 'fox' ? 2 : shape.muzzle === 'tiny' ? 0 : !shape.muzzle && t >= 0.75 ? 2 : 1
       if (shape.muzzle === 'broad') {
         // 차우차우: 넓적하고 짧게 튀어나온 밝은 주둥이에 큰 까만 코.
         const w = t >= 1 ? 2 : 1, top = H.y0 + (t >= 0.75 ? 1 : 0) + (t < 0.75 ? 1 : 0)
@@ -83,9 +87,10 @@ function features(size, breed) {
         }
         if (ear === 'erect' || ear === 'big' || ear === 'tiny') {
           // 선 귀: 머리 위 바깥 모서리에 세모로 솟는다. 큰 귀(웰시코기)는 한 줄 더 높고 넓다. 작은 귀는 털에 묻혀 한 칸만.
-          const tall = ear === 'big' ? (t >= 1 ? 6 : 4) : ear === 'tiny' ? (t >= 0.75 ? 2 : 1) : t >= 1 ? 3 : 2
+          // 큰 귀(웰시코기)도 머리 위 네 칸까지. 여섯 칸이면 머리보다 커 여우나 토끼처럼 보였다(2026-11-22, 디자인 점검).
+          const tall = ear === 'big' ? (t >= 1 ? 4 : t >= 0.75 ? 3 : 2) : ear === 'tiny' ? (t >= 0.75 ? 2 : 1) : t >= 1 ? 3 : 2
           for (let row = 0; row < tall; row++) {
-            const w0 = ear === 'big' ? (t >= 1 ? 4 : 3) : 2, w = Math.max(1, w0 - Math.floor(row * w0 / tall))
+            const w0 = ear === 'big' ? 3 : 2, w = Math.max(1, w0 - Math.floor(row * w0 / tall))
             for (let x = H.x - w; x <= H.x - (ear === 'tiny' ? 1 : 0); x++)
               for (let z = 0; z <= 1; z++) {
                 const base = b.headTop(x, z) + 1
@@ -96,23 +101,25 @@ function features(size, breed) {
         }
         if (ear === 'pom') {
           // 곱슬 방울 귀: 머리 옆에 동그란 털 뭉치가 눈높이까지 늘어진다.
-          const len = t >= 1 ? 5 : t >= 0.75 ? 4 : 3
+          // 머리 위 모서리에서 시작해 눈 아래까지 늘어진다. 머리 가운데 높이에 붙으면 아기와 꼬마가 원숭이처럼 보였다(2026-11-22, 디자인 점검).
+          const len = (t >= 1 ? 5 : t >= 0.75 ? 4 : 3) + 2
           for (let i = 0; i < len; i++)
             for (let dx = 0; dx <= 1; dx++)
               for (let z = -1; z <= 1; z++) {
                 if (Math.abs(z) === 1 && (i === 0 || i === len - 1) && dx === 1) continue
-                b.put(s * (H.x + (shape.cloud ? 1.5 : 0) + dx), H.y1 - 2 - i, z, 'mark', 'head', true)
+                b.put(s * (H.x + (shape.cloud ? 1.5 : 0) + dx), H.y1 - i, z, 'mark', 'head', true)
               }
           continue
         }
         // 늘어진 귀(기본): 머리 위 바깥 모서리에서 접혀 나와 눈높이까지, 어른은 주둥이 옆까지 늘어진다.
+        // 머리 옆 앞쪽에서 접혀 늘어진다. 가운데에 붙이면 비스듬히 볼 때 먼 쪽 귀가 머리에 가려 한쪽 귀만 보였다(2026-11-22).
         const low = Math.round(E.y + 1.5 - (t >= 1 ? 5.5 : 2.6) * t)
-        for (let z = -1; z <= 1; z++) {
+        for (let z = 0; z <= 2; z++) {
           const fold = b.headTop(H.x, z) + 1
           b.put(s * H.x, fold, z, 'mark', 'head', true)
           for (let y = low + 1; y <= fold; y++) b.put(s * (H.x + 1), y, z, 'mark', 'head', true)
         }
-        b.half(s * (H.x + 1), low + 0.25, 0, [1, 0.5, 2], 'mark', 'head')
+        b.half(s * (H.x + 1), low + 0.25, 1, [1, 0.5, 2], 'mark', 'head')
       }
       if (shape.cloud) cloud(b, H, t, shape.cloud)
       if (shape.fur === 'pom' && !shape.cloud) {
@@ -166,6 +173,13 @@ function features(size, breed) {
         return
       }
       // 기본: 옆으로 나와 앞쪽으로 돌아 위로 말린 꼬리. 어른은 끝이 풍성하다. 방울 꼬리는 끝에 털 뭉치.
+      if (!shape.tail) {
+        // 무료 강아지: 엉덩이에서 몸 옆 뒤쪽으로 나와 바깥으로 휘며 위로 솟는다(낫 모양). 앞쪽까지 돌아 나오면 몸 옆의 하얀 기둥처럼 보였고,
+        // 엉덩이 뒤 한가운데에 두면 앞에서 보는 카메라에서 몸에 가려 안 보였다(2026-11-22, 디자인 점검).
+        // 앉은 모델을 바탕화면 각도로 보면 옆면이 보이는 쪽은 -x다. 꼬리를 그쪽에 둔다.
+        tailLine(b, [[-1, 1, zb - 1], [-(hw + 1), 1.5, zb - 1], [-(hw + 2.2 * k), 2.5 * k, zb], [-(hw + 2.6 * k), 4.5 * k, zb + 0.5], [-(hw + 2 * k), 6 * k, zb + 0.5]], 2, t >= 1 ? 3 : 2, (f) => (f > 0.72 ? 'belly' : 'body'))
+        return
+      }
       tailLine(b, [[1, 1, zb - 1], [hw, 1, zb - 2], [hw + 3 * k, 1, zb], [hw + 3 * k, 1, 1], [hw + 3 * k, 3 * k, 2 * k], [hw + 2 * k, 5 * k, 2 * k]], 2, t >= 1 && shape.tail !== 'pom' ? 3 : 2, (f) => (f > 0.7 ? 'belly' : 'body'))
       if (shape.tail === 'pom') b.half(hw + 2 * k, 5 * k + 0.8, 2 * k, [2.4, 2.4, 2.4], 'mark', 'tail')
     },

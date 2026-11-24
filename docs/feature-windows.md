@@ -66,6 +66,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 | 날짜 | 변경 | 이유 | 해야 할 일 |
 | --- | --- | --- | --- |
 | 2026-11-19 | Windows판의 손 조작 확인 | Mac에서는 Windows 앱을 실행할 수 없다. 공통 로직 테스트(Mac과 Windows에서 통과), GitHub Actions Windows 빌드(x64, ARM64), Windows 러너에서 앱을 켜 바탕화면 펫과 관리 창 페이지마다 화면을 찍는 확인까지만 했다. 마우스 조작은 확인하지 못했다 | Windows PC에서 클릭 통과, 끌기, 클릭 인사, 쓰다듬기, 오른쪽 클릭과 트레이 메뉴, 먹이, 여러 모니터와 배율, 로그인 시 자동 실행, Velopack 설치와 업데이트를 확인한다 |
+| 2026-11-22 | 민수님 `feat/pet-design`: 먹이를 준 뒤 5초 다시 주기 막기와 자다 깨서 먹기(`mealResting`, `mealWake`), 고양이와 강아지와 도마뱀 모양(들림 전용 자세 `-hold`, 잠, 걷기, 꼬마 비율, 크림색 흰 털), 움직임(쉴 때 고개 멈춤, 종족별 걸음새, 연달아 누르기, 달리기 확률, 들면 버둥대다 늘어짐, 자다 뒤척임) | macOS 저장소에만 커밋되어 2026-11-24 `develop`에 머지했다. Windows 저장소에는 대응 커밋이 없다 | `scripts/sync-resources.sh`로 `pet-models.json`을 맞추고, 먹이 잠금과 자다 깨서 먹기, 걸음새와 달리기 확률, 들림과 잠 동작을 Windows 장면과 상태에 옮긴다. 민수님 Windows 브랜치 `fix/macos-polish-1120`(Windows `develop`과 충돌)도 함께 정리한다 |
 
 ### macOS 기능을 Windows에서 바꾼 방식
 
