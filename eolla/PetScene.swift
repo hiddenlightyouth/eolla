@@ -17,8 +17,10 @@ struct PetPalette {
     ]
     static let defaultID = "grove"
     // 이전 버전에서 쓰던 색 이름을 지금 팔레트의 가장 가까운 색으로 읽는다. 모르는 값은 기본색이다.
+    private static let legacy = ["clay": "ember", "sage": "grove", "mint": "ocean", "sky": "blue", "lavender": "iris", "peach": "rose", "apricot": "ember"]
+    static func recognizes(_ id: String) -> Bool { legacy[id] != nil || colors.contains { $0.id == id } }
+
     static func resolve(_ id: String) -> String {
-        let legacy = ["clay": "ember", "sage": "grove", "mint": "ocean", "sky": "blue", "lavender": "iris", "peach": "rose", "apricot": "ember"]
         let known = legacy[id] ?? id
         return colors.contains { $0.id == known } ? known : defaultID
     }
