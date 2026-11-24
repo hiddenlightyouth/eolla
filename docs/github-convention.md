@@ -29,7 +29,8 @@
    2. 출시한 뒤 급한 수정도 `fix/` 브랜치를 `develop`에서 따서 같은 순서로 올린다.
    3. 비공개 저장소라 브랜치 보호를 걸 수 없다(무료 플랜). 지금은 이 규칙으로만 지킨다. 공개로 바꾸면 `develop`, `stage`, `main`에 PR 필수 보호를 건다.
    4. GitHub 기본 브랜치를 `develop`으로 바꾸는 작업은 사용자가 직접 한다. Xcode Cloud 워크플로(Stage, Release)의 설정은 [architecture.md](architecture.md)의 배포 절에 있다.
-4. Windows 저장소 `eolla-windows`는 베타라 당분간 지금 방식(`develop`에서 `main`으로 PR, `stage` 없음)을 그대로 쓴다(사용자 결정, 2026-11-22). 정식 출시 때 이 순서로 맞춘다. 두 저장소를 같이 커밋할 때는 이 저장소만 작업 브랜치와 `stage`를 거친다.
+4. `main`에 올라간 버전의 GitHub Release는 사용자가 요청할 때만 [github-release.md](github-release.md)의 순서로 만든다.
+5. Windows 저장소 `eolla-windows`는 베타라 당분간 지금 방식(`develop`에서 `main`으로 PR, `stage` 없음)을 그대로 쓴다(사용자 결정, 2026-11-22). 정식 출시 때 이 순서로 맞춘다. 두 저장소를 같이 커밋할 때는 이 저장소만 작업 브랜치와 `stage`를 거친다.
 
 ## Issue
 
