@@ -43,7 +43,7 @@ final class WeatherWatcher: NSObject, CLLocationManagerDelegate {
         manager.desiredAccuracy = kCLLocationAccuracyReduced
     }
 
-    // 설정의 "다시 시도"와 "권한 허용하기". start는 타이머가 있으면 그냥 지나가므로 따로 둔다.
+    // 설정의 "다시 시도"와 위치 안내의 "계속". start는 타이머가 있으면 그냥 지나가므로 따로 둔다.
     func retry() {
         switch manager.authorizationStatus {
         case .notDetermined:

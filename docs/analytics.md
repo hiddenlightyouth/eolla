@@ -13,7 +13,7 @@
 | SDK | `firebase-ios-sdk`의 `FirebaseAnalytics` 제품 하나 (Swift Package, Up to Next Major 13.2.0). 함께 받는 패키지 버전은 `eolla.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`에 고정하고 커밋한다(Xcode Cloud가 이 파일로 받는다) |
 | 권한 | 바깥 네트워크(이미 켜짐), 키체인(`keychain-access-groups`) |
 | 켜지는 조건 | SDK와 설정 파일이 둘 다 있을 때. 개발 빌드는 `-FIRDebugEnabled` 인자가 있을 때만 |
-| 끄는 곳 | 설정, 개인정보, 사용 통계 보내기 |
+| 켜고 끄는 곳 | 온보딩의 "사용 통계를 보낼까요?", 설정, 개인정보, 사용 통계 보내기. 고르기 전에는 꺼짐(EOLLA-38) |
 
 ## 진행 상태
 
@@ -53,9 +53,9 @@
 
 1. 보내지 않는 것: 펫 이름(길이만 보낸다), 위치 좌표와 칸 이름, 다른 앱 이름, 키 입력 내용, 화면 내용. 날씨는 분류(비, 눈, 추위, 더위)만 보낸다.
 2. 광고 신호는 모두 거절한다(`Analytics.setConsent`, 광고 개인 맞춤 끔). 추적 허용 팝업(ATT)은 필요 없다.
-3. 설정의 개인정보 카드에 "사용 통계 보내기"가 있다(기본 켜짐). 끄면 그 자리에서 수집을 멈추고 모아 둔 켜 둔 시간도 버린다. 선택은 이 Mac의 UserDefaults `eolla.analytics.enabled`에만 둔다. Firebase가 든 빌드에서만 카드가 보인다.
+3. 사용자가 고르기 전에는 꺼짐이다(App Store 심사 지침 5.1.1(ii), 2026-11-24, EOLLA-38). 온보딩의 "사용 통계를 보낼까요?" 단계(보내지 않기와 보내기를 같은 모양으로, 기본 단축키 없이)나 설정의 개인정보 카드 "사용 통계 보내기"에서 켠 사람만 보낸다. 켜기 전에는 `FirebaseApp.configure()`도 부르지 않아(`PetAnalytics.begin`) Firebase가 아무것도 모으거나 보내지 않는다. 켜기 전에 일어난 온보딩 이벤트(`tutorial_begin`, 앞 단계의 `onboarding_step`)는 버려진다. 저장된 선택이 없던 예전 TestFlight 설치도 꺼짐이 된다. 끄면 그 자리에서 수집을 멈추고 모아 둔 켜 둔 시간도 버린다. 선택은 이 Mac의 UserDefaults `eolla.analytics.enabled`에만 둔다. Firebase가 든 빌드에서만 카드가 보인다.
 4. 미리보기처럼 타이머 없이 만든 `PetStore`는 보내지 않는다(`PetStore.track`).
-5. 설정의 설명은 "사용 중 발생한 로그와 오류를 Eolla 개발팀에 전송합니다. 이 옵션을 활성화하여 더 나은 Eolla를 만들어갈 수 있습니다."다(사용자 결정, 2026-11-17). 그래서 사용 기록(이벤트, 켜 둔 시간)과 오류(아래 "오류 보고")를 함께 보내고, 끄면 둘 다 멈춘다.
+5. 설정의 설명은 "앱을 켜 둔 시간, 쓰는 기능, 오류를 익명으로 Eolla 개발팀에 보냅니다."다(2026-11-24, 권하는 말투를 뺌, EOLLA-38. 같은 날 "고르기 전에는 꺼져 있습니다."는 사용자 요청으로 뺐다. 그 전 2026-11-17 문구는 "사용 중 발생한 로그와 오류를 ... 더 나은 Eolla를 만들어갈 수 있습니다"). 그래서 사용 기록(이벤트, 켜 둔 시간)과 오류(아래 "오류 보고")를 함께 보내고, 끄면 둘 다 멈춘다.
 
 ## 오류 보고
 
@@ -100,13 +100,13 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `screen_view` | 관리 창 안의 화면 전환 | `screen_name`: home, settings, collection, shop, events |
 | `home_opened` | 관리 창 열기 | `source`: menu_bar, reopen, care_reminder |
 | `menu_bar_action` | 메뉴 막대 항목 | `action`: hide, show, snack, water, update, quit. 펫 바꾸기는 메뉴 막대에서 뺐다(2026-11-17) |
-| `tutorial_begin`, `onboarding_step`, `tutorial_complete` | 첫 만남 화면(단계 0 알, 1 iCloud, 2 자동 실행, 3 이름) | `step`, `cloud_choice`, `login_choice`(on, off, none), `cloud_sync`, `launch_at_login`, `name_empty` |
+| `tutorial_begin`, `onboarding_step`, `tutorial_complete` | 첫 만남 화면(단계 0 알, 1 iCloud, 2 자동 실행, 3 사용 통계, 4 이름. 사용 통계를 켠 뒤의 단계만 보내진다) | `step`, `cloud_choice`, `login_choice`(on, off, none), `cloud_sync`, `launch_at_login`, `name_empty` |
 | `pet_adopted` | 새 펫 | petParameters, `source`(onboarding, new_egg, door_egg, shop), `paid`, `first_pet`, `cloud_sync` |
 | `egg_ready` | 알이 30분을 채움 | petParameters |
 | `pet_hatched` | 알을 눌러 깨움 | petParameters |
 | `pet_stage_reached` | 꼬마, 어른이 됨 | petParameters |
 | `door_egg_arrived`, `door_egg_taken`, `pet_switched` | 여러 펫 | `egg_species`, `has_room`, `previous_stage`, `raising`. `pet_switched`는 `grown`(다 자란 펫을 데리고 나왔는지)과 `source`(my_pets)도 남긴다 |
-| `pet_reset` | 처음부터 다시 | petParameters, `resting`, `grown_pets`, `door_egg` |
+| `pet_reset` | 재설정하기(예전 "처음부터 다시") | petParameters, `resting`, `grown_pets`, `door_egg` |
 | `pet_fed` | 간식 주기, 물 주기 | petParameters, `food`, `kind`, `reaction`(favorite, normal, full), `fullness`, `hydration`, `craving`, `first_favorite` |
 | `pet_greeted`, `pet_petted`, `pet_picked_up` | 클릭, 쓰다듬기, 들기 | `stage`, `mood` |
 | `pet_renamed` | 이름 입력을 마침 | petParameters, `name_length` |

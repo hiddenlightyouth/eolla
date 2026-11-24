@@ -52,6 +52,13 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
         }
     }
 
+    // 알림을 거절한 사람이 설정에서 누르는 "알림 설정 열기". 시스템 설정의 이 앱 알림 화면을 연다.
+    func openSettings() {
+        let id = Bundle.main.bundleIdentifier ?? "dev.hidly.eolla"
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     func cancel() {
         generation += 1
         guard Bundle.main.bundleIdentifier != nil else { return }

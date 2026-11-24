@@ -10,7 +10,9 @@ import FirebaseAnalytics
 // 1. Firebase 패키지(FirebaseAnalytics)와 eolla/GoogleService-Info.plist가 둘 다 있을 때만 켜진다. 없으면 아무것도 보내지 않고 빌드도 된다.
 // 2. 개발 빌드는 스킴 인자 -FIRDebugEnabled가 있을 때만 보낸다(Firebase DebugView로 바로 보인다). TestFlight와 App Store판은 늘 보낸다.
 // 3. 펫 이름처럼 사용자가 쓴 글, 위치 칸, 다른 앱 이름, 키 입력 내용은 보내지 않는다. 광고 신호는 모두 거절한다(setConsent).
-// 4. 설정의 "사용 통계 보내기"를 끄면 그 자리에서 수집을 멈춘다. 이 선택은 이 Mac에만 저장한다.
+// 4. 사용자가 고르기 전에는 꺼짐이다. 온보딩의 "사용 통계를 보낼까요?"나 설정의 "사용 통계 보내기"에서 켠 사람만 보낸다.
+//    켜기 전에는 Firebase를 설정하지도 않으므로 아무것도 나가지 않는다(App Store 심사 지침 5.1.1(ii), EOLLA-38).
+//    끄면 그 자리에서 수집을 멈춘다. 이 선택은 이 Mac에만 저장한다.
 // 5. 메뉴 막대 앱은 거의 앞에 나오지 않아 Firebase의 기본 참여 시간이 실제보다 훨씬 짧다. 그래서 켜 둔 시간을 직접 재서 30분마다 app_uptime으로 보낸다.
 // 6. 오류도 같은 길로 보낸다. 앱이 잡은 오류는 app_error(error), 멈춤과 강제 종료는 MetricKit 진단(PetDiagnostics)이다.
 @MainActor
@@ -55,7 +57,8 @@ final class PetAnalytics: ObservableObject {
     }
 
     private init() {
-        enabled = UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true
+        // 저장된 선택이 없으면 꺼짐이다(EOLLA-38).
+        enabled = UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? false
         if let data = UserDefaults.standard.data(forKey: Self.uptimeKey), let saved = try? JSONDecoder().decode(Uptime.self, from: data) {
             uptime = saved
         } else {
@@ -80,16 +83,23 @@ final class PetAnalytics: ObservableObject {
         #endif
     }
 
-    // applicationDidFinishLaunching에서 한 번 부른다.
+    // applicationDidFinishLaunching에서 한 번 부른다. 사용 통계를 켠 사람만 실제로 시작한다(begin).
     func start(store: PetStore) {
         guard self.store == nil else { return }
         self.store = store
-        guard Self.isAvailable, Self.allowedInThisBuild else { queue.removeAll(); return }
+        begin()
+    }
+
+    // Firebase를 설정하고 수집을 시작한다. 켜기 전에는 Firebase를 설정하지 않는다(EOLLA-38).
+    // 앱 시작 때 켜져 있으면 start가, 온보딩이나 설정에서 처음 켜면 setEnabled가 부른다.
+    private func begin() {
+        guard !running, store != nil else { return }
+        guard enabled, Self.isAvailable, Self.allowedInThisBuild else { queue.removeAll(); return }
         #if canImport(FirebaseCore) && canImport(FirebaseAnalytics)
         if FirebaseApp.app() == nil { FirebaseApp.configure() }
         Analytics.setConsent([.analyticsStorage: .granted, .adStorage: .denied, .adUserData: .denied, .adPersonalization: .denied])
         Analytics.setUserProperty("false", forName: AnalyticsUserPropertyAllowAdPersonalizationSignals)
-        Analytics.setAnalyticsCollectionEnabled(enabled)
+        Analytics.setAnalyticsCollectionEnabled(true)
         #endif
         running = true
         PetDiagnostics.shared.start()
@@ -136,10 +146,11 @@ final class PetAnalytics: ObservableObject {
         observers.removeAll()
     }
 
+    // 온보딩과 설정에서 고른 값. 고른 것 자체를 저장해 다음 실행에도 그대로 둔다.
     func setEnabled(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: Self.enabledKey)
         guard on != enabled else { return }
         enabled = on
-        UserDefaults.standard.set(on, forKey: Self.enabledKey)
         if !on {
             uptime = Uptime()
             UserDefaults.standard.removeObject(forKey: Self.uptimeKey)
@@ -149,6 +160,7 @@ final class PetAnalytics: ObservableObject {
         if running { Analytics.setAnalyticsCollectionEnabled(on) }
         #endif
         if on {
+            guard running else { begin(); return }
             lastSample = ProcessInfo.processInfo.systemUptime
             refreshProperties(logChanges: false)
         }
