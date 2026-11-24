@@ -2,7 +2,7 @@
 
 App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남은 일, 심사 메모 초안이다. 새 기능이 아래 "새 기능을 만들 때 지킬 것"에 걸리면 같은 작업 안에서 이 문서를 고친다.
 
-> 마지막 갱신: 2026-11-18, 출시 전 다시 점검(고친 것 8, 9번. 빌드한 Info.plist, 매니페스트, 권한 API, 숨은 기능, 번역 누락, 상점 노출을 다시 봤다). 같은 날: 1.0을 앱 내 구입 없이 내기로 해(사용자 결정, 승인이 늦어서) 심사 메모에서 구입 문장을 빼고 앱 내 구입 항목을 "1.1에서 할 것"으로 옮겼다. 상점 스위치(`BreedShop.enabled`)는 코드 상수라 원격으로 켜지지 않는다(고친 것 7번). 같은 날: 무료 알의 유료 품종 3%와 전체 해금 묶음을 반영(문제없음 4번). 그 전: 2026-11-17, 처음 작성. 코드, 빌드한 Info.plist, 개인정보 매니페스트, 소개 사이트의 개인정보 처리방침을 보고 점검했다.
+> 마지막 갱신: 2026-11-24, 1.0 (34)가 5.1.1(iv)(위치 권한 앞 화면의 "Allow Access" 버튼)와 5.2.5(부제의 Mac)로 반려되어 고쳤다(EOLLA-38). 같은 작업에서 전체를 다시 점검해 사용 통계를 고르기 전 꺼짐으로(5.1.1(ii)), 함께 일하기 설명(2.5.14), 거절 뒤 안내 문구를 고쳤다(고친 것 10번에서 13번). 같은 날 다시 점검: 사용 통계를 고르기 전에도 실행할 때마다 App Store 거래 정보를 묻던 것(고친 것 14번), 소개 사이트 처리방침 배포 확인(남은 일 4번), Firebase 패키지의 광고 식별자 모듈 확인(남은 일 8번, 문제없음). 그 전: 2026-11-18, 출시 전 다시 점검(고친 것 8, 9번. 빌드한 Info.plist, 매니페스트, 권한 API, 숨은 기능, 번역 누락, 상점 노출을 다시 봤다). 같은 날: 1.0을 앱 내 구입 없이 내기로 해(사용자 결정, 승인이 늦어서) 심사 메모에서 구입 문장을 빼고 앱 내 구입 항목을 "1.1에서 할 것"으로 옮겼다. 상점 스위치(`BreedShop.enabled`)는 코드 상수라 원격으로 켜지지 않는다(고친 것 7번). 같은 날: 무료 알의 유료 품종 3%와 전체 해금 묶음을 반영(문제없음 4번). 그 전: 2026-11-17, 처음 작성. 코드, 빌드한 Info.plist, 개인정보 매니페스트, 소개 사이트의 개인정보 처리방침을 보고 점검했다.
 
 ## 고친 것
 
@@ -16,15 +16,22 @@ App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남�
 | 8 | 위치 권한을 `requestWhenInUseAuthorization`으로 묻는데 Info.plist에 `NSLocationWhenInUseUsageDescription`이 없었다(`NSLocationUsageDescription`만 있음). 사용 이유 문구가 빠진 권한 요청은 업로드 검사나 심사에서 걸린다 | 5.1.1 | `INFOPLIST_KEY_NSLocationWhenInUseUsageDescription`을 더하고 `InfoPlist.xcstrings`에 네 언어 번역을 같은 문구로 넣었다. 두 키의 기본값은 개발 언어인 영어로 바꿨다(예전 기본값은 옛 한국어 문구였다) |
 | 9 | 디버그 창 장면과 Cmd+D 메뉴 항목이 Release판에도 들어 있었다. 열 길은 없었지만(`DebugAccess.allowed`가 false) 숨은 기능으로 의심받을 여지를 없앴다 | 2.3.1 | 둘 다 `#if DEBUG` 안으로 옮겨 Release판에서 아예 빠진다 |
 | 7 | 1.0은 앱 내 구입 없이 낸다. 상품이 없는 채로 상점이 보이면 "상점을 불러오지 못했어요"만 떠 2.1(완성도)로 반려된다 | 2.1, 2.3.1 | 상점 스위치 `BreedShop.enabled = false`(코드 상수)로 상점 버튼, 설정의 구매 복원, 도감 유료 칸의 상점 링크를 숨기고 StoreKit을 시작하지 않는다. 원격으로 켜는 방식은 숨은 기능으로 보일 수 있어 쓰지 않았다. 개발 빌드에서만 디버그 창 토글로 켜 볼 수 있다 |
+| 10 | 1.0 (34) 반려(2026-11-24): 위치 권한 시스템 창 앞의 안내 카드 버튼이 "권한 허용하기"(Allow Access)라 허용을 권한다고 봤다 | 5.1.1(iv) | 버튼을 "계속"(Continue)으로, 안내를 "날씨와 장소에 반응하는 데 대략적인 위치를 써요. 시스템 창이 보이지 않으면 계속을 눌러 다시 띄울 수 있어요."로 바꿨다. 거절 뒤에는 "위치 설정 열기"로 시스템 설정만 연다. 네 언어 번역과 Windows판도 같이 바꿨다(EOLLA-38) |
+| 11 | 사용 통계가 저장된 선택이 없으면 켜짐이라 동의 전에 Firebase로 보냈다 | 5.1.1(ii) | 고르기 전에는 꺼짐이다. 온보딩에 "사용 통계를 보낼까요?" 단계(보내지 않기와 보내기를 같은 모양으로, 기본 단축키 없이)를 넣고, 켜기 전에는 `FirebaseApp.configure()`도 부르지 않는다(`PetAnalytics.begin`). 설정 설명에서 권하는 말투를 뺐다 |
+| 12 | 함께 일하기가 시스템 전체의 키 입력 횟수를 세는데 설정에 설명이 없었다 | 2.5.14 | 설정 줄에 "타이핑하는 동안 펫도 노트북을 꺼내 같이 일합니다."를 넣고, 그 밑 "개인 정보 보호에 관하여"(i 표시)를 누르면 "키를 누른 횟수만 세며, 어떤 키를 눌렀는지는 읽지도 보내지도 않습니다."를 보여 준다. 기본 켜짐은 그대로다(펫이 노트북을 꺼내는 모습이 측정 중이라는 표시다) |
+| 13 | 거절한 뒤의 안내가 "켜 주세요", "허용해 주세요"처럼 부탁하는 말이었고 알림 거절에는 설정으로 가는 길이 없었다 | 5.1.1(iv) | "날씨와 장소에 반응하려면 ... 켤 수 있어요"처럼 알려 주는 말로 바꾸고(위치, 알림, 로그인 항목), 알림 거절 문구 아래에 "알림 설정 열기"를 두었다(`PetCareNotifications.openSettings`) |
+| 14 | 사용 통계를 고르기 전에도 실행할 때마다 TestFlight 여부를 보려고 App Store 거래 정보(`AppTransaction.shared`)를 물었다. 쓰는 곳은 사용 통계의 배포 경로 표시뿐이다 | 5.1.1 | 실행할 때의 확인을 빼고, 사용 통계를 켠 사람만 `PetAnalytics.begin`에서 확인한다 |
 
 ## 남은 일
 
 1. 1.0 버전 페이지의 "앱 내 구입 및 구독" 칸에서 상품을 고르지 않는다(사용자). 1.0은 앱 내 구입 없이 낸다.
 2. App Store Connect 개인정보 라벨 입력: [analytics.md](analytics.md)의 일곱 가지 값을 넣는다(사용자).
 3. App Store Connect 메타데이터의 개인정보 처리방침 URL에 https://eolla.hidly.dev/privacy/ 를 넣는다. 지원 URL도 넣는다(사용자).
-4. 소개 사이트 배포 확인: eolla-intro는 develop에 푸시했다. Cloudflare가 어느 브랜치를 배포하는지 아직 정해지지 않았다(eolla-intro `docs/architecture.md` 알려진 이슈). 심사 제출 전에 https://eolla.hidly.dev/privacy/ 에 "Usage statistics and error reports" 절이 보이는지 확인한다.
+4. 소개 사이트 배포 확인: Cloudflare는 eolla-intro의 `develop`을 배포한다(작업 브랜치 PR의 미리보기 빌드는 실패로 표시되지만 `develop` 배포는 된다, 2026-11-24 확인). 2026-11-24에 "Effective November 24, 2026"과 사용 통계 "off until you choose"가 실제 페이지에 보이는 것을 확인했다. 처리방침을 고치면 제출 전에 다시 확인한다.
 5. 실기 확인: 새 Mac 계정(또는 앱 데이터를 지운 상태)에서 온보딩의 자동 실행 단계가 보이는지, "직접 열게요"를 고르면 로그인 항목에 없는지, "자동으로 시작"을 고르면 시스템 설정의 로그인 항목에 Eolla가 생기는지 본다.
 6. 심사 메모를 아래 초안으로 넣는다.
+7. 1.0 (34) 반려 대응(EOLLA-38, 사용자): App Store Connect, 앱 정보의 부제 다섯 언어에서 Mac을 뺐다(2026-11-24 완료, 한국어 "화면 구석에서 함께 일하는 나만의 친구", 영어 "Your cozy desktop work buddy", 일본어 "画面の隅っこで、いっしょに働く相棒", 중국어 간체 "屏幕角落里,陪你一起打工的小伙伴", 번체 "螢幕角落裡,陪你一起上班的小夥伴"). 영어, 일본어, 중국어 설명의 "opens a tiny MacBook"는 "laptop"으로 바꾼다. 새 빌드를 올린 뒤 아래 "반려 회신 초안"을 남기고 다시 제출한다.
+8. Firebase 패키지 제품(선택, 사용자 결정): 지금 연결한 `FirebaseAnalytics`(13.2.0)는 광고 식별자 지원(`GoogleAppMeasurementIdentitySupport`)과 Google 광고 전환 측정(`GoogleAdsOnDeviceConversion`) 모듈을 같이 넣는다. 2026-11-24에 빌드한 앱의 세 Firebase 프레임워크를 봤을 때 AdSupport와 AppTrackingTransparency를 연결하지 않고 광고 식별자 API 이름도 없었다. 앱은 추적 허용(ATT)을 묻지 않고 광고 개인화 신호도 끈다(`AllowAdPersonalizationSignals`). 그래서 지금은 반려 사유로 보지 않는다. 더 깔끔하게 하려면 Xcode에서 패키지 제품을 `FirebaseAnalyticsCore`(광고 식별자 없는 판, `import FirebaseAnalytics`는 그대로)로 바꿀 수 있다.
 
 ## 심사 메모 초안
 
@@ -36,9 +43,23 @@ Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desk
 1. On first launch an onboarding window appears: tap the egg, choose iCloud backup or This Mac only, choose whether Eolla starts at login (off unless you pick Start Automatically), then name the pet.
 2. After that, the pet appears in the lower corner of the desktop. Click the menu bar icon and choose Open Eolla for the main window, which has My Pets, Collection and Settings. Quit is in the same menu (Cmd+Q).
 3. This version has no in-app purchases. Some breeds can rarely hatch from free eggs (3%). All odds are shown via View egg odds at the bottom of Collection.
-4. "Work together" (Settings) counts only how many keys were pressed, using the system's cumulative key-down counter (CGEventSource.counterForEventType). It never reads which keys and asks for no Input Monitoring or Accessibility permission.
+4. "Work together" (Settings, on by default, explained in the row) counts only how many keys were pressed, using the system's cumulative key-down counter (CGEventSource.counterForEventType). It never reads which keys and asks for no Input Monitoring or Accessibility permission.
 5. Location is requested as approximate only, for weather (WeatherKit) and for telling familiar places from new ones. Familiar places stay on the Mac. Settings, See Saved Places shows them and looks up neighborhood names from Apple only while the list is open.
-6. Anonymous usage statistics (Firebase Analytics) can be turned off in Settings, Privacy. The privacy policy is linked there.
+6. Anonymous usage statistics (Firebase Analytics) are off until the user chooses Send in onboarding or turns them on in Settings, Privacy. Firebase is not configured before that. The privacy policy is linked in Settings, Privacy.
+```
+
+## 반려 회신 초안 (1.0, EOLLA-38)
+
+App Store Connect의 앱 심사 메시지에 영어로 남긴다. 새 빌드를 고른 뒤 다시 제출할 때 같이 쓴다.
+
+```
+Thank you for the review.
+
+Guideline 5.1.1(iv): The notice shown before the location prompt now explains why Eolla uses approximate location, and its button reads "Continue". The button only shows the system prompt again. If location is denied, the notice only offers a link to System Settings.
+
+Guideline 5.2.5: We removed "Mac" from the subtitle in every localization and replaced "MacBook" with "laptop" in the descriptions.
+
+We also made anonymous usage statistics opt-in. Nothing is collected until the user chooses Send during onboarding, and it can be changed anytime in Settings, Privacy.
 ```
 
 ## 문제없음으로 확인한 것
@@ -72,3 +93,6 @@ Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desk
 3. 숨은 동작, 몰래 여는 메뉴, 원격으로 켜는 기능을 두지 않는다(2.3.1). 개발용 도구는 `#if DEBUG` 안에 둔다.
 4. 유료 콘텐츠는 StoreKit으로만 판다. 무작위로 유료 콘텐츠를 주게 되면 확률을 먼저 보여 준다(3.1.1).
 5. 새 권한이나 entitlement가 필요하면 권한 문구를 지원하는 네 언어(한국어, 영어, 일본어, 중국어 간체)로 쓰고 이 문서의 "문제없음으로 확인한 것"을 고친다.
+6. 시스템 권한 창 앞에 직접 만든 안내를 두면 버튼은 "계속"(Continue)이나 "다음"처럼 중립적인 말로 쓴다. "허용", "Allow", "켜 주세요"처럼 허용을 권하는 말을 쓰지 않고, 왜 필요한지만 알린다. 거절한 사람에게는 시스템 설정으로 가는 길만 둔다(5.1.1(iv), 1.0 (34) 반려).
+7. 사용자나 사용 데이터를 기기 밖으로 보내는 것은 고르기 전에는 꺼짐으로 두고, 동의 화면의 두 답은 같은 모양으로 둔다(5.1.1(ii)).
+8. 메타데이터(이름, 부제, 설명, 키워드, 스크린샷)에 Mac, MacBook, Apple 같은 상표를 제품 이름처럼 쓰지 않는다. "on your Mac"처럼 Apple 상표 지침에 맞는 표현만 쓴다(5.2.5, 1.0 (34) 반려).

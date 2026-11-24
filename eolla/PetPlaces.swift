@@ -147,7 +147,7 @@ final class PlaceWatcher: NSObject, CLLocationManagerDelegate {
         manager.desiredAccuracy = kCLLocationAccuracyReduced
     }
 
-    // 설정의 "다시 시도"와 "권한 허용하기". start는 타이머가 있으면 그냥 지나가므로 따로 둔다.
+    // 설정의 "다시 시도"와 위치 안내의 "계속". start는 타이머가 있으면 그냥 지나가므로 따로 둔다.
     func retry() {
         switch manager.authorizationStatus {
         case .notDetermined:
@@ -190,6 +190,8 @@ final class PlaceWatcher: NSObject, CLLocationManagerDelegate {
     private func refresh() {
         let status = manager.authorizationStatus
         guard status == .authorized || status == .authorizedAlways else { return }
+        // 10분 넘게 입력이 없으면(자리를 비웠거나 화면이 잠김) 건너뛴다. 자리를 비운 동안 같은 자리를 계속 물을 필요가 없다.
+        guard PetStore.idleSeconds < 600 else { return }
         manager.requestLocation()
     }
 

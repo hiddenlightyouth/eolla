@@ -16,13 +16,11 @@ final class DesktopPetController {
     private var lastHitPoint: NSPoint?
     private var lastMousePoint: NSPoint?
     private var lastHitAt: TimeInterval = 0
-    // 돌아다니기. 사용자가 놓아 둔 자리(앵커)에서 옆과 위아래로 얼마나 비켜 있는지와 지금 향하는 목표.
-    // 위아래 걸음(wanderTargetY)은 옆 걸음과 따로 한다. 사다리 타듯 몸을 세우고 등을 보이며 오르내린다(PetStore.walkingUp).
+    // 돌아다니기. 사용자가 놓아 둔 자리(앵커)에서 옆으로 얼마나 비켜 있는지와 지금 향하는 목표.
+    // 위아래로 오르내리던 걸음은 어색하다는 사용자 의견으로 뺐다(2026-11-19). 옆으로만 걷는다.
     private var wandering = false
     private var wanderOffset: CGFloat = 0
     private var wanderTarget: CGFloat?
-    private var wanderY: CGFloat = 0
-    private var wanderTargetY: CGFloat?
     private var wanderRuns = false
     private var walkAnchor: NSPoint?
     // 가운데 반대쪽으로 나갔을 때 되돌아올 자리와, 돌아서느라 제자리에 머무는 시각.
@@ -34,6 +32,8 @@ final class DesktopPetController {
     // 걷기 속도(초당 pt). 출발할 때 천천히 붙고 도착할 때 줄어든다. 전에는 첫 프레임부터 끝 프레임까지 같은 속도라
     // 다리가 걸음을 떼기도 전에 몸이 미끄러지고, 도착하면 뚝 멈췄다.
     private var wanderSpeed: CGFloat = 0
+    // 걷는 속도를 최고 속도에 대한 비율로 장면에 알린다. 장면이 발 박자에 곱한다(PetSceneController.tick).
+    private(set) var stridePace: CGFloat = 1
     // 걷기 자세가 있는 모델인지. 매 프레임 묻으므로 모델 이름이 바뀔 때만 다시 찾는다.
     private var walkable: (model: String, ok: Bool) = ("", false)
     private var lastWander = ProcessInfo.processInfo.systemUptime
@@ -101,16 +101,30 @@ final class DesktopPetController {
         // 움직이는 장면은 display link에서 검사한다. 멈춘 장면의 윤곽만 초당 한 번 확인한다.
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                // 장면이 움직이는 동안은 display link가 매 프레임 검사하므로 건너뛴다. 움직임 줄이기(프레임 구동 없음)일 때만 일한다.
-                guard let self, self.store.reducedMotion else { return }
+                guard let self else { return }
+                self.refreshMouseMonitor()
+                // 장면이 움직이는 동안은 display link가 매 프레임 검사하므로 건너뛴다. 프레임 구동이 없을 때만 일한다.
+                guard self.store.reducedMotion || self.store.renderRest else { return }
                 self.refreshMouseRouting()
             }
         }
-        timer.tolerance = 0.1
+        timer.tolerance = 0.3
         RunLoop.main.add(timer, forMode: .common)
         routingTimer = timer
-        mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshMouseRouting() }
+        refreshMouseMonitor()
+    }
+
+    // 다른 앱에서 마우스를 움직일 때마다 받는 감시는 프레임 구동이 없을 때(움직임 줄이기, 그리기를 멈춘 동안)만 건다.
+    // 장면이 움직이는 동안은 display link가 매 프레임 검사하므로 필요 없고, 걸어 두면 마우스를 움직일 때마다 앱이 깨어났다.
+    private func refreshMouseMonitor() {
+        let wanted = store.reducedMotion || store.renderRest
+        if wanted, mouseMonitor == nil {
+            mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshMouseRouting() }
+            }
+        } else if !wanted, let monitor = mouseMonitor {
+            NSEvent.removeMonitor(monitor)
+            mouseMonitor = nil
         }
     }
 
@@ -125,11 +139,9 @@ final class DesktopPetController {
     private func stopWandering() {
         wandering = false
         wanderTarget = nil
-        wanderTargetY = nil
         wanderReturn = nil
         walkAnchor = nil
         if store.walking != 0 { store.walking = 0 }
-        if store.walkingUp != 0 { store.walkingUp = 0 }
     }
 
     // PetSceneController의 display link에서 부른다. 별도 30 Hz 타이머를 두지 않는다.
@@ -150,37 +162,15 @@ final class DesktopPetController {
             wanderSpeed = 0
             // 멈춘 자리에서 그대로 쉰다. 다시 걸을 수 있게 되면 잠깐 숨을 고른 뒤 걷는다.
             wanderTarget = nil
-            wanderTargetY = nil
             wanderReturn = nil
             if store.walking != 0 { store.walking = 0 }
-            if store.walkingUp != 0 { store.walkingUp = 0 }
             restUntil = max(restUntil, Date().addingTimeInterval(3))
             return
         }
         let scale = store.habitat.preferences.size
-        if let targetY = wanderTargetY {
-            // 위아래 걸음: 초당 28pt(크기 배율 곱). 화면 안쪽으로 멀어지고 가까워지는 걸음이라 옆 걸음보다 느리다.
-            let step = (store.craving.isEmpty ? 28 : 17) * scale * elapsed
-            let distance = targetY - wanderY
-            if abs(distance) <= step {
-                wanderY = targetY
-                wanderTargetY = nil
-                store.walking = 0
-                store.walkingUp = 0
-                restUntil = Date().addingTimeInterval(.random(in: 6...15))
-            } else {
-                wanderY += distance > 0 ? step : -step
-                let up = distance > 0 ? 1 : -1
-                if store.walkingUp != up { store.walkingUp = up }
-                // 몸은 화면 가운데 쪽으로 살짝 비켜 선다. 멈춘 뒤 앉을 때 다시 돌아서지 않는다.
-                let gap = (panel.screen ?? NSScreen.main).map { $0.frame.midX - panel.frame.midX } ?? 0
-                let side = gap < 0 ? -1 : 1
-                if store.walking != side { store.walking = side }
-            }
-            if let walkAnchor { moveWhileWalking(panel, to: NSPoint(x: walkAnchor.x + wanderOffset, y: walkAnchor.y + wanderY)) }
-        } else if let target = wanderTarget {
-            // 되돌아서는 동안은 제자리에서 몸만 돌린다.
-            guard now >= turnUntil else { return }
+        if let target = wanderTarget {
+            // 되돌아서는 동안은 제자리에서 몸만 돌린다. 발은 천천히 디딘다.
+            guard now >= turnUntil else { stridePace = 0.35; return }
             // 걷기는 초당 45pt, 달리기는 110pt(크기 배율 곱)다. 0.15초쯤에 걸쳐 그 속도에 붙고(걸음이 커지는 박자와 같다),
             // 남은 거리가 걸음 몇 개(12pt) 안쪽이면 절반 가까이까지 줄인다.
             let distance = target - wanderOffset
@@ -189,6 +179,8 @@ final class DesktopPetController {
             wanderSpeed += (top - wanderSpeed) * min(1, elapsed * 7)
             let brake = max(0.45, min(1, abs(distance) / (12 * scale)))
             let step = max(wanderSpeed * brake, 8 * scale) * elapsed
+            // 발 박자를 실제 속도에 맞춘다. 출발과 도착에서 몸은 느린데 발만 바빠 미끄러져 보였다.
+            stridePace = max(0.35, min(1, step / elapsed / top))
             if abs(distance) <= step, let back = wanderReturn {
                 // 가운데 반대쪽으로 나갔으면 쉬지 않고 돌아서서 되돌아온다. 걸음을 가운데 쪽에서 끝내야 앉은 뒤에 다시 돌아서지 않는다.
                 wanderOffset = target
@@ -209,22 +201,9 @@ final class DesktopPetController {
                 let direction = (distance > 0 ? 1 : -1) * (wanderRuns ? 2 : 1)
                 if store.walking != direction { store.walking = direction }
             }
-            if let walkAnchor { moveWhileWalking(panel, to: NSPoint(x: walkAnchor.x + wanderOffset, y: walkAnchor.y + wanderY)) }
+            if let walkAnchor { moveWhileWalking(panel, to: NSPoint(x: walkAnchor.x + wanderOffset, y: walkAnchor.y)) }
         } else if Date() >= restUntil {
-            // 세 번에 한 번은 위나 아래로 걷는다. 앵커 둘레 위아래 범위 안에서 더 넓게 남은 쪽을 더 자주 고른다.
-            let (bottom, top) = verticalLimits(size: panel.frame.size)
-            if Double.random(in: 0..<1) < 0.34 {
-                let length = CGFloat.random(in: 25...55) * scale
-                let roomUp = top - wanderY, roomDown = wanderY - bottom
-                let up = CGFloat.random(in: 0..<(roomUp + roomDown + 0.01)) < roomUp
-                let target = up ? min(top, wanderY + length) : max(bottom, wanderY - length)
-                if abs(target - wanderY) >= 15 * scale {
-                    walkAnchor = anchor(size: panel.frame.size)
-                    wanderTargetY = target
-                    return
-                }
-            }
-            // 화면 가장자리와 앵커 둘레 안에서 갈 수 있는 쪽으로 걷는다. 갈 곳이 좁으면 이번에는 쉰다. 네 번에 한 번은 달린다.
+            // 화면 가장자리와 앵커 둘레 안에서 갈 수 있는 쪽으로 걷는다. 갈 곳이 좁으면 이번에는 쉰다. 열 번에 한 번 달리고, 기분 좋을 때(PetStore.feelsLively)는 세 번에 한 번 달린다.
             let (low, high) = wanderLimits(size: panel.frame.size)
             let length = CGFloat.random(in: 40...110) * scale
             var direction: CGFloat = Bool.random() ? 1 : -1
@@ -247,9 +226,15 @@ final class DesktopPetController {
             }
             if let plan {
                 walkAnchor = anchor(size: panel.frame.size)
-                wanderRuns = store.craving.isEmpty && Double.random(in: 0..<1) < 0.25
+                wanderRuns = store.craving.isEmpty && Double.random(in: 0..<1) < (store.feelsLively ? 1.0 / 3 : 0.1)
                 wanderTarget = plan.target
                 wanderReturn = plan.back
+                // 앉아 있을 때는 화면 가운데 쪽을 본다. 그 반대로 출발하면 먼저 제자리에서 돌아선다. 바로 걸으면 0.3초쯤 뒷걸음질했다.
+                let side: CGFloat = plan.target > wanderOffset ? 1 : -1
+                if gap != 0, (side > 0) != (gap > 0) {
+                    turnUntil = now + 0.35
+                    store.walking = Int(side) * (wanderRuns ? 2 : 1)
+                }
             } else {
                 restUntil = Date().addingTimeInterval(.random(in: 6...15))
             }
@@ -273,21 +258,11 @@ final class DesktopPetController {
         return (min(0, max(-range, screen.minX - slack - point.x)), max(0, min(range, screen.maxX + slack - size.width - point.x)))
     }
 
-    // 위아래로 갈 수 있는 범위. 놓아 둔 자리에서 위아래로 55pt(크기 배율 곱)까지, 화면 안에서만 움직인다.
-    private func verticalLimits(size: NSSize) -> (CGFloat, CGFloat) {
-        let range = 55 * store.habitat.preferences.size
-        let point = anchor(size: size)
-        let screen = NSScreen.screens.first { $0.visibleFrame.intersects(NSRect(origin: point, size: size)) }?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
-        return (min(0, max(-range, screen.minY - point.y)), max(0, min(range, screen.maxY - size.height - point.y)))
-    }
-
     private func placed(size: NSSize) -> NSPoint {
         let (low, high) = wanderLimits(size: size)
         wanderOffset = min(high, max(low, wanderOffset))
-        let (bottom, top) = verticalLimits(size: size)
-        wanderY = min(top, max(bottom, wanderY))
         let point = anchor(size: size)
-        return NSPoint(x: point.x + wanderOffset, y: point.y + wanderY)
+        return NSPoint(x: point.x + wanderOffset, y: point.y)
     }
 
     private func stopMouseRouting() {
@@ -355,7 +330,7 @@ final class DesktopPetController {
 
     func greet() { store.greet() }
     var isEggWaiting: Bool { store.isEggWaiting }
-    var isEating: Bool { store.meal != nil }
+    var canFeed: Bool { store.canFeed }
     func foods(_ kind: PetFood.Kind) -> [PetFood] { store.foods(kind) }
     func feed(_ id: String) { store.feed(id, side: feedingSide) }
 
@@ -366,11 +341,10 @@ final class DesktopPetController {
         return high - wanderOffset >= wanderOffset - low ? 1 : -1
     }
 
-    // 장면에서 먹이를 향해 걸어간 거리(장면 단위)만큼 창을 옮기고, 장면 안의 펫은 제자리로 돌아온다.
-    // 화면 높이 180pt(크기 배율 곱)가 장면 36단위(카메라 orthographicScale 18의 두 배)다.
+    // 장면에서 먹이를 향해 걸어간 거리만큼 창을 옮기고, 장면 안의 펫은 제자리로 돌아온다. shift는 창 높이에 대한 비율이다.
     func mealEnded(_ id: Int, shift: CGFloat) {
         if let panel, shift != 0 {
-            wanderOffset += shift * panel.frame.height / 36
+            wanderOffset += shift * panel.frame.height
             panel.setFrameOrigin(placed(size: panel.frame.size))
         }
         restUntil = Date().addingTimeInterval(.random(in: 6...15))
@@ -432,9 +406,16 @@ final class DesktopPetController {
     // 양옆으로 창 너비의 이 비율만큼은 화면 밖으로 나가게 둔다. 펫 몸은 화면 안에 남는다.
     private static let edgeSlack: CGFloat = 0.25
 
+    // 가둘 화면은 끄는 중이면 커서가 있는 화면, 아니면 창과 가장 많이 겹치는 화면이다.
+    // 예전에는 목록에서 처음 겹친 화면(대개 주 모니터)이라, 다른 모니터로 끌면 경계에 붙잡혔다가 툭 넘어갔다.
     private func clamped(_ point: NSPoint, size: NSSize) -> NSPoint {
-        let screen = NSScreen.screens.first { $0.visibleFrame.intersects(NSRect(origin: point, size: size)) } ?? NSScreen.main
-        guard let frame = screen?.visibleFrame else { return point }
+        let rect = NSRect(origin: point, size: size)
+        let cursor = isDragging ? NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } : nil
+        let overlap = NSScreen.screens.max { a, b in
+            let x = a.visibleFrame.intersection(rect), y = b.visibleFrame.intersection(rect)
+            return x.width * x.height < y.width * y.height
+        }.flatMap { $0.visibleFrame.intersects(rect) ? $0 : nil }
+        guard let frame = (cursor ?? overlap ?? NSScreen.screens.first)?.visibleFrame else { return point }
         let slack = size.width * Self.edgeSlack
         return NSPoint(x: min(max(point.x, frame.minX - slack), max(frame.minX, frame.maxX + slack - size.width)),
                        y: min(max(point.y, frame.minY), max(frame.minY, frame.maxY - size.height)))
@@ -447,8 +428,6 @@ final class DesktopPetController {
         if finish {
             // 내려놓은 곳이 새 앵커가 된다. 저장과 화면 갱신은 내려앉은 뒤로 미룬다(놓는 프레임에 하면 그 프레임이 늦는다).
             wanderOffset = 0
-            wanderY = 0
-            wanderTargetY = nil
             wanderReturn = nil
             pendingAnchor = point
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.commitAnchor() }
@@ -466,8 +445,6 @@ final class DesktopPetController {
 
     func resetPosition() {
         wanderOffset = 0
-        wanderY = 0
-        wanderTargetY = nil
         pendingAnchor = nil
         stopWandering()
         let frame = NSApp.keyWindow?.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
@@ -491,7 +468,7 @@ struct DesktopPetView: View {
     }
 
     var body: some View {
-        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, walkingUp: motion.walkingUp, petID: store.current?.id, meal: store.meal, work: store.work, petting: store.petting, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats)
+        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, petID: store.current?.id, meal: store.meal, work: store.work, petting: store.petting, paused: store.renderRest, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats, greets: store.greets, greetLevel: store.greetLevel, power: store.power)
             // 디버그: 투명 창의 테두리. 이 사각형 안이라도 펫 표면이 아니면 클릭은 뒤 앱으로 지나간다.
             .overlay { if showBounds { Rectangle().stroke(.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])).allowsHitTesting(false) } }
             .overlay {

@@ -27,6 +27,7 @@
 18. [docs/analytics.md](docs/analytics.md): 사용 통계 (Firebase Analytics 진행 상태, 처음 켜는 순서, 원칙, 켜 둔 시간, 이벤트와 사용자 속성, GA4 등록, 개인정보 라벨). 새 이벤트를 더하거나 사용자 행동을 바꾸면 갱신한다
 19. [docs/app-review.md](docs/app-review.md): App Store 심사 준비 (고친 것, 남은 일, 심사 메모 초안, 문제없음으로 확인한 것, 새 기능을 만들 때 지킬 것). 권한, 개인정보, 결제, 숨은 기능에 닿는 작업 전에 읽는다
 20. [docs/feature-events.md](docs/feature-events.md): 이벤트 (지운 크리스마스 이벤트, 화면 동작, 되살릴 파일과 명령, 다시 이어 붙일 곳, 번역, 되살리기 전에 정할 것). 출시 뒤 이벤트를 검토할 때 읽는다
+21. [docs/github-release.md](docs/github-release.md): GitHub 릴리스 (원칙, 태그와 제목, 순서, 노트 틀, 기록). 사용자가 릴리스를 요청할 때만 이 순서로 `main`의 버전을 릴리스한다
 
 ## 문서 갱신 (필수)
 
@@ -36,6 +37,17 @@
 4. 펫의 형태, 부위, 동작, 성장, 저장이나 개발 도구를 바꾸면 `docs/pet-development.md`의 해당 설명과 작업 기록도 갱신한다. 새 채팅에서 구현 상태와 남은 작업을 바로 파악할 수 있어야 한다.
 5. 캐릭터, 그림체, 단계, 종족, 품종, 성격에 관한 결정이 바뀌면 같은 작업 안에서 `docs/eolla-rules.md`를 먼저 고친다. 사용자가 늘 최신으로 두라고 했다.
 6. `CLAUDE.md`는 `@AGENTS.md`만 담는다. Claude와 Codex가 같은 지시를 읽도록 에이전트 지시는 항상 이 파일에 쓴다.
+
+## 두 앱을 함께 고친다 (필수)
+
+macOS 앱은 이 저장소(`eolla`)에, Windows 앱은 별도 저장소 `eolla-windows`에 있다. 로컬 경로는 이 저장소와 나란히 `../eolla-windows`다. 앞으로 모든 기능 추가와 동작 변경은 두 앱에 모두 반영한다.
+
+1. 사용자에게 보이는 기능, 펫 동작, 성장 규칙, 저장 형식, 리소스 JSON을 바꾸면 `../eolla-windows`도 같은 작업 안에서 고친다. 한쪽만 고치고 끝내지 않는다.
+2. 두 저장소의 커밋과 푸시는 항상 같이 한다. 이 저장소를 커밋하면 `eolla-windows`에도 대응하는 커밋을 만들고, 푸시도 둘 다 한다. 승인 규칙(Git 절 2번)은 두 저장소에 똑같이 적용한다.
+3. 리소스 원본은 이 저장소의 `eolla/Resources`다. `eolla-windows/Resources`는 복사본이라 직접 고치지 않는다. JSON을 바꾸면 동기화 스크립트로 복사본을 맞추고 같이 커밋한다.
+4. macOS 전용 기능(iCloud, StoreKit, WeatherKit, 메뉴 막대 등)을 Windows에서 바꾼 방식은 [docs/feature-windows.md](docs/feature-windows.md)에 있다. 대응이 없거나 일부러 뺀 기능은 같은 문서에 이유와 함께 적는다.
+5. Windows 앱을 빌드하거나 실행할 수 없어 반영을 못 하면, 건너뛰지 말고 `docs/feature-windows.md`의 "Windows에 아직 반영되지 않은 변경" 표에 적고 최종 답변에서 알린다.
+6. 새 기능을 시작하기 전에 [docs/feature-windows.md](docs/feature-windows.md)를 읽는다. `../eolla-windows`가 없으면 사용자에게 알린다.
 
 ## 스택
 
@@ -57,8 +69,8 @@ Swift 5 언어 모드, SwiftUI, Xcode 27.2, macOS 15.0 이상. 외부 패키지�
 
 ## Git
 
-1. 기본 브랜치는 `develop`이다. 작업은 `develop`에 계속 병합하고, 마지막에 `develop`에서 `main`으로 PR을 올려 반영한다. 기능 PR의 base는 항상 `develop` (자세한 내용은 [docs/github-convention.md](docs/github-convention.md))
-2. 커밋, 푸시, PR 생성과 머지는 에이전트가 먼저 무엇을 할지 물어보고 사용자가 승인한 뒤에만 한다. 사용자가 요청에서 미리 승인했다면 묻지 않고 그 범위 안에서 한다. 승인은 그 작업에만 해당하고 다음 작업으로 이어지지 않는다. `develop`에서 `main`으로 가는 PR은 `gh`로 만들고 merge commit 방식으로 머지한다. `main`에 머지하면 Xcode Cloud가 App Store Connect로 업로드한다
+1. 브랜치는 작업 브랜치(`feat/*`, `fix/*` 등), `develop`, `stage`, `main` 순서로 한 단계씩 PR로 올린다. 작은 수정도 `develop`에 바로 커밋하지 않고 매번 `develop`에서 작업 브랜치를 따서 `develop`으로 PR을 올린다. `stage`는 TestFlight 내부 테스트, `main`은 App Store 출시용이다. 단계를 건너뛰지 않는다. `eolla-windows`는 베타라 당분간 지금처럼 `develop`에서 `main`으로 올린다 (자세한 내용은 [docs/github-convention.md](docs/github-convention.md))
+2. 커밋, 푸시, PR 생성과 머지는 에이전트가 먼저 무엇을 할지 물어보고 사용자가 승인한 뒤에만 한다. 사용자가 요청에서 미리 승인했다면 묻지 않고 그 범위 안에서 한다. 승인은 그 작업에만 해당하고 다음 작업으로 이어지지 않는다. `develop`에서 `stage`로, `stage`에서 `main`으로 가는 PR은 `gh`로 만들고 merge commit 방식으로 머지한다. `stage`에 머지하면 Xcode Cloud가 TestFlight 내부 테스트로, `main`에 머지하면 App Store Connect로 올린다([docs/architecture.md](docs/architecture.md)의 배포)
 3. 커밋 메시지를 쓰거나 제안할 때는 반드시 [docs/commit-convention.md](docs/commit-convention.md)를 따른다
 4. Issue나 PR을 작성하거나 초안을 제안할 때는 [docs/github-convention.md](docs/github-convention.md)를 따른다
 5. 커밋 메시지와 PR 본문에 `Co-Authored-By`나 "Generated with ..." 같은 AI 표기를 절대 넣지 않는다. 에이전트 기본 템플릿에 있어도 제거한다

@@ -97,6 +97,12 @@ struct PetStateChecks {
         try await Task.sleep(for: .seconds(2))
         precondition(!store.hatching && store.current?.hatched == true && store.current?.stage == .baby, "부화 후 아기")
         precondition(PetStore(defaults: defaults, startTimer: false).current?.hatched == true, "부화 상태 저장")
+        // 4초 안에 다시 누르면 반응이 점점 작아진다: 폴짝(기분 .happy), 갸웃, 깜빡이며 돌아앉기.
+        store.greet()
+        precondition(store.greetLevel == 0 && store.mood == .happy && store.greeting, "첫 인사는 폴짝과 말풍선")
+        let greetsBefore = store.greets
+        store.greet(); store.greet(); store.greet()
+        precondition(store.greetLevel == 2 && store.greets == greetsBefore + 3, "연달아 누르면 갸웃 뒤 깜빡임으로 작아짐")
         for _ in 0..<1 {
             store.habitat.current?.activeSeconds = 259200
             store.habitat.current?.hatched = true
@@ -227,6 +233,45 @@ struct PetStateChecks {
         reset.resetAt = Date().addingTimeInterval(30); reset.updatedAt = reset.resetAt
         let afterReset = PetStore.merged(local: mine, remote: reset, preferCloud: false)
         precondition(afterReset.current == nil && (afterReset.resting ?? []).isEmpty && afterReset.doorEgg == nil, "다른 Mac에서 처음부터 다시 한 친구는 되살리지 않음")
+        // EOLLA-29: 우선하는 기록에 같은 ID가 문 앞 알로 남아 있어도 이미 키운 펫을 잃거나 알로 되돌리지 않는다.
+        var hodu = raising(3000); var maru = raising(40000)
+        maru.name = "마루"; hodu.name = "호두"
+        var keeper = SavedHabitat(); keeper.current = hodu; keeper.resting = [maru]; keeper.updatedAt = Date()
+        var stale = SavedHabitat(); stale.current = hodu; stale.doorEgg = maru; stale.doorEgg?.activeSeconds = 0; stale.doorEgg?.hatched = false; stale.updatedAt = Date().addingTimeInterval(60)
+        for prefer in [false, true] {
+            let kept = PetStore.merged(local: keeper, remote: stale, preferCloud: prefer)
+            precondition(kept.resting?.first { $0.id == maru.id }?.activeSeconds == 40000 && kept.doorEgg?.id != maru.id, "문 앞 알과 ID가 겹쳐도 키운 펫을 지킴")
+            let again = PetStore.merged(local: kept, remote: stale, preferCloud: prefer)
+            precondition(again.ownedPets.contains { $0.id == maru.id }, "다시 합쳐도 키운 펫이 남음")
+        }
+        // 어른 기록과 다른 Mac의 쉬는 꼬마 기록이 만나면 어른으로 남는다.
+        var grownMaru = maru; grownMaru.activeSeconds = PetStage.grown.start + 10
+        var adultSide = SavedHabitat(); adultSide.current = hodu; adultSide.collection = [grownMaru]; adultSide.updatedAt = Date()
+        var kidSide = SavedHabitat(); kidSide.current = hodu; kidSide.resting = [maru]; kidSide.updatedAt = Date().addingTimeInterval(60)
+        let grownBack = PetStore.merged(local: adultSide, remote: kidSide, preferCloud: false)
+        precondition(grownBack.collection.contains { $0.id == maru.id && $0.isGrown } && !(grownBack.resting ?? []).contains { $0.id == maru.id }, "어른이 꼬마로 돌아가지 않음")
+        // 이름은 마지막으로 고친 쪽을 따른다. 우선하는 기록이 아니어도 그렇다.
+        var renamed = grownMaru; renamed.name = "보리"; renamed.renamedAt = Date().addingTimeInterval(30)
+        var renamedSide = SavedHabitat(); renamedSide.current = hodu; renamedSide.collection = [renamed]; renamedSide.updatedAt = Date().addingTimeInterval(-60)
+        precondition(PetStore.merged(local: adultSide, remote: renamedSide, preferCloud: false).collection.first { $0.id == maru.id }?.name == "보리", "나중에 고친 이름을 따름")
+        // 우선하는 기록의 나온 칸이 비어 있으면 반대쪽에서 나와 있던 어른을 그대로 데리고 나온다.
+        var emptySide = SavedHabitat(); emptySide.updatedAt = Date().addingTimeInterval(60)
+        var adultOut = SavedHabitat(); adultOut.current = grownMaru; adultOut.updatedAt = Date()
+        precondition(PetStore.merged(local: adultOut, remote: emptySide, preferCloud: false).current?.id == maru.id, "나와 있던 어른이 빈 칸에 밀려나지 않음")
+        // 새 초기화는 화면에서 비운 개체만 지운다. 시계가 늦은 Mac에서 초기화 전 시각으로 데려온 새 펫도 남는다.
+        var cleared = SavedHabitat(); cleared.resetAt = Date().addingTimeInterval(120); cleared.removedPetIDs = [hodu.id]; cleared.updatedAt = cleared.resetAt
+        var skewed = SavedHabitat(); skewed.current = maru; skewed.resting = [hodu]; skewed.updatedAt = Date()
+        let afterSkew = PetStore.merged(local: skewed, remote: cleared, preferCloud: false)
+        precondition(afterSkew.ownedPets.contains { $0.id == maru.id } && !afterSkew.ownedPets.contains { $0.id == hodu.id }, "초기화로 비운 개체만 지움")
+        // 수정 시각이 같으면 어느 쪽에서 합쳐도 같은 펫이 나온다.
+        var tieA = SavedHabitat(); tieA.current = hodu; tieA.updatedAt = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        var tieB = SavedHabitat(); tieB.current = maru; tieB.updatedAt = tieA.updatedAt
+        precondition(PetStore.merged(local: tieA, remote: tieB, preferCloud: false).current?.id == PetStore.merged(local: tieB, remote: tieA, preferCloud: false).current?.id, "같은 시각이면 같은 결과")
+        // 이 빌드가 모르는 종이 도감에 있으면 손상 데이터로 보고 덮지 않는다. 모르는 털색은 바꾸지 않고 둔다.
+        var unknownGrown = SavedHabitat(); unknownGrown.current = hodu; unknownGrown.collection = [PetRecord(species: "future-species", family: "lizard")]
+        precondition(!PetStore.isValid(unknownGrown), "도감의 모르는 종도 손상 데이터")
+        var oddColor = SavedHabitat(); oddColor.current = hodu; oddColor.current?.color = "future-color"
+        precondition(PetStore.migrated(oddColor).current?.color == "future-color", "모르는 털색은 그대로 둠")
         // 우리 집에 모르는 종이 있으면 손상 데이터로 보고 원본을 지킨다.
         var broken = store.habitat
         broken.resting = [PetRecord(species: "unknown", family: "lizard")]
@@ -261,7 +306,17 @@ struct PetStateChecks {
             precondition(item.freeSpecies.count == 3 && item.species.filter(\.paid).count >= 4 && item.species.allSatisfy { ($0.colors?.count ?? 0) >= 2 && Set($0.colors!.map(\.id)).isDisjoint(with: PetContent.fantasyColors.map(\.id)) }, "\(family) 무료 셋, 유료 넷 이상, 종마다 털색 둘 이상, 털색 이름이 판타지 색과 겹치지 않음")
             for _ in 0..<200 { precondition(PetContent.species(item.draw(excluding: []))?.paid == false, "\(family) 유료 품종은 무작위로 나오지 않음") }
         }
-        for _ in 0..<200 { precondition(PetContent.drawSpecies(excluding: []).flatMap(PetContent.species)?.paid == false, "전체 뽑기에서도 유료 품종 없음") }
+        // 무료 알에서 유료 품종은 3%로만 나온다(2026-11-18). 첫 알처럼 allowPaid가 false면 나오지 않는다.
+        for _ in 0..<200 { precondition(PetContent.drawSpecies(excluding: [], allowPaid: false).flatMap(PetContent.species)?.paid == false, "첫 알 뽑기에서는 유료 품종 없음") }
+        // 새 알 확률 화면의 종족별 확률은 합이 97%이고, 무료 품종을 다 만난 종족은 빠진다(PetContent.familyOdds).
+        let odds = PetContent.familyOdds(excluding: [])
+        precondition(abs(odds.reduce(0) { $0 + $1.chance } - (1 - PetFamily.paidChance)) < 0.0001, "종족별 확률의 합")
+        let catFree = Set(PetContent.family("cat")?.freeSpecies.map(\.id) ?? [])
+        precondition(!PetContent.familyOdds(excluding: catFree).contains { $0.family.id == "cat" }, "다 만난 종족은 확률에서 빠짐")
+        // hatched가 빠진 이전 기록: 30분 전이면 알로 합치고, 넘으면 깬 것으로 합친다.
+        var oldEgg = PetRecord(species: "gecko", color: "olive"); oldEgg.hatched = nil; oldEgg.activeSeconds = 60
+        var newEgg = oldEgg; newEgg.hatched = false
+        precondition(PetStore.mergedRecord(oldEgg, newEgg, preferTheirs: false).hatched == false && oldEgg.eggLabel != nil, "이전 기록의 알은 알로 남음")
         precondition(!BreedShop.shared.owns("corgi") && PetContent.species("corgi")?.product == "dev.hidly.eolla.breed.corgi", "산 적 없는 유료 품종")
         // 판타지 색: 예전 9색 중 파랑, 보라, 분홍, 청록, 초록은 그대로 판타지 색이고, 무작위 색의 일부(약 20%)는 판타지 색이다.
         precondition(PetContent.resolveColor(species: "cheese", "iris") == "iris" && PetContent.resolveColor(species: "gecko", "lavender") == "iris" && PetContent.color(species: "corgi", "rose")?.id == "rose" && PetContent.resolveColor(species: "cheese", "ember") != "ember", "판타지 색")
@@ -294,6 +349,8 @@ struct PetStateChecks {
         store.hold(true)
         store.hold(false)
         precondition(store.meal == nil, "끌면 먹기를 멈춤")
+        store.feed("water", side: 1)
+        precondition(store.meal == nil && store.mealResting && !store.canFeed, "끌어서 멈춰도 먹이를 준 뒤 5초 안에는 다시 주지 못함")
         store.feed("bone", side: 1)
         precondition(store.meal == nil, "종족이 먹지 않는 음식은 주지 못함")
         precondition(store.current?.meals == ["fruit": 1, "cricket": 1, "greens": 1, "water": 2], "거절한 간식은 세지 않고 먹은 횟수 저장: \(store.current?.meals ?? [:])")
@@ -423,6 +480,19 @@ struct PetStateChecks {
             precondition(afterFirst >= 1, "원격 기록을 본 뒤에는 올림")
             joined.save()
             precondition(good.writes == afterFirst, "같은 내용은 다시 올리지 않음")
+            // EOLLA-29: 다른 Mac의 변경이 내려왔지만 알림을 처리하기 전에 저장해도, 원격에만 있는 펫을 지우지 않는다.
+            other.takeDoorEgg(); other.adopt(species: "cheese", name: "마루"); other.save()
+            let maruID = other.current!.id
+            good.values["eolla.habitat.v1"] = source.data(forKey: "eolla.habitat.v1")
+            joined.setName("누렁이", finished: true)
+            let uploaded = try JSONDecoder().decode(SavedHabitat.self, from: good.values["eolla.habitat.v1"]!)
+            precondition(uploaded.ownedPets.contains { $0.id == maruID } && joined.habitat.ownedPets.contains { $0.id == maruID }, "알림 전에 저장해도 원격의 펫을 지키며 올림")
+            // 같은 저장소를 쓰는 다른 저장 객체가 먼저 쓴 내용도 덮지 않는다.
+            let twin = PetStore(defaults: local, startTimer: false)
+            twin.adopt(species: "gecko", name: "쌍둥이"); twin.save()
+            let twinID = twin.current!.id
+            joined.addGrowth(60); joined.save(toCloud: false)
+            precondition(PetStore(defaults: local, startTimer: false).habitat.ownedPets.contains { $0.id == twinID }, "다른 저장 객체가 쓴 펫을 덮지 않음")
             local.removePersistentDomain(forName: suite); source.removePersistentDomain(forName: suite + ".src")
         }
         print("Passed: cloud upload guard")

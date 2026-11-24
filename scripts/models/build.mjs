@@ -50,7 +50,14 @@ const models = SPECIES.flatMap(sp => {
   // 잠 자세(poses.mjs). C자로 웅크리고 꼬리로 감싼다.
   const sleep = sleepPose(sp, sit);
   const slept = Object.fromEntries(['head', 'frill', 'dewlap', 'beard'].map(k => [k, sleep.shift(model.pivots[k])]));
+  // 들림 자세: 걷기와 같은 부위로 몸통만 짧게 만든다. 앱이 세워서 매단다.
+  const hold = walkPose(sp, sit, true)
+  const held = Object.fromEntries(['head', 'frill', 'dewlap', 'beard'].map(k => [k, hold.shift(model.pivots[k])]))
   return [model, {
+    id: sp.id + '-hold', name: sp.name, yaw: 1.15, ...(sp.o.tone ? { tone: sp.o.tone } : {}), ...extraOf(sp),
+    pivots: { body: [0, 0, 0], ...held, tail: hold.tailPivot, ...hold.legPivots },
+    cells: cellsOf(hold.b)
+  }, {
     id: sp.id + '-walk', name: sp.name, yaw: 1.15, ...(sp.o.tone ? { tone: sp.o.tone } : {}), ...extraOf(sp),
     pivots: { body: [0, 0, 0], ...moved, tail: walk.tailPivot, ...walk.legPivots },
     cells: cellsOf(walk.b)
@@ -64,7 +71,7 @@ models.forEach(addEyelids)
 for (const m of models) if (m.id !== 'egg') m.pivots.cheek = m.pivots.head
 models.forEach(addTongue)
 // 검사: 앉은 모델의 볼 바깥 끝이 머리 옆선 안에 있어야 한다. 삐져나오면 비스듬히 볼 때 얼굴이 잘려 보인다.
-for (const m of models.filter(m => !/-(walk|sleep)$/.test(m.id))) {
+for (const m of models.filter(m => !/-(walk|sleep|hold)$/.test(m.id))) {
   const cheeks = m.cells.filter(c => c.part === 'cheek')
   if (!cheeks.length) continue
   const y = cheeks[0].p[1]

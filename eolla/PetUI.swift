@@ -165,7 +165,8 @@ struct PetCareRow: View {
     var height: CGFloat = 34
 
     var body: some View {
-        if store.meal != nil {
+        // 먹다가 들려 쉬는 동안(mealResting)도 먹는 중으로 보인다. 버튼을 눌러도 받지 않아서다.
+        if store.meal != nil || store.mealResting {
             Label(store.isDrinking ? LocalizedStringKey("마시는 중") : LocalizedStringKey("먹는 중"), systemImage: store.isDrinking ? "drop" : "fork.knife").labelStyle(CareLabelStyle()).foregroundStyle(HabitatStyle.secondary)
                 .frame(height: height)
                 .background(.white.opacity(0.05), in: Capsule())
@@ -185,13 +186,16 @@ struct PetCareRow: View {
                 }
                 .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain).petPointer()
                 .petGlass(in: Capsule())
-                .disabled(store.foods(.snack).isEmpty)
-                .opacity(store.isFull ? 0.55 : 1)
+                // 숨어 있는 동안은 먹는 모습이 보이지 않아 먹이를 줄 수 없다.
+                .disabled(store.foods(.snack).isEmpty || !store.isVisible)
+                .opacity(store.isFull || !store.isVisible ? 0.55 : 1)
                 .help(store.isFull ? "배불러요" : "간식")
                 // 흐려진 모습만으로는 알 수 없으니 배부른 상태를 말로도 알린다.
                 .accessibilityValue(store.isFull ? Text("배불러요") : Text(verbatim: ""))
                 if let water = store.foods(.drink).first {
                     PetSoftButton(title: "물", symbol: "drop", height: height) { store.feed(water.id) }
+                        .disabled(!store.isVisible)
+                        .opacity(store.isVisible ? 1 : 0.55)
                 }
             }
         }
