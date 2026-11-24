@@ -194,7 +194,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 상점이 꺼져 있으면(1.0) StoreKit을 시작하지 않는다(BreedShop.enabled).
         if BreedShop.shared.isOpen { BreedShop.shared.start() }
         AppUpdate.shared.start()
-        Task { await DebugAccess.shared.check() }
+        // TestFlight 여부(DebugAccess.check)는 사용 통계의 배포 경로 표시에만 쓰므로 사용 통계를 켠 사람만 PetAnalytics.begin에서 확인한다.
+        // 고르기 전에 실행할 때마다 App Store 거래 정보(AppTransaction)를 묻지 않는다(EOLLA-38 재점검).
         let desktop = DesktopPetController(store: store)
         store.desktop = desktop
         desktop.sync()
