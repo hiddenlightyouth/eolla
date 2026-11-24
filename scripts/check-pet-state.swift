@@ -195,6 +195,11 @@ struct PetStateChecks {
         store.bringOut(id: store.resting[0].id, source: "check")
         precondition(store.grownPets.filter { $0.id == adult.id }.count == 1 && store.current?.id != adult.id, "바꾸면 다 자란 펫은 도감 기록으로 한 번만 돌아감")
         precondition(store.allPets.dropFirst().first(where: \.isGrown)?.id == adult.id, "내 펫 목록은 최근에 나온 순서")
+        // 도감(EOLLA-26): 알이 아닌 내 펫은 단계와 칸에 상관없이 모두 오르고, 나온 펫이 먼저다.
+        let dex = store.dexPets
+        precondition(dex.first?.id == store.current?.id || store.current?.stage == .egg, "도감은 나온 펫이 먼저")
+        precondition(Set(dex.map(\.id)) == Set(store.habitat.ownedPets.filter { $0.stage != .egg }.map(\.id)), "도감은 알을 뺀 모든 내 펫")
+        precondition(PetStage.baby.revealsSpecies && PetStage.little.revealsSpecies && !PetStage.egg.revealsSpecies, "종은 아기부터 드러남")
         var stranger = grownPet(); stranger.species = "unknown"
         store.habitat.collection.append(stranger)
         precondition(!store.canBringOut(stranger.id), "모르는 종의 다 자란 펫은 데리고 나오지 않음")

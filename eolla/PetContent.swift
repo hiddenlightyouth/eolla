@@ -3,7 +3,7 @@ import AppKit
 
 // 성장 단계: 알, 아기, 꼬마, 어른(docs/eolla-rules.md 2절). 앱을 켜 둔 누적 시간으로 정해지고 모든 종족이 같은 기준을 쓴다.
 // 단계는 저장하지 않고 누적 시간에서 매번 계산하므로, 단계를 바꿔도 옛 저장 데이터를 옮길 필요가 없다.
-// 종은 어른이 될 때 드러난다(revealsSpecies). 어른이 마지막 단계이고, 그 뒤로 새 친구를 맞을 수 있다.
+// 종은 아기부터 드러난다(revealsSpecies, EOLLA-26). 알은 모든 종이 같은 모델이라 숨긴다. 어른이 마지막 단계이고, 그 뒤로 새 친구를 맞을 수 있다.
 enum PetStage: String, CaseIterable, Comparable {
     case egg, baby, little, grown
 
@@ -30,7 +30,7 @@ enum PetStage: String, CaseIterable, Comparable {
     }
 
     // 이 단계부터 종(볏도마뱀붙이, 치즈 고양이 등)이 드러난다. 그 전에는 종족 이름(도마뱀)만 보인다.
-    var revealsSpecies: Bool { self >= .grown }
+    var revealsSpecies: Bool { self >= .baby }
 
     init(activeSeconds: Double) {
         self = Self.allCases.last { activeSeconds >= $0.start } ?? .egg

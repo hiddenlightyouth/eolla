@@ -461,6 +461,11 @@ final class PetStore: ObservableObject {
     private static func recent(_ a: PetRecord, _ b: PetRecord) -> Bool { (a.lastOutAt ?? a.adoptedAt) > (b.lastOutAt ?? b.adoptedAt) }
     // 내 펫 화면 순서: 나온 펫, 쉬는 펫, 다 자란 펫(각각 최근에 나온 순서).
     var allPets: [PetRecord] { [current].compactMap { $0 } + resting.sorted(by: Self.recent) + grownPets.sorted(by: Self.recent) }
+    // 도감에 오른 펫: 종이 드러난(알이 아닌) 모든 내 펫. 나온 펫이 먼저, 그다음 최근에 나온 순서다(EOLLA-26).
+    // 전에는 도감 화면이 다 자란 펫만 따로 골라 아기와 꼬마가 내 펫에만 보였다.
+    var dexPets: [PetRecord] {
+        ([current].compactMap { $0 } + (resting + waitingPets + grownPets).sorted(by: Self.recent)).filter { $0.stage.revealsSpecies }
+    }
     // 이 펫을 지금 데리고 나올 수 있는지. 쉬는 펫이거나 아는 종의 다 자란 펫이어야 한다.
     func canBringOut(_ id: UUID) -> Bool {
         guard canPersist, current?.id != id else { return false }
