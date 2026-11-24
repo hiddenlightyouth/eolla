@@ -30,7 +30,7 @@ App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남�
 4. 소개 사이트 배포 확인: Cloudflare는 eolla-intro의 `develop`을 배포한다(작업 브랜치 PR의 미리보기 빌드는 실패로 표시되지만 `develop` 배포는 된다, 2026-11-24 확인). 2026-11-24에 "Effective November 24, 2026"과 사용 통계 "off until you choose"가 실제 페이지에 보이는 것을 확인했다. 처리방침을 고치면 제출 전에 다시 확인한다.
 5. 실기 확인: 새 Mac 계정(또는 앱 데이터를 지운 상태)에서 온보딩의 자동 실행 단계가 보이는지, "직접 열게요"를 고르면 로그인 항목에 없는지, "자동으로 시작"을 고르면 시스템 설정의 로그인 항목에 Eolla가 생기는지 본다.
 6. 심사 메모를 아래 초안으로 넣는다.
-7. 1.0 (34) 반려 대응(EOLLA-38, 사용자): App Store Connect, 앱 정보의 부제 다섯 언어에서 Mac을 뺐다(2026-11-24 완료, 한국어 "화면 구석에서 함께 일하는 나만의 친구", 영어 "Your cozy desktop work buddy", 일본어 "画面の隅っこで、いっしょに働く相棒", 중국어 간체 "屏幕角落里,陪你一起打工的小伙伴", 번체 "螢幕角落裡,陪你一起上班的小夥伴"). 영어, 일본어, 중국어 설명의 "opens a tiny MacBook"는 "laptop"으로 바꾼다. 새 빌드를 올린 뒤 아래 "반려 회신 초안"을 남기고 다시 제출한다.
+7. 1.0 (34) 반려 대응(EOLLA-38, 사용자): App Store Connect, 앱 정보의 부제 다섯 언어에서 Mac을 뺐다(2026-11-24 완료, 한국어 "화면 구석에서 함께 일하는 나만의 친구", 영어 "Your cozy desktop work buddy", 일본어 "画面の隅っこで、いっしょに働く相棒", 중국어 간체 "屏幕角落里,陪你一起打工的小伙伴", 번체 "螢幕角落裡,陪你一起上班的小夥伴"). 설명의 "opens a tiny MacBook"는 "laptop"으로 바꿨다. 빌드 37로 2026-11-24에 다시 제출했다(심사 대기). 제출 뒤 설명과 프로모션 텍스트 다섯 언어에 남은 Mac도 모두 뺐다. "your Mac"은 "your screen", "your computer"로, 한국어는 "화면", "컴퓨터"로, 일본어는 "パソコン"으로, 중국어는 "电脑", "電腦"로 바꿨고, "Designed to fit your Mac" 같은 소제목은 "Light and out of your way"처럼 Mac 없이 고쳤다. Dock, iCloud, 메뉴 막대 같은 기능 이름은 그대로 둔다.
 8. Firebase 패키지 제품(선택, 사용자 결정): 지금 연결한 `FirebaseAnalytics`(13.2.0)는 광고 식별자 지원(`GoogleAppMeasurementIdentitySupport`)과 Google 광고 전환 측정(`GoogleAdsOnDeviceConversion`) 모듈을 같이 넣는다. 2026-11-24에 빌드한 앱의 세 Firebase 프레임워크를 봤을 때 AdSupport와 AppTrackingTransparency를 연결하지 않고 광고 식별자 API 이름도 없었다. 앱은 추적 허용(ATT)을 묻지 않고 광고 개인화 신호도 끈다(`AllowAdPersonalizationSignals`). 그래서 지금은 반려 사유로 보지 않는다. 더 깔끔하게 하려면 Xcode에서 패키지 제품을 `FirebaseAnalyticsCore`(광고 식별자 없는 판, `import FirebaseAnalytics`는 그대로)로 바꿀 수 있다.
 
 ## 심사 메모 초안
@@ -95,4 +95,4 @@ We also made anonymous usage statistics opt-in. Nothing is collected until the u
 5. 새 권한이나 entitlement가 필요하면 권한 문구를 지원하는 네 언어(한국어, 영어, 일본어, 중국어 간체)로 쓰고 이 문서의 "문제없음으로 확인한 것"을 고친다.
 6. 시스템 권한 창 앞에 직접 만든 안내를 두면 버튼은 "계속"(Continue)이나 "다음"처럼 중립적인 말로 쓴다. "허용", "Allow", "켜 주세요"처럼 허용을 권하는 말을 쓰지 않고, 왜 필요한지만 알린다. 거절한 사람에게는 시스템 설정으로 가는 길만 둔다(5.1.1(iv), 1.0 (34) 반려).
 7. 사용자나 사용 데이터를 기기 밖으로 보내는 것은 고르기 전에는 꺼짐으로 두고, 동의 화면의 두 답은 같은 모양으로 둔다(5.1.1(ii)).
-8. 메타데이터(이름, 부제, 설명, 키워드, 스크린샷)에 Mac, MacBook, Apple 같은 상표를 제품 이름처럼 쓰지 않는다. "on your Mac"처럼 Apple 상표 지침에 맞는 표현만 쓴다(5.2.5, 1.0 (34) 반려).
+8. 메타데이터(이름, 부제, 설명, 키워드, 스크린샷)에 Mac, MacBook, Apple 같은 상표를 제품 이름처럼 쓰지 않는다. "on your Mac"은 상표 지침상 허용되지만 심사에서 문제 삼을 여지를 없애려고 지금은 Mac이라는 말을 아예 쓰지 않고 "화면", "컴퓨터"로 쓴다(5.2.5, 1.0 (34) 반려, 2026-11-24 결정).
