@@ -17,8 +17,10 @@ struct PetPalette {
     ]
     static let defaultID = "grove"
     // 이전 버전에서 쓰던 색 이름을 지금 팔레트의 가장 가까운 색으로 읽는다. 모르는 값은 기본색이다.
+    private static let legacy = ["clay": "ember", "sage": "grove", "mint": "ocean", "sky": "blue", "lavender": "iris", "peach": "rose", "apricot": "ember"]
+    static func recognizes(_ id: String) -> Bool { legacy[id] != nil || colors.contains { $0.id == id } }
+
     static func resolve(_ id: String) -> String {
-        let legacy = ["clay": "ember", "sage": "grove", "mint": "ocean", "sky": "blue", "lavender": "iris", "peach": "rose", "apricot": "ember"]
         let known = legacy[id] ?? id
         return colors.contains { $0.id == known } ? known : defaultID
     }
@@ -682,10 +684,11 @@ final class PetSceneController {
     private func refreshFrameRate() {
         let lively = liveMood == .held || liveMood == .happy || liveWalking != 0 || mealID != nil || livePetting || quirk != nil
             || lean != .zero || CACurrentMediaTime() < boostUntil
-        let resting = (liveMood == .asleep || liveMood == .sleepy) && mealID == nil
+        let resting = (liveMood == .asleep || liveMood == .sleepy) && mealID == nil && shownWeather == nil
         // 30장으로 낮추는 것은 하루 종일 떠 있는 바탕화면 펫(roams)만이다. 관리 창 무대와 첫 만남 알은 가까이 크게 보여 평소에도 60장이다.
         // 크게 움직여도 60장까지만 그린다. 들고 끌 때만 화면 최대(ProMotion 120)로 그려 커서를 바로 따라오게 한다.
         // 배터리와 저전력 모드(발열 포함)에서는 바탕화면 펫을 덜 그린다(power, PetStore.updateRendering).
+        // 비와 눈이 내리는 동안은 졸거나 자도 쉬는 박자(15장)로 낮추지 않는다. 빗줄기가 뚝뚝 끊겨 보였다(EOLLA-25).
         let move = liveMood == .held ? displayRate : min(displayRate, 60)
         let desired = switch power {
         case .plugged: resting ? 15 : lively ? move : roams ? 30 : 60
@@ -709,6 +712,7 @@ final class PetSceneController {
     // 다른 화면에 가려진 동안(관리 창에서 설정, 만난 친구들, 도움말을 펼쳤을 때)은 장면의 동작과 프레임 구동을 멈춘다.
     func pause(_ paused: Bool) {
         guard scene.isPaused != paused else { return }
+        if paused { settleTransitions() }
         scene.isPaused = paused
         link?.isPaused = paused
         driver?.fireDate = paused ? .distantFuture : Date()
@@ -1517,10 +1521,11 @@ final class PetSceneController {
         previousEgg = eggPhase
         animate(mood, reduced: reduced)
         if let eggPhase { animateEgg(eggPhase, mood: mood, reduced: reduced) }
-        if arriving { arrive(reduced: reduced); arriving = false }
+        // 장면이 멈춰 있으면 나오기 연출을 걸지 않는다. 멈춘 채 0.6배나 0.01배로 줄여 두면 그 모습이 그대로 화면에 남는다(EOLLA-30).
+        if arriving { if !scene.isPaused { arrive(reduced: reduced) }; arriving = false }
         if !reduced, CACurrentMediaTime() - wokeAt < 1, key == modelID, liveWork == nil { wokeAt = -10; playStretch() }
         // 기분 동작(animate)이 몸 크기를 되돌리므로 그 뒤에 튀어나오기를 건다.
-        if switching { switching = false; popIn() }
+        if switching { switching = false; if !scene.isPaused { popIn() } }
     }
 
     // 지금 모델을 팔레트 색으로 칠한다. 색이나 모델이 바뀌었을 때만 다시 칠한다.
@@ -1601,6 +1606,7 @@ final class PetSceneController {
         let next: PetWeather? = reduced ? nil : (weather == .rain || weather == .snow ? weather : nil)
         guard shownWeather != next else { return }
         shownWeather = next
+        defer { refreshFrameRate() }
         guard let next else { effects.stopWeather(); return }
         // 범위는 꼬리를 뺀 머리와 몸으로 잡는다. 꼬리가 한쪽으로 길게 뻗으면 비가 그쪽으로 치우쳤다.
         let bounds = worldBounds(excludingTail: true)
@@ -1638,12 +1644,32 @@ final class PetSceneController {
         boost(1.2)
     }
 
+    // 오므라들며 사라지는 중인 앞 모델(알 껍질이나 앞 펫). 연출 도중 장면이 멈추면 settleTransitions가 바로 지운다.
+    private var leaving: [SCNNode] = []
+
+    // 장면을 멈추기 직전에 부른다. 멈춘 장면에서는 동작이 진행되지 않아, 연출 도중의 모습(줄어드는 앞 모델, 작게 줄인 새 모델, 환한 빛)이
+    // 다시 움직일 때까지 그대로 남는다. 관리 창이 뒤에 있을 때 부화하면 알과 아기가 겹친 채 멈춰 보였다(EOLLA-30). 끝난 모습으로 바로 옮긴다.
+    private func settleTransitions() {
+        let busy = !leaving.isEmpty || body.action(forKey: "arrive") != nil || body.action(forKey: "popIn") != nil
+        guard busy else { return }
+        for node in leaving { node.removeAllActions(); node.removeFromParentNode() }
+        leaving.removeAll()
+        if body.action(forKey: "arrive") != nil || body.action(forKey: "popIn") != nil {
+            body.removeAction(forKey: "arrive")
+            body.removeAction(forKey: "popIn")
+            body.scale = SCNVector3(1, 1, 1)
+        }
+        glow.light?.removeAnimation(forKey: "glow")
+        effects.clear(preservingWeather: true)
+    }
+
     private func rebuild(_ id: String) {
         fitted = nil
         let headBefore = driving && !arriving && !switching && id != key ? headPoint() : nil
         effects.clear(preservingWeather: true)
         shownThought = nil
-        if arriving || switching {
+        // 장면이 멈춰 있으면(관리 창이 뒤에 있거나 가려짐) 오므라드는 동작이 진행되지 않아 앞 모델이 새 모델과 겹친 채 남는다(EOLLA-30). 그때는 바로 지운다.
+        if (arriving || switching) && !scene.isPaused {
             // 열린 알 껍질(펫을 바꿀 때는 앞 펫)은 바로 지우지 않고 오므라들며 사라지게 둔다. 새 모델의 방향에 끌려 돌지 않도록 장면 기준으로 옮긴다.
             let shell = body
             let world = shell.worldTransform
@@ -1662,6 +1688,7 @@ final class PetSceneController {
             let shrink = SCNAction.scale(to: 0.01, duration: 0.16)
             shrink.timingMode = .easeIn
             shell.runAction(.sequence([shrink, .removeFromParentNode()]))
+            leaving = leaving.filter { $0.parent != nil } + [shell]
         } else {
             body.removeFromParentNode()
         }
@@ -2639,7 +2666,7 @@ final class PetSceneController {
         body.scale = SCNVector3(0.6, 0.6, 0.6)
         let grow = SCNAction.scale(to: 1.08, duration: 0.22)
         grow.timingMode = .easeOut
-        body.runAction(.sequence([grow, .scale(to: 1, duration: 0.16)]))
+        body.runAction(.sequence([grow, .scale(to: 1, duration: 0.16)]), forKey: "arrive")
         burstAround()
     }
 
@@ -2651,7 +2678,7 @@ final class PetSceneController {
         body.scale = SCNVector3(0.01, 0.01, 0.01)
         let grow = SCNAction.scale(to: 1.08, duration: 0.2)
         grow.timingMode = .easeOut
-        body.runAction(.sequence([.wait(duration: 0.15), grow, .scale(to: 1, duration: 0.12)]))
+        body.runAction(.sequence([.wait(duration: 0.15), grow, .scale(to: 1, duration: 0.12)]), forKey: "popIn")
         burstAround()
     }
 

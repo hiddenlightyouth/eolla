@@ -13,9 +13,9 @@
 
 기능을 구현하고 Git에 커밋 시 아래의 태그를 반드시 사용한다.
 
-커밋 메시지는 `Tag` + `구현한 기능` + `(#이슈번호)` 형식으로 쓴다.
+커밋 메시지는 `Tag` + `구현한 기능` + `(Jira 이슈 키)` 형식으로 쓴다. 이슈는 Jira `EOLLA` 프로젝트(https://eolla.atlassian.net)에서 관리하고, 키는 `EOLLA-번호` 꼴이다.
 
-> 회원가입 기능을 구현했다면 `feat: 회원가입 기능 구현 (#1)`
+> 회원가입 기능을 구현했다면 `feat: 회원가입 기능 구현 (EOLLA-1)`
 
 | Tag | Description |
 | --- | --- |
@@ -35,7 +35,10 @@
    2. 프로젝트 초기 설정: `chore:` (의존성 및 빌드 파일 위주면 `build:`)
    3. CI/CD, 배포 워크플로: `ci:`
 2. 태그는 소문자로 쓰고 콜론 뒤에 공백 한 칸을 둔다.
-3. 제목 끝에는 `(#이슈번호)`를 붙인다. 이슈 번호를 사용자가 알려주지 않았고 브랜치명이나 이전 커밋에서도 확인되지 않으면, 임의로 만들지 말고 사용자에게 묻는다.
+3. 제목 끝에는 `(EOLLA-번호)`처럼 Jira 이슈 키를 붙인다. GitHub for Atlassian 앱이 이 키를 읽어 커밋을 Jira 이슈에 표시한다.
+   1. 키는 대문자로 쓴다. `eolla-12`처럼 소문자로 쓰면 Jira에 연결되지 않는다.
+   2. 키를 사용자가 알려주지 않았고 브랜치명이나 이전 커밋에서도 확인되지 않으면, 임의로 만들지 말고 사용자에게 묻는다.
+   3. GitHub Issue 번호 `(#번호)`는 쓰지 않는다.
 
 ## 절대 규칙
 
@@ -51,7 +54,7 @@
 ## 기본 형식
 
 ```
-tag: 한국어 설명 (#이슈번호)
+tag: 한국어 설명 (EOLLA-번호)
 
 - 필요할 때만 쓰는 상세 항목
 ```
@@ -111,7 +114,7 @@ GitHub 웹에서 자동 생성되는 `Update README.md`, `Update deploy.yml` 같
 ## 예시
 
 ```
-feat: 소셜 로그인 기능 구현 (#6)
+feat: 소셜 로그인 기능 구현 (EOLLA-6)
 
 - 클라이언트에서 제공받은 인가코드로 구글 프로필을 불러와 이미 가입된 사용자면 로그인, 가입되지 않은 사용자면 회원가입 진행 후 JWT 발급
 - 토큰 재발급 및 로그아웃 기능 구현
@@ -119,17 +122,17 @@ feat: 소셜 로그인 기능 구현 (#6)
 ```
 
 ```
-feat: 회원가입 기능 구현 (#1)
-feat: 사용자 미존재 시 예외 처리 추가 (#5)
-feat: 인기 여정 조회 기능 구현 (#29)
-fix: 구글 Access Token 발급 과정에서 이중 인코딩 문제 해결 (#12)
-fix: cors error (#14)
-refactor: 소셜 로그인 시 플랫폼 구분 추가 (#108)
-chore: remove .DS_Store from tracking and add to .gitignore (#3)
-build: add Kotlin plugin and configure JVM target 21 (#2)
-ci: cicd (#20)
-docs: readme (#4)
-remove: 사용하지 않는 product 예제 도메인 삭제 (#7)
+feat: 회원가입 기능 구현 (EOLLA-1)
+feat: 사용자 미존재 시 예외 처리 추가 (EOLLA-5)
+feat: 인기 여정 조회 기능 구현 (EOLLA-29)
+fix: 구글 Access Token 발급 과정에서 이중 인코딩 문제 해결 (EOLLA-12)
+fix: cors error (EOLLA-14)
+refactor: 소셜 로그인 시 플랫폼 구분 추가 (EOLLA-108)
+chore: remove .DS_Store from tracking and add to .gitignore (EOLLA-3)
+build: add Kotlin plugin and configure JVM target 21 (EOLLA-2)
+ci: cicd (EOLLA-20)
+docs: readme (EOLLA-4)
+remove: 사용하지 않는 product 예제 도메인 삭제 (EOLLA-7)
 ```
 
 ## 작성 절차
@@ -137,6 +140,6 @@ remove: 사용하지 않는 product 예제 도메인 삭제 (#7)
 1. `git diff --staged`(없으면 `git diff`)로 변경 내용을 확인한다.
 2. 1부 표에서 변경 성격에 맞는 태그를 고른다.
 3. 가장 중요한 변경 하나를 제목으로 쓴다. 변경이 서로 다른 목적이면 커밋을 나누자고 제안한다.
-4. 이슈 번호를 확인한다. 사용자가 알려주거나 브랜치명, 이전 커밋에서 확인되면 붙이고, 확인되지 않으면 사용자에게 묻는다.
+4. Jira 이슈 키를 확인한다. 사용자가 알려주거나 브랜치명, 이전 커밋에서 확인되면 붙이고, 확인되지 않으면 사용자에게 묻는다.
 5. 커밋 직전에 메시지에 `Co-Authored-By`나 AI 도구 표기가 없는지 확인한다.
 6. 커밋 메시지 후보를 보여줄 때는 제목 한 줄과 필요 시 본문만 출력한다.

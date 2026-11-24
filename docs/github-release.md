@@ -1,0 +1,109 @@
+# GitHub 릴리스
+
+`main`에 올라간 버전을 이 저장소의 GitHub Release로 남기는 순서. 사용자가 "릴리스 해줘", "main 릴리스", "깃허브 릴리스 만들어줘"처럼 요청할 때만 한다. 머지나 출시를 했다고 저절로 만들지 않는다.
+
+> 마지막 갱신: 2026-11-24, 처음 작성. 같은 날 첫 릴리스 `v1.0`을 이 순서로 만들었다.
+
+## 원칙
+
+1. 요청이 곧 승인이다. "릴리스 해줘"라고 하면 태그와 릴리스를 만드는 데까지 묻지 않고 한다. 고치거나 지우는 일은 다시 묻는다.
+2. 대상은 늘 `origin/main`의 최신 커밋이다. `develop`이나 `stage`에만 있는 변경은 노트에 넣지 않는다.
+3. 앱은 App Store로만 배포하므로 첨부 파일(dmg, zip)은 올리지 않는다.
+4. 노트는 README와 같이 영어로 쓴다. PR 목록은 GitHub가 만든 한국어 제목을 그대로 쓴다.
+5. 노트에도 AGENTS.md의 작성 규칙을 지킨다. 가운데점, 긴 대시, 화살표를 쓰지 않는다. "Generated with ..." 같은 AI 표기는 넣지 않는다.
+6. Windows판은 이 순서를 쓰지 않는다. `eolla-windows`에 `v` 태그를 올리면 GitHub Actions가 `eolla-downloads` Release에 exe를 올린다([feature-windows.md](feature-windows.md)의 배포). 사용자가 함께 해 달라고 할 때만 한다.
+
+## 이름
+
+| 항목 | 값 | 예 |
+| --- | --- | --- |
+| 태그 | `v` + `MARKETING_VERSION` | `v1.0`, `v1.1` |
+| 제목 | `Eolla for macOS v버전` | `Eolla for macOS v1.0` |
+| 표시 | Latest. TestFlight에만 있는 버전을 내 달라고 하면 Pre-release | |
+
+같은 버전을 다시 내면(빌드 번호만 오른 출시) 태그를 덮지 말고 사용자에게 `v1.0.1`처럼 올릴지 묻는다.
+
+## 순서
+
+1. 상태를 본다.
+
+   ```bash
+   git fetch --tags origin
+   git log origin/main --oneline -5
+   git show origin/main:eolla.xcodeproj/project.xcproj | grep MARKETING_VERSION
+   gh release list --limit 5
+   ```
+
+   1. 버전의 태그가 이미 있으면 멈추고 사용자에게 알린다.
+   2. 직전 릴리스가 있으면 그 태그부터 `main`까지가 이번 범위다.
+
+2. App Store에 나왔는지 본다. 번들 ID만 보낸다.
+
+   ```bash
+   curl -s "https://itunes.apple.com/lookup?bundleId=dev.hidly.eolla&country=kr"
+   ```
+
+   결과가 있으면 `trackViewUrl`을 설치 안내에 넣는다. 없으면 "once it's published there" 문장을 쓴다.
+
+3. GitHub가 만드는 PR 목록을 받는다. 직전 태그가 있으면 `previous_tag_name`을 붙인다.
+
+   ```bash
+   gh api repos/hiddenlightyouth/eolla/releases/generate-notes \
+     -f tag_name=v1.1 -f target_commitish=main -f previous_tag_name=v1.0 --jq .body
+   ```
+
+4. 아래 틀로 노트를 쓴다. 기능 줄은 범위 안 PR과 [architecture.md](architecture.md)의 갱신 기록에서 사용자가 느낄 변화만 골라 넷 안팎으로 묶는다. 코드 이름, 내부 도구, 디버그 창 이야기는 빼고, 직접 확인한 것만 쓴다.
+
+5. 금지 기호를 확인하고 릴리스를 만든다.
+
+   ```bash
+   grep -nP '[\x{00B7}\x{318D}\x{2014}\x{2013}\x{2192}\x{2794}]' notes.md
+   gh release create v1.1 --target <main 커밋 SHA> --title "Eolla for macOS v1.1" --notes-file notes.md --latest
+   gh release view v1.1 --json tagName,name,isDraft,isPrerelease,targetCommitish,url
+   ```
+
+   `--target`에는 브랜치 이름 대신 확인한 커밋 SHA를 넣는다. 만드는 사이에 `main`이 움직여도 노트와 태그가 어긋나지 않는다.
+
+6. 최종 답변에 릴리스 주소, 태그와 커밋, 노트에서 뺀 것(아직 `develop`에만 있는 변경 등), 사용자가 확인할 것(App Store 주소 등)을 적는다. 아래 기록 표에 한 줄 더한다.
+
+## 노트 틀
+
+첫 릴리스가 아니면 첫 문단을 "1.1 builds on 1.0. This release adds:"처럼 바꾼다.
+
+```markdown
+Thank you so much for trying Eolla and for keeping a little pet on your desktop! ❤️
+
+## The short version
+
+(첫 문단: 이 버전이 무엇인지 한두 문장) This release adds:
+
+- **(묶음 이름):** (사용자가 느끼는 변화 두세 문장)
+- **(묶음 이름):** ...
+
+(꺼 둔 기능이나 다음 버전 예고가 있으면 한 줄)
+
+## Installing
+
+- **Mac App Store users:** (App Store 주소, 또는 "you'll get this update from the Mac App Store once it's published there.") Requires macOS 15 or later.
+- **Building from source:** open `eolla.xcodeproj` in Xcode 27, select the `eolla` scheme and press Cmd+R. Without your own `GoogleService-Info.plist` the app builds and sends no statistics.
+- **Privacy:** no tracking and no ads. Anonymous usage statistics can be turned off in Settings, Privacy. Full policy: https://eolla.hidly.dev/privacy/
+
+## What's Changed
+
+<details>
+<summary>See the full list of pull requests</summary>
+
+(generate-notes의 `* ...` 줄 그대로)
+
+</details>
+
+(generate-notes의 New Contributors와 Full Changelog 줄 그대로)
+```
+
+PR 줄의 `@아이디` 언급 덕분에 릴리스 페이지 아래에 Contributors가 나온다. 지우지 않는다.
+
+## 기록
+
+| 날짜 | 태그 | 커밋 | 범위 | 메모 |
+| --- | --- | --- | --- | --- |
+| 2026-11-24 | `v1.0` | `e68d5e1` | PR #1부터 #35 | 첫 릴리스. App Store 조회에 아직 없어 설치 안내는 "published there" 문장. 첨부 없음 |
