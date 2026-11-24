@@ -41,6 +41,11 @@ struct PetRecord: Codable, Equatable, Identifiable {
     var stage: PetStage { hatched == false ? .egg : PetStage(activeSeconds: activeSeconds) }
     // 단계와 종에 맞는 모델 이름은 종족 데이터가 정한다.
     var modelID: String { PetContent.family(family)?.modelID(stage: stage, species: species) ?? stage.rawValue }
+    // 다음 단계의 모델 이름. 다 자랐으면 nil이다. 바탕화면 장면이 미리 풀어 두어 알이 깨거나 자라는 순간 멈칫하지 않는다(EOLLA-42).
+    var nextModelID: String? {
+        guard let next = PetStage.allCases.first(where: { $0 > stage }) else { return nil }
+        return PetContent.family(family)?.modelID(stage: next, species: species) ?? next.rawValue
+    }
     var isGrown: Bool { activeSeconds >= PetStage.grown.start }
     // 장면에 칠할 색 이름("종/털색"). 상점에서 산 품종의 알은 금빛 별이 붙는다("paid:" 앞머리). 무료 알에서 나온 유료 품종은 붙지 않는다.
     var sceneColor: String {
