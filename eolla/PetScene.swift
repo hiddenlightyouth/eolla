@@ -238,7 +238,7 @@ struct FoodModel: Decodable {
 
 // 메인 스레드 밖에서도 풀 수 있게 격리하지 않는다. 바탕화면 장면이 다음에 쓸 자세 모델을 백그라운드에서 미리 푼다(PetSceneController.predecode).
 nonisolated struct VoxelModel: Decodable, Sendable {
-    nonisolated struct Cell: Decodable, Sendable {
+    nonisolated struct Cell: Sendable {
         let p: [Float]
         let s: [Float]
         let slot: String
@@ -261,6 +261,48 @@ nonisolated struct VoxelModel: Decodable, Sendable {
     let sheds: Bool?
     let pivots: [String: [Float]]
     let cells: [Cell]
+
+    // 파일은 압축 형식이다(2026-11-25, EOLLA-43, scripts/models/build.mjs의 compact). 칸 종류 표(kinds)와,
+    // 같은 종류가 이어지는 칸 묶음(runs: [종류 번호, x, y, z, x, y, z, ...])을 읽어 예전과 같은 순서의 칸 목록으로 되살린다.
+    // 크기가 없으면 [1, 1, 1], 회전이 없으면 nil이다. 숫자 글자는 예전과 같아서 풀린 값도 비트까지 같다.
+    private enum CodingKeys: String, CodingKey { case id, name, yaw, tone, stage, coat, quirk, gait, sheds, pivots, kinds, runs }
+    private struct Kind: Decodable {
+        let part: String
+        let slot: String
+        let s: [Float]?
+        let r: [Float]?
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        yaw = try container.decode(Float.self, forKey: .yaw)
+        tone = try container.decodeIfPresent([String: Float].self, forKey: .tone)
+        stage = try container.decodeIfPresent(String.self, forKey: .stage)
+        coat = try container.decodeIfPresent([String: String].self, forKey: .coat)
+        quirk = try container.decodeIfPresent(String.self, forKey: .quirk)
+        gait = try container.decodeIfPresent(String.self, forKey: .gait)
+        sheds = try container.decodeIfPresent(Bool.self, forKey: .sheds)
+        pivots = try container.decode([String: [Float]].self, forKey: .pivots)
+        let kinds = try container.decode([Kind].self, forKey: .kinds)
+        let runs = try container.decode([[Float]].self, forKey: .runs)
+        let unit: [Float] = [1, 1, 1]
+        var cells: [Cell] = []
+        cells.reserveCapacity(runs.reduce(0) { $0 + $1.count / 3 })
+        for run in runs {
+            guard let first = run.first, let index = Int(exactly: first), kinds.indices.contains(index), run.count % 3 == 1 else {
+                throw DecodingError.dataCorruptedError(forKey: .runs, in: container, debugDescription: "칸 묶음 형식이 맞지 않는다")
+            }
+            let kind = kinds[index]
+            var at = 1
+            while at < run.count {
+                cells.append(Cell(p: [run[at], run[at + 1], run[at + 2]], s: kind.s ?? unit, slot: kind.slot, part: kind.part, r: kind.r))
+                at += 3
+            }
+        }
+        self.cells = cells
+    }
 
     // 모델 배열 JSON을 풀지 않고 훑어서 모델마다 바이트 조각으로 나눈다. 이름은 조각 맨 앞의 "id" 값에서 읽는다.
     // 생성기(scripts/models/build.mjs)는 JSON.stringify로 id를 맨 앞에 쓴다. 다른 순서면 그 조각만 풀어 이름을 얻는다.
@@ -321,7 +363,7 @@ final class FrameLink: NSObject {
 
 @MainActor
 final class PetSceneController {
-    // 모델 파일(pet-models.json, 206개, 약 12MB)은 한 번에 풀지 않는다(앱 최적화, 2026-11-17).
+    // 모델 파일(pet-models.json, 206개, 약 2.2MB의 압축 형식)은 한 번에 풀지 않는다(앱 최적화, 2026-11-17).
     // 전에는 처음 쓸 때 모두 풀어서 메인 스레드가 0.4초쯤 멈추고 쓰지 않는 모델까지 메모리에 올렸다.
     // 이제 파일을 메모리에 비추기만(mapped) 하고, 한 번 훑어 모델마다 바이트 범위와 이름만 적어 둔다. 모델은 처음 찾을 때 그것만 풀어 기억한다.
     private static let source: (order: [String], ranges: [String: Data]) = {

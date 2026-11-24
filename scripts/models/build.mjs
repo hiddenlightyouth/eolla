@@ -79,6 +79,25 @@ for (const m of models.filter(m => !/-(walk|sleep|hold)$/.test(m.id))) {
   const cheek = Math.max(...cheeks.map(c => Math.abs(c.p[0]) + c.s[0] / 2))
   if (cheek > edge - 0.5) throw new Error(`${m.id}: 볼(${cheek})이 머리 옆선(${edge})에 너무 붙었다`)
 }
+// 앱이 읽는 압축 형식(2026-11-25, EOLLA-43). 칸마다 위치, 크기, 부위, 슬롯 이름을 다 적으면 12MB가 넘었다.
+// 모델마다 칸 종류(부위, 슬롯, 크기, 회전) 표 kinds를 두고, 같은 종류가 이어지는 칸을 묶음 하나([종류 번호, x, y, z, x, y, z, ...])로 적는다.
+// 크기 [1, 1, 1]과 회전 없음은 생략한다. 칸 순서는 그대로라 앱이 만드는 꼭짓점도 예전과 바이트까지 같다. 앱은 VoxelModel.init(from:)에서 칸 목록으로 되살린다.
+// id는 모델 객체 맨 앞에 둔다(VoxelModel.split이 조각 맨 앞의 id로 이름을 읽는다).
+function compact(model) {
+  const { cells, ...rest } = model
+  const kinds = [], index = new Map(), runs = []
+  let last = -1
+  for (const c of cells) {
+    const unit = c.s[0] === 1 && c.s[1] === 1 && c.s[2] === 1
+    const kind = { part: c.part, slot: c.slot, ...(unit ? {} : { s: c.s }), ...(c.r ? { r: c.r } : {}) }
+    const key = JSON.stringify(kind)
+    let k = index.get(key)
+    if (k === undefined) { k = kinds.length; index.set(key, k); kinds.push(kind) }
+    if (k !== last) { runs.push([k]); last = k }
+    runs[runs.length - 1].push(...c.p)
+  }
+  return { ...rest, kinds, runs }
+}
 const out = process.argv[2] ?? new URL('../../eolla/Resources/pet-models.json', import.meta.url)
-fs.writeFileSync(out, JSON.stringify(models))
+fs.writeFileSync(out, JSON.stringify(models.map(compact)))
 console.log(`${models.length}개 모델`)
