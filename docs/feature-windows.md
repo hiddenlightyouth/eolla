@@ -15,15 +15,15 @@ Windows판은 C# (.NET) 네이티브 앱으로 따로 만들고, 펫 모델과 �
 | --- | --- | --- |
 | 리소스(종족, 모델, 색, 음식 JSON, Pretendard) | `eolla-windows/Resources`. 이 저장소의 `eolla/Resources`를 `scripts/sync-resources.sh`(또는 `.ps1`)로 복사한다 | 만듦 |
 | 펫 그리기 | Direct3D 11(Vortice). macOS `PetSceneController`의 노드 구조, 부위와 피벗, 색 공식(`PetTint`), 조명, 카메라 구도를 숫자 그대로 옮겼다 | 만듦, Windows 러너와 Mac 확인용 CPU 렌더러에서 그림 확인 |
-| 움직임 | 숨쉬기, 깜빡임, 스스로 고르는 시선, 돌아서기와 거울상, 걷기(실제 속도에 맞춘 걸음 박자, 반대쪽 출발 때 먼저 돌아서기, 앞 기울기), 달리기, 매달리기, 헤엄, 잠, 졸음, 자다 깨면 기지개, 쓰다듬기, 하품과 혀, 추위 떨림, 낯가림, 품종 버릇, 꼬리 떨어지기, 알의 금과 움찔과 흔들림, 부화, 등장, 펫 바꾸기, 단계 오를 때 반짝임 | 만듦 |
+| 움직임 | 숨쉬기, 깜빡임, 스스로 고르는 시선, 돌아서기와 거울상, 걷기(실제 속도에 맞춘 걸음 박자, 반대쪽 출발 때 먼저 돌아서기, 앞 기울기), 달리기, 매달리기, 헤엄, 잠, 졸음, 자다 깨면 기지개, 쓰다듬기, 하품과 혀, 추위 떨림, 낯가림, 품종 버릇, 꼬리 떨어지기, 알의 금과 움찔과 흔들림, 부화, 등장, 펫 바꾸기, 단계 오를 때 반짝임. 관리 창 무대는 보이지 않거나 다른 앱을 쓰는 동안 장면 갱신을 통째로 건너뛰어, macOS에서 고친 멈춘 무대의 앞 모델 겹침(EOLLA-30)이 생기지 않는다 | 만듦 |
 | 바탕화면 펫 창 | 레이어드 창 + `UpdateLayeredWindow`, 픽셀 알파로 클릭 통과, 끌기, 클릭 인사, 오른쪽 클릭 메뉴, 머리 위 말풍선 | 만듦, 투명하게 뜨는 것은 Windows 러너에서 확인, 마우스 조작은 확인 필요 |
 | 돌아다니기 | macOS `DesktopPetController`의 숫자(옆 110, 위아래 55, 초당 45와 110과 28)를 화면 픽셀로 옮김 | 만듦 |
 | 성장과 저장 | `%LOCALAPPDATA%\Eolla\habitat.json`. macOS `SavedHabitat`과 바이트까지 같은 JSON(Swift `JSONEncoder`로 만든 기록으로 테스트) | 만듦 |
-| 반응 | 유휴 시간(`GetLastInputInfo`), 배터리(`GetSystemPowerStatus`), 발열 대신 CPU 사용률, 화면 잠금, 시스템 잠자기 | 만듦 |
+| 반응 | 유휴 시간(`GetLastInputInfo`), 배터리(`GetSystemPowerStatus`), 발열 대신 CPU 사용률, 화면 잠금, 화면 꺼짐(macOS `screensDidSleep` 대신 `GUID_CONSOLE_DISPLAY_STATE`, 2026-11-24), 시스템 잠자기 | 만듦 |
 | 날씨 반응 | 비, 눈, 추위, 더위와 비와 눈 효과. WeatherKit 대신 MET Norway, 위치는 `Windows.Devices.Geolocation` | 만듦(2026-11-21), 실제 PC 확인 필요 |
 | 익숙한 곳과 낯선 곳 | 3km 칸, 3시간이면 익숙한 곳, 낯선 곳 15분 낯가림, 귀가 반김, 저장된 위치 목록(동네 이름은 OpenStreetMap Nominatim), 기억한 장소 지우기. `%LOCALAPPDATA%\Eolla\places.json` | 만듦(2026-11-21), 실제 PC 확인 필요 |
 | 함께 일하기 | 키 누른 횟수(Raw Input)와 블록 노트북. 따라 치기, 빨리 치기, 생각, 기지개, 쉬기 | 만듦(2026-11-21), 실제 PC 확인 필요 |
-| 그리기 쉬기와 전원 | 잠금이나 깊은 잠에서 그리기 멈춤, 배터리와 절전 모드(또는 발열)에서 덜 그리기 | 만듦(2026-11-21) |
+| 그리기 쉬기와 전원 | 잠금, 화면 꺼짐, 깊은 잠에서 그리기 멈춤(비나 눈이 내리면 깊은 잠에도 그린다), 배터리와 절전 모드(또는 발열)에서 덜 그리기. 그리기 박자는 고해상도 대기 타이머로 맞춘다(기본 해상도의 `Thread.Sleep`은 30장을 21장쯤으로 떨어뜨렸다, EOLLA-25) | 만듦(2026-11-21), 고침(2026-11-24) |
 | 먹이와 돌봄 게이지 | 오른쪽 클릭, 트레이, 홈에서 먹이. 배부름 거절, 좋아하는 음식, 열 칸 게이지, 시무룩한 눈물, 먹이와 물 생각 풍선 | 만듦 |
 | 트레이 | 메뉴 막대 대신 알림 영역 아이콘과 메뉴. macOS의 알 그림 네 가지와 흔들림, 숨김과 등장, 반김 동작을 프레임별 아이콘으로 표시한다 | 만듦 |
 | 관리 창 | WinUI 3. 첫 만남, 홈, 내 펫, 도감, 새 알 확률, 설정 | 만듦, 페이지마다 그려지는 것은 Windows 러너에서 확인, 조작은 확인 필요 |
@@ -66,6 +66,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 | 날짜 | 변경 | 이유 | 해야 할 일 |
 | --- | --- | --- | --- |
 | 2026-11-19 | Windows판의 손 조작 확인 | Mac에서는 Windows 앱을 실행할 수 없다. 공통 로직 테스트(Mac과 Windows에서 통과), GitHub Actions Windows 빌드(x64, ARM64), Windows 러너에서 앱을 켜 바탕화면 펫과 관리 창 페이지마다 화면을 찍는 확인까지만 했다. 마우스 조작은 확인하지 못했다 | Windows PC에서 클릭 통과, 끌기, 클릭 인사, 쓰다듬기, 오른쪽 클릭과 트레이 메뉴, 먹이, 여러 모니터와 배율, 로그인 시 자동 실행, Velopack 설치와 업데이트를 확인한다 |
+| 2026-11-22 | 민수님 `feat/pet-design`: 먹이를 준 뒤 5초 다시 주기 막기와 자다 깨서 먹기(`mealResting`, `mealWake`), 고양이와 강아지와 도마뱀 모양(들림 전용 자세 `-hold`, 잠, 걷기, 꼬마 비율, 크림색 흰 털), 움직임(쉴 때 고개 멈춤, 종족별 걸음새, 연달아 누르기, 달리기 확률, 들면 버둥대다 늘어짐, 자다 뒤척임) | macOS 저장소에만 커밋되어 2026-11-24 `develop`에 머지했다. Windows 저장소에는 대응 커밋이 없다 | `scripts/sync-resources.sh`로 `pet-models.json`을 맞추고, 먹이 잠금과 자다 깨서 먹기, 걸음새와 달리기 확률, 들림과 잠 동작을 Windows 장면과 상태에 옮긴다. 민수님 Windows 브랜치 `fix/macos-polish-1120`(Windows `develop`과 충돌)도 함께 정리한다 |
 
 ### macOS 기능을 Windows에서 바꾼 방식
 
@@ -84,7 +85,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 | `UserDefaults` 익숙한 곳(`eolla.places.v1`) | `%LOCALAPPDATA%\Eolla\places.json`(같은 JSON) |
 | iCloud 보관 | 없음. `%LOCALAPPDATA%\Eolla\habitat.json`에 로컬로만 저장한다. 저장 JSON 형식은 macOS와 바이트까지 같게 맞춰 나중에 동기화할 여지를 남긴다. macOS에서 온 `cloudSync` 같은 값은 지우지 않고 그대로 다시 쓴다 |
 | `SMAppService` 로그인 항목 | 레지스트리 `Run` 키 (MSIX를 쓰지 않으므로) |
-| 관리 창 화면(SwiftUI, Liquid Glass) | WinUI 3로 같은 배치와 숫자(여백, 글자 크기, 버튼 높이, 색)를 옮겼다. Windows에는 유리 효과가 없어 macOS 15의 모습(흰색 옅은 바탕과 테두리 캡슐)을 쓴다(사용자 결정, 2026-11-20). SF Symbols 대신 비슷한 모양의 선 그림을 쓰고, 한국어 Pretendard는 굵기마다 그 굵기의 파일을 쓴다. macOS는 한국어 밖에서 시스템 글꼴(SF, 히라기노, 핑팡)을 쓰지만 Windows 기본 글꼴(Segoe, Yu Gothic, YaHei)은 결이 달라, 영어는 Pretendard, 일본어는 Pretendard JP, 중국어는 Noto Sans SC와 TC를 앱에 담았다(사용자 요청, 2026-11-21). 오른쪽 위에 Windows 창 단추가 있어 홈의 버튼 줄은 macOS보다 24 아래(위에서 44)에 놓는다 창 뒤 데스크톱을 흐리게 비치는 바탕(HabitatBackdrop)은 macOS의 투명도 줄이기 모습처럼 불투명한 흑연색이다 |
+| 관리 창 화면(SwiftUI, Liquid Glass) | WinUI 3로 같은 배치와 숫자(여백, 글자 크기, 버튼 높이, 색)를 옮겼다. Windows에는 유리 효과가 없어 macOS 15의 모습(흰색 옅은 바탕과 테두리 캡슐)을 쓴다(사용자 결정, 2026-11-20). SF Symbols 대신 비슷한 모양의 선 그림을 쓰고, 한국어 Pretendard는 굵기마다 그 굵기의 파일을 쓴다. macOS는 한국어 밖에서 시스템 글꼴(SF, 히라기노, 핑팡)을 쓰지만 Windows 기본 글꼴(Segoe, Yu Gothic, YaHei)은 결이 달라, 영어는 Pretendard, 일본어는 Pretendard JP, 중국어는 Noto Sans SC와 TC를 앱에 담았다(사용자 요청, 2026-11-21). 오른쪽 위에 Windows 창 단추가 있어 홈의 버튼 줄은 macOS보다 24 아래(위에서 44)에 놓는다 창 뒤 데스크톱을 흐리게 비치는 바탕(HabitatBackdrop)은 macOS의 투명도 줄이기 모습처럼 불투명한 흑연색이다. Windows 홈 무대는 모델을 바꿀 때 부화와 펫 교체 연출이 시작되기 전의 몸 크기를 기억한다. 창 크기가 바뀌어도 이 크기를 기준으로 카메라 구도를 계산한다. |
 | 홈페이지 공유 | 홈에서 Windows 기본 공유 창을 열어 화면 언어에 맞는 홈페이지 주소를 넘긴다 |
 | 알림 | 실행 중인 트레이 아이콘에서 Windows 알림을 보낸다. 알림을 누르면 관리 창을 연다. macOS와 같은 설정 키와 돌봄 간격을 쓴다 |
 | Xcode Cloud와 App Store 배포 | Velopack으로 `Setup.exe`와 자동 업데이트 파일을 만든다(Sparkle과 같은 역할). GitHub Actions가 만들어 `v` 태그 때 eolla-downloads Release에 올리고, 사이트의 `/download/windows/`가 그 파일로 연결한다. 패키지 id는 `dev.hidly.eolla`라 설치 폴더(`%LOCALAPPDATA%\dev.hidly.eolla`)가 펫 기록 폴더(`%LOCALAPPDATA%\Eolla`)와 겹치지 않는다. 앱을 지워도 펫 기록은 남는다 |

@@ -16,7 +16,7 @@ export function partBounds(cells, part) {
 
 // 네 발로 걷는 자세. 원본 볏도마뱀붙이 걷기 모델의 비율(머리 높이 10에 몸통 높이 5, 길이 11, 다리 3)을 따른다.
 // 머리는 앞(+z)을 보고, 몸통은 머리 뒤로 눕고, 다리 넷(legFL, legFR, legBL, legBR)은 엉덩이와 어깨를 축으로 흔든다.
-export function walkPose(sp, sit) {
+export function walkPose(sp, sit, hold = false) {
   const o = sp.o
   const sitCells = [...sit.b.cells.values(), ...sit.b.extras]
   // 머리 크기는 가운데 한 줄(x = 0)에 솟은 볏을 빼고 잰다. 이구아나처럼 등 볏이 머리 부위에 붙은 종에서 머리가 떠 보이지 않게 한다.
@@ -52,13 +52,18 @@ export function walkPose(sp, sit) {
     // 어른은 다리를 한 칸 길게 해 몸이 바닥에 깔려 보이지 않게 한다(짧은 다리 품종은 그대로).
     if (sp.stage === 'grown' && !o.shortLegs) legH += 1
   }
+  // 들림 자세(hold): 걷기 몸을 세워 매달면 몸이 앉은 키의 1.5배로 늘어나 상자처럼 보였다(2026-11-22, 디자인 점검).
+  // 몸통을 앉은 키만큼으로 줄인다.
+  if (hold) bodyLen = Math.max(4, Math.round(bodyLen * (mammal ? 0.65 : 0.7)))
+  // 들림은 몸통을 머리 폭의 0.3배까지 좁혀 머리 아래로 어깨선이 보이게 한다. 몸이 머리만큼 넓으면 세웠을 때 얼굴과 몸이 한 덩어리로 보였다(2026-11-22, 사용자 점검).
+  if (hold) half = Math.min(half, Math.max(2, Math.round(headW * 0.3)))
   const y0 = legH, y1 = legH + bodyH - 1
   const z1 = 1, z0 = z1 - bodyLen + 1
   const b = builder()
 
   // 머리와 장식: 몸통 앞 끝 위로 올린다(원본처럼 머리 아래가 등보다 조금 낮다). 머리 뒤쪽이 몸통 앞부분과 겹쳐 목이 끊겨 보이지 않는다.
   // 포유류는 머리를 한 칸 낮춰 턱이 가슴 높이에 온다. 머리 바닥이 등 높이에 걸치면 몸 위에 얹힌 상자처럼 보였다(2026-11-14).
-  const dy = Math.round(y1 - 1 - H.y0) - (mammal ? 1 : 0)
+  const dy = Math.round(y1 - 1 - H.y0) - (mammal ? 2 : 0)
   // 포유류는 머리를 한 칸 더 뒤로 놓아 몸통과 겹친다. 앞 끝에 걸쳐만 있으면 뒤에서 볼 때 목이 끊겨 보였다(2026-11-14).
   const dz = Math.round(z1 - 1 - H.z0) - (mammal ? 1 : 0)
   for (const c of sitCells) {
@@ -69,7 +74,7 @@ export function walkPose(sp, sit) {
   // 몸통: 배는 밝게, 등 가운데에 줄무늬.
   // 포유류는 어깨(앞쪽)를 머리 폭에 맞춰 넓혔다가 엉덩이로 갈수록 좁힌다. 머리가 몸보다 넓으면 뒤에서 볼 때 머리 아래가 선반처럼 튀어나와 잘려 보였다(2026-11-14).
   // 옆 모서리와 엉덩이 쪽 끝의 위 모서리를 깎아 둥글게 하고, 머리가 붙는 어깨 쪽 끝은 깎지 않는다.
-  const shoulder = mammal ? Math.max(half, Math.min(half + 2, Math.round((H.x1 - H.x0) / 2 - 0.5))) : half
+  const shoulder = mammal && !hold ? Math.max(half, Math.min(half + 2, Math.round((H.x1 - H.x0) / 2 - 0.5))) : half
   const widthAt = (z) => {
     if (shoulder === half) return half
     const t = (z - z0) / Math.max(1, z1 - z0)
@@ -82,28 +87,33 @@ export function walkPose(sp, sit) {
         const side = Math.abs(x) === w, end = z === z0
         if (mammal && (end && side || (y === y1 || y === y0) && side || y === y1 && end && Math.abs(x) >= w - 1 || bodyH >= 5 && y === y1 - 1 && end && Math.abs(x) >= w - 1)) continue
         // 품종 무늬(o.walkPaint, 종족 파일): 앉은 몸통의 줄무늬, 얼룩, 흰 엉덩이를 걷는 몸통에도 이어 칠한다. 포유류는 가슴 앞을 밝게 한다.
-        const base = y === y0 ? 'belly' : x === 0 && y === y1 ? 'stripe' : mammal && z === z1 && y < y1 - 1 && Math.abs(x) <= w - 2 ? 'belly' : 'body'
+        // 들림 자세는 세웠을 때 배 전체가 큰 흰 판으로 보여, 가슴 쪽 세 줄만 밝게 칠한다.
+        // 턱 바로 아래 한 줄은 몸색으로 남긴다. 밝은 주둥이와 가슴이 붙어 얼굴과 몸이 한 덩어리로 보였다(2026-11-22, 사용자 점검).
+        const belly = y === y0 && (!hold || (z >= z1 - 3 && z <= z1 - 1))
+        const base = belly ? 'belly' : x === 0 && y === y1 ? 'stripe' : mammal && z === z1 && y < y1 - 1 && Math.abs(x) <= w - 2 ? 'belly' : 'body'
         b.put(x, y, z, (base === 'body' && o.walkPaint?.(x, y, z, { half: w, y0, y1, z0, z1 })) || base, 'body')
       }
   }
 
   // 목(포유류): 머리 뒤통수에서 등으로 계단처럼 내려오는 비탈. 뒤통수 바로 뒤는 등보다 세 칸 높고, 뒤로 한 칸씩 낮아진다.
   // 등이 머리 높이의 3분의 1쯤이라 뒤에서 보면 뒤통수가 벽처럼 서서 잘려 보였다(2026-11-14 사용자 의견).
-  if (mammal) {
+  if (mammal && !hold) {
     const back = Math.round(H.z0 + dz)
-    for (let i = 1; i <= 3; i++) {
+    for (let i = 1; i <= 2; i++) {
       const z = back - i, w = widthAt(z) - 1
       if (z <= z0) break
-      for (let x = -w; x <= w; x++) for (let y = y1 + 1; y <= y1 + 4 - i; y++) {
+      for (let x = -w; x <= w; x++) for (let y = y1 + 1; y <= y1 + 3 - i; y++) {
         // 비탈 위 바깥 모서리는 깎아 둥글게 한다.
-        if (y === y1 + 4 - i && Math.abs(x) === w && w > 1) continue
-        b.put(x, y, z, x === 0 && y === y1 + 4 - i ? 'stripe' : 'body', 'body')
+        if (y === y1 + 3 - i && Math.abs(x) === w && w > 1) continue
+        b.put(x, y, z, x === 0 && y === y1 + 3 - i ? 'stripe' : 'body', 'body')
       }
     }
   }
 
   // 다리 넷과 발. 앞다리는 몸통 앞쪽, 뒷다리는 뒤쪽 모서리에 둔다.
-  const legs = { legFL: [-1, z1 - 1], legFR: [1, z1 - 1], legBL: [-1, z0 + 1], legBR: [1, z0 + 1] }
+  // 들림은 앞다리를 한 칸 뒤(세우면 아래)에 둔다. 턱 옆에 붙으면 얼굴 윤곽을 가렸다.
+  const front = hold ? z1 - 2 : z1 - 1
+  const legs = { legFL: [-1, front], legFR: [1, front], legBL: [-1, z0 + 1], legBR: [1, z0 + 1] }
   for (const [part, [s, lz]] of Object.entries(legs)) {
     for (let y = 0; y < y0 + 1; y++) for (let dx = 0; dx < 2; dx++) for (let dzz = 0; dzz < 2; dzz++) b.put(s * (half - 1 + dx), y, lz - 1 + dzz, 'body', part)
     ;(o.paws ? paw : feet)(b, s * (half - 0.5), lz + 0.5, s, o.pads, part)
@@ -112,8 +122,10 @@ export function walkPose(sp, sit) {
   // 꼬리(잡아따 도마뱀의 꼬리를 따름): 몸통 뒤로 뻗었다가 솟아올라 끝이 앞으로 살짝 말린다.
   // 예전에는 전갈 꼬리처럼 보일까 봐 끝을 꺾지 않았는데, 짧고 밋밋하다는 사용자 의견으로 2026-11-12에 바꿨다. 끝을 등 높이보다 조금만 앞으로 말아 전갈처럼 머리 위로 넘어오지 않게 한다.
   // 포유류 꼬리는 30%쯤 짧고 몸 가까이 선다. 꼬리가 뒤로 길게 뻗으면 걷는 몸 전체가 길쭉해 보였다(2026-11-14).
-  const back = Math.min(bodyLen * 0.75, headH) * (mammal ? 0.55 : 1), top = y1 + Math.min(bodyH * 1.3, headH * 0.75) * (mammal ? 0.8 : 1)
-  const w = o.tailW ?? [2, 1]
+  const back = Math.min(bodyLen * 0.75, headH) * (mammal ? 0.55 : 1.15)
+  // 포유류 꼬리 끝은 등 위로 세 칸까지만 솟는다. 머리 위로 솟으면 안테나처럼 보였고, 머리 아래 끝에 맞추면 몸 뒤에 숨었다(2026-11-22).
+  const top = mammal ? y1 + 3 : y1 + 0.5
+  const w = mammal ? [2, 2] : (o.tailW ?? [2, 1])
   // 품종 꼬리(tailKind): 'stub'은 엉덩이에 작은 털 뭉치만, 'puff'는 등 위 털 뭉치, 'fan'은 등에 얹은 넓은 부채, 'curl'은 등 위로 동그랗게 말리고, 'pom'은 짧게 서서 끝에 방울이 달린다.
   if (o.tailKind === 'stub') for (const s of [-1, 1]) b.half(s * 1, y0 + 1.5, z0 - 0.5, [2, 2.2, 1.2], 'belly', 'tail')
   else if (o.tailKind === 'dog') {
@@ -127,7 +139,13 @@ export function walkPose(sp, sit) {
     tailLine(b, [[0, y1 - 1, z0], [0, y1 + 1, z0 - 1], [0, y1 + 3, z0 - 1.5]], 1, 1, () => 'body')
     b.half(0, y1 + 4, z0 - 1.6, [2.4, 2.4, 2.4], 'mark', 'tail')
   } else
-  tailLine(b, [[0, y0 + 1, z0], [0, y0 + 0.5, z0 - back * 0.45], [0, y0 + 1.5, z0 - back * 0.82], [0, (y0 + 1.5 + top) / 2, z0 - back], [0, top, z0 - back * 0.96], [0, top + 0.8, z0 - back * 0.78], [0, top, z0 - back * 0.62]], o.tailKind === 'bushy' ? 3 : w[0], o.tailKind === 'bushy' ? 2 : w[1], o.tailLinePaint)
+  {
+    // 도마뱀은 뒤로 낮게 끌고, 고양이는 엉덩이에서 비스듬히 올라 머리 아래 높이에서 끝만 살짝 만다(물음표 모양).
+    const path = mammal
+      ? [[0, y0 + 1, z0], [0, y0 + 1.5, z0 - back * 0.45], [0, (y0 + top) / 2, z0 - back * 0.8], [0, top, z0 - back * 0.85], [0, top + 0.6, z0 - back * 0.6]]
+      : [[0, y0 + 1, z0], [0, y0 + 0.8, z0 - back * 0.4], [0, y0 + 1.2, z0 - back * 0.75], [0, y0 + 2, z0 - back]]
+    tailLine(b, path, o.tailKind === 'bushy' ? 3 : w[0], o.tailKind === 'bushy' ? 2 : w[1], o.tailLinePaint)
+  }
 
   const legPivots = Object.fromEntries(Object.entries(legs).map(([part, [s, lz]]) => [part, [s * (half - 0.5), y0, lz]]))
   const shift = (p) => [p[0], p[1] + dy, p[2] + dz]
@@ -211,10 +229,12 @@ function curlPose(sp, sit) {
   const b = builder()
 
   // 몸이 도는 길: 가운데(0, 0)를 중심으로 반지름 R인 반원. 각도 0은 앞(+z), 왼쪽이 음수다.
-  const R = 5 * k, A0 = -2.2, A1 = 1.25 - 2 * Math.PI // 가슴(-126도)에서 뒤(180도)를 돌아 엉덩이(72도)까지
+  // 고리를 머리 쪽으로 바짝 감고(반지름 5에서 4.4), 몸 언덕은 머리보다 낮게 해 머리가 앞에 얹힌 모습이 되게 한다.
+  // 몸이 머리만큼 높으면 바탕화면 카메라에서 큰 덩어리 앞에 얼굴 상자가 붙은 것처럼 보였다(2026-11-22, 사용자 점검).
+  const R = 4.4 * k, A0 = -2.2, A1 = 1.25 - 2 * Math.PI // 가슴(-126도)에서 뒤(180도)를 돌아 엉덩이(72도)까지
   const at = (u) => { const a = A0 + (A1 - A0) * u; return [R * Math.sin(a), R * Math.cos(a)] }
   // 굵기: 가슴에서 엉덩이로 갈수록 굵고 높다.
-  const halfW = (u) => (2.8 + 0.9 * u) * k, peak = (u) => (4.6 + 1.4 * u) * k
+  const halfW = (u) => (2.6 + 0.9 * u) * k, peak = (u) => (3.6 + 1.2 * u) * k
   const samples = Array.from({ length: 41 }, (_, i) => i / 40)
   // 칸마다 가장 가까운 길 위 점을 찾아 높이를 정한다. 바깥쪽(등)으로 높이 중심을 조금 민다.
   const field = (x, z) => {
@@ -255,7 +275,8 @@ function curlPose(sp, sit) {
   // 머리: 가슴 끝 바로 앞, 앞 왼쪽 바닥에 턱을 괴고 앞을 본다.
   const [cx, cz] = at(0)
   const headW = H.x1 - H.x0
-  const dx = Math.round(cx + 1.2 * k - headW / 2 - H.x0), dy = Math.round(-H.y0), dz = Math.round(cz + 0.5 * k - H.z0)
+  // 머리를 한 칸 바닥에 묻어 턱을 앞발 위에 괸 것처럼 한다. 바닥에 선 채 앞을 보면 식빵 앞면에 얼굴이 붙은 것처럼 보였다(2026-11-22, 디자인 점검).
+  const dx = Math.round(cx + 1.2 * k - headW / 2 - H.x0), dy = Math.round(-H.y0) - 1, dz = Math.round(cz + 0.5 * k - H.z0)
   for (const c of sitCells) {
     if (!HEAD_PARTS.has(c.part ?? 'body')) continue
     if (c.y + dy + c.s[1] / 2 <= 0.01) continue
@@ -265,17 +286,20 @@ function curlPose(sp, sit) {
   const front = H.z1 + dz, mid = (H.x0 + H.x1) / 2 + dx
 
   // 턱 밑으로 모은 앞발 둘. 발끝만 얼굴 앞으로 살짝 나온다.
-  for (const s of [-1, 1]) b.half(mid + s * 1.6 * k, 0.5, front - 0.4, [1.8 * k, 1, 2.2], 'body', 'body')
+  // 앞발은 몸색 그대로 얼굴보다 한 칸 앞으로 내밀어 그늘로 보이게 한다. 밝게 칠하면 얼굴 밑에서 이빨처럼 보였다(2026-11-22).
+  for (const s of [-1, 1]) b.half(mid + s * 1.8 * k, 0.6, front + 0.4, [2 * k, 1.2, 2.6], 'body', 'body')
 
   // 꼬리: 엉덩이에서 나와 몸 앞쪽 바깥을 돌아 턱 밑 앞발 옆까지 감싼다. 바닥에 낮게 깔려 얼굴을 가리지 않는다.
   const [hx, hz] = at(1)
   const tailPivot = [hx, 0.5, hz]
   // 뒷발: 엉덩이 앞 끝에서 바닥에 놓여 머리 쪽을 향한다. 둥글게 만 몸의 끝이 엉덩이라는 게 보인다.
   const hd = Math.hypot(hx, hz)
-  b.half(hx - 1.2 * k * hz / hd * -1 - 0.8 * k, 0.6, hz + 1.6 * k, [2.2 * k, 1.2, 2.6 * k], 'body', 'body')
+  b.half(hx - 1.2 * k * hz / hd * -1 - 0.8 * k, 0.6, hz + 1.6 * k, [1.8 * k, 1.2, 2.2 * k], 'belly', 'body')
   if (o.tailKind === 'stub') return { b, shift: (p) => [p[0] + dx, p[1] + dy, p[2] + dz], tailPivot } // 꼬리 없는 품종(웰시코기)
   const bushy = o.tailKind === 'bushy' || o.tailKind === 'fan' || o.tailKind === 'puff'
-  const w0 = bushy ? Math.max(3, Math.round(2.5 * k)) : Math.max(2, Math.round(2.2 * k)), w1 = bushy ? Math.max(2, w0 - 1) : 1
+  // 꼬리는 굵게 해 얼굴 앞을 감은 고리가 멀리서도 보이게 한다.
+  // 끝으로 갈수록 가늘어진다. 끝까지 굵으면 뭉툭하게 잘린 벽돌처럼 보였다.
+  const w0 = bushy ? Math.max(3, Math.round(2.8 * k)) : Math.max(3, Math.round(2.6 * k)), w1 = bushy ? Math.max(2, w0 - 1) : 1
   const rr = R + halfW(1) + 0.4 // 몸 바깥을 돈다(안쪽이면 몸에 묻혀 안 보였다)
   const pts = []
   for (let i = 0; i <= 8; i++) {
@@ -284,7 +308,9 @@ function curlPose(sp, sit) {
   }
   // 끝은 얼굴 오른쪽 볼 옆에서 멈춘다. 입 앞까지 오면 밝은 꼬리 끝이 입에 문 막대처럼 보였다.
   pts.push([mid + headW * 0.5 + 0.5, (w1 - 1) / 2 + 0.5, front - 1.5 * k])
-  const stripes = o.tailLinePaint ?? ((t, top) => (top && Math.floor(t * 8) % 2 ? 'stripe' : 'body'))
+  // 꼬리 끝은 밝게 칠해 얼굴 앞을 감은 고리가 몸과 구분되게 한다(2026-11-22, 디자인 점검).
+  // 굵은 꼬리에 줄무늬를 그대로 칠하면 진한 벽돌처럼 보여, 잠 꼬리는 몸색에 끝만 밝게 둔다.
+  const stripes = (t) => (t > 0.8 ? 'belly' : 'body')
   tailLine(b, pts, w0, w1, stripes, 'tail')
   if (o.tailKind === 'pom') b.half(...pts[pts.length - 1].map((v, i) => (i === 1 ? v + 0.6 : v)), [2.4, 2.2, 2.4], 'belly', 'tail')
 

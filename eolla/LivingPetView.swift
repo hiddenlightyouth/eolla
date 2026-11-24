@@ -23,12 +23,16 @@ struct LivingPetView: View {
     @State private var mood: PetMood = .idle
     @State private var celebration = 0
     @State private var cheer: Task<Void, Never>?
+    // 연달아 누르면 반응이 점점 작아진다(PetStore.greetLevel과 같다).
+    @State private var tappedAt = Date.distantPast
+    @State private var greets = 0
+    @State private var greetLevel = 0
 
     private var resting: Bool { paused || scenePhase != .active || !appearsActive }
 
     var body: some View {
         PetSceneView(modelID: modelID, color: color, mood: mood, reducedMotion: calm,
-                     rare: rare, egg: egg, celebration: celebration, fit: fit, paused: resting, displayOnly: true, crisp: crisp)
+                     rare: rare, egg: egg, celebration: celebration, fit: fit, paused: resting, greets: greets, greetLevel: greetLevel, displayOnly: true, crisp: crisp)
             .allowsHitTesting(interactive)
             .onTapGesture { tap() }
             // 누르면 반기는 펫이라 손가락 커서를 보인다(사용자 요청, 2026-11-17).
@@ -44,6 +48,10 @@ struct LivingPetView: View {
     private func tap() {
         guard interactive else { return }
         if modelID == "egg" { onEggTap(); return }
+        let now = Date()
+        greetLevel = now.timeIntervalSince(tappedAt) < 4 ? min(greetLevel + 1, 2) : 0
+        tappedAt = now
+        guard greetLevel == 0 else { greets += 1; return }
         celebration += 1
         guard !calm, mood == .idle else { return }
         mood = .happy
