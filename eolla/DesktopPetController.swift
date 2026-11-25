@@ -360,7 +360,8 @@ final class DesktopPetController {
     }
 
     func sync() {
-        guard store.current != nil, store.isVisible else {
+        // 튜토리얼 동안은 관리 창 카드에 펫이 나오므로 바탕화면 펫을 잠깐 숨긴다(PetStore.desktopShown).
+        guard store.current != nil, store.desktopShown else {
             stopMouseRouting()
             stopWandering()
             panel?.orderOut(nil)
@@ -504,15 +505,18 @@ struct DesktopPetView: View {
 // 담백하게: 색은 쓰지 않는다. 그림자는 바탕화면에서 떠 보일 만큼만 아주 옅게.
 struct SpeechBubble: View {
     let text: String
+    // 펫 아래에 띄울 때는 꼬리가 위를 향한다(튜토리얼).
+    var tailUp = false
 
     var body: some View {
         VStack(spacing: -1) {
+            if tailUp { BubbleTail().fill(Color.white).frame(width: 10, height: 6).rotationEffect(.degrees(180)) }
             Text(text)
                 .petFont(12.5, .semibold)
                 .foregroundStyle(Color.black.opacity(0.82))
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            BubbleTail().fill(Color.white).frame(width: 10, height: 6)
+            if !tailUp { BubbleTail().fill(Color.white).frame(width: 10, height: 6) }
         }
         .compositingGroup()
         .shadow(color: .black.opacity(0.18), radius: 4, y: 1)

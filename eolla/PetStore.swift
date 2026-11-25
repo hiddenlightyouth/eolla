@@ -86,6 +86,21 @@ struct PetPreferences: Codable, Equatable {
     var careReminders: Bool?
     var snackReminderHours: Int?
     var waterReminderHours: Int?
+    // 펫 다루는 법 튜토리얼(PetGuideView)을 본 적이 있는지. 건너뛰거나 창을 닫아도 본 것으로 친다(EOLLA-46).
+    // nil은 아직 못 봤다는 뜻이라, 이 필드가 없던 버전에서 업데이트한 사람도 알이 아니면 한 번 뜬다.
+    // iCloud를 합칠 때 설정은 이 Mac의 것을 남기므로(merged) 이 Mac에 남는 기록이다.
+    var guideSeen: Bool?
+}
+
+// 튜토리얼이 시작된 곳. 사용 통계 guide_begin의 source로 보낸다.
+enum PetGuideSource: String { case hatch, launch, replay, debug }
+
+// 튜토리얼 단계가 기다리는 실제 조작. 저장소가 그 조작을 처리할 때 알린다(PetStore.guideEvent).
+enum PetGuideAction { case greet, pet }
+
+struct PetGuideEvent: Equatable {
+    let action: PetGuideAction
+    let id: Int
 }
 
 struct SavedHabitat: Codable, Equatable {
@@ -318,6 +333,14 @@ final class PetStore: ObservableObject {
     private var cloudObserver: NSObjectProtocol?
     private var lastCloudSave = ProcessInfo.processInfo.systemUptime
     var desktop: DesktopPetController?
+    // 관리 창을 여는 길. AppDelegate가 넣는다(showHome). 튜토리얼을 띄울 때 창이 닫혀 있으면 연다.
+    var showHome: ((String) -> Void)?
+    // 튜토리얼(PetGuideView). 도는 동안 값이 있고, 그동안 바탕화면 펫은 잠깐 숨는다(visible 설정은 그대로다).
+    @Published private(set) var guide: PetGuideSource?
+    // 튜토리얼 단계가 기다리는 조작(인사, 쓰다듬기)이 일어날 때마다 번호를 올려 알린다.
+    @Published private(set) var guideEvent: PetGuideEvent?
+    // 튜토리얼을 띄울 조건이 처음 맞은 때. 켜자마자 바로 덮지 않고 조금 뒤에 띄운다.
+    private var guideDueSince: Date?
 
     init(defaults: UserDefaults = .standard, cloud: NSUbiquitousKeyValueStore? = nil, startTimer: Bool = true) {
         self.defaults = defaults
@@ -598,7 +621,7 @@ final class PetStore: ObservableObject {
         return ("어라? 새 알이 도착했어요!", "새 알을 주우면, 현재 함께하고 있는 \(name)\(hasBatchim(name) ? "은" : "는") 내 펫 탭에 안전하게 보관되며, 줍는 즉시 새로운 알을 키워요!")
     }
 
-    private static func hasBatchim(_ word: String) -> Bool {
+    static func hasBatchim(_ word: String) -> Bool {
         guard let last = word.unicodeScalars.last?.value, (0xAC00...0xD7A3).contains(last) else { return false }
         return (last - 0xAC00) % 28 != 0
     }
@@ -752,6 +775,10 @@ final class PetStore: ObservableObject {
 
     var cloudSync: Bool { habitat.preferences.cloudSync == true }
     var isVisible: Bool { habitat.preferences.visible }
+    // 바탕화면 펫이 실제로 떠 있는지. 튜토리얼 동안은 숨겨 둔다(visible 설정은 그대로다).
+    var desktopShown: Bool { isVisible && guide == nil }
+    // 펫이 어딘가에 보이는지. 튜토리얼 동안은 관리 창 카드에 보이므로 숨겨 둔 펫도 먹이고 쓰다듬을 수 있다.
+    var petShown: Bool { isVisible || guide != nil }
     var reducedMotion: Bool { habitat.preferences.reducedMotion || Self.systemReducesMotion }
     // 시스템 설정의 동작 줄이기. 바탕화면 펫이 매 프레임 묻기 때문에 값을 기억해 두고, 시스템 설정이 바뀔 때만 다시 읽는다.
     // 전에는 바꿔도 다른 변화가 생길 때까지 펫이 알아채지 못했다. 이제 바뀌는 즉시 화면을 다시 맞춘다.
@@ -1100,7 +1127,7 @@ final class PetStore: ObservableObject {
 
     // 지금 먹이를 줄 수 있는지. 먹는 중, 먹다가 들려 쉬는 중, 들려 있을 때, 깨어나는 중, 숨어 있을 때는 줄 수 없다.
     // 숨어 있으면 먹는 모습이 어디에도 보이지 않아 빼 두었다(2026-11-19, 사용자 점검. Windows PetStore.CanFeed와 같다).
-    var canFeed: Bool { meal == nil && !mealResting && mood != .held && !hatching && isVisible && current != nil }
+    var canFeed: Bool { meal == nil && !mealResting && mood != .held && !hatching && petShown && current != nil }
 
     // 먹다가 들려 연출이 끊겨도, 먹기가 원래 끝났을 때(먹이를 준 뒤 mealLength초)까지는 다음 먹이를 줄 수 없다.
     // 들었다 놓으면 바로 또 줄 수 있어서, 물처럼 횟수 제한이 없는 먹이로 게이지를 한 번에 채울 수 있었다(2026-11-22, 사용자 점검. Windows PetStore.MealResting과 같다).
@@ -1174,7 +1201,7 @@ final class PetStore: ObservableObject {
 
     // 관리 창이나 메뉴 막대에서 연출이 끝난 경우. 바탕화면 펫이 보이면 바탕화면이 끝을 알린다(걸어가는 만큼 더 길다).
     func finishMealOffDesktop(_ id: Int) {
-        if !isVisible { finishMeal(id) }
+        if !desktopShown { finishMeal(id) }
     }
 
     func greet() {
@@ -1182,6 +1209,7 @@ final class PetStore: ObservableObject {
         if current?.isEggWaiting == true { hatch(); return }
         guard meal == nil else { return }
         track("pet_greeted", ["stage": current?.stage.rawValue ?? "none", "mood": mood.rawValue])
+        noteGuide(.greet)
         let now = Date()
         greetLevel = current?.stage != .egg && now.timeIntervalSince(greetedAt) < 4 ? min(greetLevel + 1, 2) : 0
         greetedAt = now
@@ -1243,7 +1271,7 @@ final class PetStore: ObservableObject {
     // 1.6초 안에 방향을 세 번 바꾸면 쓰다듬는 중이 되고, 문지르기를 0.9초 멈추면 끝나며 기뻐한다.
     // 바탕화면은 펫 표면 위에서만(DesktopPetController), 메뉴 막대와 관리 창은 무대 위에서 커서 위치를 넘긴다.
     func rub(x: CGFloat) {
-        guard current != nil, isVisible, !hatching, meal == nil, mood != .held else { return }
+        guard current != nil, petShown, !hatching, meal == nil, mood != .held else { return }
         let now = ProcessInfo.processInfo.systemUptime
         if now - lastRubAt > 0.5 { rubLastX = nil; rubDirection = 0; rubTurns.removeAll() }
         lastRubAt = now
@@ -1271,10 +1299,74 @@ final class PetStore: ObservableObject {
             self.petting = false
             self.pettedAt = Date()
             self.track("pet_petted", ["stage": self.current?.stage.rawValue ?? "none"])
+            self.noteGuide(.pet)
             self.menuBarHops += 1
             self.reactionUntil = Date().addingTimeInterval(1.5)
             self.mood = .happy
         }
+    }
+
+    // 펫 다루는 법 튜토리얼(PetGuideView, EOLLA-46). 쓰다듬기처럼 해 보지 않으면 모르는 조작을 관리 창에서 한 번 알려 준다.
+    // 알이 아닌 펫이 있고 아직 본 적이 없으면 띄운다. 알이 깨는 순간과, 이 기능이 생긴 버전으로 업데이트한 뒤 처음 켤 때 여기에 걸린다.
+    var guideDue: Bool {
+        live && canPersist && guide == nil && habitat.preferences.guideSeen != true
+            && current.map { $0.stage != .egg } == true && !hatching
+    }
+
+    // 1초마다 부른다(tick). 켜자마자 덮지 않고 1.5초 뒤에, 막 깨어난 아기는 깨는 연출과 종이 드러나는 줄을 본 뒤(4.5초)에 띄운다.
+    private func checkGuide() {
+        guard guideDue else { guideDueSince = nil; return }
+        let now = Date()
+        let since = guideDueSince ?? now
+        guideDueSince = since
+        if let hatchedAt = current?.hatchedAt, now.timeIntervalSince(hatchedAt) < 15 {
+            if now.timeIntervalSince(hatchedAt) >= 4.5 { beginGuide(.hatch) }
+        } else if now.timeIntervalSince(since) >= 1.5 {
+            beginGuide(.launch)
+        }
+    }
+
+    // 관리 창을 열고(닫혀 있으면) 튜토리얼을 덮는다. 펼쳐 둔 화면은 닫고, 바탕화면 펫은 끝날 때까지 숨긴다.
+    func beginGuide(_ source: PetGuideSource) {
+        guard guide == nil, current.map({ $0.stage != .egg }) == true, !hatching else { return }
+        guideDueSince = nil
+        homePage = nil
+        greeting = false
+        guide = source
+        track("guide_begin", ["source": source.rawValue, "stage": current?.stage.rawValue ?? "none"])
+        desktop?.sync()
+        showHome?("guide")
+    }
+
+    // 끝까지 했든 건너뛰었든(창을 닫아도) 본 것으로 남긴다. step은 끝난 단계 번호, reason은 건너뛴 길(button, escape, closed)이다.
+    func endGuide(finished: Bool, step: Int, reason: String = "button") {
+        guard guide != nil else { return }
+        guide = nil
+        if finished { track("guide_complete") } else { track("guide_skip", ["step": step, "reason": reason]) }
+        if habitat.preferences.guideSeen != true {
+            habitat.preferences.guideSeen = true
+            save(toCloud: false)
+        }
+        desktop?.sync()
+    }
+
+    // 단계 하나를 마쳤을 때. by는 실제로 해 봤는지(action), 다음 버튼으로 넘겼는지(button)다.
+    func trackGuideStep(_ step: Int, name: String, by: String) {
+        track("guide_step", ["step": step, "name": name, "by": by])
+    }
+
+    // 단계를 마쳐 칭찬할 때 폴짝 기뻐한다. 인사로 마친 단계는 이미 기뻐하고 있다.
+    func guideHop() {
+        guard guide != nil, meal == nil, mood != .happy else { return }
+        reactionUntil = Date().addingTimeInterval(1.5)
+        mood = .happy
+    }
+
+    private var guideEvents = 0
+    private func noteGuide(_ action: PetGuideAction) {
+        guard guide != nil else { return }
+        guideEvents += 1
+        guideEvent = PetGuideEvent(action: action, id: guideEvents)
     }
 
     // 펫이 직접 하는 짧은 말. 단계와 시간대마다 몇 줄씩 섞어서 누를 때마다 다르게 들린다.
@@ -1559,6 +1651,7 @@ final class PetStore: ObservableObject {
         lastTick = now
         if !sleeping, !sessionLocked, lockedAt == nil, current?.stage != .egg, current != nil { pendingCare += elapsed }
         refreshCraving()
+        checkGuide()
         checkCareReminder(now)
         // 성장 멈춤은 디버그 창을 열 수 있는 빌드에서만 듣는다. App Store판으로 바꿔 깔면 평소처럼 자란다.
         let growing = !(debugHoldGrowth && DebugAccess.shared.allowed)
@@ -1778,6 +1871,13 @@ final class PetStore: ObservableObject {
     }
 
     func debugCelebrate() { celebration += 1 }
+
+    // 튜토리얼(디버그 창 동작 탭). 띄우기는 본 기록과 상관없이 바로 띄우고, 기록 지우기는 다음 1.5초 뒤에 저절로 뜨게 한다.
+    func debugGuide() { beginGuide(.debug) }
+    func debugForgetGuide() {
+        habitat.preferences.guideSeen = nil
+        save(toCloud: false)
+    }
 
     // 관리자(디버그 창 "관리자" 칸): 지금 친구의 종을 바로 바꾼다. 유료 품종도 사지 않고 고를 수 있다.
     // 성장 시간, 이름은 그대로 두고, 색은 새 종의 색으로 맞춘다. 개발 빌드와 TestFlight에서만 쓴다.

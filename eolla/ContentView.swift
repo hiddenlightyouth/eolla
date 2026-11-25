@@ -48,7 +48,7 @@ struct ContentView: View {
                 .overlay(alignment: .top) { header }
                 .overlay(alignment: .bottomTrailing) { links }
                 // 다른 화면을 펼친 동안에도 펫 장면은 그대로 두고 가리기만 한다(다시 만들면 동작이 처음부터 시작된다).
-                .opacity(page == nil ? 1 : 0).allowsHitTesting(page == nil).accessibilityHidden(page != nil)
+                .opacity(page == nil ? 1 : 0).allowsHitTesting(page == nil).accessibilityHidden(page != nil || store.guide != nil)
                 .transition(.opacity)
             }
             if let page {
@@ -62,8 +62,13 @@ struct ContentView: View {
                 }
                 .transition(.opacity)
             }
+            // 펫 다루는 법 튜토리얼(EOLLA-46). 창 전체를 어둡게 덮는다.
+            if store.guide != nil, store.current != nil {
+                PetGuideView().transition(.opacity).zIndex(1)
+            }
         }
         .animation(.easeInOut(duration: 0.22), value: page)
+        .animation(store.reducedMotion ? nil : .easeInOut(duration: 0.35), value: store.guide != nil)
         // 분양하거나 재설정해 화면이 바뀔 때 천천히 번갈아 나타난다.
         .animation(.easeInOut(duration: 0.9), value: store.current == nil)
         .foregroundStyle(HabitatStyle.ink)
@@ -124,10 +129,15 @@ struct ContentView: View {
     static let developerPage = URL(string: "https://hidly.dev/")!
 
     // 오른쪽 아래 구석의 작은 글자 링크 둘(사용자 요청, 2026-11-17). 펫보다 눈에 띄지 않게 옅은 글자로 둔다.
+    // 공식 홈페이지와 튜토리얼 다시 보기다(EOLLA-46). 개발자 소개는 설정 맨 아래로 옮겼다. 튜토리얼은 알이면 숨긴다.
     private var links: some View {
         HStack(spacing: 18) {
-            Link("개발자 소개", destination: Self.developerPage).petPointer()
-            Link("Eolla 소개", destination: Self.homepage).petPointer()
+            Link("공식 홈페이지", destination: Self.homepage).petPointer()
+            if store.current?.stage != .egg {
+                Button("튜토리얼 다시 보기") { store.beginGuide(.replay) }
+                    .buttonStyle(.plain).petPointer()
+                    .accessibilityInputLabels([Text("튜토리얼 다시 보기"), Text("튜토리얼")])
+            }
         }
         .petFont(12, .medium).foregroundStyle(HabitatStyle.muted)
         .padding(.trailing, 40).padding(.bottom, 24)
@@ -148,7 +158,7 @@ struct ContentView: View {
             PetStageBackground(warm: store.isEggWaiting || store.hatching || store.growthMoment != nil, cornerRadius: 28, glow: CGSize(width: 340 * scale, height: 60 * scale), card: false)
             LivingPetView(modelID: store.modelID, color: store.sceneColor,
                           rare: store.current?.isRare ?? false, calm: store.reducedMotion,
-                          egg: store.eggPhase, paused: page != nil,
+                          egg: store.eggPhase, paused: page != nil || store.guide != nil,
                           crisp: true,
                           fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.stage) * 0.92),
                           onEggTap: { store.greet() })
@@ -948,6 +958,10 @@ struct PetSettingsView: View {
             Text(verbatim: Self.version)
                 .petFont(11).foregroundStyle(HabitatStyle.muted)
                 .frame(maxWidth: .infinity)
+            // 개발자 소개. 관리 창 오른쪽 아래에 있던 것을 옮겼다(EOLLA-46).
+            Link("개발자 소개", destination: ContentView.developerPage).petPointer()
+                .petFont(12, .medium).foregroundStyle(HabitatStyle.muted)
+                .frame(maxWidth: .infinity).padding(.top, -24)
             if let version = update.available {
                 HStack(spacing: 8) {
                     Text("새 버전이 나왔어요 (\(version))").foregroundStyle(HabitatStyle.secondary)

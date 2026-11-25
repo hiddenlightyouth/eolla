@@ -540,6 +540,8 @@ final class PetSceneController {
     private var thoughtTarget: (x: CGFloat, mirrored: Bool)?
     private var thoughtX: CGFloat = 0
     private var nextThoughtSpot: CFTimeInterval = 0
+    // 튜토리얼처럼 생각 풍선을 보여 주는 게 목적인 장면. 곧바로 띄우고 2.2초마다 쉬지 않고 음식을 번갈아 바꾼다.
+    var briskThoughts = false
     // 시무룩: 배고프거나 목마를 때(포만감이나 수분 20% 이하). 생각 풍선과 함께 보인다(2026-11-17 사용자 결정). 성장에는 영향이 없고 모습만 바뀐다(docs/feature-feeding.md).
     // 눈꼬리가 처진 눈꺼풀(eyesDroop), 떨군 고개와 한숨, 느릿느릿한 걸음. 먹으면 게이지가 차면서 바로 돌아온다.
     private var sulky: Bool { !craving.isEmpty && key != "egg" && !key.hasSuffix("-sleep") }
@@ -1288,7 +1290,7 @@ final class PetSceneController {
         if let shown = shownThought {
             if !can || now >= thoughtUntil || !craving.contains(shown) {
                 hideThought(animated: true)
-                nextThought = now + .random(in: 14...22)
+                nextThought = now + (briskThoughts ? 0.35 : .random(in: 14...22))
             } else {
                 if now >= nextThoughtSpot, let spot = thoughtSpot(size: thoughtSize) {
                     nextThoughtSpot = now + 0.1
@@ -1301,10 +1303,10 @@ final class PetSceneController {
             }
         } else if !can {
             // 깨어나거나 다 먹은 직후에 바로 뜨지 않게 조금 기다린다.
-            nextThought = max(nextThought, now + 3)
+            nextThought = max(nextThought, now + (briskThoughts ? 0.3 : 3))
         } else if now >= nextThought {
             thoughtTurn += 1
-            if showThought(craving[thoughtTurn % craving.count], animated: true) { thoughtUntil = now + 5 } else { nextThought = now + 20 }
+            if showThought(craving[thoughtTurn % craving.count], animated: true) { thoughtUntil = now + (briskThoughts ? 2.2 : 5) } else { nextThought = now + (briskThoughts ? 0.5 : 20) }
         }
     }
 
@@ -1494,7 +1496,7 @@ final class PetSceneController {
 
     func update(modelID: String, color: String, mood: PetMood, reduced: Bool, rare: Bool = false, egg: EggPhase? = nil, walking: Int = 0, meal: PetMeal? = nil, work: PetWork? = nil, petting: Bool = false, craving: [String] = []) {
         paint = (color, rare)
-        if self.craving.isEmpty, !craving.isEmpty { nextThought = CACurrentMediaTime() + 2 }
+        if self.craving.isEmpty, !craving.isEmpty { nextThought = CACurrentMediaTime() + (briskThoughts ? 0.3 : 2) }
         self.craving = craving
         defer { if !driving { stillThought() } }
         if petting != livePetting {
@@ -2819,6 +2821,10 @@ struct PetSceneView: NSViewRepresentable {
     var crisp = false
     // 다음 단계 모델 이름. 바탕화면 장면이 미리 풀어 자라는 순간 멈칫하지 않게 한다.
     var upcoming: String? = nil
+    // 바탕화면이 아닌 곳(튜토리얼 카드)의 우클릭과 Control 클릭. 바탕화면 펫은 interaction이 메뉴를 띄운다.
+    var onRightClick: ((NSEvent, NSView) -> Void)? = nil
+    // 생각 풍선을 곧바로 띄우고 쉬지 않고 번갈아 보여 준다(튜토리얼의 배고픔 단계).
+    var briskThoughts = false
 
     func makeCoordinator() -> PetSceneController { PetSceneController() }
     func makeNSView(context: Context) -> SCNView {
@@ -2854,6 +2860,7 @@ struct PetSceneView: NSViewRepresentable {
     func updateNSView(_ view: SCNView, context: Context) {
         context.coordinator.switchPet(petID, reduced: reducedMotion)
         context.coordinator.upcoming = upcoming
+        context.coordinator.briskThoughts = briskThoughts
         context.coordinator.update(modelID: modelID, color: color, mood: mood, reduced: reducedMotion, rare: rare, egg: egg, walking: walking, meal: meal, work: work, petting: petting, craving: craving)
         context.coordinator.updateWeather(weather, reduced: reducedMotion)
         context.coordinator.celebrate(celebration, reduced: reducedMotion)
@@ -2874,6 +2881,7 @@ struct PetSceneView: NSViewRepresentable {
         context.coordinator.power = power
         if let view = view as? PetSCNView {
             view.controller = context.coordinator
+            view.onRightClick = onRightClick
             view.wantsPlaying = !reducedMotion
             view.wantsPause = paused
             view.refreshPlaying()
@@ -2891,6 +2899,7 @@ enum PetPower { case plugged, battery, saver }
 final class PetSCNView: SCNView {
     weak var interaction: DesktopPetController?
     weak var controller: PetSceneController?
+    var onRightClick: ((NSEvent, NSView) -> Void)?
     var wantsPlaying = true
     var wantsPause = false
     private var occlusion: NSObjectProtocol?
@@ -2936,7 +2945,12 @@ final class PetSCNView: SCNView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard let interaction else { super.mouseDown(with: event); return }
+        guard let interaction else {
+            // Control 클릭은 macOS에서 우클릭과 같다.
+            if let onRightClick, event.modifierFlags.contains(.control) { onRightClick(event, self); return }
+            super.mouseDown(with: event)
+            return
+        }
         guard containsPet(at: convert(event.locationInWindow, from: nil)) else {
             interaction.refreshMouseRouting()
             return
@@ -2955,39 +2969,62 @@ final class PetSCNView: SCNView {
     }
 
     override func rightMouseDown(with event: NSEvent) {
-        guard let interaction else { super.rightMouseDown(with: event); return }
+        guard let interaction else {
+            if let onRightClick { onRightClick(event, self) } else { super.rightMouseDown(with: event) }
+            return
+        }
         guard containsPet(at: convert(event.locationInWindow, from: nil)) else { return }
         interaction.trackContextMenu {
-            let menu = NSMenu()
-            // 먹이: 간식은 이 펫의 종족이 먹는 음식을 하위 메뉴로 펼치고, 물은 바로 준다. 알이면 없고, 먹이를 줄 수 없을 때(PetStore.canFeed)는 꺼진다.
-            let snacks = interaction.foods(.snack)
-            if !snacks.isEmpty {
-                let item = menu.addItem(withTitle: String(localized: "간식 주기"), action: nil, keyEquivalent: "")
-                let submenu = NSMenu()
-                for food in snacks {
-                    let entry = submenu.addItem(withTitle: food.localizedName, action: #selector(feedPet(_:)), keyEquivalent: "")
-                    entry.target = self
-                    entry.representedObject = food.id
-                    entry.isEnabled = interaction.canFeed
-                }
-                item.submenu = submenu
-                item.isEnabled = interaction.canFeed
-            }
-            if let water = interaction.foods(.drink).first {
-                let item = menu.addItem(withTitle: String(localized: "물 주기"), action: #selector(feedPet(_:)), keyEquivalent: "")
-                item.target = self
-                item.representedObject = water.id
-                item.isEnabled = interaction.canFeed
-            }
-            // 숨기기는 알도 할 수 있다. 다시 보이기는 메뉴 막대와 관리 창에서 한다.
-            if !menu.items.isEmpty { menu.addItem(.separator()) }
-            let hide = menu.addItem(withTitle: String(localized: "잠시 숨기기"), action: #selector(hidePet), keyEquivalent: "")
-            hide.target = self
-            menu.autoenablesItems = false
-            NSMenu.popUpContextMenu(menu, with: event, for: self)
+            PetContextMenu(feed: { [weak interaction] in interaction?.feed($0) }, hide: { [weak interaction] in interaction?.hide() })
+                .pop(snacks: interaction.foods(.snack), drink: interaction.foods(.drink).first, canFeed: interaction.canFeed, with: event, for: self)
         }
     }
+}
 
-    @objc private func hidePet() { interaction?.hide() }
-    @objc private func feedPet(_ sender: NSMenuItem) { (sender.representedObject as? String).map { interaction?.feed($0) } }
+// 펫 우클릭 메뉴. 바탕화면 펫과 튜토리얼 카드(PetGuideView)가 같이 쓴다.
+// 먹이: 간식은 이 펫의 종족이 먹는 음식을 하위 메뉴로 펼치고, 물은 바로 준다. 알이면 없고, 먹이를 줄 수 없을 때(PetStore.canFeed)는 꺼진다.
+// 메뉴가 닫힐 때까지 popUpContextMenu가 돌아오지 않으므로 그동안 이 객체가 항목의 대상으로 살아 있다.
+final class PetContextMenu: NSObject {
+    private let feed: (String) -> Void
+    private let hide: () -> Void
+
+    init(feed: @escaping (String) -> Void, hide: @escaping () -> Void) {
+        self.feed = feed
+        self.hide = hide
+    }
+
+    func pop(snacks: [PetFood], drink: PetFood?, canFeed: Bool, with event: NSEvent, for view: NSView) {
+        NSMenu.popUpContextMenu(make(snacks: snacks, drink: drink, canFeed: canFeed), with: event, for: view)
+    }
+
+    func make(snacks: [PetFood], drink: PetFood?, canFeed: Bool) -> NSMenu {
+        let menu = NSMenu()
+        if !snacks.isEmpty {
+            let item = menu.addItem(withTitle: String(localized: "간식 주기"), action: nil, keyEquivalent: "")
+            let submenu = NSMenu()
+            for food in snacks {
+                let entry = submenu.addItem(withTitle: food.localizedName, action: #selector(feedPet(_:)), keyEquivalent: "")
+                entry.target = self
+                entry.representedObject = food.id
+                entry.isEnabled = canFeed
+            }
+            item.submenu = submenu
+            item.isEnabled = canFeed
+        }
+        if let drink {
+            let item = menu.addItem(withTitle: String(localized: "물 주기"), action: #selector(feedPet(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = drink.id
+            item.isEnabled = canFeed
+        }
+        // 숨기기는 알도 할 수 있다. 다시 보이기는 메뉴 막대와 관리 창에서 한다.
+        if !menu.items.isEmpty { menu.addItem(.separator()) }
+        let hideItem = menu.addItem(withTitle: String(localized: "잠시 숨기기"), action: #selector(hidePet), keyEquivalent: "")
+        hideItem.target = self
+        menu.autoenablesItems = false
+        return menu
+    }
+
+    @objc private func hidePet() { hide() }
+    @objc private func feedPet(_ sender: NSMenuItem) { (sender.representedObject as? String).map(feed) }
 }
