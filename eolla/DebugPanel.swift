@@ -206,6 +206,8 @@ struct DebugPanelView: View {
                 pill("쓰다듬기") { store.debugPet() }
                 pill("메뉴 막대 폴짝") { store.debugHop() }
                 pill("잠금 해제") { store.welcomeBack() }
+                pill("튜토리얼") { store.debugGuide() }
+                pill("튜토리얼 기록 지우기") { store.debugForgetGuide() }
             }
             group("기분") {
                 ForEach(PetMood.allCases, id: \.self) { mood in

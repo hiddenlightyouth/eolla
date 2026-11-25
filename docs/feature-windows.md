@@ -65,6 +65,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 
 | 날짜 | 변경 | 이유 | 해야 할 일 |
 | --- | --- | --- | --- |
+| 2026-11-25 | 펫 다루는 법 튜토리얼(EOLLA-46, `PetGuideView`): 알이 깨거나 알이 아닌 펫으로 아직 못 본 채 켜면 관리 창이 어두워지며 인사, 쓰다듬기, 끌어서 옮기기, 우클릭 메뉴, 배고픔과 목마름을 차례로 해 본다. 단계마다 폭죽, 체크, 칭찬. 저장 형식에 `preferences.guideSeen`(선택 필드) 추가. 관리 창 오른쪽 아래 링크를 공식 홈페이지와 튜토리얼 다시 보기로 바꾸고 개발자 소개를 설정 맨 아래로 옮김. 사용 통계 `guide_*` | 사용자가 이번 작업에서 Windows는 고려하지 않기로 했다 | Windows 관리 창에 같은 덮개 카드와 단계를 만든다. 우클릭은 트레이와 같은 메뉴를 쓰고, 저장 형식의 `guideSeen`을 읽고 쓴다. 오른쪽 아래 링크와 설정의 개발자 소개를 맞춘다 |
 | 2026-11-25 | 잠 모델 색과 앞발 수정(EOLLA-34): 고양이와 강아지 잠 모델 45개의 주둥이, 꼬리 끝, 앞발 위치가 바뀌었다 | EOLLA-43 압축 형식 때문에 리소스 동기화를 미뤄 둔 상태다 | 압축 형식을 읽게 된 뒤 동기화 스크립트로 `pet-models.json`을 맞춘다. 코드 변경은 없다 |
 | 2026-11-25 | `pet-models.json` 압축 형식(EOLLA-43): 모델마다 칸 종류 표 `kinds`와 이어지는 칸 묶음 `runs`(`[종류 번호, x, y, z, ...]`), 크기 [1, 1, 1]과 회전 없음 생략. 12.3MB에서 2.2MB | 이번 최적화는 Windows를 다루지 않기로 했다(사용자 결정, 2026-11-24) | `src/Eolla.Core/Models/VoxelModel.cs`와 `ContentLibrary.cs`가 `kinds`와 `runs`를 읽어 칸 목록으로 되살리게 고친 뒤 `scripts/sync-resources.sh`로 복사본을 맞춘다. 그 전에는 동기화하지 않는다(돌리면 Windows가 모델을 못 읽는다). macOS 쪽 읽기는 `VoxelModel.init(from:)`, 쓰기는 `scripts/models/build.mjs`의 `compact` |
 | 2026-11-24 | 내 펫 카드 둘째 줄을 모든 카드에서 "종, 단계"로 통일(EOLLA-31, `PetSwitchCard.kind`). 알은 단계만 | 사용자가 이번에는 Mac만 고치라고 했다 | `HomeWindow.Pets.StageLine`에서 `IsGrown`이면 종 이름만 돌려주는 줄을 지운다 |

@@ -196,6 +196,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppUpdate.shared.start()
         // TestFlight 여부(DebugAccess.check)는 사용 통계의 배포 경로 표시에만 쓰므로 사용 통계를 켠 사람만 PetAnalytics.begin에서 확인한다.
         // 고르기 전에 실행할 때마다 App Store 거래 정보(AppTransaction)를 묻지 않는다(EOLLA-38 재점검).
+        // 튜토리얼(PetGuideView)이 뜰 때 관리 창이 닫혀 있으면 연다.
+        store.showHome = { [weak self] source in self?.showHome(from: source) }
         let desktop = DesktopPetController(store: store)
         store.desktop = desktop
         desktop.sync()

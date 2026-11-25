@@ -98,9 +98,10 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `app_quit` | 정상 종료 | |
 | `app_uptime` | 30분마다, 잠자기, 종료 | 위 표 |
 | `screen_view` | 관리 창 안의 화면 전환 | `screen_name`: home, settings, collection, shop, events |
-| `home_opened` | 관리 창 열기 | `source`: menu_bar, reopen, care_reminder |
+| `home_opened` | 관리 창 열기 | `source`: menu_bar, reopen, care_reminder, guide(튜토리얼이 창을 엶) |
 | `menu_bar_action` | 메뉴 막대 항목 | `action`: hide, show, snack, water, update, quit. 펫 바꾸기는 메뉴 막대에서 뺐다(2026-11-17) |
 | `tutorial_begin`, `onboarding_step`, `tutorial_complete` | 첫 만남 화면(단계 0 알, 1 iCloud, 2 자동 실행, 3 사용 통계, 4 이름. 사용 통계를 켠 뒤의 단계만 보내진다) | `step`, `cloud_choice`, `login_choice`(on, off, none), `cloud_sync`, `launch_at_login`, `name_empty` |
+| `guide_begin`, `guide_step`, `guide_skip`, `guide_complete` | 펫 다루는 법 튜토리얼(`PetGuideView`, EOLLA-46). 첫 만남 화면의 `tutorial_*`와 다른 이벤트다. 단계 1 인사, 2 쓰다듬기, 3 끌어서 옮기기, 4 우클릭 메뉴, 5 배고픔과 목마름 | `guide_begin`: `source`(hatch, launch, replay, debug), `stage`. `guide_step`: `step`, `name`, `by`(action은 실제로 해 봄, button은 다음 버튼). `guide_skip`: `step`, `reason`(skip은 건너뛰기나 Esc, closed는 창 닫기) |
 | `pet_adopted` | 새 펫 | petParameters, `source`(onboarding, new_egg, door_egg, shop), `paid`, `first_pet`, `cloud_sync` |
 | `egg_ready` | 알이 30분을 채움 | petParameters |
 | `pet_hatched` | 알을 눌러 깨움 | petParameters |
