@@ -31,7 +31,7 @@
 2. 뷰라면 파일 끝에 `#Preview`를 둔다
 3. 새 시스템 권한(네트워크, 파일 쓰기 등)이 필요하면 빌드 설정을 바꾼다
 4. 화면이 있으면 [accessibility.md](accessibility.md)의 "화면을 만들 때 지킬 것"을 확인한다 (버튼 이름, 토글 제목, 장식 숨기기, 글자 대비, 움직임 줄이기)
-5. `xcodebuild -project eolla.xcodeproj -scheme eolla -configuration Debug build`로 컴파일 확인
+5. `xcodebuild -project eolla.xcodeproj -scheme eolla -configuration Debug build`로 컴파일 확인. macOS가 그려 주는 화면(유리 효과, 창, 메뉴 막대)을 바꿨으면 Sequoia 15, Tahoe 26, 27에서 실행해 본다([주의할 점](#주의할-점) 3번)
 6. `../eolla-windows`에도 같은 기능을 넣고 두 저장소를 같이 커밋한다([AGENTS.md의 두 앱을 함께 고친다](../AGENTS.md))
 7. 문서 갱신 ([위 표](#문서-갱신-규칙))
 
@@ -128,3 +128,4 @@ struct ContentView: View {
 
 1. 앱 샌드박스가 켜져 있어 기본적으로 네트워크와 임의 파일 접근이 막혀 있다. 기능이 조용히 실패하면 entitlement부터 확인한다.
 2. `xcuserdata/`는 `.gitignore`로 제외된다. 팀이 같은 스킴을 써야 하면 스킴을 Shared로 바꿔 `xcshareddata/`에 커밋한다.
+3. 개발 Mac에서 된다고 다른 macOS에서도 되는 것은 아니다. EOLLA-156의 간식과 물 글자 뒤집힘은 개발 Mac(27.2.1)과 Sequoia 15에서는 생기지 않고 Tahoe 26.6부터 최신 26.7.3까지 모두 생겼다. 최소 지원 버전(15.0)을 낮출 때는 빌드만 통과했다고 끝내지 않는다. 유리 효과(`petGlass`), 창, 메뉴 막대, 바탕화면 패널처럼 macOS가 그려 주는 부분을 바꾸면 Sequoia 15, Tahoe 26 최신, 27 최신에서 직접 실행해 본다. 실기가 없으면 가상 머신으로 시험한다(EOLLA-156 Jira 댓글에 만드는 방법이 있다). 최소 지원 버전을 더 낮추거나 새 macOS가 나와 지원 범위가 넓어질 때도 같다.

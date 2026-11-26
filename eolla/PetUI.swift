@@ -166,11 +166,11 @@ struct PetCareRow: View {
 
     var body: some View {
         // 먹다가 들려 쉬는 동안(mealResting)도 먹는 중으로 보인다. 버튼을 눌러도 받지 않아서다.
-        if store.meal != nil || store.mealResting {
-            Label(store.isDrinking ? LocalizedStringKey("마시는 중") : LocalizedStringKey("먹는 중"), systemImage: store.isDrinking ? "drop" : "fork.knife").labelStyle(CareLabelStyle()).foregroundStyle(HabitatStyle.secondary)
-                .frame(height: height)
-                .background(.white.opacity(0.05), in: Capsule())
-        } else {
+        let eating = store.meal != nil || store.mealResting
+        // 먹는 동안에도 유리 버튼을 빼지 않고 투명하게 둔다(EOLLA-156). 관리 창은 닫혀도 화면이 살아 있어서,
+        // 버튼을 뺐다 넣으면 창이 안 보이는 동안 유리 버튼이 새로 만들어진다. Tahoe 26(26.6, 26.6.2, 26.7.3에서 확인)에서는
+        // 그때 버튼 글자가 위아래로 뒤집혀 그려졌다. 27.2.1과 Sequoia 15에서는 생기지 않았다.
+        ZStack {
             HStack(spacing: 6) {
                 Menu {
                     ForEach(store.foods(.snack)) { food in
@@ -197,6 +197,15 @@ struct PetCareRow: View {
                         .disabled(!store.isVisible)
                         .opacity(store.isVisible ? 1 : 0.55)
                 }
+            }
+            // 먹는 동안은 보이지도 눌리지도 않고 VoiceOver와 키보드 이동에서도 빠진다.
+            .disabled(eating)
+            .opacity(eating ? 0 : 1)
+            .accessibilityHidden(eating)
+            if eating {
+                Label(store.isDrinking ? LocalizedStringKey("마시는 중") : LocalizedStringKey("먹는 중"), systemImage: store.isDrinking ? "drop" : "fork.knife").labelStyle(CareLabelStyle()).foregroundStyle(HabitatStyle.secondary)
+                    .frame(height: height)
+                    .background(.white.opacity(0.05), in: Capsule())
             }
         }
     }
