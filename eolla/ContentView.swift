@@ -1058,11 +1058,17 @@ struct PetCollectionView: View {
         }
     }
 
-    private func entries(_ family: PetFamily) -> [Entry] {
-        let dex = store.dexPets.filter { ($0.family ?? PetContent.defaultFamily) == family.id }
-        return family.species.map { species in
-            let pets = dex.filter { $0.species == species.id }
-            return Entry(species: species, pets: pets, together: pets.first.map { $0.id == store.current?.id } ?? false)
+    // 도감 펫을 종족과 종으로 묶은 것. dexPets는 읽을 때마다 모든 펫을 합쳐 정렬하므로 화면 갱신마다 한 번만 읽는다(EOLLA-186).
+    // 전에는 종족마다 다시 읽고 종마다 그 목록을 다시 훑었다. 묶어도 각 종 안의 순서(나온 펫 먼저, 그다음 최근에 나온 순서)는 그대로다.
+    private struct DexKey: Hashable {
+        let family: String
+        let species: String
+    }
+
+    private func entries(_ family: PetFamily, _ dex: [DexKey: [PetRecord]], current: UUID?) -> [Entry] {
+        family.species.map { species in
+            let pets = dex[DexKey(family: family.id, species: species.id)] ?? []
+            return Entry(species: species, pets: pets, together: pets.first.map { $0.id == current } ?? false)
         }
     }
 
@@ -1080,8 +1086,10 @@ struct PetCollectionView: View {
     private var collection: some View {
         // 종마다 만났는지를 한 번만 모아 칸에 쓴다.
         var count = 0
+        let dex = Dictionary(grouping: store.dexPets) { DexKey(family: $0.family ?? PetContent.defaultFamily, species: $0.species) }
+        let current = store.current?.id
         let sections = PetContent.families.map { family in
-            (family: family, list: entries(family).map { entry -> Entry in
+            (family: family, list: entries(family, dex, current: current).map { entry -> Entry in
                 var entry = entry
                 entry.order = count
                 count += 1
