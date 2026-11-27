@@ -4,6 +4,8 @@
 > 2026-11-27, 장소 기억하기(익숙한 곳, 낯가림, 저장된 위치 목록, Nominatim 동네 이름, `places.json`)를 macOS와 같이 지웠다(EOLLA-185). Windows판은 켤 때 남은 `places.json`을 지운다. 날씨 반응과 위치는 그대로다.
 > 2026-11-19, 첫 Windows판 코드를 별도 저장소 `eolla-windows`(로컬 `../eolla-windows`)에 만들었다. GitHub Actions의 Windows 러너에서 빌드하고 켜서 화면을 찍는 것까지 확인했고, 실제 PC에서 손으로 조작해 보지는 않았다(아래 구현 상태와 "Windows에 아직 반영되지 않은 변경" 표).
 
+> 2026-11-27, 자거나 조는 펫을 쓰다듬는 동안 바탕화면 하트는 초당 최대 60장, 절전 모드에서는 최대 30장으로 그린다.
+
 ## 한 줄 요약
 
 Windows판은 C# (.NET) 네이티브 앱으로 따로 만들고, 펫 모델과 종족 데이터(JSON)는 macOS판과 함께 쓴다. Microsoft Store 없이 eolla-intro 사이트에서 exe로 배포한다. 파일은 공개 저장소 hiddenlightyouth/eolla-downloads의 GitHub Release에 두고, 사이트의 `/download/windows/`가 그쪽으로 연결한다(2026-11-20). 첫 Windows판에는 스토어를 두지 않고, 나중에 Windows 전용 스토어를 사이트에 만든다.
