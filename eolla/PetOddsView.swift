@@ -46,7 +46,7 @@ struct PetOddsView: View {
                     row("품종별 색상", detail: "품종의 색상은 동등한 확률로 결정됩니다.", value: 1)
                 }
                 group("무늬") {
-                    row("금빛 특별 무늬", detail: "품종과 상관없이 모든 알에 같은 확률입니다.", value: rare)
+                    row("금빛 특별 무늬", detail: "품종과 상관없이 모든 알에서 동등한 확률로 나타납니다.", value: rare)
                 }
             }
         }
