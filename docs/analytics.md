@@ -127,7 +127,7 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 
 ## 사용자 속성
 
-25개까지다. 지금 22개다.
+25개까지다. 지금 22개다. 1분마다 켜 둔 시간을 셀 때(`sample`) 모두 다시 계산해 바뀐 것만 Firebase에 넣는다. 저장할 때는 설정이 바뀌었을 때만 2초 멈춘 뒤 한 번 더 계산해 `setting_changed`를 바로 남긴다(EOLLA-188, 전에는 1분 자동 저장마다 했다).
 
 `build_channel`, `app_language`, `launch_at_login`, `paid_breeds`, `system_reduce_motion`, `weather_on`, `work_along`, `reduced_motion`, `hide_in_shares`, `cloud_sync`, `care_reminders`, `snack_hours`, `water_hours`, `pet_size`(10% 단위), `pet_visible`, `pet_stage`, `pet_family`, `pet_species`, `pets_grown`, `pets_raising`, `door_egg_waiting`, `days_with_pet`.
 

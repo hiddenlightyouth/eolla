@@ -268,6 +268,8 @@ final class PetStore: ObservableObject {
     private let defaults: UserDefaults
     private var lastLocalData: Data?
     private var lastPersistedHabitat: SavedHabitat?
+    // 사용 통계에 마지막으로 설정 확인을 맡긴 때의 설정. 같으면 저장할 때 다시 맡기지 않는다(EOLLA-188).
+    private var analyticsPreferences: PetPreferences?
     private var timer: Timer?
     // 실제 앱에서 도는 저장소인지. 검증 프로그램과 미리보기에서는 위치와 알림 권한을 건드리지 않는다.
     private var live = false
@@ -1386,7 +1388,13 @@ final class PetStore: ObservableObject {
 
     func save(toCloud: Bool = true) {
         flushGrowth()
-        if live { PetAnalytics.shared.preferencesMayHaveChanged() }
+        // 설정이 바뀌었을 때만 사용 통계에 2초 뒤 확인을 맡긴다(EOLLA-188). 전에는 1분마다 도는 자동 저장마다 맡겨서,
+        // 설정을 그대로 두어도 1분마다 사용자 속성을 두 번(이것과 PetAnalytics.sample) 다시 계산했다.
+        // 펫 단계, 종족, 펫 수와 설정 밖의 값(로그인 시 자동 실행, 앱 언어)은 sample이 1분마다 맞춘다.
+        if live, habitat.preferences != analyticsPreferences {
+            analyticsPreferences = habitat.preferences
+            PetAnalytics.shared.preferencesMayHaveChanged()
+        }
         guard canPersist else { return }
         if let data = defaults.data(forKey: Self.key), data != lastLocalData {
             guard let disk = try? JSONDecoder().decode(SavedHabitat.self, from: data),
