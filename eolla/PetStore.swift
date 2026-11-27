@@ -929,7 +929,9 @@ final class PetStore: ObservableObject {
         track("door_egg_arrived", ["egg_species": species, "has_room": hasRoom])
     }
 
-    // 현재 친구를 보관하지 않고 지운다. 첫 화면으로 돌아가 다시 분양받는다.
+    // 설정의 "재설정". 이 Mac과 iCloud 백업의 펫 기록을 모두 지우고 첫 화면으로 돌아간다(EOLLA-181).
+    // 다 자란 펫과 도감, 문 앞 알, 기억한 위치까지 지운다. 전에는 다 자란 펫이 남아 "모두 지운다"는 이름과 달랐다.
+    // 크기, 알림, 백업 같은 설정과 동의는 남겨 첫 만남에서 다시 묻지 않는다. 산 품종은 App Store 구입이라 그대로 남는다.
     func abandon() {
         guard canPersist, current != nil else { return }
         track("pet_reset", petParameters(current).merging(["resting": resting.count, "grown_pets": habitat.collection.count, "door_egg": doorEgg != nil]) { $1 })
@@ -937,18 +939,19 @@ final class PetStore: ObservableObject {
         pendingCare = 0
         clearPetInteraction()
         habitat.legacyResetAt = habitat.resetCutoff
-        let removed = habitat.ownedPets.filter { !$0.isGrown } + [doorEgg].compactMap { $0 }
+        // 지운 펫은 ID로 남겨 다른 Mac의 기록과 합칠 때 되살아나지 않게 한다(merged의 retained).
+        let removed = habitat.ownedPets + [doorEgg].compactMap { $0 }
         habitat.removedPetIDs = Set((habitat.removedPetIDs ?? []) + removed.map(\.id)).sorted { $0.uuidString < $1.uuidString }
-        // 데리고 나와 있던 다 자란 펫은 사라지지 않고 도감 기록으로 돌아간다(펫은 사라지지 않는다, docs/feature-friends.md 5절).
-        if let pet = current, pet.isGrown, !habitat.collection.contains(where: { $0.id == pet.id }) { habitat.collection.append(pet) }
         habitat.current = nil
         habitat.resting = nil
         habitat.waiting = nil
+        habitat.collection = []
         habitat.doorEgg = nil
         habitat.resetAt = Date()
         habitat.preferences.positionX = nil
         habitat.preferences.positionY = nil
         habitat.updatedAt = Date()
+        forgetPlaces()
         save()
         desktop?.sync()
     }
@@ -1608,8 +1611,10 @@ final class PetStore: ObservableObject {
             result.removedPetIDs = removed.sorted { $0.uuidString < $1.uuidString }
             result.legacyResetAt = cutoff
         }
+        // 재설정으로 지운 ID는 다 자란 펫이어도 되살리지 않는다(EOLLA-181). 예전 재설정은 다 자란 펫을 남겼고 그 ID를 적지 않았으므로,
+        // 예전 초기화 시각(cutoff)보다 먼저 데려온 다 자란 펫은 계속 남는다.
         func retained(_ pet: PetRecord) -> Bool {
-            pet.isGrown || (!removed.contains(pet.id) && pet.adoptedAt > (cutoff ?? .distantPast))
+            !removed.contains(pet.id) && (pet.isGrown || pet.adoptedAt > (cutoff ?? .distantPast))
         }
 
         // 소유 기록을 먼저 모두 합친 뒤 자리를 정한다. 같은 ID의 미수령 알은 후보에서 빠진다.
