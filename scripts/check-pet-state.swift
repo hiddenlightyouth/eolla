@@ -113,11 +113,14 @@ struct PetStateChecks {
         store.habitat.current?.activeSeconds = 259200
         store.adopt()
         precondition(store.habitat.collection.count == 2 && store.current?.modelID == "egg")
-        // 처음부터 다시 시작(abandon): 보관함에 넣지 않고 지우며, 다시 분양받을 수 있고 재실행 후에도 유지된다.
-        let kept = store.habitat.collection.count
-        store.updatePreferences { $0.positionX = 42 }
+        // 재설정(abandon, EOLLA-181): 다 자란 펫과 도감까지 모두 지우고, 다시 분양받을 수 있고 재실행 후에도 유지된다.
+        precondition(!store.habitat.collection.isEmpty, "재설정 전에는 도감 기록이 있음")
+        store.updatePreferences { $0.positionX = 42; $0.size = 1.4 }
+        defaults.set(Data("{}".utf8), forKey: "eolla.places.v1")
         store.abandon()
-        precondition(store.current == nil && store.habitat.collection.count == kept, "처음부터 다시 시작해 지운 친구는 보관하지 않음")
+        precondition(defaults.data(forKey: "eolla.places.v1") == nil && store.places.seconds.isEmpty, "재설정하면 기억한 위치도 지움")
+        precondition(store.current == nil && store.habitat.collection.isEmpty && store.dexPets.isEmpty && store.metSpecies.isEmpty, "재설정하면 다 자란 펫과 도감도 지움")
+        precondition(store.habitat.preferences.size == 1.4, "재설정해도 설정은 남음")
         precondition(store.habitat.preferences.positionX == nil, "다시 시작 시 위치 초기화")
         precondition(PetStore(defaults: defaults, startTimer: false).current == nil, "다시 시작 상태 저장")
         store.abandon()
@@ -215,7 +218,13 @@ struct PetStateChecks {
         let both = PetStore.merged(local: outHere, remote: otherMac, preferCloud: false)
         precondition(both.current?.id == outThere.id && both.collection.filter { $0.id == adult.id }.count == 1, "두 Mac이 서로 다른 다 자란 펫을 데리고 나와도 잃지 않음")
         var resetThere = SavedHabitat(); resetThere.resetAt = Date().addingTimeInterval(30); resetThere.updatedAt = resetThere.resetAt
-        precondition(PetStore.merged(local: outHere, remote: resetThere, preferCloud: false).collection.contains { $0.id == adult.id }, "처음부터 다시 해도 다 자란 펫은 남음")
+        precondition(PetStore.merged(local: outHere, remote: resetThere, preferCloud: false).collection.contains { $0.id == adult.id }, "예전 재설정(지운 ID 없음)은 다 자란 펫을 남김")
+        // EOLLA-181: 다른 Mac에서 재설정해 지운 다 자란 펫은 이 Mac 기록과 합쳐도 되살아나지 않는다. 어느 쪽이 최신이어도 같다.
+        var wipedThere = SavedHabitat(); wipedThere.resetAt = Date().addingTimeInterval(30); wipedThere.removedPetIDs = [adult.id, outThere.id]; wipedThere.updatedAt = wipedThere.resetAt
+        for prefer in [false, true] {
+            let wiped = PetStore.merged(local: outHere, remote: wipedThere, preferCloud: prefer)
+            precondition(!wiped.ownedPets.contains { $0.id == adult.id || $0.id == outThere.id }, "재설정으로 지운 다 자란 펫은 되살아나지 않음")
+        }
         var doubled = SavedHabitat(); doubled.collection = [adult, adult]
         precondition(PetStore.normalized(doubled).collection.count == 1, "이전 버전이 겹쳐 둔 도감 기록 정리")
         // iCloud 합치기: 어느 쪽이 최신이든 키우던 친구는 잃지 않고, 같은 친구가 겹치지 않으며, 처음부터 다시 한 친구는 되살리지 않는다.
@@ -286,8 +295,8 @@ struct PetStateChecks {
         store.habitat.collection.append(grownOut)
         store.bringOut(id: grownOut.id, source: "check")
         store.abandon()
-        precondition(store.resting.isEmpty && store.doorEgg == nil, "다시 시작하면 우리 집도 비움")
-        precondition(store.grownPets.contains { $0.id == grownOut.id }, "다시 시작해도 데리고 나와 있던 다 자란 펫은 남음")
+        precondition(store.resting.isEmpty && store.doorEgg == nil, "재설정하면 쉬는 펫과 문 앞 알도 비움")
+        precondition(!store.grownPets.contains { $0.id == grownOut.id } && store.habitat.removedPetIDs?.contains(grownOut.id) == true, "재설정하면 데리고 나와 있던 다 자란 펫도 지우고 ID를 남김")
         store.adopt()
         // 온보딩: 미리 뽑은 종과 지은 이름으로 분양한다.
         store.abandon()

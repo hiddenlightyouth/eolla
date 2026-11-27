@@ -1281,6 +1281,34 @@
         }
       }
     },
+    "계속하려면 재설정을 입력하세요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type \"Reset\" to continue."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続けるには「リセット」と入力してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속하려면 재설정을 입력하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入“重置”以继续。"
+          }
+        }
+      }
+    },
     "곧 부화" : {
       "localizations" : {
         "en" : {
@@ -2737,34 +2765,6 @@
         }
       }
     },
-    "다시 시작하기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start Over"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最初から始める"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다시 시작하기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重新开始"
-          }
-        }
-      }
-    },
     "다시 열면 바뀌어요" : {
       "localizations" : {
         "en" : {
@@ -3406,6 +3406,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查看所有宠物…"
+          }
+        }
+      }
+    },
+    "모든 펫과 도감 기록, 기억한 장소가 지워지고 처음 화면으로 돌아가요. 백업한 기록도 함께 지워지며 되돌릴 수 없어요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All pets, Collection records, and saved places will be erased, and you'll go back to the start screen. Your backup will be erased too. This can't be undone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのペット、図鑑の記録、記憶した場所が消去され、最初の画面に戻ります。バックアップした記録も消去され、元に戻せません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 펫과 도감 기록, 기억한 장소가 지워지고 처음 화면으로 돌아가요. 백업한 기록도 함께 지워지며 되돌릴 수 없어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有宠物、图鉴记录和记住的地点都会被清除，并回到初始画面。备份的记录也会一并清除，且无法恢复。"
+          }
+        }
+      }
+    },
+    "모든 펫을 재설정할까요?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset All Pets?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのペットをリセットしますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 펫을 재설정할까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要重置所有宠物吗？"
           }
         }
       }
@@ -7158,34 +7214,6 @@
         }
       }
     },
-    "자라고 있는 펫과 쉬고 있는 펫, 아직 데려오지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your growing and resting pets, any egg you haven't brought home, and growth records will be removed. This can't be undone. Grown-up pets stay in My Pets."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "成長中のペットと休んでいるペット、まだ拾っていないタマゴ、成長の記録が消えます。元に戻せません。大きくなったペットはマイペットに残ります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "자라고 있는 펫과 쉬고 있는 펫, 아직 데려오지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在成长和休息的宠物、尚未捡起的蛋以及成长记录都会被删除，且无法撤销。已长大的宠物会保留在“我的宠物”中。"
-          }
-        }
-      }
-    },
     "자라는 펫이 이미 3마리예요" : {
       "localizations" : {
         "en" : {
@@ -7410,30 +7438,58 @@
         }
       }
     },
-    "재설정하기" : {
+    "재설정" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reset All"
+            "value" : "Reset"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "すべてリセット"
+            "value" : "リセット"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "재설정하기"
+            "value" : "재설정"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全部重置"
+            "value" : "重置"
+          }
+        }
+      }
+    },
+    "재설정 확인" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm Reset"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リセットの確認"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "재설정 확인"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认重置"
           }
         }
       }
@@ -8250,34 +8306,6 @@
         }
       }
     },
-    "처음부터 다시 시작할까요?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start over from the beginning?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最初からやり直しますか？"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "처음부터 다시 시작할까요?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要从头开始吗？"
-          }
-        }
-      }
-    },
     "청록" : {
       "localizations" : {
         "en" : {
@@ -8414,6 +8442,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "耶，充电啦！"
+          }
+        }
+      }
+    },
+    "취소" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャンセル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "취소"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
           }
         }
       }

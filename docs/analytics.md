@@ -107,7 +107,7 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `pet_hatched` | 알을 눌러 깨움 | petParameters |
 | `pet_stage_reached` | 꼬마, 어른이 됨 | petParameters |
 | `door_egg_arrived`, `door_egg_taken`, `pet_switched` | 여러 펫 | `egg_species`, `has_room`, `previous_stage`, `raising`. `pet_switched`는 `grown`(다 자란 펫을 데리고 나왔는지)과 `source`(my_pets)도 남긴다 |
-| `pet_reset` | 재설정하기(예전 "처음부터 다시") | petParameters, `resting`, `grown_pets`, `door_egg` |
+| `pet_reset` | 설정의 재설정(EOLLA-181부터 다 자란 펫과 도감까지 지움. 예전 "재설정하기", "처음부터 다시") | petParameters, `resting`, `grown_pets`, `door_egg` |
 | `pet_fed` | 간식 주기, 물 주기 | petParameters, `food`, `kind`, `reaction`(favorite, normal, full), `fullness`, `hydration`, `craving`, `first_favorite` |
 | `pet_greeted`, `pet_petted`, `pet_picked_up` | 클릭, 쓰다듬기, 들기 | `stage`, `mood` |
 | `pet_renamed` | 이름 입력을 마침 | petParameters, `name_length` |
