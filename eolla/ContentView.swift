@@ -629,9 +629,6 @@ struct PetSettingsView: View {
     // 처리방침과 약관도 앱 언어의 페이지를 연다. 번역본에는 영어 원문이 우선한다는 머리말이 있다(eolla-intro).
     static var privacyPolicy: URL { PetContent.site("privacy/") }
     static var terms: URL { PetContent.site("terms/") }
-    // 저장된 위치 목록. 내 펫 화면처럼 같은 창 안에서 바꿔 보여 주고, 닫으면 설정으로 돌아온다.
-    @State private var showingPlaces = false
-    @State private var confirmingForget = false
 
     // 행: 왼쪽에 제목과 설명, 오른쪽 끝에 조작. 카드 안에서 같은 높이 리듬으로 쌓인다.
     // privacy를 주면 설명 밑에 "개인 정보 보호에 관하여" 버튼을 두고, 누르면 그 글을 작은 창으로 보여 준다.
@@ -675,7 +672,7 @@ struct PetSettingsView: View {
                 .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
                 Text(denied ? "위치 권한이 꺼져 있습니다" : "위치 권한을 기다리고 있습니다").petFont(13.5, .medium).foregroundStyle(HabitatStyle.ink)
-                Text(denied ? "날씨와 장소에 반응하려면 시스템 설정의 개인정보 보호 및 보안, 위치 서비스에서 켤 수 있습니다." : "날씨와 장소에 반응하는 데 대략적인 위치를 사용합니다. 시스템 창이 보이지 않으면 계속을 클릭해 다시 띄울 수 있습니다.")
+                Text(denied ? "날씨에 반응하려면 시스템 설정의 개인정보 보호 및 보안, 위치 서비스에서 켤 수 있습니다." : "날씨에 반응하는 데 대략적인 위치를 사용합니다. 시스템 창이 보이지 않으면 계속을 클릭해 다시 띄울 수 있습니다.")
                     .petFont(12).foregroundStyle(HabitatStyle.muted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
@@ -727,37 +724,6 @@ struct PetSettingsView: View {
         }
     }
 
-    // 익숙한 곳 알아보기: 토글, 설명, 저장된 위치 확인하기, 기억한 장소 지우기.
-    private var places: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            row("장소 기억하기", detail: "위치 정보를 활용해 자주 방문한 장소가 아니라면 낯을 가립니다") {
-                toggle("장소 기억하기", Binding(get: { store.habitat.preferences.places != false }, set: { store.setPlaces($0) }))
-            }
-            if store.habitat.preferences.places != false {
-                // 날씨가 같은 안내를 이미 보여 주고 있으면 되풀이하지 않는다.
-                let shownAbove = store.habitat.preferences.weather != false && store.weatherAccess == store.placeAccess
-                if store.placeAccess == .denied || store.placeAccess == .asking, !shownAbove {
-                    locationNotice(denied: store.placeAccess == .denied)
-                }
-                // 어떤 곳을 기억했고 얼마나 머물렀는지 보는 목록(사용자 요청, 2026-11-17). 작은 글자 버튼으로 둔다.
-                HStack(spacing: 16) {
-                    Button("저장된 장소 확인하기") { store.viewedPlaces(); showingPlaces = true }.buttonStyle(.link).petPointer()
-                    if !store.places.seconds.isEmpty {
-                        Button("기억한 장소 지우기") { confirmingForget = true }.buttonStyle(.link).petPointer()
-                            // 되돌릴 수 없고 바로 옆 버튼과 모양이 같아 잘못 누르기 쉬워서 한 번 묻는다.
-                            .confirmationDialog("기억한 장소를 모두 지울까요?", isPresented: $confirmingForget) {
-                                Button("지우기", role: .destructive) { store.forgetPlaces() }
-                            } message: {
-                                Text("머문 시간 기록이 사라지며 되돌릴 수 없습니다.")
-                            }
-                    }
-                }
-                .petFont(13).foregroundStyle(HabitatStyle.muted)
-                .padding(.horizontal, 22).padding(.top, -8).padding(.bottom, 20)
-            }
-        }
-    }
-
     // 언어: 고르면 저장하고, 지금 화면 언어와 다르면 다시 열지 묻는다(나중에 열어도 그때 적용된다).
     private var languageRow: some View {
         let pending = language.resolved != AppLanguage.running
@@ -799,14 +765,7 @@ struct PetSettingsView: View {
     }
 
     var body: some View {
-        ZStack {
-            if showingPlaces {
-                PetSavedPlacesView(onClose: { showingPlaces = false }).transition(.opacity)
-            } else {
-                settings.transition(.opacity)
-            }
-        }
-        .animation(.easeInOut(duration: 0.22), value: showingPlaces)
+        settings
     }
 
     // 설정은 무채색 카드 넷으로 묶고, 되돌릴 수 없는 다시 시작하기는 맨 아래 따로 둔다.
@@ -857,8 +816,6 @@ struct PetSettingsView: View {
             }
             card("바깥 세상") {
                 weather
-                line
-                places
             }
             card("알림") {
                 row("돌봄 알림") {
@@ -1007,7 +964,7 @@ struct PetResetSheet: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("모든 펫을 재설정할까요?").petFont(17, .semibold).accessibilityAddTraits(.isHeader)
-                Text("모든 펫과 도감 기록, 기억한 장소가 지워지고 처음 화면으로 돌아갑니다. iCloud에 동기화한 기록도 함께 지워지며 되돌릴 수 없습니다.")
+                Text("모든 펫과 도감 기록이 지워지고 처음 화면으로 돌아갑니다. iCloud에 동기화한 기록도 함께 지워지며 되돌릴 수 없습니다.")
                     .petFont(13).foregroundStyle(HabitatStyle.secondary).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -1080,7 +1037,7 @@ struct PetCollectionView: View {
     @ObservedObject private var shop = BreedShop.shared
     var onShop: () -> Void = {}
     var onClose: () -> Void = {}
-    // 새 알 확률 화면. 설정의 저장된 위치처럼 같은 창 안에서 바꿔 보여 주고, 닫으면 도감으로 돌아온다.
+    // 새 알 확률 화면. 내 펫 화면처럼 같은 창 안에서 바꿔 보여 주고, 닫으면 도감으로 돌아온다.
     @State private var showingOdds = false
 
     private struct Entry: Identifiable {

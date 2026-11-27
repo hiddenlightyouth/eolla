@@ -76,8 +76,6 @@ struct PetPreferences: Codable, Equatable {
     var cloudSync: Bool?
     // 날씨에 반응하기. nil은 켜짐이다(사용자 결정, 2026-11-14). 펫을 맞이한 뒤 위치 권한을 묻는다.
     var weather: Bool?
-    // 위치 기억하기(PetPlaces.swift). nil은 켜짐이다.
-    var places: Bool?
     // 같이 일하기(맥북 보기, PetWork.swift). nil은 켜짐이다. 끄면 키를 누른 횟수도 읽지 않는다.
     var workAlong: Bool?
     // 화면 공유와 녹화에서 펫 숨기기. nil은 꺼짐이며 사용자가 저장한 선택은 유지한다.
@@ -133,8 +131,7 @@ struct SavedHabitat: Codable, Equatable {
 enum PetMood: String, CaseIterable {
     // sleepy는 앉아서 꾸벅 조는 모습, asleep은 C자로 웅크려 푹 자는 모습이다.
     // rainy, snowy, cold는 바깥 날씨 반응이다. 바깥이 더우면 컴퓨터 발열과 같은 warm을 쓴다.
-    // shy는 처음 온 곳에서 두리번거리며 낯가리는 모습이다.
-    case idle, happy, sleepy, asleep, warm, held, rainy, snowy, cold, shy
+    case idle, happy, sleepy, asleep, warm, held, rainy, snowy, cold
 
     // 평소처럼 둘러보고 돌아다니는 기분. 비, 눈, 추위에도 가만히 굳어 있지 않고 움직인다(사용자 요청, 2026-11-14).
     var roams: Bool { self == .idle || self == .rainy || self == .snowy || self == .cold }
@@ -266,14 +263,8 @@ final class PetStore: ObservableObject {
     @Published private(set) var weather: PetWeather?
     @Published private(set) var weatherAccess: LocationAccess = .off
     private var weatherWatcher: WeatherWatcher?
-    // 익숙한 곳. 칸별 머문 시간은 이 Mac에만 따로 저장한다(iCloud에 올리지 않음).
-    @Published private(set) var place: String?
-    @Published private(set) var placeAccess: LocationAccess = .off
-    @Published private(set) var places = PlaceBook()
-    private var placeWatcher: PlaceWatcher?
-    private var shyUntil = Date.distantPast
-    private static let placesKey = "eolla.places.v1"
-    static let shySeconds: TimeInterval = 900
+    // 지운 장소 기억하기(EOLLA-185)가 이 Mac에 남긴 칸별 머문 시간. 위치 기록이 남지 않게 실행할 때마다 지운다(없으면 그냥 지나간다).
+    private static let removedPlacesKey = "eolla.places.v1"
     private let defaults: UserDefaults
     private var lastLocalData: Data?
     private var lastPersistedHabitat: SavedHabitat?
@@ -300,7 +291,6 @@ final class PetStore: ObservableObject {
     private var careRequest: Task<Void, Never>?
     private var lastCareAttempt = -60.0
     private var lockObservers: [NSObjectProtocol] = []
-    private var pendingPlace = 0.0
     private static let milestones: [Double] = [900, 1500] + PetStage.allCases.map(\.start) + [PetStage.grown.start + 1800]
     private var lastSave = ProcessInfo.processInfo.systemUptime
     private var reactionUntil = Date.distantPast
@@ -396,7 +386,7 @@ final class PetStore: ObservableObject {
             cloud.synchronize()
             mergeCloud(preferCloud: false)
         }
-        if let data = defaults.data(forKey: Self.placesKey), let book = try? JSONDecoder().decode(PlaceBook.self, from: data) { places = book }
+        defaults.removeObject(forKey: Self.removedPlacesKey)
         guard startTimer else { return }
         live = true
         if !canPersist { track("storage_read_failed") }
@@ -502,7 +492,7 @@ final class PetStore: ObservableObject {
     }
     var sceneColor: String { current?.sceneColor ?? PetPalette.defaultID }
     // 지금 모습을 펫이 직접 말하듯 전하는 한 줄(관리 화면). 나이, 단계, 남은 시간은 말하지 않는다(기획안).
-    // 말투는 해요체다. 명사로 끝나는 딱딱한 표현("조는 중", "낯선 장소") 대신 펫이 하는 말로 쓴다(사용자 결정, 2026-11-14).
+    // 말투는 해요체다. 명사로 끝나는 딱딱한 표현("조는 중") 대신 펫이 하는 말로 쓴다(사용자 결정, 2026-11-14).
     var statusLine: String {
         guard current != nil else { return String(localized: "대기 중") }
         if !isVisible { return String(localized: "잠깐 숨어서 쉬고 있어요") }
@@ -533,7 +523,6 @@ final class PetStore: ObservableObject {
         case .rainy: return String(localized: "밖에 비가 와요")
         case .snowy: return String(localized: "눈이 와요! 신나요!")
         case .cold: return String(localized: "으으, 오늘 좀 추워요")
-        case .shy: return String(localized: "여기는 처음이라 조금 낯설어요")
         case .idle: break
         }
         // 게이지가 20% 아래로 떨어지면 먼저 말한다.
@@ -580,7 +569,6 @@ final class PetStore: ObservableObject {
             case .rainy: tags.append(.init("cloud.rain.fill", String(localized: "밖에 비가 오고 있어요")))
             case .snowy: tags.append(.init("snowflake", String(localized: "밖에 눈이 오고 있어요")))
             case .cold: tags.append(.init("thermometer.snowflake", String(localized: "밖이 너무 추워요!")))
-            case .shy: tags.append(.init("questionmark.circle", String(localized: "어색해요… 여기는 처음 와 보는 장소인 것 같아요…")))
             case .idle: break
             }
         }
@@ -734,11 +722,10 @@ final class PetStore: ObservableObject {
         if next != craving { craving = next }
     }
 
-    // 기본으로 켜 둔 바깥 기능을 시작한다: 날씨, 위치 기억하기, 돌봄 알림. 권한을 아직 답하지 않았으면 이때 묻는다.
+    // 기본으로 켜 둔 바깥 기능을 시작한다: 날씨, 돌봄 알림. 권한을 아직 답하지 않았으면 이때 묻는다.
     private func startOutside() {
         guard live else { return }
         if habitat.preferences.weather != false { startWeather() }
-        if habitat.preferences.places != false { startPlaces() }
         if habitat.preferences.careReminders != false {
             Task { await PetCareNotifications.shared.authorizeIfNeeded() }
         }
@@ -951,7 +938,6 @@ final class PetStore: ObservableObject {
         habitat.preferences.positionX = nil
         habitat.preferences.positionY = nil
         habitat.updatedAt = Date()
-        forgetPlaces()
         save()
         desktop?.sync()
     }
@@ -1013,73 +999,14 @@ final class PetStore: ObservableObject {
         weatherWatcher?.start()
     }
 
-    // 익숙한 곳 알아보기를 켜고 끈다. 끄면 지금 칸만 잊고, 기록은 forgetPlaces로 지운다.
-    func setPlaces(_ on: Bool) {
-        habitat.preferences.places = on
-        save(toCloud: false)
-        if on { startPlaces() } else { placeWatcher?.stop(); placeWatcher = nil; shyUntil = .distantPast }
-    }
-
     // 설정의 위치 권한 버튼. 거절했으면 시스템 설정의 위치 서비스를 열고, 아직 답하지 않았으면 시스템 창을 다시 띄운다.
     // 날씨 받기에 실패했을 때의 다시 시도도 같은 길이다.
     func requestLocation() {
-        if weatherAccess == .denied || placeAccess == .denied {
+        if weatherAccess == .denied {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")!)
             return
         }
         weatherWatcher?.retry()
-        placeWatcher?.retry()
-    }
-
-    // 설정의 "저장된 장소" 목록. 오래 머문 곳부터, 아직 저장하지 않은 지금 칸의 시간까지 더해 보여 준다.
-    var savedPlaces: [SavedPlace] {
-        var seconds = places.seconds
-        if pendingPlace > 0, let place { seconds[place, default: 0] += pendingPlace }
-        return seconds
-            .map { SavedPlace(id: $0.key, seconds: $0.value, here: $0.key == place, familiar: $0.value >= PlaceBook.familiarSeconds) }
-            .sorted { $0.seconds == $1.seconds ? $0.id < $1.id : $0.seconds > $1.seconds }
-    }
-
-    // 저장된 위치 목록을 열었을 때. 칸 이름은 보내지 않고 기억한 칸 수만 남긴다.
-    func viewedPlaces() {
-        track("places_viewed", ["known_places": places.seconds.count])
-    }
-
-    func forgetPlaces() {
-        pendingPlace = 0
-        places = PlaceBook()
-        defaults.removeObject(forKey: Self.placesKey)
-        shyUntil = .distantPast
-    }
-
-    private func startPlaces() {
-        if placeWatcher == nil {
-            placeWatcher = PlaceWatcher { [weak self] cell, access in
-                if let self, access != self.placeAccess { self.track("location_access", ["feature": "places", "access": "\(access)"]) }
-                self?.placeAccess = access
-                if let cell { self?.arrive(at: cell) } else { self?.place = nil }
-            }
-        }
-        placeWatcher?.start()
-    }
-
-    // 칸이 바뀌었을 때(앱을 켠 직후 포함). 낯선 곳이면 15분 동안 낯가리고, 다른 곳에 있다가 익숙한 곳으로 돌아오면 반긴다.
-    func arrive(at cell: String) {
-        if place != cell { flushGrowth() }
-        let previous = place
-        place = cell
-        guard previous != cell, places.hasHome else { return }
-        if !places.isFamiliar(cell) {
-            shyUntil = Date().addingTimeInterval(Self.shySeconds)
-            // 칸 이름(대략적인 위치)은 보내지 않는다. 낯선 곳에 갔다는 사실과 기억한 칸 수만 남긴다.
-            track("place_strange", ["known_places": places.seconds.count])
-        } else if previous != nil {
-            track("place_returned", ["known_places": places.seconds.count])
-            shyUntil = .distantPast
-            celebration += 1
-            reactionUntil = Date().addingTimeInterval(2)
-            mood = .happy
-        }
     }
 
     func updatePreferences(_ change: (inout PetPreferences) -> Void) {
@@ -1455,8 +1382,6 @@ final class PetStore: ObservableObject {
         }
         pendingCare = 0
         pendingGrowth = 0
-        if pendingPlace > 0, let place { places.add(pendingPlace, at: place) }
-        pendingPlace = 0
     }
 
     func save(toCloud: Bool = true) {
@@ -1662,7 +1587,6 @@ final class PetStore: ObservableObject {
         let growing = !(debugHoldGrowth && DebugAccess.shared.allowed)
         if growing, !sleeping, let pet = current, !pet.isEggWaiting {
             pendingGrowth += elapsed
-            if place != nil { pendingPlace += elapsed }
             var seconds = pet.activeSeconds + pendingGrowth
             if pet.hatched == false { seconds = min(seconds, PetRecord.hatchSeconds) }
             // 알의 금, 부화 대기, 단계, 자라는 순간처럼 화면이 달라지는 경계를 넘을 때만 바로 옮긴다.
@@ -1678,12 +1602,12 @@ final class PetStore: ObservableObject {
             let thermal = ProcessInfo.processInfo.thermalState
             // 사용자가 컴퓨터를 쓰는 동안은 밤에도 깨어 있다. 입력이 3분 없으면 꾸벅 졸고 10분 없으면 웅크려 푹 잔다.
             // 밤(23시부터 6시)에는 더 빨리 잠든다: 1분이면 졸고 3분이면 푹 잔다.
-            // 순서: 컴퓨터 발열, 잠, 낯선 곳, 바깥 날씨. 날씨 반응은 깨어 있을 때만 보인다.
+            // 순서: 컴퓨터 발열, 잠, 바깥 날씨. 날씨 반응은 깨어 있을 때만 보인다.
             let night = hour >= 23 || hour < 6
             // 배터리가 낮으면(전원 없이 15% 이하) 깨어 있어도 꾸벅 존다.
             var next: PetMood = (thermal == .serious || thermal == .critical) ? .warm
                 : idle > (night ? 180 : 600) ? .asleep
-                : idle > (night ? 60 : 180) || battery?.isLow == true ? .sleepy : Date() < shyUntil ? .shy : Self.mood(for: weather)
+                : idle > (night ? 60 : 180) || battery?.isLow == true ? .sleepy : Self.mood(for: weather)
             // 낮잠. 깨어 있을 차례이고 알이 아닐 때만 든다. 처음 20초는 꾸벅 졸다가 웅크려 푹 잔다.
             let date = Date()
             let awake = next != .warm && next != .asleep && next != .sleepy
@@ -1712,13 +1636,12 @@ final class PetStore: ObservableObject {
         // 5분이면 Mac이 깨어 있는 내내 하루 최대 288번 올렸다. 중요한 순간은 따로 바로 올리므로 늘려도 잃는 것이 거의 없다(출시 전 점검, 2026-11-18).
         if now - lastSave >= 60 {
             save(toCloud: now - lastCloudSave >= 900)
-            savePlaces()
             lastSave = now
         }
     }
 
     // 맥북 규칙(TypingMeter의 숫자). 1초마다 부른다.
-    // 밤, 졸거나 잘 때, 들려 있을 때, 낯선 곳, 먹는 중, 알, 숨긴 동안에는 꺼내지 않고, 꺼내 둔 맥북도 넣는다.
+    // 밤, 졸거나 잘 때, 들려 있을 때, 먹는 중, 알, 숨긴 동안에는 꺼내지 않고, 꺼내 둔 맥북도 넣는다.
     private func updateWork(_ now: Double) {
         // 설정에서 같이 일하기를 끄면 키 횟수를 읽지 않고 맥북도 넣는다.
         guard habitat.preferences.workAlong != false else {
@@ -1794,7 +1717,6 @@ final class PetStore: ObservableObject {
         lockObservers.removeAll()
         desktop?.stop()
         weatherWatcher?.stop()
-        placeWatcher?.stop()
         timer?.invalidate()
         timer = nil
         for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
@@ -1802,11 +1724,6 @@ final class PetStore: ObservableObject {
         if let cloudObserver { NotificationCenter.default.removeObserver(cloudObserver) }
         cloudObserver = nil
         save()
-        savePlaces()
-    }
-
-    private func savePlaces() {
-        if place != nil, canPersist, let data = try? JSONEncoder().encode(places) { defaults.set(data, forKey: Self.placesKey) }
     }
 
     // 디버그 패널(Cmd+D) 전용. 개발 빌드와 TestFlight에서만 열린다(DebugAccess).
@@ -1840,7 +1757,7 @@ final class PetStore: ObservableObject {
         return [
             "model: \(modelID)", "species: \(pet?.species ?? "-")", "rare: \(pet?.isRare ?? false)",
             "activeSeconds: \(Int(pet?.activeSeconds ?? 0))", "hatched: \(pet?.hatched.map(String.init) ?? "nil")",
-            "eggPhase: \(eggPhase?.rawValue ?? "-")", "mood: \(mood.rawValue)", "walking: \(walking)", "place: \(place.map { places.isFamiliar($0) ? "familiar" : "new" } ?? "-") (\(places.seconds.count) cells)", "weather: \(weather?.rawValue ?? "-") (\(String(describing: weatherAccess)))", "meal: \(meal.map { "\($0.food) \($0.reaction.rawValue)" } ?? "-")", "work: \(work?.rawValue ?? "-") (keys/min \(typing.keys(in: 60)))", "petting: \(petting)", "battery: \(battery.map { "\($0.level)% \($0.onPower ? "power" : "battery")" } ?? "-")",
+            "eggPhase: \(eggPhase?.rawValue ?? "-")", "mood: \(mood.rawValue)", "walking: \(walking)", "weather: \(weather?.rawValue ?? "-") (\(String(describing: weatherAccess)))", "meal: \(meal.map { "\($0.food) \($0.reaction.rawValue)" } ?? "-")", "work: \(work?.rawValue ?? "-") (keys/min \(typing.keys(in: 60)))", "petting: \(petting)", "battery: \(battery.map { "\($0.level)% \($0.onPower ? "power" : "battery")" } ?? "-")",
             "meals: \(pet?.meals?.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ") ?? "-")", "color: \(color)",
             "thermal: \(ProcessInfo.processInfo.thermalState.rawValue)", "reducedMotion: \(reducedMotion)"
         ].joined(separator: "\n")
@@ -1967,13 +1884,6 @@ final class PetStore: ObservableObject {
         }
     }
 
-    // 낯선 곳에 막 온 것처럼 낯가린다. 다시 누르면 끝낸다.
-    func debugShy() {
-        shyUntil = Date() < shyUntil ? .distantPast : Date().addingTimeInterval(Self.shySeconds)
-        reactionUntil = .distantPast
-        tick()
-    }
-
     // 바깥 날씨를 바꾼다. 다음 날씨 받기(30분마다)가 오면 실제 날씨로 돌아간다.
     func debugWeather(_ next: PetWeather?) {
         weather = next
@@ -1984,7 +1894,6 @@ final class PetStore: ObservableObject {
     // 설정 화면의 위치 권한 안내를 실제 권한과 상관없이 바꿔 본다. 다음 위치 받기가 오면 실제 상태로 돌아간다.
     func debugLocation(_ access: LocationAccess) {
         weatherAccess = access
-        placeAccess = access
     }
 
     // 돌봄 게이지를 원하는 값으로 맞춘다. nil은 그대로 둔다.
@@ -2033,9 +1942,9 @@ final class PetStore: ObservableObject {
         habitat.current?.hatchedAt?.addTimeInterval(-seconds)
     }
 
-    // 저장된 선택을 지워 날씨, 위치 기억하기, 돌봄 알림, 함께 일하기를 기본값(켜짐)으로 되돌린다.
+    // 저장된 선택을 지워 날씨, 돌봄 알림, 함께 일하기를 기본값(켜짐)으로 되돌린다.
     func debugResetDefaults() {
-        updatePreferences { $0.weather = nil; $0.places = nil; $0.careReminders = nil; $0.workAlong = nil }
+        updatePreferences { $0.weather = nil; $0.careReminders = nil; $0.workAlong = nil }
         startOutside()
     }
 

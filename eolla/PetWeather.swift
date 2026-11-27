@@ -17,7 +17,7 @@ enum PetWeather: String, CaseIterable {
     }
 }
 
-// 위치 권한과 받기 상태. 날씨와 익숙한 곳이 같이 쓰고, 설정 화면에 그대로 보여 준다.
+// 위치 권한과 날씨 받기 상태. 설정 화면에 그대로 보여 준다.
 enum LocationAccess: Equatable {
     case off, asking, denied, ready, failed
 }

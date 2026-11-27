@@ -82,7 +82,6 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `asleep_seconds` | 펫이 졸거나 자던 시간 |
 | `working_seconds` | 펫이 같이 일하던(맥북을 꺼낸) 시간 |
 | `eating_seconds` | 먹던 시간 |
-| `shy_seconds` | 낯선 곳에서 낯가리던 시간 |
 | `weather_seconds` | 비, 눈, 추위에 반응하던 시간 |
 | `warm_seconds` | 발열이나 더위로 더워하던 시간 |
 | `hungry_seconds`, `thirsty_seconds` | 게이지가 20% 아래였던 시간 |
@@ -113,9 +112,7 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `pet_renamed` | 이름 입력을 마침 | petParameters, `name_length` |
 | `care_reminder_sent`, `care_reminder_opened` | 돌봄 알림 | `hunger`, `thirst` |
 | `weather_reaction` | 날씨 분류가 바뀜 | `weather` |
-| `location_access` | 위치 권한 상태가 바뀜 | `feature`(weather, places), `access` |
-| `place_strange`, `place_returned` | 낯선 곳, 익숙한 곳으로 돌아옴 | `known_places`(기억한 칸 수) |
-| `places_viewed` | 설정에서 저장된 위치 목록을 엶 | `known_places`(기억한 칸 수) |
+| `location_access` | 위치 권한 상태가 바뀜 | `feature`(weather), `access` |
 | `setting_changed` | 설정 값이 바뀜(2초 멈춘 뒤 한 번) | `setting`, `setting_value` |
 | `purchase_started`, `purchase_completed`, `purchase_cancelled`, `purchase_pending`, `purchase_failed` | 상점 결제. 1.0은 상점을 숨겨(`BreedShop.enabled = false`, 2026-11-18) 이 줄부터 `shop_load_failed`까지 구매 이벤트가 오지 않는다. 1.1에서 상점을 켜면 다시 온다 | `species`(전체 해금 묶음은 `all`), `product`, `price`, `owned`, `reason` |
 | `purchase`(Firebase 표준) | 결제 성공 | `Analytics.logTransaction`이 금액과 통화를 채운다 |
@@ -130,9 +127,11 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 
 ## 사용자 속성
 
-25개까지다. 지금 23개다.
+25개까지다. 지금 22개다.
 
-`build_channel`, `app_language`, `launch_at_login`, `paid_breeds`, `system_reduce_motion`, `weather_on`, `places_on`, `work_along`, `reduced_motion`, `hide_in_shares`, `cloud_sync`, `care_reminders`, `snack_hours`, `water_hours`, `pet_size`(10% 단위), `pet_visible`, `pet_stage`, `pet_family`, `pet_species`, `pets_grown`, `pets_raising`, `door_egg_waiting`, `days_with_pet`.
+`build_channel`, `app_language`, `launch_at_login`, `paid_breeds`, `system_reduce_motion`, `weather_on`, `work_along`, `reduced_motion`, `hide_in_shares`, `cloud_sync`, `care_reminders`, `snack_hours`, `water_hours`, `pet_size`(10% 단위), `pet_visible`, `pet_stage`, `pet_family`, `pet_species`, `pets_grown`, `pets_raising`, `door_egg_waiting`, `days_with_pet`.
+
+장소 기억하기를 지우며(2026-11-27, EOLLA-185) 속성 `places_on`, 이벤트 `places_viewed`, `place_strange`, `place_returned`, `location_access`의 `places`, 켜 둔 시간의 `shy_seconds`를 뺐다. Firebase는 한 번 정한 속성을 기기에 남기므로 앱이 실행마다 처음 한 번 `places_on`을 비운다(`PetAnalytics.removedProperties`). GA4에 이 이름들을 맞춤 정의로 등록했다면 보관 처리해도 된다. Windows판 사용 통계 중계(eolla-intro `worker/collect.js`)는 이전 Windows판이 보내는 이 이름들을 받아야 요청 전체가 거절되지 않아 허용 목록에 남겨 둔다.
 
 ## GA4에 등록할 것
 
@@ -147,7 +146,7 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 
 1. 수집하는 데이터: 사용 데이터의 제품 상호작용, 구입 항목의 구입 내역, 식별자의 기기 ID(Firebase 앱 인스턴스 ID), 위치의 대략적인 위치, 진단의 충돌 데이터, 성능 데이터, 기타 진단 데이터(2026-11-17 오류 보고를 더하며 진단이 생김).
 2. 제품 상호작용, 구입 내역, 기기 ID, 대략적인 위치의 용도는 분석이고, 진단 셋의 용도는 앱 기능(충돌과 성능 문제 줄이기)이다. 모두 사용자와 연결되지 않음, 추적에 쓰지 않음.
-3. 대략적인 위치를 넣는 이유: 앱은 위치를 보내지 않지만 Google 문서에 "Analytics derives general location data from users' masked IP addresses"라고 되어 있다. 적게 신고하는 쪽이 심사에서 위험하므로 넣는다(2026-11-17 결정). 앱의 위치 기능(날씨, 익숙한 곳, 동네 이름)은 Apple이 처리하거나 이 Mac에만 남으므로 따로 넣지 않는다.
+3. 대략적인 위치를 넣는 이유: 앱은 위치를 보내지 않지만 Google 문서에 "Analytics derives general location data from users' masked IP addresses"라고 되어 있다. 적게 신고하는 쪽이 심사에서 위험하므로 넣는다(2026-11-17 결정). 앱의 위치 기능(날씨)은 Apple이 처리하고 저장하지 않으므로 따로 넣지 않는다.
 4. 개인정보 매니페스트(`eolla/PrivacyInfo.xcprivacy`)도 위 일곱 가지와 같게 둔다. Firebase Analytics SDK는 자체 매니페스트에 수집 항목을 적지 않는다.
 5. 개인정보처리방침(https://eolla.hidly.dev/privacy/, eolla-intro 저장소의 `src/i18n/en.ts` `legal`)의 "Usage statistics and error reports" 절에 보내는 것과 보내지 않는 것, 끄는 법을 적었다(2026-11-17). 이벤트나 보내는 값이 바뀌면 그 절도 같이 고친다. 앱 설정의 개인정보 카드에 이 주소로 가는 링크가 있다.
 

@@ -48,7 +48,6 @@ final class PetAnalytics: ObservableObject {
         var asleep = 0.0
         var working = 0.0
         var eating = 0.0
-        var shy = 0.0
         var weather = 0.0
         var warm = 0.0
         var hungry = 0.0
@@ -247,7 +246,6 @@ final class PetAnalytics: ObservableObject {
             if pet.stage == .egg { uptime.egg += elapsed }
             switch store.mood {
             case .asleep, .sleepy: uptime.asleep += elapsed
-            case .shy: uptime.shy += elapsed
             case .rainy, .snowy, .cold: uptime.weather += elapsed
             case .warm: uptime.warm += elapsed
             default: break
@@ -273,7 +271,6 @@ final class PetAnalytics: ObservableObject {
             "asleep_seconds": seconds(uptime.asleep),
             "working_seconds": seconds(uptime.working),
             "eating_seconds": seconds(uptime.eating),
-            "shy_seconds": seconds(uptime.shy),
             "weather_seconds": seconds(uptime.weather),
             "warm_seconds": seconds(uptime.warm),
             "hungry_seconds": seconds(uptime.hungry),
@@ -287,9 +284,12 @@ final class PetAnalytics: ObservableObject {
     // 사용자 속성(25개까지). 펫 단계, 종족, 설정 상태로 사용자를 나눠 볼 수 있다.
     // 설정 값이 바뀌면 setting_changed도 남긴다. 단계와 수는 따로 이벤트가 있으므로 속성만 바꾼다.
     private static let settingKeys: Set<String> = [
-        "weather_on", "places_on", "work_along", "reduced_motion", "hide_in_shares", "cloud_sync",
+        "weather_on", "work_along", "reduced_motion", "hide_in_shares", "cloud_sync",
         "care_reminders", "snack_hours", "water_hours", "pet_size", "launch_at_login", "app_language", "pet_visible",
     ]
+
+    // 장소 기억하기를 지우며 없앤 속성(EOLLA-185, 2026-11-27).
+    private static let removedProperties = ["places_on"]
 
     private func currentProperties() -> [String: String] {
         var values: [String: String] = [
@@ -303,7 +303,6 @@ final class PetAnalytics: ObservableObject {
         let preferences = store.habitat.preferences
         let flag = { (on: Bool) in on ? "on" : "off" }
         values["weather_on"] = flag(preferences.weather != false)
-        values["places_on"] = flag(preferences.places != false)
         values["work_along"] = flag(preferences.workAlong != false)
         values["reduced_motion"] = flag(preferences.reducedMotion)
         values["hide_in_shares"] = flag(preferences.hideInShares == true)
@@ -329,6 +328,10 @@ final class PetAnalytics: ObservableObject {
     private func refreshProperties(logChanges: Bool) {
         guard running, enabled else { return }
         let next = currentProperties()
+        #if canImport(FirebaseCore) && canImport(FirebaseAnalytics)
+        // 지운 기능의 속성. Firebase는 한 번 정한 속성을 이 Mac에 남겨 뒤의 이벤트에 계속 붙이므로 실행마다 처음 한 번 비운다.
+        if properties.isEmpty { for key in Self.removedProperties { Analytics.setUserProperty(nil, forName: key) } }
+        #endif
         for (key, value) in next where properties[key] != value {
             if logChanges, properties[key] != nil, Self.settingKeys.contains(key) {
                 log("setting_changed", ["setting": key, "setting_value": value])
