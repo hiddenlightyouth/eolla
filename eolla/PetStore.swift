@@ -536,10 +536,10 @@ final class PetStore: ObservableObject {
         return Self.idleLine(at: Date())
     }
 
-    // 관리 화면 이름 밑의 상태 표시. 펫이 하는 짧은 말로 지금 모습을 보여 준다(사용자 문구, 2026-11-27, EOLLA-155. 전에는 "졸림" 같은 짧은 낱말이었다).
+    // 관리 화면 이름 밑의 상태 표시. 펫이 하는 짧은 말 한 줄로 지금 모습을 보여 준다(사용자 문구, 2026-11-27, EOLLA-155. 전에는 "졸림" 같은 짧은 낱말을 여러 개 이었다).
     // 첫째는 지금 하는 일이나 기분, 그 뒤는 배고픔과 목마름이다. 문장(statusLine)은 VoiceOver 알림과 디버그 창에 남는다.
     var statusTags: [PetStatusTag] {
-        guard let pet = current else { return [] }
+        guard current != nil else { return [] }
         if !isVisible { return [.init("eye.slash", String(localized: "집사님의 집중을 돕는 중"))] }
         if hatching { return [.init("sparkles", String(localized: "세상에 한 발짝 내디뎌 보는 중"), bright: true)] }
         if let phase = eggPhase {
@@ -556,7 +556,6 @@ final class PetStore: ObservableObject {
             tags.append(.init("hand.raised.fill", String(localized: "집사님이 저를 사랑하나 봐요!")))
         } else if growthMoment != nil, mood == .idle || mood == .happy {
             tags.append(.init("sparkles", String(localized: "저도 이제 어른이 되었어요!"), bright: true))
-            if let species = PetContent.family(pet.family)?.speciesName(pet.species) { tags.append(.init("pawprint.fill", species, bright: true)) }
         } else {
             switch mood {
             case .happy: tags.append(.init("face.smiling", String(localized: "야호! 기분이 너무 좋아요!")))
@@ -578,7 +577,8 @@ final class PetStore: ObservableObject {
             let petted = pettedAt.map { Date().timeIntervalSince($0) < 600 } == true
             tags.append(petted ? .init("heart.fill", String(localized: "히히! 집사님이 저를 사랑하나 봐요!")) : .init("leaf", String(localized: "오늘은 무슨 일이 생길까요?")))
         }
-        return tags
+        // 여러 개가 겹쳐도 맨 앞 하나만 보인다(사용자 결정, 2026-11-27: 너무 많이 뜬다). 순서가 곧 우선순위다.
+        return Array(tags.prefix(1))
     }
 
     // 종이 드러나는 한 줄. 한국어는 이름과 종 이름의 받침에 맞춰 조사를 고른다(구름은, 턱수염도마뱀이었어요).
