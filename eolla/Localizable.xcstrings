@@ -2653,34 +2653,6 @@
         }
       }
     },
-    "다른 어른 펫이 생기면 여기에 종마다 모여요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Other grown pets gather here by species."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ほかのおとなのペットができると、種類ごとにここに集まります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다른 어른 펫이 생기면 여기에 종마다 모여요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有了其他成年宠物后，会按品种聚在这里。"
-          }
-        }
-      }
-    },
     "다른 이름" : {
       "localizations" : {
         "en" : {
