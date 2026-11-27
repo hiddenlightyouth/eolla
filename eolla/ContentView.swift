@@ -951,8 +951,9 @@ struct PetSettingsView: View {
                     }
                 }
             }
-            Button("재설정하기", role: .destructive) { confirmingAbandon = true }
-                .buttonStyle(.plain).petPointer().petFont(14, .medium).foregroundStyle(HabitatStyle.muted)
+            // 이 Mac과 백업의 펫 기록을 모두 지우는 버튼이라 붉은 글자로 둔다(EOLLA-181). 옅은 회색이던 때는 무엇이 사라지는지 보이지 않았다.
+            Button("재설정", role: .destructive) { confirmingAbandon = true }
+                .buttonStyle(.plain).petPointer().petFont(14, .medium).foregroundStyle(HabitatStyle.danger)
                 .frame(maxWidth: .infinity).disabled(store.current == nil)
             // 앱 버전. 숨은 동작은 두지 않는다(App Store 심사 지침 2.3.1, DebugAccess).
             Text(verbatim: Self.version)
@@ -977,9 +978,57 @@ struct PetSettingsView: View {
             launchAtLogin.refresh()
             Task { await careNotifications.refresh() }
         }
-        .confirmationDialog("처음부터 다시 시작할까요?", isPresented: $confirmingAbandon, titleVisibility: .visible) {
-            Button("다시 시작하기", role: .destructive) { store.abandon(); onClose() }
-        } message: { Text("자라고 있는 펫과 쉬고 있는 펫, 아직 데려오지 않은 알, 성장 기록이 사라져요. 되돌릴 수 없어요. 다 자란 펫은 내 펫에 남아요.") }
+        .sheet(isPresented: $confirmingAbandon) {
+            PetResetSheet { store.abandon(); onClose() }
+        }
+    }
+}
+
+// 재설정 확인 창(EOLLA-181). 버튼 하나로 모든 펫이 사라지지 않게 "재설정"을 직접 입력해야 누를 수 있다(GitHub의 저장소 삭제와 같은 방식).
+// 입력할 단어는 버튼 이름과 같은 번역 키라 앱 언어마다 그 언어의 단어다(Reset, リセット, 重置). 앞뒤 공백과 영문 대소문자는 가리지 않는다.
+// 안내 문장 "계속하려면 재설정을 입력하세요."의 번역에도 같은 단어를 적어 둔다. 단어를 바꾸면 두 키를 같이 고친다.
+// 한글, 일본어, 중국어 입력기는 조합 중인 글자를 입력란 값에 넣지 않는다. 마지막 글자는 Return이나 다음 글자로 조합이 끝나야 맞는다.
+struct PetResetSheet: View {
+    let onReset: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var typed = ""
+    @FocusState private var focused: Bool
+
+    private var keyword: String { String(localized: "재설정") }
+    private var matches: Bool {
+        typed.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
+            .compare(keyword.precomposedStringWithCanonicalMapping, options: .caseInsensitive) == .orderedSame
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("모든 펫을 재설정할까요?").petFont(17, .semibold).accessibilityAddTraits(.isHeader)
+                Text("모든 펫과 도감 기록, 기억한 장소가 지워지고 처음 화면으로 돌아가요. 백업한 기록도 함께 지워지며 되돌릴 수 없어요.")
+                    .petFont(13).foregroundStyle(HabitatStyle.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("계속하려면 재설정을 입력하세요.").petFont(13).foregroundStyle(HabitatStyle.secondary)
+                TextField(text: $typed, prompt: Text(verbatim: keyword)) { Text("재설정 확인") }
+                    .textFieldStyle(.roundedBorder).petFont(14).focused($focused)
+                    .onSubmit { if matches { reset() } }
+            }
+            HStack(spacing: 12) {
+                Spacer()
+                Button("취소") { dismiss() }.keyboardShortcut(.cancelAction).petPointer()
+                Button(role: .destructive) { reset() } label: { Text("재설정").foregroundStyle(matches ? HabitatStyle.danger : HabitatStyle.muted) }
+                    .petPointer().disabled(!matches)
+            }
+        }
+        .padding(28).frame(width: 420)
+        .background(HabitatStyle.paper)
+        .onAppear { focused = true }
+    }
+
+    private func reset() {
+        guard matches else { return }
+        dismiss()
+        onReset()
     }
 }
 
@@ -1041,12 +1090,11 @@ struct PetCollectionView: View {
         var id: String { species.id }
         var shown: PetRecord? { pets.first }
         var met: Bool { shown != nil }
-        // 털색 점. 종의 실제 털색은 늘 자리를 두고(만난 색만 칠한다), 판타지 색은 만났을 때만 덧붙인다.
+        // 털색 점. 종의 실제 털색마다 자리를 두고 만난 색만 칠한다.
         // 몇 번 만났는지 숫자 대신 모은 털색으로 보여 준다(사용자 의견, 2026-11-17).
         var coats: [CoatDot] {
             let met = Set(pets.map { PetContent.resolveColor(species: species.id, $0.color) })
-            let own = (species.colors ?? []).map { CoatDot(color: $0, met: met.contains($0.id)) }
-            return own + PetContent.fantasyColors.filter { met.contains($0.id) }.map { CoatDot(color: $0, met: true) }
+            return (species.colors ?? []).map { CoatDot(color: $0, met: met.contains($0.id)) }
         }
     }
 
@@ -1268,6 +1316,7 @@ private struct SpeciesCard: View {
 
 #Preview { ContentView().environmentObject(PetStore(startTimer: false)) }
 #Preview("온보딩") { PetOnboardingView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
+#Preview("재설정 확인") { PetResetSheet {} }
 #Preview("설정") { PetSettingsView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
 #Preview("도감") { PetCollectionView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
 // 창 전체를 쓰는 화면의 틀(설정, 도감, 상점, 내 펫). 왼쪽 위의 둥근 X나 Esc로 닫고, 내용은 가운데 폭 안에서 위아래로 스크롤한다.

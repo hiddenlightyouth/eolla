@@ -3,23 +3,21 @@ import SwiftUI
 // 새 알 확률 화면(사용자 요청, 2026-11-18). 도감 맨 아래 "새 알 확률 보기"를 누르면 도감 안에서 바뀌어 보이고, 닫으면 도감으로 돌아온다.
 // 설정 화면과 같은 무채색 묶음 목록이다. 색 막대, 색 점, 칩, 큰 숫자는 시끄러워 보여 뺐다(사용자 의견, 2026-11-18: 고급스럽게).
 // 항목(품종, 무늬, 털색)마다 묶음 하나, 줄마다 이름과 설명, 오른쪽 끝에 확률이다. 세부 목록은 글자만 둔다.
-// 숫자는 모두 코드 값에서 계산한다: 유료 품종 PetFamily.paidChance, 특별 무늬 PetRecord.rareOdds, 판타지 털색 PetContent.fantasyChance.
+// 숫자는 모두 코드 값에서 계산한다: 유료 품종 PetFamily.paidChance, 특별 무늬 PetRecord.rareOdds.
+// 털색은 그 종의 실제 털색만 나온다. 실제에 없는 판타지 색과 그 줄은 없앴다(EOLLA-159).
 // 확률이나 유료 품종 수를 바꾸면 이 화면은 저절로 맞는다. 규칙은 docs/eolla-rules.md 7절.
 struct PetOddsView: View {
     var onClose: () -> Void = {}
     // 이미 만난 품종(PetStore.metSpecies). 못 만난 품종이 먼저 나오므로 지금 확률이 사람마다 다르다.
     var met: Set<String> = []
-    // 품종마다, 색마다의 세부 확률은 접어 두고 필요할 때만 펼친다(사용자 요청, 2026-11-18).
+    // 품종마다의 세부 확률은 접어 두고 필요할 때만 펼친다(사용자 요청, 2026-11-18).
     @State private var showingBreeds = false
-    @State private var showingColors = false
     @State private var showingFree = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var paidBreeds: [PetFamily.Species] { PetContent.families.flatMap { $0.species.filter(\.paid) } }
     private var paid: Double { paidBreeds.isEmpty ? 0 : PetFamily.paidChance }
     private var rare: Double { 1 / Double(PetRecord.rareOdds) }
-    private var fantasyColors: [CoatDot] { PetContent.fantasyColors.map { CoatDot(color: $0, met: true) } }
-    private var fantasy: Double { fantasyColors.isEmpty ? 0 : PetContent.fantasyChance }
 
     var body: some View {
         PetPage(title: "새 알 확률", width: 560, onClose: onClose) {
@@ -30,7 +28,7 @@ struct PetOddsView: View {
                     line
                     disclosure("지금 종족별 확률", open: $showingFree)
                     if showingFree {
-                        list(PetContent.familyOdds(excluding: met).map { (PetContent.localized($0.family.name), nil, $0.chance) })
+                        list(PetContent.familyOdds(excluding: met).map { (PetContent.localized($0.family.name), $0.chance) })
                             .padding(.top, -6)
                     }
                     if !paidBreeds.isEmpty {
@@ -39,23 +37,13 @@ struct PetOddsView: View {
                         line
                         disclosure("품종별 확률", open: $showingBreeds)
                         if showingBreeds {
-                            list(paidBreeds.map { (PetContent.localized($0.name), nil, paid / Double(paidBreeds.count)) })
+                            list(paidBreeds.map { (PetContent.localized($0.name), paid / Double(paidBreeds.count)) })
                                 .padding(.top, -6)
                         }
                     }
                 }
                 group("털색") {
-                    row("실제 털색", detail: "그 종의 털색 가운데 하나가 같은 확률로 나와요", value: 1 - fantasy)
-                    if !fantasyColors.isEmpty {
-                        line
-                        row("특별한 색", detail: "실제에는 없는 색 \(fantasyColors.count)가지예요", value: fantasy)
-                        line
-                        disclosure("색별 확률", open: $showingColors)
-                        if showingColors {
-                            list(fantasyColors.map { ($0.name, $0.fill, fantasy / Double(fantasyColors.count)) })
-                                .padding(.top, -6)
-                        }
-                    }
+                    row("실제 털색", detail: "그 종의 털색 가운데 하나가 같은 확률로 나와요", value: 1)
                 }
                 group("무늬") {
                     row("금빛 특별 무늬", detail: "품종과 상관없이 모든 알에 같은 확률이에요", value: rare)
@@ -92,14 +80,11 @@ struct PetOddsView: View {
         .accessibilityElement(children: .combine)
     }
 
-    // 세부 목록: 이름과 확률만 두 열로. 털색은 이름 앞에 작은 색 점 하나를 둔다(장식이라 읽지 않는다).
-    private func list(_ items: [(name: String, tint: Color?, chance: Double)]) -> some View {
+    // 세부 목록: 이름과 확률만 두 열로.
+    private func list(_ items: [(name: String, chance: Double)]) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 28), GridItem(.flexible(), spacing: 28)], alignment: .leading, spacing: 12) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(spacing: 8) {
-                    if let tint = item.tint {
-                        Circle().fill(tint).frame(width: 6, height: 6).opacity(0.85).accessibilityHidden(true)
-                    }
                     Text(verbatim: item.name).petFont(13).foregroundStyle(HabitatStyle.secondary).lineLimit(1)
                     Spacer(minLength: 6)
                     Text(verbatim: Self.percent(item.chance)).petFont(13).monospacedDigit().foregroundStyle(HabitatStyle.muted)

@@ -69,7 +69,7 @@ struct PetStateChecks {
         defaults.set(Data(#"{"version":1,"collection":[],"preferences":{"visible":true,"size":1,"reducedMotion":false},"current":{"id":"\#(UUID().uuidString)","species":"gecko","color":"sage","activeSeconds":600,"adoptedAt":0,"isRare":false,"name":"콩이"}}"#.utf8), forKey: "eolla.habitat.v1")
         let migrated = PetStore(defaults: defaults, startTimer: false).current
         precondition(migrated?.hatched == false, "이전 버전의 알도 부화 대기")
-        precondition(migrated?.color == "grove", "저장된 예전 색 이름(sage)은 판타지 초록으로 이전")
+        precondition(PetContent.colors(species: "gecko").contains { $0.id == migrated?.color }, "저장된 예전 색 이름(sage)은 가장 가까운 실제 털색으로 이전")
         defaults.removeObject(forKey: "eolla.habitat.v1")
         let store = PetStore(defaults: defaults, startTimer: false)
         precondition(store.current == nil)
@@ -77,7 +77,7 @@ struct PetStateChecks {
         let first = store.current!.id
         store.adopt()
         precondition(store.current?.id == first, "성장 중 교체 금지")
-        precondition(PetContent.colors(species: store.current!.species).isEmpty ? PetPalette.colors.contains { $0.id == store.current?.color } : PetContent.colors(species: store.current!.species).contains { $0.id == store.current?.color }, "분양 때 종의 색(털색과 판타지 색) 안에서 정해짐")
+        precondition(PetContent.colors(species: store.current!.species).isEmpty ? PetPalette.colors.contains { $0.id == store.current?.color } : PetContent.colors(species: store.current!.species).contains { $0.id == store.current?.color }, "분양 때 종의 실제 털색 안에서 정해짐")
         precondition(PetPreferences().size == 1 && PetPreferences.sizeRange.contains(1), "기본 크기 100%")
         let tryColor = PetContent.species(store.current!.species)?.colors?.last?.id ?? store.current!.color
         store.setColor(tryColor)
@@ -113,11 +113,14 @@ struct PetStateChecks {
         store.habitat.current?.activeSeconds = 259200
         store.adopt()
         precondition(store.habitat.collection.count == 2 && store.current?.modelID == "egg")
-        // 처음부터 다시 시작(abandon): 보관함에 넣지 않고 지우며, 다시 분양받을 수 있고 재실행 후에도 유지된다.
-        let kept = store.habitat.collection.count
-        store.updatePreferences { $0.positionX = 42 }
+        // 재설정(abandon, EOLLA-181): 다 자란 펫과 도감까지 모두 지우고, 다시 분양받을 수 있고 재실행 후에도 유지된다.
+        precondition(!store.habitat.collection.isEmpty, "재설정 전에는 도감 기록이 있음")
+        store.updatePreferences { $0.positionX = 42; $0.size = 1.4 }
+        defaults.set(Data("{}".utf8), forKey: "eolla.places.v1")
         store.abandon()
-        precondition(store.current == nil && store.habitat.collection.count == kept, "처음부터 다시 시작해 지운 친구는 보관하지 않음")
+        precondition(defaults.data(forKey: "eolla.places.v1") == nil && store.places.seconds.isEmpty, "재설정하면 기억한 위치도 지움")
+        precondition(store.current == nil && store.habitat.collection.isEmpty && store.dexPets.isEmpty && store.metSpecies.isEmpty, "재설정하면 다 자란 펫과 도감도 지움")
+        precondition(store.habitat.preferences.size == 1.4, "재설정해도 설정은 남음")
         precondition(store.habitat.preferences.positionX == nil, "다시 시작 시 위치 초기화")
         precondition(PetStore(defaults: defaults, startTimer: false).current == nil, "다시 시작 상태 저장")
         store.abandon()
@@ -215,7 +218,13 @@ struct PetStateChecks {
         let both = PetStore.merged(local: outHere, remote: otherMac, preferCloud: false)
         precondition(both.current?.id == outThere.id && both.collection.filter { $0.id == adult.id }.count == 1, "두 Mac이 서로 다른 다 자란 펫을 데리고 나와도 잃지 않음")
         var resetThere = SavedHabitat(); resetThere.resetAt = Date().addingTimeInterval(30); resetThere.updatedAt = resetThere.resetAt
-        precondition(PetStore.merged(local: outHere, remote: resetThere, preferCloud: false).collection.contains { $0.id == adult.id }, "처음부터 다시 해도 다 자란 펫은 남음")
+        precondition(PetStore.merged(local: outHere, remote: resetThere, preferCloud: false).collection.contains { $0.id == adult.id }, "예전 재설정(지운 ID 없음)은 다 자란 펫을 남김")
+        // EOLLA-181: 다른 Mac에서 재설정해 지운 다 자란 펫은 이 Mac 기록과 합쳐도 되살아나지 않는다. 어느 쪽이 최신이어도 같다.
+        var wipedThere = SavedHabitat(); wipedThere.resetAt = Date().addingTimeInterval(30); wipedThere.removedPetIDs = [adult.id, outThere.id]; wipedThere.updatedAt = wipedThere.resetAt
+        for prefer in [false, true] {
+            let wiped = PetStore.merged(local: outHere, remote: wipedThere, preferCloud: prefer)
+            precondition(!wiped.ownedPets.contains { $0.id == adult.id || $0.id == outThere.id }, "재설정으로 지운 다 자란 펫은 되살아나지 않음")
+        }
         var doubled = SavedHabitat(); doubled.collection = [adult, adult]
         precondition(PetStore.normalized(doubled).collection.count == 1, "이전 버전이 겹쳐 둔 도감 기록 정리")
         // iCloud 합치기: 어느 쪽이 최신이든 키우던 친구는 잃지 않고, 같은 친구가 겹치지 않으며, 처음부터 다시 한 친구는 되살리지 않는다.
@@ -286,8 +295,8 @@ struct PetStateChecks {
         store.habitat.collection.append(grownOut)
         store.bringOut(id: grownOut.id, source: "check")
         store.abandon()
-        precondition(store.resting.isEmpty && store.doorEgg == nil, "다시 시작하면 우리 집도 비움")
-        precondition(store.grownPets.contains { $0.id == grownOut.id }, "다시 시작해도 데리고 나와 있던 다 자란 펫은 남음")
+        precondition(store.resting.isEmpty && store.doorEgg == nil, "재설정하면 쉬는 펫과 문 앞 알도 비움")
+        precondition(!store.grownPets.contains { $0.id == grownOut.id } && store.habitat.removedPetIDs?.contains(grownOut.id) == true, "재설정하면 데리고 나와 있던 다 자란 펫도 지우고 ID를 남김")
         store.adopt()
         // 온보딩: 미리 뽑은 종과 지은 이름으로 분양한다.
         store.abandon()
@@ -308,7 +317,7 @@ struct PetStateChecks {
         // 유료 품종: 무작위 알에서는 나오지 않고, 사지 않았으면 골라도 무료 종으로 받는다. 없앤 품종은 남은 무료 품종으로 옮긴다.
         for family in ["cat", "dog"] {
             guard let item = PetContent.family(family) else { preconditionFailure("\(family) 종족 데이터") }
-            precondition(item.freeSpecies.count == 3 && item.species.filter(\.paid).count >= 4 && item.species.allSatisfy { ($0.colors?.count ?? 0) >= 2 && Set($0.colors!.map(\.id)).isDisjoint(with: PetContent.fantasyColors.map(\.id)) }, "\(family) 무료 셋, 유료 넷 이상, 종마다 털색 둘 이상, 털색 이름이 판타지 색과 겹치지 않음")
+            precondition(item.freeSpecies.count == 3 && item.species.filter(\.paid).count >= 4 && item.species.allSatisfy { ($0.colors?.count ?? 0) >= 2 }, "\(family) 무료 셋, 유료 넷 이상, 종마다 털색 둘 이상")
             for _ in 0..<200 { precondition(PetContent.species(item.draw(excluding: []))?.paid == false, "\(family) 유료 품종은 무작위로 나오지 않음") }
         }
         // 무료 알에서 유료 품종은 3%로만 나온다(2026-11-18). 첫 알처럼 allowPaid가 false면 나오지 않는다.
@@ -323,18 +332,38 @@ struct PetStateChecks {
         var newEgg = oldEgg; newEgg.hatched = false
         precondition(PetStore.mergedRecord(oldEgg, newEgg, preferTheirs: false).hatched == false && oldEgg.eggLabel != nil, "이전 기록의 알은 알로 남음")
         precondition(!BreedShop.shared.owns("corgi") && PetContent.species("corgi")?.product == "dev.hidly.eolla.breed.corgi", "산 적 없는 유료 품종")
-        // 판타지 색: 예전 9색 중 파랑, 보라, 분홍, 청록, 초록은 그대로 판타지 색이고, 무작위 색의 일부(약 20%)는 판타지 색이다.
-        precondition(PetContent.resolveColor(species: "cheese", "iris") == "iris" && PetContent.resolveColor(species: "gecko", "lavender") == "iris" && PetContent.color(species: "corgi", "rose")?.id == "rose" && PetContent.resolveColor(species: "cheese", "ember") != "ember", "판타지 색")
-        var fantasyCount = 0
-        let fantasyIDs = Set(PetContent.fantasyColors.map(\.id))
-        for _ in 0..<1000 where fantasyIDs.contains(PetContent.randomColor(species: "cheese")) { fantasyCount += 1 }
-        precondition(fantasyCount > 120 && fantasyCount < 290, "판타지 색은 다섯 번에 한 번쯤")
+        // 판타지 색 없앰(EOLLA-159): 새 알은 실제 털색만 받고, 예전 판타지 색(파랑, 보라, 분홍, 청록, 초록)과 그 옛 이름은
+        // 털색이 있는 모든 종에서 실제 털색으로 옮긴다. 같은 입력이면 늘 같은 털색이라 두 Mac이 합쳐도 색이 오가지 않는다.
+        for family in PetContent.allFamilies {
+            for species in family.species where !(species.colors ?? []).isEmpty {
+                let own = Set(species.colors!.map(\.id))
+                precondition(PetContent.colors(species: species.id).map(\.id) == species.colors!.map(\.id), "\(species.id) 색 목록은 실제 털색뿐")
+                for _ in 0..<50 { precondition(own.contains(PetContent.randomColor(species: species.id)), "\(species.id) 새 알은 실제 털색") }
+                for old in ["blue", "iris", "rose", "ocean", "grove", "sky", "lavender", "peach", "mint", "sage"] {
+                    let moved = PetContent.resolveColor(species: species.id, old)
+                    precondition(own.contains(moved) && moved == PetContent.resolveColor(species: species.id, old), "\(species.id) 예전 판타지 색 \(old)은 실제 털색으로")
+                }
+                for real in own { precondition(PetContent.resolveColor(species: species.id, real) == real, "\(species.id) 실제 털색 \(real)은 그대로") }
+            }
+        }
+        precondition(PetContent.resolveColor(species: "cheese", "ember") != "ember", "예전 주황도 실제 털색으로")
+        // 이미 판타지 색을 가진 펫: 나온 펫, 쉬는 펫, 기다리는 펫, 다 자란 펫, 문 앞 알 모두 읽을 때 실제 털색으로 바뀐다.
+        var fantasyPets = SavedHabitat()
+        fantasyPets.current = PetRecord(species: "cheese", color: "iris", family: "cat")
+        fantasyPets.resting = [PetRecord(species: "nureong", color: "blue", family: "dog")]
+        fantasyPets.waiting = [PetRecord(species: "corgi", color: "rose", family: "dog")]
+        fantasyPets.collection = [PetRecord(species: "gecko", color: "grove", family: "lizard")]
+        fantasyPets.doorEgg = PetRecord(species: "snow", color: "ocean", family: "cat")
+        let realPets = PetStore.migrated(fantasyPets)
+        for pet in realPets.ownedPets + [realPets.doorEgg].compactMap({ $0 }) {
+            precondition(PetContent.colors(species: pet.species).contains { $0.id == pet.color }, "가진 판타지 색 펫 \(pet.species)도 실제 털색으로")
+        }
         // 알 색: 무료 알은 펫 색(9색 중 하나), 유료로 고른 알은 품종 털색 알이고, 부화하면 펫 색으로 돌아간다.
-        var paidEgg = PetRecord(species: "corgi", color: "blue", family: "dog")
-        precondition(paidEgg.sceneColor == "paid:corgi/blue" && PetRecord(species: "nureong", color: "golden", family: "dog").sceneColor == "nureong/golden", "유료 알은 펫 색 알에 금빛 별")
+        var paidEgg = PetRecord(species: "corgi", color: "sable", family: "dog")
+        precondition(paidEgg.sceneColor == "paid:corgi/sable" && PetRecord(species: "nureong", color: "golden", family: "dog").sceneColor == "nureong/golden", "유료 알은 펫 색 알에 금빛 별")
         paidEgg.hatched = true
         paidEgg.activeSeconds = PetStage.baby.start
-        precondition(paidEgg.sceneColor == "corgi/blue", "부화한 유료 품종은 펫 색")
+        precondition(paidEgg.sceneColor == "corgi/sable", "부화한 유료 품종은 펫 색")
         var oldCats = SavedHabitat()
         oldCats.current = PetRecord(species: "calico", family: "cat")
         oldCats.collection = [PetRecord(species: "badugi", family: "dog")]
