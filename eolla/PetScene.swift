@@ -83,7 +83,7 @@ struct PetTint {
         let (h, s, l) = Self.cream(Self.hsl(base))
         body = Self.color(h, s, l)
         belly = coat["belly"].flatMap(Self.hex) ?? Self.color(h, s * 0.55, min(0.95, l + 0.28))
-        // 무늬와 얼룩은 몸보다 진하되 채도에 상한을 둔다. 상한이 없으면 판타지 색의 무늬가 원색처럼 튀었다.
+        // 무늬와 얼룩은 몸보다 진하되 채도에 상한을 둔다. 상한이 없으면 쨍한 몸색의 무늬가 원색처럼 튀었다.
         stripe = coat["stripe"].flatMap(Self.hex) ?? Self.color(h, min(0.6, s * 0.85), max(0.2, l - 0.18))
         shell = Self.color(h, s * 0.7, min(0.92, max(0.8, l + 0.2)))
         dark = Self.color(h, s * 0.6, 0.3)

@@ -168,35 +168,11 @@ enum PetContent {
     // 종 id로 종을 찾는다.
     static func species(_ id: String) -> PetFamily.Species? { family(of: id)?.species.first { $0.id == id } }
 
-    // 종의 털색 하나. 모르는 색이면 첫 색.
-    // 모든 종이 같이 쓰는 판타지 색(파랑, 보라, 분홍, 청록, 초록)과 나올 확률. 얼라의 정체성인 실제에 없는 색이고,
-    // 예전 9색 팔레트의 진한 톤 그대로다(사용자 결정: 파스텔은 너무 흐림). 앱 번들의 colors.json에서 읽는다.
-    private struct Fantasy: Decodable {
-        struct Item: Decodable {
-            let id: String
-            let name: [String: String]
-            // 예전 9색 팔레트의 색 이름. 몸색은 그 팔레트 색을 앱의 몸색 공식으로 칠한 진한 색이다.
-            let palette: String
-        }
-        let fantasyChance: Double
-        let fantasy: [Item]
-    }
-    private static let fantasy: Fantasy? = {
-        guard let url = Bundle.main.url(forResource: "colors", withExtension: "json"), let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(Fantasy.self, from: data)
-    }()
-    // 분양 때 판타지 색이 나올 확률(colors.json의 fantasyChance, 20%). 도감의 확률 화면이 쓴다.
-    static var fantasyChance: Double { fantasy?.fantasyChance ?? 0 }
-    static let fantasyColors: [PetFamily.Species.Color] = (fantasy?.fantasy ?? []).map { item in
-        let body = PetTint(item.palette).body.usingColorSpace(.sRGB) ?? .gray
-        let hex = String(format: "%02X%02X%02X", Int(round(body.redComponent * 255)), Int(round(body.greenComponent * 255)), Int(round(body.blueComponent * 255)))
-        return PetFamily.Species.Color(id: item.id, name: item.name, coat: ["body": hex])
-    }
-
-    // 종이 가질 수 있는 모든 색: 그 종의 실제 털색, 그다음 판타지 색. 털색이 없는 종(시험 종족)은 빈 목록.
+    // 종이 가질 수 있는 모든 색: 그 종의 실제 털색뿐이다. 털색이 없는 종(시험 종족)은 빈 목록.
+    // 실제에 없는 판타지 색(파랑, 보라, 분홍, 청록, 초록)은 없앴다(사용자 결정, 2026-11-27, EOLLA-159).
+    // 강아지와 고양이가 될 수 없는 색이라 어색하다는 의견이 많았다. 이미 가진 펫은 resolveColor가 실제 털색으로 옮긴다.
     static func colors(species: String) -> [PetFamily.Species.Color] {
-        guard let own = self.species(species)?.colors, !own.isEmpty else { return [] }
-        return own + fantasyColors
+        self.species(species)?.colors ?? []
     }
 
     // 종의 색 하나. 모르는 색이면 첫 털색.
@@ -205,22 +181,18 @@ enum PetContent {
         return colors.first { $0.id == id } ?? colors.first
     }
 
-    // 분양 때 쓰는 무작위 색. 대부분은 그 종의 실제 털색이고, fantasyChance(20%)만큼 판타지 색이 나온다.
+    // 분양 때 쓰는 무작위 색. 그 종의 실제 털색 가운데 하나가 같은 확률로 나온다.
     // 털색이 없는 종이면 예전 9색 팔레트에서 뽑는다.
     static func randomColor(species: String) -> String {
         guard let own = self.species(species)?.colors, !own.isEmpty else { return PetPalette.random() }
-        if let fantasy, !fantasy.fantasy.isEmpty, Double.random(in: 0..<1) < fantasy.fantasyChance { return fantasy.fantasy.randomElement()!.id }
         return own.randomElement()!.id
     }
 
-    // 저장된 색을 지금 종의 색으로 맞춘다. 예전 9색 이름 중 판타지 색(파랑, 보라, 분홍, 청록, 초록)은 그대로 두고,
-    // 나머지(주황, 노랑, 갈색, 회색)는 색상이 가장 가까운 실제 털색으로 옮긴다.
+    // 저장된 색을 지금 종의 색으로 맞춘다. 예전 9색 이름(판타지 색이던 파랑, 보라, 분홍, 청록, 초록 포함)은
+    // 색상이 가장 가까운 실제 털색으로 옮긴다. 어느 Mac에서 돌려도 같은 답이라 iCloud로 합쳐도 색이 오가지 않는다.
     static func resolveColor(species: String, _ id: String) -> String {
-        let all = colors(species: species)
         guard let own = self.species(species)?.colors, !own.isEmpty else { return PetPalette.resolve(id) }
-        if all.contains(where: { $0.id == id }) { return id }
-        let legacy = PetPalette.resolve(id)
-        if let match = fantasy?.fantasy.first(where: { $0.palette == legacy }) { return match.id }
+        if own.contains(where: { $0.id == id }) { return id }
         let target = PetPalette.color(id).usingColorSpace(.sRGB)?.hueComponent ?? 0
         func distance(_ c: PetFamily.Species.Color) -> CGFloat {
             guard let hex = c.coat["body"], let n = Int(hex, radix: 16) else { return 1 }

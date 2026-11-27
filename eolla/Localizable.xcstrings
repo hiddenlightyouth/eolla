@@ -5097,34 +5097,6 @@
         }
       }
     },
-    "색별 확률" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Odds by color"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "色ごとの確率"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "색별 확률"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "各颜色概率"
-          }
-        }
-      }
-    },
     "설정" : {
       "localizations" : {
         "en" : {
@@ -5418,34 +5390,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "실제 펫의 성장과 저장 데이터에는 영향을 주지 않아요."
-          }
-        }
-      }
-    },
-    "실제에는 없는 색 %lld가지예요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld colors not found in nature"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実在しない%lld色です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "실제에는 없는 색 %lld가지예요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld种现实中没有的颜色"
           }
         }
       }
@@ -8862,34 +8806,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "稀有花纹"
-          }
-        }
-      }
-    },
-    "특별한 색" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fantasy colors"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "特別な色"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "특별한 색"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "特别颜色"
           }
         }
       }
