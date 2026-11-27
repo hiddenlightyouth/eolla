@@ -52,9 +52,9 @@ struct PetMyPetsView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    heading("성장 완료", count: Text("\(grown.count)"))
+                    heading("어른", count: Text("\(grown.count)"))
                     if grown.isEmpty {
-                        Text("어른이 된 펫은 여기에 종마다 모여요. 언제든 다시 데리고 나올 수 있어요.")
+                        Text("어른이 된 펫은 여기에 품종마다 모여요. 언제든 다시 바탕화면에 표시할 수 있어요.")
                             .petFont(13).foregroundStyle(HabitatStyle.muted)
                     } else {
                         VStack(alignment: .leading, spacing: 28) {
@@ -106,7 +106,7 @@ struct PetMyPetsView: View {
                 .frame(height: 180)
                 .overlay(alignment: .topTrailing) { PetCardBadge(title: "사용 가능", color: HabitatStyle.gold) }
             VStack(spacing: 8) {
-                Text("새로운 펫이 찾아왔어요!").petFont(15, .semibold).lineLimit(1)
+                Text("새 알이 도착했어요").petFont(15, .semibold).lineLimit(1)
                 Button { store.takeDoorEgg() } label: {
                     Text(store.hasRoom ? "알 받기" : "자리가 없어요").petFont(12.5, .medium)
                         .padding(.horizontal, 14).frame(height: 30).contentShape(Capsule())
@@ -120,7 +120,7 @@ struct PetMyPetsView: View {
         .background { PetSwitchCard.shape.fill(.white.opacity(0.05)) }
         .overlay { PetSwitchCard.shape.strokeBorder(HabitatStyle.gold.opacity(0.35), lineWidth: 1) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("새로운 펫이 찾아왔어요!, 사용 가능"))
+        .accessibilityLabel(Text("새 알이 도착했어요, 사용 가능"))
     }
 
     private func waitingCard(_ pet: PetRecord, order: Int) -> some View {
@@ -153,7 +153,7 @@ struct PetSwitchCard: View {
     private var speciesName: String { PetContent.species(pet.species).map { PetContent.localized($0.name) } ?? "" }
 
     // 둘째 줄은 모든 카드가 "종, 단계"다(EOLLA-31). 알은 종을 숨겨 단계만 적는다.
-    // 전에는 다 자란 펫이 "성장 완료" 묶음에 있다고 보고 종 이름만 적어(2026-11-17), 맨 위 "현재 펫" 칸의 어른은 단계가 어디에도 보이지 않았다.
+    // 전에는 다 자란 펫이 "어른" 묶음에 있다고 보고 종 이름만 적어(2026-11-17), 맨 위 "현재 펫" 칸의 어른은 단계가 어디에도 보이지 않았다.
     private var kind: String {
         pet.stage.revealsSpecies ? speciesName + PetContent.listSeparator + pet.stage.title : pet.stage.title
     }
@@ -170,7 +170,7 @@ struct PetSwitchCard: View {
                     .frame(height: 180)
                     .overlay(alignment: .topTrailing) {
                         if out { PetCardBadge(title: "사용 중") }
-                        if waiting { PetCardBadge(title: "자리를 기다려요") }
+                        if waiting { PetCardBadge(title: "대기 중") }
                     }
                 VStack(spacing: 5) {
                     HStack(spacing: 4) {
@@ -206,7 +206,7 @@ struct PetSwitchCard: View {
         // 카드 하나를 한 번에 읽고, 누르면 데리고 나온다.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: [pet.name ?? speciesName, kind, detail(.now)].joined(separator: PetContent.listSeparator)))
-        .accessibilityValue(waiting ? Text("자리를 기다려요") : out ? Text("사용 중") : Text(""))
+        .accessibilityValue(waiting ? Text("대기 중") : out ? Text("사용 중") : Text(""))
         .accessibilityHint(out || waiting ? Text("") : Text("사용하기"))
         .accessibilityAddTraits(.isButton)
         .accessibilityInputLabels([Text(verbatim: pet.name ?? speciesName)])

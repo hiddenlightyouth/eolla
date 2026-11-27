@@ -42,8 +42,8 @@ struct PetOddsView: View {
                         }
                     }
                 }
-                group("털색") {
-                    row("실제 털색", detail: "그 종의 털색 가운데 하나가 같은 확률로 나와요", value: 1)
+                group("색상") {
+                    row("실제 색상", detail: "그 품종의 색상 가운데 하나가 같은 확률로 나와요", value: 1)
                 }
                 group("무늬") {
                     row("금빛 특별 무늬", detail: "품종과 상관없이 모든 알에 같은 확률이에요", value: rare)

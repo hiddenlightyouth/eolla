@@ -502,9 +502,9 @@ final class PetStore: ObservableObject {
     }
     var sceneColor: String { current?.sceneColor ?? PetPalette.defaultID }
     // 지금 모습을 펫이 직접 말하듯 전하는 한 줄(관리 화면). 나이, 단계, 남은 시간은 말하지 않는다(기획안).
-    // 말투는 해요체다. 명사로 끝나는 딱딱한 표현("조는 중", "낯선 곳") 대신 펫이 하는 말로 쓴다(사용자 결정, 2026-11-14).
+    // 말투는 해요체다. 명사로 끝나는 딱딱한 표현("조는 중", "낯선 장소") 대신 펫이 하는 말로 쓴다(사용자 결정, 2026-11-14).
     var statusLine: String {
-        guard current != nil else { return String(localized: "새 알을 기다려요") }
+        guard current != nil else { return String(localized: "대기 중") }
         if !isVisible { return String(localized: "잠깐 숨어서 쉬고 있어요") }
         if hatching { return String(localized: "지금 나가고 있어요!") }
         if let phase = eggPhase {
@@ -555,7 +555,7 @@ final class PetStore: ObservableObject {
         if hatching { return [.init("sparkles", String(localized: "부화 중"), bright: true)] }
         if let phase = eggPhase {
             switch phase {
-            case .ready: return [.init("hand.tap", String(localized: "깨워 주세요"), bright: true)]
+            case .ready: return [.init("hand.tap", String(localized: "세상에 나갈 준비가 되었어요!"), bright: true)]
             case .cracked, .cracking: return [.init("waveform.path", String(localized: "곧 부화"))]
             default: return [.init("hourglass", String(localized: "알 속에서 자라는 중"))]
             }
@@ -566,7 +566,7 @@ final class PetStore: ObservableObject {
         } else if petting {
             tags.append(.init("hand.raised.fill", String(localized: "쓰다듬는 중")))
         } else if growthMoment != nil, mood == .idle || mood == .happy {
-            tags.append(.init("sparkles", String(localized: "다 자람"), bright: true))
+            tags.append(.init("sparkles", String(localized: "어른이 됨"), bright: true))
             if let species = PetContent.family(pet.family)?.speciesName(pet.species) { tags.append(.init("pawprint.fill", species, bright: true)) }
         } else {
             switch mood {
@@ -580,7 +580,7 @@ final class PetStore: ObservableObject {
             case .rainy: tags.append(.init("cloud.rain.fill", String(localized: "비 오는 날")))
             case .snowy: tags.append(.init("snowflake", String(localized: "눈 오는 날")))
             case .cold: tags.append(.init("thermometer.snowflake", String(localized: "추운 날")))
-            case .shy: tags.append(.init("questionmark.circle", String(localized: "낯선 곳")))
+            case .shy: tags.append(.init("questionmark.circle", String(localized: "낯선 장소")))
             case .idle: break
             }
         }
@@ -613,12 +613,12 @@ final class PetStore: ObservableObject {
     static func newEggLines(name: String) -> (title: String, detail: String) {
         let name = name.isEmpty ? String(localized: "현재 펫") : name
         switch AppLanguage.running {
-        case .ja: return ("あれ？新しいタマゴが届きました！", "新しいタマゴを受け取ると、今いっしょにいる\(name)はマイペットに大切に預けられ、すぐに新しいタマゴを育てます！")
-        case .zhHans: return ("咦？新的蛋到了！", "领取新的蛋后，现在陪着你的\(name)会被安全地保存在“我的宠物”里，并立刻开始培育新的蛋！")
+        case .ja: return ("あれ？新しいタマゴが届きました！", "新しいタマゴを受け取ると、今いっしょにいる\(name)はマイペットに大切に預けられ、すぐに新しいタマゴを育てます。")
+        case .zhHans: return ("咦？新的蛋到了！", "领取新的蛋后，现在陪着你的\(name)会被安全地保存在“我的宠物”里，并立刻开始培育新的蛋。")
         case .ko: break
-        default: return ("Oh? A new egg has arrived!", "Get the new egg and \(name) will be kept safe in My Pets while you start raising the new egg right away!")
+        default: return ("Oh? A new egg has arrived!", "Get the new egg and \(name) will be kept safe in My Pets while you start raising the new egg right away.")
         }
-        return ("어라? 새 알이 도착했어요!", "새 알을 주우면, 현재 함께하고 있는 \(name)\(hasBatchim(name) ? "은" : "는") 내 펫 탭에 안전하게 보관되며, 줍는 즉시 새로운 알을 키워요!")
+        return ("어라? 새 알이 도착했어요!", "새 알을 주우면, 현재 함께하고 있는 \(name)\(hasBatchim(name) ? "은" : "는") 내 펫 탭에 안전하게 보관되며, 줍는 즉시 새로운 알을 키워요.")
     }
 
     static func hasBatchim(_ word: String) -> Bool {
@@ -677,13 +677,13 @@ final class PetStore: ObservableObject {
             : String(localized: "함께한 지 \(days)일 \(remainder)시간")
     }
     @Published private(set) var cloudSyncFailed = false
-    @Published private(set) var cloudStatus: LocalizedStringKey = "자동으로 백업합니다"
+    @Published private(set) var cloudStatus: LocalizedStringKey = "자동으로 동기화합니다"
 
     func syncCloudNow() {
         guard cloudSync, canPersist else { return }
         guard let cloud else {
             cloudSyncFailed = true
-            cloudStatus = "동기화를 요청하지 못했어요"
+            cloudStatus = "동기화를 요청하지 못했습니다"
             return
         }
         guard FileManager.default.ubiquityIdentityToken != nil else {
@@ -695,7 +695,7 @@ final class PetStore: ObservableObject {
         save()
         cloudSyncFailed = !cloud.synchronize()
         if cloudBlocked { return }
-        cloudStatus = cloudSyncFailed ? "동기화를 요청하지 못했어요" : cloudReady ? "동기화를 요청함" : "iCloud에서 기록을 받는 중이에요"
+        cloudStatus = cloudSyncFailed ? "동기화를 요청하지 못했습니다" : cloudReady ? "동기화를 요청함" : "iCloud에서 기록을 받는 중입니다"
     }
     var snackReminderHours: Int { [2, 4, 6, 8].contains(habitat.preferences.snackReminderHours ?? 4) ? habitat.preferences.snackReminderHours ?? 4 : 4 }
     var waterReminderHours: Int { [1, 2, 4, 6].contains(habitat.preferences.waterReminderHours ?? 2) ? habitat.preferences.waterReminderHours ?? 2 : 2 }
@@ -868,7 +868,7 @@ final class PetStore: ObservableObject {
         if var old = current {
             // 이름을 다 지운 채 바꾸면 빈 이름으로 남지 않게 무작위 이름을 준다.
             if (old.name ?? "").trimmingCharacters(in: .whitespaces).isEmpty { old.name = Self.randomNames.randomElement() }
-            // 다 자란 순간(30분)이 끝나기 전에 도감으로 가면, 나중에 다시 데리고 나왔을 때 "다 자람"이 또 나오지 않게 그 순간을 마친 것으로 둔다.
+            // 다 자란 순간(30분)이 끝나기 전에 도감으로 가면, 나중에 다시 데리고 나왔을 때 "어른이 됨"이 또 나오지 않게 그 순간을 마친 것으로 둔다.
             if old.isGrown { old.activeSeconds = max(old.activeSeconds, PetStage.grown.start + Self.growthMomentSeconds) }
             if old.isGrown { habitat.collection.append(old) } else { habitat.resting = resting + [old] }
         }
@@ -961,7 +961,7 @@ final class PetStore: ObservableObject {
         guard canPersist else { return }
         habitat.preferences.cloudSync = on
         cloudSyncFailed = false
-        cloudStatus = "자동으로 백업합니다"
+        cloudStatus = "자동으로 동기화합니다"
         if on {
             resetCloudWait()
             cloud?.synchronize()
@@ -1031,7 +1031,7 @@ final class PetStore: ObservableObject {
         placeWatcher?.retry()
     }
 
-    // 설정의 "저장된 위치" 목록. 오래 머문 곳부터, 아직 저장하지 않은 지금 칸의 시간까지 더해 보여 준다.
+    // 설정의 "저장된 장소" 목록. 오래 머문 곳부터, 아직 저장하지 않은 지금 칸의 시간까지 더해 보여 준다.
     var savedPlaces: [SavedPlace] {
         var seconds = places.seconds
         if pendingPlace > 0, let place { seconds[place, default: 0] += pendingPlace }
@@ -1241,7 +1241,7 @@ final class PetStore: ObservableObject {
         if pet.stage == .egg { cheer([String(localized: "톡."), String(localized: "…톡톡")]); return }
         var lines = [String(localized: "다녀왔어요?"), String(localized: "기다렸어요"), String(localized: "어서 와요")]
         let hour = Calendar.current.component(.hour, from: Date())
-        if (6..<11).contains(hour) { lines.append(String(localized: "좋은 아침!")) }
+        if (6..<11).contains(hour) { lines.append(String(localized: "좋은 아침이에요!")) }
         cheer(lines)
     }
 
@@ -1265,7 +1265,7 @@ final class PetStore: ObservableObject {
         lastBatteryCheck = now
         let next = PetBattery.read()
         if let next, let previous = battery, !previous.onPower, next.onPower, current?.stage != .egg {
-            cheer([String(localized: "힘이 나요!"), String(localized: "충전이다!")])
+            cheer([String(localized: "힘이 나요!"), "\u{26A1}\u{FE0F}"])
         }
         if next != battery { battery = next }
     }
@@ -1383,7 +1383,7 @@ final class PetStore: ObservableObject {
             var lines = [String(localized: "헤헤"), String(localized: "왔어요?"), String(localized: "여기 있어요!"),
                          String(localized: "심심했어요"), String(localized: "반가워요"), String(localized: "꼬리 봐요")]
             let hour = Calendar.current.component(.hour, from: date)
-            if (6..<11).contains(hour) { lines.append(String(localized: "좋은 아침!")) }
+            if (6..<11).contains(hour) { lines.append(String(localized: "좋은 아침이에요!")) }
             if hour >= 23 || hour < 5 { lines.append(String(localized: "아직 안 자요?")) }
             return lines
         }
@@ -1547,7 +1547,7 @@ final class PetStore: ObservableObject {
                 // 새 버전 앱의 기록은 덮지 않는다. 이 Mac의 기록은 그대로 두고 올리기만 멈춘다.
                 if !cloudBlocked { track("cloud_record_unreadable", ["reason": "newer"]) }
                 cloudBlocked = true
-                cloudStatus = "다른 Mac에 더 새로운 버전의 기록이 있어요. 앱을 업데이트하면 다시 백업해요"
+                cloudStatus = "다른 Mac에 더 새로운 버전의 기록이 있습니다. 앱을 업데이트하면 다시 동기화합니다"
             } else if defaults.data(forKey: Self.cloudBrokenKey) != data {
                 // 깨진 기록은 원본을 이 Mac에 보관해 두고, 다음 저장 때 이 Mac의 기록으로 덮는다.
                 defaults.set(data, forKey: Self.cloudBrokenKey)
@@ -1555,7 +1555,7 @@ final class PetStore: ObservableObject {
             }
             return
         }
-        if cloudBlocked { cloudBlocked = false; cloudStatus = "자동으로 백업합니다" }
+        if cloudBlocked { cloudBlocked = false; cloudStatus = "자동으로 동기화합니다" }
         // 원격과 같은 내용이면 다시 올리지 않는다.
         lastCloudData = data
         applyMerged(remote, preferRemote: preferCloud)
@@ -1934,7 +1934,7 @@ final class PetStore: ObservableObject {
     // 배터리 상태를 흉내 낸다. 다음 배터리 읽기(5초 뒤)가 오면 실제 값으로 돌아간다.
     func debugBattery(level: Int, onPower: Bool) {
         let next = PetBattery.Reading(level: level, onPower: onPower)
-        if let previous = battery, !previous.onPower, onPower { cheer([String(localized: "힘이 나요!"), String(localized: "충전이다!")]) }
+        if let previous = battery, !previous.onPower, onPower { cheer([String(localized: "힘이 나요!"), "\u{26A1}\u{FE0F}"]) }
         battery = next
         lastBatteryCheck = ProcessInfo.processInfo.systemUptime + 25
         reactionUntil = .distantPast

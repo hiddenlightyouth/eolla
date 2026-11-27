@@ -24,7 +24,7 @@ enum GuideStep: Int, CaseIterable, Identifiable {
     var line: String {
         switch self {
         case .intro: String(localized: "안녕하세요!")
-        case .greet: String(localized: "저를 눌러 보세요")
+        case .greet: String(localized: "저를 클릭해 보세요")
         case .pet: String(localized: "저를 쓰다듬어 주세요")
         case .drag: String(localized: "저를 옮길 수 있어요")
         case .menu: String(localized: "저를 우클릭해 보세요")
@@ -36,12 +36,12 @@ enum GuideStep: Int, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .intro: String(localized: "튜토리얼")
-        case .greet: String(localized: "클릭하여 인사하기")
+        case .greet: String(localized: "클릭해서 인사하기")
         case .pet: String(localized: "쓰다듬기")
         case .drag: String(localized: "끌어서 옮기기")
-        case .menu: String(localized: "밥과 물 주기")
+        case .menu: String(localized: "간식과 물 주기")
         case .needs: String(localized: "배고픔과 목마름")
-        case .outro: String(localized: "이제 시작해볼까요?")
+        case .outro: String(localized: "이제 시작해 볼까요?")
         }
     }
 
@@ -53,7 +53,7 @@ enum GuideStep: Int, CaseIterable, Identifiable {
         switch self {
         case .intro:
             switch language {
-            case .ko: return "\(ko("을", "를")) 다루는 방법을 직접 따라하며 배워볼까요?"
+            case .ko: return "\(ko("을", "를")) 다루는 방법을 직접 따라 하며 배워 볼까요?"
             case .ja: return "\(name)とのふれあい方を、実際にやりながら覚えましょうか？"
             case .zhHans: return "一起边做边学怎么和\(name)玩吧？"
             default: return "Let's learn how to play with \(name), step by step!"
@@ -98,7 +98,7 @@ enum GuideStep: Int, CaseIterable, Identifiable {
         switch self {
         case .pet: String(localized: "마우스로 펫 위를 좌우로 문지르면 쓰다듬어요. 다음 버튼으로 넘어갈 수도 있어요.")
         case .menu: String(localized: "마우스로 펫을 우클릭하면 메뉴가 열려요. 다음 버튼으로 넘어갈 수도 있어요.")
-        default: String(localized: "누르면 반겨 줘요")
+        default: String(localized: "클릭하면 반겨 줘요")
         }
     }
 }
@@ -269,7 +269,7 @@ struct PetGuideView: View {
                     .petFont(13.5, .medium).foregroundStyle(HabitatStyle.secondary)
                     .padding(.horizontal, 6).frame(height: 36).contentShape(Rectangle())
                     .keyboardShortcut(.cancelAction)
-                    .accessibilityHint("튜토리얼을 끝내요. 관리 창 오른쪽 아래에서 다시 볼 수 있어요.")
+                    .accessibilityHint("튜토리얼을 끝내요. Eolla 창 오른쪽 아래에서 다시 볼 수 있어요.")
             }
             Spacer(minLength: 0)
             switch step {

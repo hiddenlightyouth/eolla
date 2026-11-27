@@ -48,6 +48,7 @@ macOS 앱은 이 저장소(`eolla`)에, Windows 앱은 별도 저장소 `eolla-w
 4. macOS 전용 기능(iCloud, StoreKit, WeatherKit, 메뉴 막대 등)을 Windows에서 바꾼 방식은 [docs/feature-windows.md](docs/feature-windows.md)에 있다. 대응이 없거나 일부러 뺀 기능은 같은 문서에 이유와 함께 적는다.
 5. Windows 앱을 빌드하거나 실행할 수 없어 반영을 못 하면, 건너뛰지 말고 `docs/feature-windows.md`의 "Windows에 아직 반영되지 않은 변경" 표에 적고 최종 답변에서 알린다.
 6. 새 기능을 시작하기 전에 [docs/feature-windows.md](docs/feature-windows.md)를 읽는다. `../eolla-windows`가 없으면 사용자에게 알린다.
+7. Jira 이슈로 하는 작업은 그 이슈의 라벨에 붙은 운영체제(`macOS`, `Windows`)만 검토하고 고친다(사용자 결정, 2026-11-27). 위 1번과 2번보다 먼저다. 라벨이 `macOS`뿐이면 Windows는 고치지 않고, 사용자에게 보이는 변경이면 `docs/feature-windows.md`의 "Windows에 아직 반영되지 않은 변경" 표에 적는다. 라벨이 없으면 사용자에게 묻는다.
 
 ## 스택
 

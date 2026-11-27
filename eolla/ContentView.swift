@@ -164,7 +164,7 @@ struct ContentView: View {
                           onEggTap: { store.greet() })
                 // VoiceOver와 음성 명령에서는 무대의 펫이 누를 수 있는 버튼 하나다. 누르면 화면을 누른 것과 같다.
                 .accessibilityLabel(Text(store.name))
-                .accessibilityHint(store.isEggWaiting ? Text("누르면 알이 깨어나요") : Text("누르면 반겨 줘요"))
+                .accessibilityHint(store.isEggWaiting ? Text("클릭하면 알이 깨어나요") : Text("클릭하면 반겨 줘요"))
         }
         .frame(width: Self.stageSize.width * scale, height: Self.stageSize.height * scale)
     }
@@ -410,7 +410,7 @@ struct PetOnboardingView: View {
                 } else if step == 1 {
                     HStack(spacing: 10) {
                         PetSoftButton(title: "이 Mac에만", symbol: "laptopcomputer", height: 40) { keepInCloud = false; go(to: 2) }
-                        PetPrimaryButton(title: "iCloud에 백업", symbol: "icloud", height: 40) { keepInCloud = true; go(to: 2) }.keyboardShortcut(.defaultAction)
+                        PetPrimaryButton(title: "iCloud와 동기화", symbol: "icloud", height: 40) { keepInCloud = true; go(to: 2) }.keyboardShortcut(.defaultAction)
                     }
                     // 영어 "Back Up to iCloud"가 버튼 끝에 닿아서 넓혔다(2026-11-18).
                     .frame(width: 340).disabled(reveal < 4)
@@ -482,8 +482,8 @@ struct PetOnboardingView: View {
     private var title: LocalizedStringKey {
         switch step {
         case 0: "알이 도착했어요"
-        case 1: "iCloud에 백업할까요?"
-        case 2: "Mac을 켤 때 함께 시작할까요?"
+        case 1: "iCloud와 동기화할까요?"
+        case 2: "로그인할 때 함께 시작할까요?"
         case Self.statisticsStep: "사용 통계를 보낼까요?"
         default: "이름을 지어 주세요"
         }
@@ -671,8 +671,8 @@ struct PetSettingsView: View {
                 .frame(width: 36, height: 36)
                 .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
-                Text(denied ? "위치 권한이 꺼져 있어요" : "위치 권한을 기다리고 있어요").petFont(13.5, .medium).foregroundStyle(HabitatStyle.ink)
-                Text(denied ? "날씨와 장소에 반응하려면 시스템 설정의 개인정보 보호 및 보안, 위치 서비스에서 켤 수 있어요." : "날씨와 장소에 반응하는 데 대략적인 위치를 써요. 시스템 창이 보이지 않으면 계속을 눌러 다시 띄울 수 있어요.")
+                Text(denied ? "위치 권한이 꺼져 있습니다" : "위치 권한을 기다리고 있습니다").petFont(13.5, .medium).foregroundStyle(HabitatStyle.ink)
+                Text(denied ? "날씨와 장소에 반응하려면 시스템 설정의 개인정보 보호 및 보안, 위치 서비스에서 켤 수 있습니다." : "날씨와 장소에 반응하는 데 대략적인 위치를 사용합니다. 시스템 창이 보이지 않으면 계속을 클릭해 다시 띄울 수 있습니다.")
                     .petFont(12).foregroundStyle(HabitatStyle.muted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
@@ -698,7 +698,7 @@ struct PetSettingsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     if store.weatherAccess == .failed {
                         HStack(spacing: 8) {
-                            Text("지금은 날씨를 받지 못하고 있어요")
+                            Text("지금은 날씨를 받지 못하고 있습니다")
                             Button("다시 시도") { store.requestLocation() }.buttonStyle(.link).petPointer()
                         }
                     }
@@ -727,8 +727,8 @@ struct PetSettingsView: View {
     // 익숙한 곳 알아보기: 토글, 설명, 저장된 위치 확인하기, 기억한 장소 지우기.
     private var places: some View {
         VStack(alignment: .leading, spacing: 0) {
-            row("위치 기억하기", detail: "위치 정보를 활용해 자주 방문한 위치가 아니라면 낯을 가립니다") {
-                toggle("위치 기억하기", Binding(get: { store.habitat.preferences.places != false }, set: { store.setPlaces($0) }))
+            row("장소 기억하기", detail: "위치 정보를 활용해 자주 방문한 장소가 아니라면 낯을 가립니다") {
+                toggle("장소 기억하기", Binding(get: { store.habitat.preferences.places != false }, set: { store.setPlaces($0) }))
             }
             if store.habitat.preferences.places != false {
                 // 날씨가 같은 안내를 이미 보여 주고 있으면 되풀이하지 않는다.
@@ -738,7 +738,7 @@ struct PetSettingsView: View {
                 }
                 // 어떤 곳을 기억했고 얼마나 머물렀는지 보는 목록(사용자 요청, 2026-11-17). 작은 글자 버튼으로 둔다.
                 HStack(spacing: 16) {
-                    Button("저장된 위치 확인하기") { store.viewedPlaces(); showingPlaces = true }.buttonStyle(.link).petPointer()
+                    Button("저장된 장소 확인하기") { store.viewedPlaces(); showingPlaces = true }.buttonStyle(.link).petPointer()
                     if !store.places.seconds.isEmpty {
                         Button("기억한 장소 지우기") { confirmingForget = true }.buttonStyle(.link).petPointer()
                             // 되돌릴 수 없고 바로 옆 버튼과 모양이 같아 잘못 누르기 쉬워서 한 번 묻는다.
@@ -758,7 +758,7 @@ struct PetSettingsView: View {
     // 언어: 고르면 저장하고, 지금 화면 언어와 다르면 다시 열지 묻는다(나중에 열어도 그때 적용된다).
     private var languageRow: some View {
         let pending = language.resolved != AppLanguage.running
-        return row("언어", detail: pending ? "다시 열면 바뀌어요" : nil) {
+        return row("언어", detail: pending ? "다시 열면 바뀝니다" : nil) {
             Picker("언어", selection: Binding(get: { language }, set: { next in
                 language = next
                 next.save()
@@ -768,23 +768,23 @@ struct PetSettingsView: View {
             }
             .labelsHidden().pickerStyle(.menu).fixedSize().petPointer()
         }
-        .confirmationDialog("언어를 바꾸려면 Eolla를 다시 열어야 해요", isPresented: $confirmingRelaunch, titleVisibility: .visible) {
+        .confirmationDialog("언어를 바꾸려면 Eolla를 다시 열어야 합니다", isPresented: $confirmingRelaunch, titleVisibility: .visible) {
             Button("지금 다시 열기") { AppLanguage.relaunch(saving: store) }
             Button("나중에", role: .cancel) {}
-        } message: { Text("펫과 성장 기록은 그대로예요.") }
+        } message: { Text("펫과 성장 기록은 그대로입니다.") }
     }
 
     private var launchAtLoginRow: some View {
         VStack(alignment: .leading, spacing: 0) {
-            row("로그인 시 자동 실행", detail: "Mac이 켜지면 Eolla가 자동으로 실행됩니다.") {
+            row("로그인 시 자동 실행", detail: "로그인하면 Eolla가 자동으로 실행됩니다.") {
                 toggle("로그인 시 자동 실행", Binding(get: { launchAtLogin.isOn }, set: { launchAtLogin.setEnabled($0) }))
             }
             if launchAtLogin.needsApproval || launchAtLogin.failed {
                 VStack(alignment: .leading, spacing: 8) {
                     if launchAtLogin.needsApproval {
-                        Text("자동 실행을 쓰려면 시스템 설정의 로그인 항목에서 Eolla를 켤 수 있어요.")
+                        Text("자동 실행을 쓰려면 시스템 설정의 로그인 항목에서 Eolla를 켤 수 있습니다.")
                     } else {
-                        Text("자동 실행 설정을 바꾸지 못했어요. 다시 시도하거나 로그인 항목을 확인해 주세요.")
+                        Text("자동 실행 설정을 바꾸지 못했습니다. 다시 시도하거나 로그인 항목을 확인해 주세요.")
                     }
                     Button("로그인 항목 열기") { launchAtLogin.openSettings() }.buttonStyle(.link).petPointer()
                 }
@@ -810,7 +810,7 @@ struct PetSettingsView: View {
     private var settings: some View {
         PetPage(title: "설정", width: 640, onClose: onClose) {
         VStack(alignment: .leading, spacing: 36) {
-            card("시작") {
+            card("로그인") {
                 launchAtLoginRow
             }
             card("모습") {
@@ -887,13 +887,13 @@ struct PetSettingsView: View {
                 if careNotifications.denied {
                     // 거절한 사람에게는 시스템 설정으로 가는 길만 둔다. 허용을 권하는 말은 쓰지 않는다(EOLLA-38).
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("돌봄 알림을 받으려면 시스템 설정의 알림에서 켤 수 있어요")
+                        Text("돌봄 알림을 받으려면 시스템 설정의 알림에서 켤 수 있습니다")
                         Button("알림 설정 열기") { careNotifications.openSettings() }.buttonStyle(.link).petPointer()
                     }
                     .petFont(13).foregroundStyle(HabitatStyle.secondary)
                     .padding(.horizontal, 22).padding(.bottom, 20)
                 } else if careNotifications.failed {
-                    Text("알림을 설정하지 못했어요. 다시 시도해 주세요")
+                    Text("알림을 설정하지 못했습니다. 다시 시도해 주세요")
                         .petFont(13).foregroundStyle(HabitatStyle.secondary)
                         .padding(.horizontal, 22).padding(.bottom, 20)
                 }
@@ -915,13 +915,13 @@ struct PetSettingsView: View {
                 .petFont(13)
                 .padding(.horizontal, 22).padding(.vertical, 16)
             }
-            card("보관") {
-                row("iCloud에 백업하기", detail: "지금까지 키운 펫과 정보를 이 Mac과 iCloud에 저장합니다") {
-                    toggle("iCloud에 백업하기", Binding(get: { store.cloudSync }, set: { store.setCloudSync($0) }))
+            card("동기화") {
+                row("iCloud와 동기화하기", detail: "지금까지 키운 펫과 정보를 이 Mac과 iCloud에 저장합니다") {
+                    toggle("iCloud와 동기화하기", Binding(get: { store.cloudSync }, set: { store.setCloudSync($0) }))
                 }
                 line
                 if store.cloudSync {
-                    row("동기화", detail: store.cloudStatus) {
+                    row("동기화 상태", detail: store.cloudStatus) {
                         Button(store.cloudSyncFailed ? "다시 시도" : "지금 동기화") { store.syncCloudNow() }.petPointer()
                     }
                     line
@@ -933,12 +933,12 @@ struct PetSettingsView: View {
                 // 상점이 꺼진 1.0에서는 살 것이 없으므로 숨긴다(BreedShop.enabled).
                 if shop.isOpen {
                     line
-                    row("구매 복원", detail: restoreResult ?? "구매 내역을 복원합니다") {
+                    row("구입 복원", detail: restoreResult ?? "구입 내역을 복원합니다") {
                         Button {
                             restoring = true
                             Task {
                                 let done = await BreedShop.shared.restore()
-                                restoreResult = done ? "구매 내역을 복원했어요" : "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."
+                                restoreResult = done ? "구입 내역을 복원했습니다" : "구입 내역을 불러오지 못했습니다. 잠시 뒤에 다시 시도해 주세요."
                                 restoring = false
                             }
                         } label: {
@@ -965,7 +965,7 @@ struct PetSettingsView: View {
                 .frame(maxWidth: .infinity).padding(.top, -24)
             if let version = update.available {
                 HStack(spacing: 8) {
-                    Text("새 버전이 나왔어요 (\(version))").foregroundStyle(HabitatStyle.secondary)
+                    Text("새 버전이 나왔습니다 (\(version))").foregroundStyle(HabitatStyle.secondary)
                     Button("업데이트") { update.openStore() }.buttonStyle(.link).petPointer()
                 }
                 .petFont(12.5).frame(maxWidth: .infinity).padding(.top, -24)
@@ -1004,7 +1004,7 @@ struct PetResetSheet: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("모든 펫을 재설정할까요?").petFont(17, .semibold).accessibilityAddTraits(.isHeader)
-                Text("모든 펫과 도감 기록, 기억한 장소가 지워지고 처음 화면으로 돌아가요. 백업한 기록도 함께 지워지며 되돌릴 수 없어요.")
+                Text("모든 펫과 도감 기록, 기억한 장소가 지워지고 처음 화면으로 돌아갑니다. iCloud에 동기화한 기록도 함께 지워지며 되돌릴 수 없습니다.")
                     .petFont(13).foregroundStyle(HabitatStyle.secondary).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -1070,7 +1070,7 @@ private struct ShopHeaderButton<Content: View>: View {
 
 // 도감. 분류와 종족 단위로 나누고, 종족마다 모든 종의 칸을 보여 준다.
 // 만난 종은 나온 펫이나 가장 최근에 나온 펫의 지금 단계 모습, 이름, 만난 날, 모은 털색을, 아직 만나지 못한 종은 그림자와 물음표를 보여 준다.
-// 아기부터 칸에 오르고(PetStore.dexPets), 지금 친구는 "함께하는 중"으로 나온다. 새 종족은 종족 파일만 더하면 여기에 섹션이 생긴다.
+// 아기부터 칸에 오르고(PetStore.dexPets), 지금 친구는 "사용 중"으로 나온다. 새 종족은 종족 파일만 더하면 여기에 섹션이 생긴다.
 // 세 열의 캐릭터 칸이고 친구는 움직이지 않는 그림(PetPortrait)이다. 유료 품종을 사고 알을 받는 일은 상점(PetShopView)이 맡고, 여기서는 상점으로 가는 길만 둔다.
 struct PetCollectionView: View {
     @EnvironmentObject private var store: PetStore
@@ -1240,7 +1240,7 @@ private struct SpeciesCard: View {
                         .font(.system(size: 22, weight: .medium)).foregroundStyle(HabitatStyle.gold)
                         .padding(12).help("유료 품종").accessibilityLabel("유료 품종")
                 } else if together {
-                    PetCardBadge(title: "함께하는 중")
+                    PetCardBadge(title: "사용 중")
                 }
             }
             VStack(spacing: 6) {
@@ -1305,11 +1305,11 @@ private struct SpeciesCard: View {
                 Circle().fill(dot.met ? dot.fill : .clear)
                     .overlay { Circle().strokeBorder(dot.met ? .white.opacity(0.35) : HabitatStyle.muted, lineWidth: 1) }
                     .frame(width: 9, height: 9)
-                    .help(dot.met ? dot.name : String(localized: "아직 못 만난 털색"))
+                    .help(dot.met ? dot.name : String(localized: "아직 못 만난 색상"))
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("털색 \(met.count)/\(coats.count)"))
+        .accessibilityLabel(Text("색상 \(met.count)/\(coats.count)"))
         .accessibilityValue(Text(verbatim: met.map(\.name).joined(separator: PetContent.listSeparator)))
     }
 }
