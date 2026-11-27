@@ -2,7 +2,7 @@
 
 `main`에 올라간 버전을 이 저장소의 GitHub Release로 남기는 순서. 사용자가 "릴리스 해줘", "main 릴리스", "깃허브 릴리스 만들어줘"처럼 요청할 때만 한다. 머지나 출시를 했다고 저절로 만들지 않는다.
 
-> 마지막 갱신: 2026-11-24, `v1.0`을 다시 내고 사용자 요청으로 심사 대기 중에 Latest로 올렸다(기록 표, 원칙 3번). 그 전: 같은 날 심사를 통과하기 전에 낸 `v1.0`을 철회하고 "심사를 통과한 버전만 낸다"는 원칙(3번)과 확인 순서(2번)를 더했다. 그 전: 같은 날 처음 작성하고 첫 릴리스 `v1.0`을 이 순서로 만들었다.
+> 마지막 갱신: 2026-11-27, 버전을 1.x.x 세 자리로 쓰는 버전 규칙 절을 더하고 예시 태그를 `v1.1.0`으로 바꿨다(EOLLA-182). 그 전: 2026-11-24, `v1.0`을 다시 내고 사용자 요청으로 심사 대기 중에 Latest로 올렸다(기록 표, 원칙 3번). 그 전: 같은 날 심사를 통과하기 전에 낸 `v1.0`을 철회하고 "심사를 통과한 버전만 낸다"는 원칙(3번)과 확인 순서(2번)를 더했다. 그 전: 같은 날 처음 작성하고 첫 릴리스 `v1.0`을 이 순서로 만들었다.
 
 ## 원칙
 
@@ -14,15 +14,40 @@
 6. 노트에도 AGENTS.md의 작성 규칙을 지킨다. 가운데점, 긴 대시, 화살표를 쓰지 않는다. "Generated with ..." 같은 AI 표기는 넣지 않는다.
 7. Windows판은 이 순서를 쓰지 않는다. `eolla-windows`에 `v` 태그를 올리면 GitHub Actions가 `eolla-downloads` Release에 exe를 올린다([feature-windows.md](feature-windows.md)의 배포). 사용자가 함께 해 달라고 할 때만 한다.
 
+## 버전 규칙
+
+업데이트마다 버전을 어떻게 올릴지 매번 고민하지 않고, 사용자와 팀이 번호만 보고 업데이트 크기를 알 수 있게 정한 기준이다(팀 결정, 2026-11-27, EOLLA-182). 버전(`MARKETING_VERSION`)은 `1.1.0`처럼 세 자리로 쓴다. 1.1부터 이 규칙을 따르고, 이미 낸 `1.0`과 `v1.0` 태그는 그대로 둔다.
+
+1. 큰 자리(`1.x.x`에서 `2.0.0`)
+   1. 디자인 전면 변경(펫 그림체, 서비스 화면)
+   2. 핵심 경험 추가나 변경(키우는 방식, 다 자란 뒤의 경험 등)
+   3. 이전 버전과 호환되지 않는 변경(예전 버전 앱이 새 기록을 읽지 못하는 저장 형식 변경)
+   4. 규모 판단이 애매하면 팀이 함께 정한다
+2. 중간 자리(`1.1.x`에서 `1.2.0`)
+   1. 새 기능 추가
+   2. 새 콘텐츠 추가(펫, 장식품 등)
+   3. 계절과 기념일 이벤트
+   4. 펫 추가는 큰 자리까지 모아 두지 않고 중간 자리로 바로 낸다
+3. 작은 자리(`1.2.0`에서 `1.2.1`)
+   1. 버그 수정
+   2. 성능 개선
+   3. 문구 수정
+   4. 이미 낸 버전의 급한 수정
+4. 함께 지킬 것
+   1. 앞자리를 올리면 뒷자리는 0으로 돌아간다.
+   2. 빌드 번호는 버전과 상관없이 올릴 때마다 1씩 올린다. Xcode Cloud가 빌드마다 자동으로 올린다([architecture.md](architecture.md)의 배포).
+   3. 같은 출시에 여러 종류가 섞이면 가장 큰 자리를 따른다.
+   4. Windows는 베타 동안 따로 번호를 쓰고, 정식 출시 뒤에는 같은 기능이면 Mac과 같은 큰 자리와 중간 자리를 쓴다.
+
 ## 이름
 
 | 항목 | 값 | 예 |
 | --- | --- | --- |
-| 태그 | `v` + `MARKETING_VERSION` | `v1.0`, `v1.1` |
+| 태그 | `v` + `MARKETING_VERSION` | `v1.0`, `v1.1.0` |
 | 제목 | `Eolla for macOS v버전` | `Eolla for macOS v1.0` |
 | 표시 | Latest. TestFlight에만 있는 버전을 내 달라고 하면 Pre-release | |
 
-같은 버전을 다시 내면(빌드 번호만 오른 출시) 태그를 덮지 말고 사용자에게 `v1.0.1`처럼 올릴지 묻는다.
+같은 버전을 다시 내면(빌드 번호만 오른 출시) 태그를 덮지 말고 사용자에게 버전 규칙의 작은 자리를 올려 `v1.1.1`처럼 낼지 묻는다.
 
 ## 순서
 
@@ -52,7 +77,7 @@
 
    ```bash
    gh api repos/hiddenlightyouth/eolla/releases/generate-notes \
-     -f tag_name=v1.1 -f target_commitish=main -f previous_tag_name=v1.0 --jq .body
+     -f tag_name=v1.1.0 -f target_commitish=main -f previous_tag_name=v1.0 --jq .body
    ```
 
 4. 아래 틀로 노트를 쓴다. 기능 줄은 범위 안 PR과 [architecture.md](architecture.md)의 갱신 기록에서 사용자가 느낄 변화만 골라 넷 안팎으로 묶는다. 코드 이름, 내부 도구, 디버그 창 이야기는 빼고, 직접 확인한 것만 쓴다.
@@ -61,8 +86,8 @@
 
    ```bash
    grep -nP '[\x{00B7}\x{318D}\x{2014}\x{2013}\x{2192}\x{2794}]' notes.md
-   gh release create v1.1 --target <main 커밋 SHA> --title "Eolla for macOS v1.1" --notes-file notes.md --latest
-   gh release view v1.1 --json tagName,name,isDraft,isPrerelease,targetCommitish,url
+   gh release create v1.1.0 --target <main 커밋 SHA> --title "Eolla for macOS v1.1.0" --notes-file notes.md --latest
+   gh release view v1.1.0 --json tagName,name,isDraft,isPrerelease,targetCommitish,url
    ```
 
    `--target`에는 브랜치 이름 대신 확인한 커밋 SHA를 넣는다. 만드는 사이에 `main`이 움직여도 노트와 태그가 어긋나지 않는다.
@@ -71,7 +96,7 @@
 
 ## 노트 틀
 
-첫 릴리스가 아니면 첫 문단을 "1.1 builds on 1.0. This release adds:"처럼 바꾼다.
+첫 릴리스가 아니면 첫 문단을 "1.1.0 builds on 1.0. This release adds:"처럼 바꾼다.
 
 ```markdown
 Thank you so much for trying Eolla and for keeping a little pet on your desktop! ❤️
