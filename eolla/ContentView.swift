@@ -129,14 +129,14 @@ struct ContentView: View {
     static let developerPage = URL(string: "https://hidly.dev/")!
 
     // 오른쪽 아래 구석의 작은 글자 링크 둘(사용자 요청, 2026-11-17). 펫보다 눈에 띄지 않게 옅은 글자로 둔다.
-    // 공식 홈페이지와 튜토리얼 다시 보기다(EOLLA-46). 개발자 소개는 설정 맨 아래로 옮겼다. 튜토리얼은 알이면 숨긴다.
+    // 공식 홈페이지와 튜토리얼이다(EOLLA-46, 2026-11-27에 "튜토리얼 다시 보기"를 "튜토리얼"로 줄임). 개발자 소개는 설정 맨 아래로 옮겼다. 튜토리얼은 알이면 숨긴다.
     private var links: some View {
         HStack(spacing: 18) {
             Link("공식 홈페이지", destination: Self.homepage).petPointer()
             if store.current?.stage != .egg {
-                Button("튜토리얼 다시 보기") { store.beginGuide(.replay) }
+                Button("튜토리얼") { store.beginGuide(.replay) }
                     .buttonStyle(.plain).petPointer()
-                    .accessibilityInputLabels([Text("튜토리얼 다시 보기"), Text("튜토리얼")])
+                    .accessibilityInputLabels([Text("튜토리얼"), Text("튜토리얼 다시 보기")])
             }
         }
         .petFont(12, .medium).foregroundStyle(HabitatStyle.muted)
