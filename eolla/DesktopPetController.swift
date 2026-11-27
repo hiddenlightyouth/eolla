@@ -1,10 +1,19 @@
 import AppKit
+import SceneKit
 import SwiftUI
 
 @MainActor
 final class DesktopPetController {
     private let store: PetStore
     private var panel: NSPanel?
+    // 끌어 옮기기를 받는 두 창(EOLLA-162). macOS 타일링과 Rectangle 같은 창 정렬 앱은 마우스를 누른 창을 기억했다가
+    // 버튼을 쥔 채 그 창이 움직이면 사용자가 창을 끄는 것으로 보고, 화면 가장자리에서 맞출 자리를 보여 주거나 창을 맞췄다.
+    // 그래서 끌기가 시작되면 펫 화면을 같은 자리의 다른 창으로 옮겨 그 창을 움직이고, 누르기를 받은 창은 빈 채로 제자리에 둔다.
+    // 놓으면 빈 창을 내리고 다음 끌기 때 다시 쓴다.
+    private var spare: NSPanel?
+    private var pressedPanel: NSPanel?
+    // 펫 화면이 옮겨 간 뒤에는 끌기와 놓기 이벤트가 누른 창(빈 창)으로 가므로 앱 안에서 직접 받는다.
+    private var dragMonitor: Any?
     private var screenObserver: NSObjectProtocol?
     private weak var sceneView: PetSCNView?
     private var routingTimer: Timer?
@@ -271,6 +280,7 @@ final class DesktopPetController {
         if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
         mouseMonitor = nil
         if isDragging { store.hold(false) }
+        settleHandOff()
         pressOrigin = nil
         pressMouse = nil
         isDragging = false
@@ -298,7 +308,11 @@ final class DesktopPetController {
         let dx = mouse.x - initial.x
         let dy = mouse.y - initial.y
         guard isDragging || hypot(dx, dy) >= 4 else { return }
-        if !isDragging { isDragging = true; store.hold(true) }
+        if !isDragging {
+            isDragging = true
+            handOff()
+            store.hold(true)
+        }
         move(to: NSPoint(x: origin.x + dx, y: origin.y + dy), finish: false)
     }
 
@@ -312,6 +326,7 @@ final class DesktopPetController {
         pressOrigin = nil
         pressMouse = nil
         isDragging = false
+        settleHandOff()
         if dropped {
             // 내려앉는 동안에는 표면을 다시 보지 않는다. 커서는 그대로 펫 위에 있으므로 입력만 계속 받는다.
             // 놓는 순간의 표면 판정은 장면을 잠가서 내려앉는 첫 프레임을 늦췄다.
@@ -369,17 +384,7 @@ final class DesktopPetController {
         }
         let size = NSSize(width: 220 * store.habitat.preferences.size, height: 180 * store.habitat.preferences.size)
         if panel == nil {
-            let window = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-            window.ignoresMouseEvents = true
-            window.isOpaque = false
-            window.backgroundColor = .clear
-            window.hasShadow = false
-            window.level = .floating
-            // 전체 화면 공간에는 따라 들어가지 않는다.
-            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenNone]
-            window.hidesOnDeactivate = false
-            window.isReleasedWhenClosed = false
-            window.isMovableByWindowBackground = false
+            let window = Self.makePanel(size: size)
             // 창 크기는 설정의 크기 배율로 직접 정한다. 호스팅 뷰가 내용 크기에 맞춘 제약을 창에 걸지 않게 한다.
             // 걸어 두면 크기를 바꿀 때 제약 갱신이 되풀이될 수 있다.
             let hosting = NSHostingView(rootView: DesktopPetView(store: store, motion: store.motion, controller: self))
@@ -390,7 +395,9 @@ final class DesktopPetController {
         guard let panel else { return }
         // 화면 공유와 녹화에서 숨기기(설정, 기본 꺼짐). 켜면 다른 앱이 이 창을 화면 캡처에 넣지 못한다.
         let hidden = store.habitat.preferences.hideInShares == true
-        if (panel.sharingType == .none) != hidden { panel.sharingType = hidden ? .none : .readOnly }
+        for window in [panel, spare].compactMap({ $0 }) where (window.sharingType == .none) != hidden {
+            window.sharingType = hidden ? .none : .readOnly
+        }
         let frame = NSRect(origin: placed(size: size), size: size)
         if panel.frame != frame {
             // 슬라이더를 끄는 이벤트 안에서 불리므로 바로 그리지 않고 다음 화면 갱신에 맡긴다.
@@ -401,6 +408,80 @@ final class DesktopPetController {
         startMouseRouting()
         if store.reducedMotion { stopWandering() } else { startWandering() }
         refreshMouseRouting(force: true)
+    }
+
+    private static func makePanel(size: NSSize) -> NSPanel {
+        let window = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.ignoresMouseEvents = true
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.level = .floating
+        // 전체 화면 공간에는 따라 들어가지 않는다.
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenNone]
+        window.hidesOnDeactivate = false
+        window.isReleasedWhenClosed = false
+        window.isMovableByWindowBackground = false
+        return window
+    }
+
+    // 끌기가 시작될 때 펫 화면을 같은 자리의 다른 창으로 옮긴다(EOLLA-162, 이유는 spare 설명).
+    // 새 창을 먼저 띄운 뒤 같은 이벤트 안에서 내용을 옮기므로 두 창의 변화가 한 화면 갱신에 함께 반영된다.
+    // 새 창에 먼저 넣어야 뷰가 창 없는 상태를 거치지 않는다. 누른 창을 먼저 비우면 그 사이에 장면이 멈췄다가 다시 돌았다
+    // (PetSCNView.refreshPlaying, 작은 AppKit 프로그램으로 콜백 순서를 확인).
+    private func handOff() {
+        guard pressedPanel == nil, let from = panel, let content = from.contentView else { return }
+        let to = spare ?? Self.makePanel(size: from.frame.size)
+        spare = nil
+        to.sharingType = from.sharingType
+        to.setFrame(from.frame, display: false)
+        to.ignoresMouseEvents = false
+        to.orderFrontRegardless()
+        // 장면 뷰는 새 창에서 첫 프레임을 그리기 전까지 한 프레임 비어 보였다(화면 녹화로 확인). 옮기기 직전 모습을 누른 창에
+        // 그림으로 남겨 그 틈을 덮고, 새 창에서 두 프레임을 그린 뒤 지운다. 그리기가 멈춰 있어도 0.25초 뒤에는 지운다.
+        // 움직임 줄이기처럼 매 프레임 그리지 않을 때는 그린 횟수로는 너무 일찍 지워 한 프레임 비었다(화면 녹화로 확인).
+        // 이때는 들린 자세도 앉은 모습 그대로라 겹쳐도 티가 나지 않으므로 0.08초 뒤에 지운다.
+        let holder = NSView()
+        var ghost: NSImageView?
+        if let sceneView, sceneView.window === from {
+            let image = NSImageView(frame: sceneView.convert(sceneView.bounds, to: nil))
+            image.image = sceneView.snapshot()
+            image.imageScaling = .scaleAxesIndependently
+            image.setAccessibilityElement(false)
+            holder.addSubview(image)
+            ghost = image
+        }
+        to.contentView = content
+        from.contentView = holder
+        if let ghost {
+            let clear: () -> Void = { [weak ghost] in ghost?.removeFromSuperview() }
+            if let sceneView, sceneView.isPlaying {
+                sceneView.afterFrames(2, clear)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: clear)
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08, execute: clear)
+            }
+        }
+        pressedPanel = from
+        panel = to
+        dragMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) { [weak self] event in
+            let up = event.type == .leftMouseUp
+            MainActor.assumeIsolated {
+                if up { self?.endPress() } else { self?.drag(to: NSEvent.mouseLocation) }
+            }
+            return event
+        }
+    }
+
+    // 놓은 뒤 빈 창을 내린다. 빈 창은 움직이지 않았으므로 놓는 순간 창 정렬 앱이 맞출 창이 없다.
+    private func settleHandOff() {
+        if let dragMonitor { NSEvent.removeMonitor(dragMonitor) }
+        dragMonitor = nil
+        guard let old = pressedPanel else { return }
+        pressedPanel = nil
+        old.orderOut(nil)
+        old.ignoresMouseEvents = true
+        spare = old
     }
 
     // 창은 펫보다 넓어서(양옆이 투명한 여백) 창 전체를 화면 안에 가두면 펫이 화면 끝까지 가지 못한다.
