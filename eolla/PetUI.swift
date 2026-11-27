@@ -127,7 +127,7 @@ extension View {
     }
 }
 
-// 도감과 상점 칸의 오른쪽 위 표시("함께하는 중", "구매함"). 10pt로는 답답해 12pt로 키웠다(사용자 의견, 2026-11-17).
+// 도감과 상점 칸의 오른쪽 위 표시("사용 중", "구입함"). 10pt로는 답답해 12pt로 키웠다(사용자 의견, 2026-11-17).
 struct PetCardBadge: View {
     let title: LocalizedStringKey
     var symbol = ""

@@ -46,7 +46,7 @@ struct PetShopView: View {
                     } label: {
                         HStack(spacing: 5) {
                             if restoring { ProgressView().controlSize(.mini) }
-                            Text("구매 복원")
+                            Text("구입 복원")
                         }
                         .petFont(12.5, .medium).foregroundStyle(HabitatStyle.ink)
                         .padding(.horizontal, 12).frame(height: 28).contentShape(Capsule())
@@ -98,7 +98,7 @@ struct PetShopView: View {
                 onClose()
             }
         } message: {
-            Text("현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 다시 데리고 나올 수 있어요.")
+            Text("현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 언제든 다시 바탕화면에 표시할 수 있어요.")
         }
     }
 
@@ -112,7 +112,7 @@ struct PetShopView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text("모든 품종 한 번에").petFont(15, .semibold)
-                Text("지금 있는 품종 \(BreedShop.bundleSpecies.count)종을 모두 열어요. 따로 사는 것보다 싸요. 이미 산 품종이 있어도 값은 같아요.")
+                Text("지금 있는 품종 \(BreedShop.bundleSpecies.count)가지를 모두 열어요. 따로 구입하는 것보다 싸요. 이미 구입한 품종이 있어도 값은 같아요.")
                     .petFont(12.5).foregroundStyle(HabitatStyle.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 12)
@@ -132,7 +132,7 @@ struct PetShopView: View {
             }
             .buttonStyle(.plain).petPointer().disabled(busy)
             .accessibilityLabel(Text("모든 품종 한 번에, \(price)"))
-            .accessibilityValue(busy ? Text("구매 중") : Text(verbatim: ""))
+            .accessibilityValue(busy ? Text("구입 중") : Text(verbatim: ""))
         }
         .padding(.horizontal, 20).padding(.vertical, 16)
         .background { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.06)) }
@@ -146,7 +146,7 @@ struct PetShopView: View {
         if let id = picked[species.id], let color = species.colors?.first(where: { $0.id == id }) {
             return String(localized: "\(name) (\(PetContent.localized(color.name))) 알을 받을까요?")
         }
-        return String(localized: "\(name) 알을 받을까요? 털색은 무작위예요.")
+        return String(localized: "\(name) 알을 받을까요? 색상은 무작위예요.")
     }
 
     private func card(_ family: PetFamily, _ species: PetFamily.Species, order: Int) -> some View {
@@ -293,7 +293,7 @@ private struct ShopCard: View {
             .frame(height: 200)
             .accessibilityHidden(true)
             .overlay(alignment: .topTrailing) {
-                if owned { PetCardBadge(title: "구매함", symbol: "checkmark") }
+                if owned { PetCardBadge(title: "구입함", symbol: "checkmark") }
             }
             // 이름 아래에 털색 동그라미. 지금 보이는 색에 테두리를 두르고, 누르면 그 색에 멈춰 그 색으로 알을 받는다. 다시 누르면 풀린다.
             Text(name).petFont(15, .semibold).lineLimit(1)
@@ -339,7 +339,7 @@ private struct ShopCard: View {
             // 버튼 글자가 가격뿐이라 VoiceOver에서는 품종 이름을 앞에 붙인다. 음성 명령은 화면 글자(가격)나 이름으로 부를 수 있다.
             .accessibilityLabel(Text(verbatim: name + PetContent.listSeparator + action.title))
             .accessibilityInputLabels([Text(verbatim: action.title), Text(verbatim: name)])
-            .accessibilityValue(busy ? Text("구매 중") : Text(verbatim: ""))
+            .accessibilityValue(busy ? Text("구입 중") : Text(verbatim: ""))
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 16)
         }
         .frame(maxWidth: .infinity)

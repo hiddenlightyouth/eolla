@@ -95,9 +95,9 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
         let content = UNMutableNotificationContent()
         content.title = name
         content.body = hunger && thirst
-            ? String(localized: "배가 고프고 목도 말라요... 간식이랑 물 주세요...")
-            : hunger ? String(localized: "배가 고파요... 간식 하나만 주시면 안 될까요?")
-            : String(localized: "목말라요... 물 주세요...")
+            ? String(localized: "배가 고프고 목도 말라요… 간식이랑 물 주세요…")
+            : hunger ? String(localized: "배가 고파요… 간식 하나만 주시면 안 될까요?")
+            : String(localized: "목말라요… 물 주세요…")
         content.sound = .default
         do {
             mayHaveSent = true

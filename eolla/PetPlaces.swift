@@ -38,7 +38,7 @@ struct PlaceBook: Codable {
     // 익숙한 곳이 하나라도 있어야 낯선 곳을 가린다. 처음 쓰는 날은 어디든 낯가리지 않는다.
     var hasHome: Bool { seconds.values.contains { $0 >= Self.familiarSeconds } }
 
-    // 칸 이름의 가운데 좌표. 설정의 "저장된 위치"에서 이름을 찾을 때 쓴다.
+    // 칸 이름의 가운데 좌표. 설정의 "저장된 장소"에서 이름을 찾을 때 쓴다.
     static func location(_ cell: String) -> CLLocation? {
         let parts = cell.split(separator: ",").compactMap { Double($0) }
         guard parts.count == 2 else { return nil }
@@ -65,7 +65,7 @@ struct PlaceBook: Codable {
     }
 }
 
-// 설정의 "저장된 위치" 목록 한 줄. id는 칸 이름이다.
+// 설정의 "저장된 장소" 목록 한 줄. id는 칸 이름이다.
 struct SavedPlace: Identifiable, Equatable {
     let id: String
     let seconds: Double
@@ -73,7 +73,7 @@ struct SavedPlace: Identifiable, Equatable {
     let familiar: Bool
 }
 
-// 저장된 위치의 동네 이름(설정의 "저장된 위치 확인하기", 사용자 요청 2026-11-17).
+// 저장된 위치의 동네 이름(설정의 "저장된 장소 확인하기", 사용자 요청 2026-11-17).
 // 칸의 가운데 좌표(약 3km로 뭉갠 값)로 Apple의 주소 찾기에 묻는다. 목록을 열었을 때만 묻고, 이름은 앱이 켜져 있는 동안만 기억하며 저장하지 않는다.
 // 한 번에 하나씩 차례로 묻는다(Apple은 잦은 요청을 막는다). 실패하면 멈추고 다음에 목록을 열 때 다시 묻는다.
 @MainActor

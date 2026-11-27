@@ -322,11 +322,13 @@ struct PetStateChecks {
         }
         // 무료 알에서 유료 품종은 3%로만 나온다(2026-11-18). 첫 알처럼 allowPaid가 false면 나오지 않는다.
         for _ in 0..<200 { precondition(PetContent.drawSpecies(excluding: [], allowPaid: false).flatMap(PetContent.species)?.paid == false, "첫 알 뽑기에서는 유료 품종 없음") }
-        // 새 알 확률 화면의 종족별 확률은 합이 97%이고, 무료 품종을 다 만난 종족은 빠진다(PetContent.familyOdds).
+        // 새 알 확률 화면의 종족별 확률은 합이 97%이고, 무료 품종을 다 만난 종족은 0%로 남는다(PetContent.familyOdds).
         let odds = PetContent.familyOdds(excluding: [])
         precondition(abs(odds.reduce(0) { $0 + $1.chance } - (1 - PetFamily.paidChance)) < 0.0001, "종족별 확률의 합")
         let catFree = Set(PetContent.family("cat")?.freeSpecies.map(\.id) ?? [])
-        precondition(!PetContent.familyOdds(excluding: catFree).contains { $0.family.id == "cat" }, "다 만난 종족은 확률에서 빠짐")
+        let catOdds = PetContent.familyOdds(excluding: catFree)
+        precondition(catOdds.first { $0.family.id == "cat" }?.chance == 0, "다 만난 종족은 0%로 남음")
+        precondition(abs(catOdds.reduce(0) { $0 + $1.chance } - (1 - PetFamily.paidChance)) < 0.0001, "다 만난 종족이 있어도 합은 같음")
         // hatched가 빠진 이전 기록: 30분 전이면 알로 합치고, 넘으면 깬 것으로 합친다.
         var oldEgg = PetRecord(species: "gecko", color: "olive"); oldEgg.hatched = nil; oldEgg.activeSeconds = 60
         var newEgg = oldEgg; newEgg.hatched = false

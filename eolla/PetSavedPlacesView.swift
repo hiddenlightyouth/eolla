@@ -1,6 +1,6 @@
 import SwiftUI
 
-// 설정의 "저장된 위치 확인하기"(사용자 요청, 2026-11-17). 위치 기억하기가 모은 칸과 그곳에서 앱을 켜 둔 시간을 오래 머문 곳부터 보여 준다.
+// 설정의 "저장된 장소 확인하기"(사용자 요청, 2026-11-17). 위치 기억하기가 모은 칸과 그곳에서 앱을 켜 둔 시간을 오래 머문 곳부터 보여 준다.
 // 칸의 동네 이름은 목록을 열었을 때 Apple에 물어 찾는다(PlaceNames). 이름은 저장하지 않는다. docs/feature-places.md
 struct PetSavedPlacesView: View {
     @EnvironmentObject private var store: PetStore
@@ -9,7 +9,7 @@ struct PetSavedPlacesView: View {
 
     var body: some View {
         let saved = store.savedPlaces
-        PetPage(title: "저장된 위치", width: 640, onClose: onClose) {
+        PetPage(title: "저장된 장소", width: 640, onClose: onClose) {
             VStack(alignment: .leading, spacing: 20) {
                 if saved.isEmpty {
                     empty
@@ -32,8 +32,8 @@ struct PetSavedPlacesView: View {
         VStack(spacing: 8) {
             Image(systemName: "mappin.slash").font(.system(size: 22, weight: .medium)).foregroundStyle(HabitatStyle.secondary)
                 .padding(.bottom, 4).accessibilityHidden(true)
-            Text("아직 기억한 위치가 없어요").petFont(15, .medium)
-            Text("Eolla를 켜 두면 10분마다 대략적인 위치를 확인해 기억해요.").petFont(13).foregroundStyle(HabitatStyle.muted)
+            Text("아직 기억한 장소가 없습니다").petFont(15, .medium)
+            Text("Eolla를 켜 두면 10분마다 대략적인 위치를 확인해 기억합니다.").petFont(13).foregroundStyle(HabitatStyle.muted)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 40).padding(.horizontal, 22)
@@ -45,7 +45,7 @@ struct PetSavedPlacesView: View {
         // 칸 가운데 점의 동네라 정확한 곳처럼 보이지 않게 "부근"을 붙인다.
         if let name = names.names[place.id] { return Text("\(name) 부근") }
         if names.looking, !names.nameless.contains(place.id) { return Text("이름을 찾는 중") }
-        return Text("이름을 알 수 없는 곳")
+        return Text("이름을 알 수 없는 장소")
     }
 
     private func row(_ place: SavedPlace) -> some View {
@@ -57,8 +57,8 @@ struct PetSavedPlacesView: View {
                 .accessibilityHidden(true)
             HStack(spacing: 6) {
                 title(place).petFont(15, .medium).lineLimit(1)
-                if place.here { tag("현재 위치", HabitatStyle.ink) }
-                if place.familiar { tag("익숙한 곳", HabitatStyle.secondary) }
+                if place.here { tag("현재 장소", HabitatStyle.ink) }
+                if place.familiar { tag("익숙한 장소", HabitatStyle.secondary) }
             }
             Spacer(minLength: 8)
             Text(verbatim: PlaceBook.stayLabel(place.seconds)).petFont(15, .semibold).monospacedDigit()
@@ -76,7 +76,7 @@ struct PetSavedPlacesView: View {
     }
 }
 
-#Preview("저장된 위치") {
+#Preview("저장된 장소") {
     PetSavedPlacesView().environmentObject(PetStore(startTimer: false))
         .frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() }
 }
