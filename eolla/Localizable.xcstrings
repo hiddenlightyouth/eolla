@@ -4517,34 +4517,6 @@
         }
       }
     },
-    "새 알은 무료입니다. 알마다 위 확률로 따로 정해지며, 첫 알에서는 특별 품종이 나오지 않습니다." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New eggs are free. Each egg rolls these odds on its own, and your first egg is never a special breed."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新しいタマゴは無料です。タマゴごとに上の確率で決まり、最初のタマゴから特別な品種は生まれません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새 알은 무료입니다. 알마다 위 확률로 따로 정해지며, 첫 알에서는 특별 품종이 나오지 않습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新的蛋是免费的。每颗蛋都会单独按上面的概率决定，第一颗蛋不会孵出特别品种。"
-          }
-        }
-      }
-    },
     "대기 중" : {
       "localizations" : {
         "en" : {

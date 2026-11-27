@@ -48,10 +48,6 @@ struct PetOddsView: View {
                 group("무늬") {
                     row("금빛 특별 무늬", detail: "품종과 상관없이 모든 알에 같은 확률입니다.", value: rare)
                 }
-                Text("새 알은 무료입니다. 알마다 위 확률로 따로 정해지며, 첫 알에서는 특별 품종이 나오지 않습니다.")
-                    .petFont(12.5).foregroundStyle(HabitatStyle.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 6)
             }
         }
     }
