@@ -66,8 +66,8 @@
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.entertainment",
         "INFOPLIST_KEY_LSUIElement": "YES",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "© 2026 HIDDENLIGHTYOUTH",
-        "INFOPLIST_KEY_NSLocationUsageDescription": "Eolla uses your approximate location so your pet can react to the weather and to familiar places. Your exact location is never stored. If you turn on Remember places, only a rough area is kept on this Mac.",
-        "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": "Eolla uses your approximate location so your pet can react to the weather and to familiar places. Your exact location is never stored. If you turn on Remember places, only a rough area is kept on this Mac.",
+        "INFOPLIST_KEY_NSLocationUsageDescription": "Eolla uses your approximate location so your pet can react to the weather. Your location is never stored.",
+        "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": "Eolla uses your approximate location so your pet can react to the weather. Your location is never stored.",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
           "@executable_path/../Frameworks",

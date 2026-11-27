@@ -17,17 +17,16 @@
 8. [docs/feature-species-and-poses.md](docs/feature-species-and-poses.md): 종족 콘텐츠와 자세 기획 (분류 체계, 데이터, 부위 계약, 앉기와 걷기와 잠, 작업 흐름)
 9. [docs/feature-feeding.md](docs/feature-feeding.md): 먹이 주기 기획 (원칙, 결정한 것, 사용 흐름, 범위, 종족 공통 설계, 검증)
 10. [docs/feature-weather.md](docs/feature-weather.md): 날씨 반응 기획 (구현 상태, WeatherKit, 대략적인 위치, 출처 표시, 계정 준비)
-11. [docs/feature-places.md](docs/feature-places.md): 익숙한 곳과 낯선 곳 (개인정보 원칙, 칸과 머문 시간 규칙, 낯가림 모습)
-12. [docs/eolla-rules.md](docs/eolla-rules.md): 얼라 기본 규칙 (정체성, 단계, 종족별 몸, 특징 과장, 얼굴, 색과 무늬, 종족과 품종, 성격, 제작과 검수). 캐릭터나 종족 작업 전에 반드시 읽는다
-13. [docs/redesign-checklist.md](docs/redesign-checklist.md): 새 그림체 반영 점검표 (모델, 단계 이름, 아이콘, 사이트, 피그마, 문서에서 바꿀 곳)
-14. [docs/feature-friends.md](docs/feature-friends.md): 여러 친구 키우기 기획 (바탕화면 한 마리 교대, 나온 친구만 자람, 자리 셋, 새 알이 찾아오는 때)
-15. [docs/app-store-connect-iap.md](docs/app-store-connect-iap.md): App Store Connect 앱 내 구입 등록 (진행 상태, 에이전트가 지킬 것, 제품 ID와 가격과 문구, 계약, 상품 만들기, TestFlight 확인, 심사 제출, ChatGPT에 넘길 프롬프트). 브라우저 조작은 사용자가 ChatGPT로 하므로 진행 결과를 들으면 이 문서의 진행 상태를 고친다
-16. [docs/feature-windows.md](docs/feature-windows.md): Windows판 기획 (결정한 것, 기술 구성, exe 배포, 나중에 만들 Windows 전용 스토어, Mac 앱과의 관계, 정해야 할 것)
-17. [docs/accessibility.md](docs/accessibility.md): 손쉬운 사용 (App Store Connect 표시 상태, 구현한 것, 대비, 화면을 만들 때 지킬 것, 실기 점검 순서). 화면을 만들거나 바꾸기 전에 읽는다
-18. [docs/analytics.md](docs/analytics.md): 사용 통계 (Firebase Analytics 진행 상태, 처음 켜는 순서, 원칙, 켜 둔 시간, 이벤트와 사용자 속성, GA4 등록, 개인정보 라벨). 새 이벤트를 더하거나 사용자 행동을 바꾸면 갱신한다
-19. [docs/app-review.md](docs/app-review.md): App Store 심사 준비 (고친 것, 남은 일, 심사 메모 초안, 문제없음으로 확인한 것, 새 기능을 만들 때 지킬 것). 권한, 개인정보, 결제, 숨은 기능에 닿는 작업 전에 읽는다
-20. [docs/feature-events.md](docs/feature-events.md): 이벤트 (지운 크리스마스 이벤트, 화면 동작, 되살릴 파일과 명령, 다시 이어 붙일 곳, 번역, 되살리기 전에 정할 것). 출시 뒤 이벤트를 검토할 때 읽는다
-21. [docs/github-release.md](docs/github-release.md): GitHub 릴리스 (원칙, 버전 규칙, 태그와 제목, 순서, 노트 틀, 기록). 사용자가 릴리스를 요청할 때만 이 순서로 `main`의 버전을 릴리스한다
+11. [docs/eolla-rules.md](docs/eolla-rules.md): 얼라 기본 규칙 (정체성, 단계, 종족별 몸, 특징 과장, 얼굴, 색과 무늬, 종족과 품종, 성격, 제작과 검수). 캐릭터나 종족 작업 전에 반드시 읽는다
+12. [docs/redesign-checklist.md](docs/redesign-checklist.md): 새 그림체 반영 점검표 (모델, 단계 이름, 아이콘, 사이트, 피그마, 문서에서 바꿀 곳)
+13. [docs/feature-friends.md](docs/feature-friends.md): 여러 친구 키우기 기획 (바탕화면 한 마리 교대, 나온 친구만 자람, 자리 셋, 새 알이 찾아오는 때)
+14. [docs/app-store-connect-iap.md](docs/app-store-connect-iap.md): App Store Connect 앱 내 구입 등록 (진행 상태, 에이전트가 지킬 것, 제품 ID와 가격과 문구, 계약, 상품 만들기, TestFlight 확인, 심사 제출, ChatGPT에 넘길 프롬프트). 브라우저 조작은 사용자가 ChatGPT로 하므로 진행 결과를 들으면 이 문서의 진행 상태를 고친다
+15. [docs/feature-windows.md](docs/feature-windows.md): Windows판 기획 (결정한 것, 기술 구성, exe 배포, 나중에 만들 Windows 전용 스토어, Mac 앱과의 관계, 정해야 할 것)
+16. [docs/accessibility.md](docs/accessibility.md): 손쉬운 사용 (App Store Connect 표시 상태, 구현한 것, 대비, 화면을 만들 때 지킬 것, 실기 점검 순서). 화면을 만들거나 바꾸기 전에 읽는다
+17. [docs/analytics.md](docs/analytics.md): 사용 통계 (Firebase Analytics 진행 상태, 처음 켜는 순서, 원칙, 켜 둔 시간, 이벤트와 사용자 속성, GA4 등록, 개인정보 라벨). 새 이벤트를 더하거나 사용자 행동을 바꾸면 갱신한다
+18. [docs/app-review.md](docs/app-review.md): App Store 심사 준비 (고친 것, 남은 일, 심사 메모 초안, 문제없음으로 확인한 것, 새 기능을 만들 때 지킬 것). 권한, 개인정보, 결제, 숨은 기능에 닿는 작업 전에 읽는다
+19. [docs/feature-events.md](docs/feature-events.md): 이벤트 (지운 크리스마스 이벤트, 화면 동작, 되살릴 파일과 명령, 다시 이어 붙일 곳, 번역, 되살리기 전에 정할 것). 출시 뒤 이벤트를 검토할 때 읽는다
+20. [docs/github-release.md](docs/github-release.md): GitHub 릴리스 (원칙, 버전 규칙, 태그와 제목, 순서, 노트 틀, 기록). 사용자가 릴리스를 요청할 때만 이 순서로 `main`의 버전을 릴리스한다
 
 ## 문서 갱신 (필수)
 

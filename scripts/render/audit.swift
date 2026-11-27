@@ -17,7 +17,7 @@ struct Audit {
         NSApp.setActivationPolicy(.prohibited)
         let models = CommandLine.arguments[2].split(separator: ",").map(String.init)
         let cell = CGSize(width: 300, height: 230)
-        let states: [(String, PetMood, Int, PetWork?)] = [("앉기", .idle, 0, nil), ("걷기", .idle, 1, nil), ("졸기", .sleepy, 0, nil), ("푹 자기", .asleep, 0, nil), ("들림", .held, 0, nil), ("인사", .happy, 0, nil), ("더위", .warm, 0, nil), ("낯가림", .shy, 0, nil), ("맥북", .idle, 0, .typing)]
+        let states: [(String, PetMood, Int, PetWork?)] = [("앉기", .idle, 0, nil), ("걷기", .idle, 1, nil), ("졸기", .sleepy, 0, nil), ("푹 자기", .asleep, 0, nil), ("들림", .held, 0, nil), ("인사", .happy, 0, nil), ("더위", .warm, 0, nil), ("맥북", .idle, 0, .typing)]
         let labelW: CGFloat = 190, headH: CGFloat = 40
         let size = NSSize(width: labelW + cell.width * CGFloat(states.count), height: headH + cell.height * CGFloat(models.count))
         func spin(_ s: Double, _ c: PetSceneController) {

@@ -79,7 +79,6 @@ private enum DebugStyle {
         case .rainy: Color(red: 0.45, green: 0.7, blue: 1)
         case .snowy: Color(red: 0.85, green: 0.92, blue: 1)
         case .cold: Color(red: 0.5, green: 0.85, blue: 0.9)
-        case .shy: Color(red: 0.8, green: 0.7, blue: 1)
         }
     }
 }
@@ -247,9 +246,8 @@ struct DebugPanelView: View {
                          tint: store.weather == weather ? DebugStyle.accent : HabitatStyle.ink) { store.debugWeather(weather) }
                 }
             }
-            // 위치 권한: 설정 화면의 권한 안내를 실제 권한을 바꾸지 않고 본다. 날씨와 익숙한 곳을 켠 뒤에 쓴다.
-            group("장소와 권한") {
-                pill("낯선 곳") { store.debugShy() }
+            // 위치 권한: 설정 화면의 권한 안내를 실제 권한을 바꾸지 않고 본다. 날씨를 켠 뒤에 쓴다.
+            group("위치 권한") {
                 pill("권한 대기") { store.debugLocation(.asking) }
                 pill("권한 거절") { store.debugLocation(.denied) }
                 pill("받기 실패") { store.debugLocation(.failed) }

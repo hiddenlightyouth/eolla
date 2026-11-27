@@ -2,7 +2,7 @@
 
 App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남은 일, 심사 메모 초안이다. 새 기능이 아래 "새 기능을 만들 때 지킬 것"에 걸리면 같은 작업 안에서 이 문서를 고친다.
 
-> 마지막 갱신: 2026-11-24, 1.0 (34)가 5.1.1(iv)(위치 권한 앞 화면의 "Allow Access" 버튼)와 5.2.5(부제의 Mac)로 반려되어 고쳤다(EOLLA-38). 같은 작업에서 전체를 다시 점검해 사용 통계를 고르기 전 꺼짐으로(5.1.1(ii)), 함께 일하기 설명(2.5.14), 거절 뒤 안내 문구를 고쳤다(고친 것 10번에서 13번). 같은 날 다시 점검: 사용 통계를 고르기 전에도 실행할 때마다 App Store 거래 정보를 묻던 것(고친 것 14번), 소개 사이트 처리방침 배포 확인(남은 일 4번), Firebase 패키지의 광고 식별자 모듈 확인(남은 일 8번, 문제없음). 그 전: 2026-11-18, 출시 전 다시 점검(고친 것 8, 9번. 빌드한 Info.plist, 매니페스트, 권한 API, 숨은 기능, 번역 누락, 상점 노출을 다시 봤다). 같은 날: 1.0을 앱 내 구입 없이 내기로 해(사용자 결정, 승인이 늦어서) 심사 메모에서 구입 문장을 빼고 앱 내 구입 항목을 "1.1에서 할 것"으로 옮겼다. 상점 스위치(`BreedShop.enabled`)는 코드 상수라 원격으로 켜지지 않는다(고친 것 7번). 같은 날: 무료 알의 유료 품종 3%와 전체 해금 묶음을 반영(문제없음 4번). 그 전: 2026-11-17, 처음 작성. 코드, 빌드한 Info.plist, 개인정보 매니페스트, 소개 사이트의 개인정보 처리방침을 보고 점검했다.
+> 마지막 갱신: 2026-11-27, 장소 기억하기를 지워(EOLLA-185) 심사 메모 5번을 날씨에만 위치를 쓴다는 말로 바꿨다. 소개 사이트의 처리방침은 1.0과 어긋나지 않게 1.1.0 심사 점검 때 바꾼다("1.1.0 심사 점검 때 같이 할 것"). 위치 권한, 사용 이유 문구, 개인정보 매니페스트의 대략적인 위치(분석 용도)는 그대로다. 그 전: 2026-11-24, 1.0 (34)가 5.1.1(iv)(위치 권한 앞 화면의 "Allow Access" 버튼)와 5.2.5(부제의 Mac)로 반려되어 고쳤다(EOLLA-38). 같은 작업에서 전체를 다시 점검해 사용 통계를 고르기 전 꺼짐으로(5.1.1(ii)), 함께 일하기 설명(2.5.14), 거절 뒤 안내 문구를 고쳤다(고친 것 10번에서 13번). 같은 날 다시 점검: 사용 통계를 고르기 전에도 실행할 때마다 App Store 거래 정보를 묻던 것(고친 것 14번), 소개 사이트 처리방침 배포 확인(남은 일 4번), Firebase 패키지의 광고 식별자 모듈 확인(남은 일 8번, 문제없음). 그 전: 2026-11-18, 출시 전 다시 점검(고친 것 8, 9번. 빌드한 Info.plist, 매니페스트, 권한 API, 숨은 기능, 번역 누락, 상점 노출을 다시 봤다). 같은 날: 1.0을 앱 내 구입 없이 내기로 해(사용자 결정, 승인이 늦어서) 심사 메모에서 구입 문장을 빼고 앱 내 구입 항목을 "1.1에서 할 것"으로 옮겼다. 상점 스위치(`BreedShop.enabled`)는 코드 상수라 원격으로 켜지지 않는다(고친 것 7번). 같은 날: 무료 알의 유료 품종 3%와 전체 해금 묶음을 반영(문제없음 4번). 그 전: 2026-11-17, 처음 작성. 코드, 빌드한 Info.plist, 개인정보 매니페스트, 소개 사이트의 개인정보 처리방침을 보고 점검했다.
 
 ## 고친 것
 
@@ -44,7 +44,7 @@ Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desk
 2. After that, the pet appears in the lower corner of the desktop. Click the menu bar icon and choose Open Eolla for the main window, which has My Pets, Collection and Settings. Quit is in the same menu (Cmd+Q).
 3. This version has no in-app purchases. Some breeds can rarely hatch from free eggs (3%). All odds are shown via View egg odds at the bottom of Collection.
 4. "Work together" (Settings, on by default, explained in the row) counts only how many keys were pressed, using the system's cumulative key-down counter (CGEventSource.counterForEventType). It never reads which keys and asks for no Input Monitoring or Accessibility permission.
-5. Location is requested as approximate only, for weather (WeatherKit) and for telling familiar places from new ones. Familiar places stay on the Mac. Settings, See Saved Places shows them and looks up neighborhood names from Apple only while the list is open.
+5. Location is requested as approximate only, and only for reacting to the weather (WeatherKit). The location is not stored.
 6. Anonymous usage statistics (Firebase Analytics) are off until the user chooses Send in onboarding or turns them on in Settings, Privacy. Firebase is not configured before that. The privacy policy is linked in Settings, Privacy.
 ```
 
@@ -85,6 +85,16 @@ We also made anonymous usage statistics opt-in. Nothing is collected until the u
 3. 1.1 심사 메모의 2번 문장에 Shop을 다시 넣고, 3번을 구입 안내로 바꾼다.
 
    "3. In-app purchases: open Shop from the main window, click the price button on a breed, then adopt its egg from the same card. Restore Purchases is in Shop and Settings. The Shop also offers one non-consumable that unlocks all nine current breeds. Eggs are free and never purchased: a free egg has a 3% chance to hatch a breed that is also sold, and the odds are shown at the bottom of Collection. Purchases are never randomized."
+
+## 1.1.0 심사 점검 때 같이 할 것 (EOLLA-185)
+
+1.1.0 심사 점검을 요청받으면 위 "1.1에서 할 것"과 함께 아래를 한다(사용자 결정, 2026-11-27).
+
+1. 소개 사이트의 장소 기억하기 문구 지우기: eolla-intro의 `feat/EOLLA-185-remove-places` 브랜치에 네 언어의 개인정보 처리방침, 위치 질문, "낯선 곳에서는 조금 낯을 가려요" 카드를 날씨 전용으로 고친 변경이 있다. App Store에 있는 1.0에는 장소 기억하기가 아직 있어서 사이트를 먼저 바꾸면 처리방침이 실제 앱과 어긋난다. 그래서 1.1.0 심사 점검 때 이 브랜치를 `develop`으로 PR을 올려 머지한다(승인 규칙은 AGENTS.md Git 절 2번).
+2. 머지 전에 브랜치를 최신 `develop`과 합쳐 충돌을 풀고, 처리방침의 시행일(Effective)을 머지하는 날로 바꾼다. 그 사이 처리방침이 다른 이유로 바뀌었다면 장소 문장(familiar places, Saved Places, Nominatim, 동네 이름)이 다시 들어가지 않았는지 네 언어 모두 본다.
+3. 배포 뒤 https://eolla.hidly.dev/privacy/ 에서 장소 관련 문장이 사라지고 날씨와 대략적인 위치 문장은 남아 있는지 확인한다(남은 일 4번과 같은 방법).
+4. 앱 쪽은 이미 고쳤다: 위치 사용 이유 문구, 심사 메모 초안 5번, README Privacy. App Store Connect 개인정보 라벨의 대략적인 위치(분석 용도)는 그대로 둔다(Firebase가 IP로 대략적인 위치를 얻기 때문, [analytics.md](analytics.md)).
+5. Windows판이 1.1.0보다 먼저 나가면 그동안 처리방침이 Windows판에 없는 장소 기능까지 적고 있게 된다. 실제보다 많이 적는 쪽이라 문제는 없고, 위 1번 머지로 함께 맞춘다.
 
 ## 새 기능을 만들 때 지킬 것
 

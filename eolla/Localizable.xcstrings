@@ -117,34 +117,6 @@
         }
       }
     },
-    "%@ 부근" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Near %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@付近"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 부근"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@附近"
-          }
-        }
-      }
-    },
     "%@ 알을 받을까요?" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -467,34 +439,6 @@
         }
       }
     },
-    "1분 미만" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Less than a minute"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1分未満"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1분 미만"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不到1分钟"
-          }
-        }
-      }
-    },
     "eolla" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -660,34 +604,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eolla，睡觉中"
-          }
-        }
-      }
-    },
-    "Eolla를 켜 두면 10분마다 대략적인 위치를 확인해 기억합니다." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "While Eolla is open, it checks your approximate location every 10 minutes and remembers it."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eollaを開いている間、10分ごとにおおよその位置を確認して記憶します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eolla를 켜 두면 10분마다 대략적인 위치를 확인해 기억합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eolla打开期间，每10分钟确认一次大致位置并记住。"
           }
         }
       }
@@ -1728,62 +1644,6 @@
         }
       }
     },
-    "기억한 장소 지우기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forget Saved Places"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記憶した場所を消去"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "기억한 장소 지우기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除记住的地点"
-          }
-        }
-      }
-    },
-    "기억한 장소를 모두 지울까요?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forget All Saved Places?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記憶した場所をすべて消去しますか？"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "기억한 장소를 모두 지울까요?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要清除所有记住的地点吗？"
-          }
-        }
-      }
-    },
     "깨우기" : {
       "localizations" : {
         "en" : {
@@ -2148,58 +2008,58 @@
         }
       }
     },
-    "날씨와 장소에 반응하는 데 대략적인 위치를 사용합니다. 시스템 창이 보이지 않으면 계속을 클릭해 다시 띄울 수 있습니다." : {
+    "날씨에 반응하는 데 대략적인 위치를 사용합니다. 시스템 창이 보이지 않으면 계속을 클릭해 다시 띄울 수 있습니다." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eolla uses your approximate location to react to the weather and places. If you don't see the system prompt, click Continue to show it again."
+            "value" : "Eolla uses your approximate location to react to the weather. If you don't see the system prompt, click Continue to show it again."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "天気や場所に反応するために、おおよその位置情報を使います。システムのウインドウが表示されない場合は、「続ける」をクリックするともう一度表示できます。"
+            "value" : "天気に反応するために、おおよその位置情報を使います。システムのウインドウが表示されない場合は、「続ける」をクリックするともう一度表示できます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "날씨와 장소에 반응하는 데 대략적인 위치를 사용합니다. 시스템 창이 보이지 않으면 계속을 클릭해 다시 띄울 수 있습니다."
+            "value" : "날씨에 반응하는 데 대략적인 위치를 사용합니다. 시스템 창이 보이지 않으면 계속을 클릭해 다시 띄울 수 있습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eolla会使用你的大致位置来对天气和地点作出反应。如果没有看到系统窗口，可以点按“继续”重新显示。"
+            "value" : "Eolla会使用你的大致位置来对天气作出反应。如果没有看到系统窗口，可以点按“继续”重新显示。"
           }
         }
       }
     },
-    "날씨와 장소에 반응하려면 시스템 설정의 개인정보 보호 및 보안, 위치 서비스에서 켤 수 있습니다." : {
+    "날씨에 반응하려면 시스템 설정의 개인정보 보호 및 보안, 위치 서비스에서 켤 수 있습니다." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To react to the weather and places, you can turn on location in System Settings, under Privacy & Security, Location Services."
+            "value" : "To react to the weather, you can turn on location in System Settings, under Privacy & Security, Location Services."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "天気や場所に反応するには、システム設定の「プライバシーとセキュリティ」、「位置情報サービス」でオンにできます。"
+            "value" : "天気に反応するには、システム設定の「プライバシーとセキュリティ」、「位置情報サービス」でオンにできます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "날씨와 장소에 반응하려면 시스템 설정의 개인정보 보호 및 보안, 위치 서비스에서 켤 수 있습니다."
+            "value" : "날씨에 반응하려면 시스템 설정의 개인정보 보호 및 보안, 위치 서비스에서 켤 수 있습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如需对天气和地点作出反应，可以在系统设置的“隐私与安全性”、“定位服务”中打开。"
+            "value" : "如需对天气作出反应，可以在系统设置的“隐私与安全性”、“定位服务”中打开。"
           }
         }
       }
@@ -3044,34 +2904,6 @@
         }
       }
     },
-    "머문 시간 기록이 사라지며 되돌릴 수 없습니다." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Time spent at each place will be deleted. This can't be undone."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "滞在時間の記録が消え、元に戻せません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "머문 시간 기록이 사라지며 되돌릴 수 없습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停留时间记录将被删除，且无法恢复。"
-          }
-        }
-      }
-    },
     "먹는 중" : {
       "localizations" : {
         "en" : {
@@ -3128,30 +2960,30 @@
         }
       }
     },
-    "모든 펫과 도감 기록, 기억한 장소가 지워지고 처음 화면으로 돌아갑니다. iCloud에 동기화한 기록도 함께 지워지며 되돌릴 수 없습니다." : {
+    "모든 펫과 도감 기록이 지워지고 처음 화면으로 돌아갑니다. iCloud에 동기화한 기록도 함께 지워지며 되돌릴 수 없습니다." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All pets, Collection records, and saved places will be erased, and you'll go back to the start screen. Your data in iCloud will be erased too. This can't be undone."
+            "value" : "All pets and Collection records will be erased, and you'll go back to the start screen. Your data in iCloud will be erased too. This can't be undone."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "すべてのペット、図鑑の記録、記憶した場所が消去され、最初の画面に戻ります。iCloudに同期した記録も消去され、元に戻せません。"
+            "value" : "すべてのペットと図鑑の記録が消去され、最初の画面に戻ります。iCloudに同期した記録も消去され、元に戻せません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "모든 펫과 도감 기록, 기억한 장소가 지워지고 처음 화면으로 돌아갑니다. iCloud에 동기화한 기록도 함께 지워지며 되돌릴 수 없습니다."
+            "value" : "모든 펫과 도감 기록이 지워지고 처음 화면으로 돌아갑니다. iCloud에 동기화한 기록도 함께 지워지며 되돌릴 수 없습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "所有宠物、图鉴记录和记住的地点都会被清除，并回到初始画面。同步到iCloud的记录也会一并清除，且无法恢复。"
+            "value" : "所有宠物和图鉴记录都会被清除，并回到初始画面。同步到iCloud的记录也会一并清除，且无法恢复。"
           }
         }
       }
@@ -4999,34 +4831,6 @@
         }
       }
     },
-    "아직 기억한 장소가 없습니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No saved places yet"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "まだ記憶した場所はありません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아직 기억한 장소가 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还没有记住的地点"
-          }
-        }
-      }
-    },
     "아직 못 만난 색상" : {
       "localizations" : {
         "en" : {
@@ -5699,34 +5503,6 @@
         }
       }
     },
-    "여기는 처음이라 조금 낯설어요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It's my first time here, so I'm a little shy"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ここは初めてで、少し人見知りしちゃいます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "여기는 처음이라 조금 낯설어요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "第一次来这里，有点怕生"
-          }
-        }
-      }
-    },
     "여기서 같이 있을게요" : {
       "localizations" : {
         "en" : {
@@ -5951,34 +5727,6 @@
         }
       }
     },
-    "장소 기억하기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remember places"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "場所を記憶する"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "장소 기억하기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记住地点"
-          }
-        }
-      }
-    },
     "위치 설정 열기" : {
       "localizations" : {
         "en" : {
@@ -6003,34 +5751,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开定位设置"
-          }
-        }
-      }
-    },
-    "위치 정보를 활용해 자주 방문한 장소가 아니라면 낯을 가립니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uses your location to recognize familiar places. Your pet feels shy somewhere new."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "位置情報を使ってよく行く場所を覚えます。知らない場所ではペットが人見知りします。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "위치 정보를 활용해 자주 방문한 장소가 아니라면 낯을 가립니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用你的位置来识别熟悉的地点。在陌生的地方，宠物会怕生。"
           }
         }
       }
@@ -6231,34 +5951,6 @@
         }
       }
     },
-    "이름을 알 수 없는 장소" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unknown place"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "名前の分からない場所"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이름을 알 수 없는 장소"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未知地点"
-          }
-        }
-      }
-    },
     "이름을 지어 주세요" : {
       "localizations" : {
         "en" : {
@@ -6367,34 +6059,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "那我们开始吧？"
-          }
-        }
-      }
-    },
-    "익숙한 장소" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Familiar"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "よく行く場所"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "익숙한 장소"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "熟悉的地方"
           }
         }
       }
@@ -6959,62 +6623,6 @@
         }
       }
     },
-    "저장된 장소" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saved Places"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存された場所"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "저장된 장소"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "存储的地点"
-          }
-        }
-      }
-    },
-    "저장된 장소 확인하기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "See Saved Places"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存された場所を見る"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "저장된 장소 확인하기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查看存储的地点"
-          }
-        }
-      }
-    },
     "저장된 펫을 읽지 못했어요. 원본 데이터는 그대로 보관하고 있어요." : {
       "localizations" : {
         "en" : {
@@ -7487,34 +7095,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暂时无法获取天气"
-          }
-        }
-      }
-    },
-    "지우기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forget"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "消去"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "지우기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除"
           }
         }
       }
@@ -8917,34 +8497,6 @@
         }
       }
     },
-    "현재 장소" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Current location"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在地"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 장소"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前位置"
-          }
-        }
-      }
-    },
     "현재 펫" : {
       "localizations" : {
         "en" : {
@@ -9641,34 +9193,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外面好冷！"
-          }
-        }
-      }
-    },
-    "어색해요… 여기는 처음 와 보는 장소인 것 같아요…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This feels strange… I don't think I've been here before…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "落ち着かないです…ここは初めて来る場所みたい…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "어색해요… 여기는 처음 와 보는 장소인 것 같아요…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "有点不自在…这里好像是第一次来…"
           }
         }
       }

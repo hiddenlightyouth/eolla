@@ -2000,8 +2000,7 @@ final class PetSceneController {
         } else if keyIsWalk, mood != .held {
             // 걸음은 프레임 구동(tick)이 그린다. 먹이를 향해 걸을 때도 같다.
         } else if key != "egg", mood != .held {
-            // 낯선 곳과 추위에서는 몸을 조금 웅크린다. 숨쉬기가 이 높이를 지우지 않게 먼저 정한다.
-            if mood == .shy { body.scale.y = 0.95 }
+            // 추위에서는 몸을 조금 웅크린다. 숨쉬기가 이 높이를 지우지 않게 먼저 정한다.
             if mood == .cold { body.scale.y = 0.96 }
             // 숨쉬기: 더우면 빠르게, 푹 잘 때는 느리고 깊게. 웅크린 높이(졸 때 0.92 등)에 숨 크기를 곱한다.
             // scale(to:)로 세 축을 함께 맞추면 웅크린 몸이 첫 숨에 원래 키로 부풀었다.
@@ -2020,12 +2019,6 @@ final class PetSceneController {
                 up.timingMode = .easeOut
                 let hop = SCNAction.sequence([up, up.reversed()])
                 body.runAction(.sequence([.wait(duration: 0.6), hop, .wait(duration: 0.25), hop, .repeatForever(.sequence([.wait(duration: 14, withRange: 20), hop]))]), forKey: "hop")
-            }
-            if mood == .shy {
-                // 낯선 곳: 몸을 조금 웅크리고 처음에 고개를 좌우로 빠르게 두 번 두리번거린다. 그 뒤로는 몇 초에 한 번만 둘러본다(2026-11-22 사용자 결정).
-                let look = SCNAction.sequence([.rotateTo(x: 0, y: 0.32, z: 0, duration: 0.25), .wait(duration: 0.6), .rotateTo(x: 0, y: -0.32, z: 0, duration: 0.3), .wait(duration: 0.5), .rotateTo(x: 0, y: 0, z: 0, duration: 0.2)])
-                parts["head"]?.runAction(.sequence([look, .wait(duration: 0.8), look, .repeatForever(.sequence([.wait(duration: 8, withRange: 8), look]))]))
-                parts["tail"]?.runAction(.repeatForever(.sequence([.rotateTo(x: 0, y: 0.1, z: 0, duration: 0.5), .rotateTo(x: 0, y: -0.1, z: 0, duration: 0.5)])))
             }
             if mood == .cold {
                 // 추움: 추워지는 순간 한 번 크게 부르르 떨고, 그 뒤로는 웅크린 채 1에서 2분에 한 번만 작게 떤다. 숙인 고개는 tick이 그린다.

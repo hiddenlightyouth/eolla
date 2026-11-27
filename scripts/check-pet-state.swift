@@ -116,9 +116,7 @@ struct PetStateChecks {
         // 재설정(abandon, EOLLA-181): 다 자란 펫과 도감까지 모두 지우고, 다시 분양받을 수 있고 재실행 후에도 유지된다.
         precondition(!store.habitat.collection.isEmpty, "재설정 전에는 도감 기록이 있음")
         store.updatePreferences { $0.positionX = 42; $0.size = 1.4 }
-        defaults.set(Data("{}".utf8), forKey: "eolla.places.v1")
         store.abandon()
-        precondition(defaults.data(forKey: "eolla.places.v1") == nil && store.places.seconds.isEmpty, "재설정하면 기억한 위치도 지움")
         precondition(store.current == nil && store.habitat.collection.isEmpty && store.dexPets.isEmpty && store.metSpecies.isEmpty, "재설정하면 다 자란 펫과 도감도 지움")
         precondition(store.habitat.preferences.size == 1.4, "재설정해도 설정은 남음")
         precondition(store.habitat.preferences.positionX == nil, "다시 시작 시 위치 초기화")
@@ -402,15 +400,12 @@ struct PetStateChecks {
         precondition(PetWeather.classify(condition: "heavyRain", celsius: 2) == .rain && PetWeather.classify(condition: "flurries", celsius: 10) == .snow, "비와 눈")
         precondition(PetWeather.classify(condition: "clear", celsius: 5) == .cold && PetWeather.classify(condition: "mostlyClear", celsius: 31) == .hot && PetWeather.classify(condition: "cloudy", celsius: 18) == nil, "기온")
         precondition(PetStore.mood(for: .hot) == .warm && PetStore.mood(for: nil) == .idle, "날씨 기분")
-        // 익숙한 곳: 3시간 머문 칸과 그 둘레는 익숙하고, 익숙한 곳이 생긴 뒤에야 낯선 곳에서 낯을 가린다.
-        var book = PlaceBook()
-        let home = PlaceBook.cell(CLLocation(latitude: 37.5665, longitude: 126.978))
-        let nearby = PlaceBook.cell(CLLocation(latitude: 37.5665 + PlaceBook.step, longitude: 126.978))
-        let far = PlaceBook.cell(CLLocation(latitude: 35.18, longitude: 129.08))
-        book.add(PlaceBook.familiarSeconds, at: home)
-        precondition(book.isFamiliar(home) && book.isFamiliar(nearby) && !book.isFamiliar(far), "익숙한 칸과 둘레: \(home) \(nearby)")
-        store.arrive(at: far)
-        precondition(store.mood != .shy, "익숙한 곳이 없으면 낯가리지 않음")
+        // 지운 장소 기억하기(EOLLA-185): 이전 버전이 남긴 칸별 머문 시간은 저장소를 열 때 지우고, 설정에 남은 places 값이 있어도 읽힌다.
+        defaults.set(Data("{}".utf8), forKey: "eolla.places.v1")
+        _ = PetStore(defaults: defaults, startTimer: false)
+        precondition(defaults.data(forKey: "eolla.places.v1") == nil, "이전 버전의 장소 기록을 지움")
+        let oldPreferences = try! JSONDecoder().decode(PetPreferences.self, from: Data(#"{"visible":true,"size":1,"reducedMotion":false,"places":true}"#.utf8))
+        precondition(oldPreferences.visible, "places가 남은 이전 설정도 읽음")
         // iCloud 보관 동의는 기본이 꺼짐이고 설정으로 저장된다.
         precondition(!store.cloudSync, "동의 전에는 iCloud를 쓰지 않음")
         store.setCloudSync(true)
@@ -532,6 +527,6 @@ struct PetStateChecks {
             local.removePersistentDomain(forName: suite); source.removePersistentDomain(forName: suite + ".src")
         }
         print("Passed: cloud upload guard")
-        print("Passed: family data, deferred growth, feeding, weather, places, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, friends at home and door egg, friend swap state, cloud merge of friends, chosen adoption, cloud consent, corrupt data preservation, hidden turtle, pet switching")
+        print("Passed: family data, deferred growth, feeding, weather, removed places data, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, friends at home and door egg, friend swap state, cloud merge of friends, chosen adoption, cloud consent, corrupt data preservation, hidden turtle, pet switching")
     }
 }
