@@ -547,48 +547,48 @@ final class PetStore: ObservableObject {
         return Self.idleLine(at: Date())
     }
 
-    // 관리 화면 이름 밑의 짧은 상태 표시. 문장 대신 기호와 짧은 낱말 몇 개로 지금 모습을 보여 준다(사용자 결정, 2026-11-17).
+    // 관리 화면 이름 밑의 상태 표시. 펫이 하는 짧은 말로 지금 모습을 보여 준다(사용자 문구, 2026-11-27, EOLLA-155. 전에는 "졸림" 같은 짧은 낱말이었다).
     // 첫째는 지금 하는 일이나 기분, 그 뒤는 배고픔과 목마름이다. 문장(statusLine)은 VoiceOver 알림과 디버그 창에 남는다.
     var statusTags: [PetStatusTag] {
         guard let pet = current else { return [] }
-        if !isVisible { return [.init("eye.slash", String(localized: "숨어 있음"))] }
-        if hatching { return [.init("sparkles", String(localized: "부화 중"), bright: true)] }
+        if !isVisible { return [.init("eye.slash", String(localized: "집사님의 집중을 돕는 중"))] }
+        if hatching { return [.init("sparkles", String(localized: "세상에 한 발짝 내디뎌 보는 중"), bright: true)] }
         if let phase = eggPhase {
             switch phase {
-            case .ready: return [.init("hand.tap", String(localized: "세상에 나갈 준비가 되었어요!"), bright: true)]
-            case .cracked, .cracking: return [.init("waveform.path", String(localized: "곧 부화"))]
-            default: return [.init("hourglass", String(localized: "알 속에서 자라는 중"))]
+            case .ready: return [.init("hand.tap", String(localized: "이제 집사님을 만날 준비가 다 되었어요!"), bright: true)]
+            case .cracked, .cracking: return [.init("waveform.path", String(localized: "집사님은 어떤 모습일까요?"))]
+            default: return [.init("hourglass", String(localized: "알 속에 생명체가 감지됨"))]
             }
         }
         var tags: [PetStatusTag] = []
         if meal != nil {
-            tags.append(isDrinking ? .init("drop.fill", String(localized: "마시는 중")) : .init("fork.knife", String(localized: "먹는 중")))
+            tags.append(isDrinking ? .init("drop.fill", String(localized: "물 마시는 중")) : .init("fork.knife", String(localized: "간식 먹는 중")))
         } else if petting {
-            tags.append(.init("hand.raised.fill", String(localized: "쓰다듬는 중")))
+            tags.append(.init("hand.raised.fill", String(localized: "집사님이 저를 사랑하나 봐요!")))
         } else if growthMoment != nil, mood == .idle || mood == .happy {
-            tags.append(.init("sparkles", String(localized: "어른이 됨"), bright: true))
+            tags.append(.init("sparkles", String(localized: "저도 이제 어른이 되었어요!"), bright: true))
             if let species = PetContent.family(pet.family)?.speciesName(pet.species) { tags.append(.init("pawprint.fill", species, bright: true)) }
         } else {
             switch mood {
-            case .happy: tags.append(.init("face.smiling", String(localized: "기분 최고")))
+            case .happy: tags.append(.init("face.smiling", String(localized: "야호! 기분이 너무 좋아요!")))
             case .sleepy:
-                if battery?.isLow == true { tags.append(.init("battery.25percent", String(localized: "배터리 부족"))) }
-                tags.append(.init("powersleep", String(localized: "졸림")))
-            case .asleep: tags.append(.init("moon.zzz.fill", String(localized: "자는 중")))
-            case .warm: tags.append(.init("thermometer.sun.fill", weather == .hot ? String(localized: "더운 날") : String(localized: "Mac이 뜨거움")))
-            case .held: tags.append(.init("hand.raised.fingers.spread", String(localized: "들려 있음")))
-            case .rainy: tags.append(.init("cloud.rain.fill", String(localized: "비 오는 날")))
-            case .snowy: tags.append(.init("snowflake", String(localized: "눈 오는 날")))
-            case .cold: tags.append(.init("thermometer.snowflake", String(localized: "추운 날")))
-            case .shy: tags.append(.init("questionmark.circle", String(localized: "낯선 장소")))
+                if battery?.isLow == true { tags.append(.init("battery.25percent", String(localized: "체력이 방전될 위기"))) }
+                tags.append(.init("powersleep", String(localized: "졸려요…")))
+            case .asleep: tags.append(.init("moon.zzz.fill", String(localized: "쿨쿨")))
+            case .warm: tags.append(.init("thermometer.sun.fill", weather == .hot ? String(localized: "밖이 너무 더워요!") : String(localized: "집사님, Mac이 너무 뜨거워요!")))
+            case .held: tags.append(.init("hand.raised.fingers.spread", String(localized: "집사에게 끌려가는 중")))
+            case .rainy: tags.append(.init("cloud.rain.fill", String(localized: "밖에 비가 오고 있어요")))
+            case .snowy: tags.append(.init("snowflake", String(localized: "밖에 눈이 오고 있어요")))
+            case .cold: tags.append(.init("thermometer.snowflake", String(localized: "밖이 너무 추워요!")))
+            case .shy: tags.append(.init("questionmark.circle", String(localized: "어색해요… 여기는 처음 와 보는 장소인 것 같아요…")))
             case .idle: break
             }
         }
-        if fullnessPercent <= Self.needPercent { tags.append(.init("fork.knife", String(localized: "배고픔"))) }
-        if hydrationPercent <= Self.needPercent { tags.append(.init("drop", String(localized: "목마름"))) }
+        if fullnessPercent <= Self.needPercent { tags.append(.init("fork.knife", String(localized: "집사님, 너무 배고파요"))) }
+        if hydrationPercent <= Self.needPercent { tags.append(.init("drop", String(localized: "집사님, 너무 목말라요"))) }
         if tags.isEmpty {
             let petted = pettedAt.map { Date().timeIntervalSince($0) < 600 } == true
-            tags.append(petted ? .init("heart.fill", String(localized: "기분 좋음")) : .init("leaf", String(localized: "편안함")))
+            tags.append(petted ? .init("heart.fill", String(localized: "히히! 집사님이 저를 사랑하나 봐요!")) : .init("leaf", String(localized: "오늘은 무슨 일이 생길까요?")))
         }
         return tags
     }
@@ -868,7 +868,7 @@ final class PetStore: ObservableObject {
         if var old = current {
             // 이름을 다 지운 채 바꾸면 빈 이름으로 남지 않게 무작위 이름을 준다.
             if (old.name ?? "").trimmingCharacters(in: .whitespaces).isEmpty { old.name = Self.randomNames.randomElement() }
-            // 다 자란 순간(30분)이 끝나기 전에 도감으로 가면, 나중에 다시 데리고 나왔을 때 "어른이 됨"이 또 나오지 않게 그 순간을 마친 것으로 둔다.
+            // 다 자란 순간(30분)이 끝나기 전에 도감으로 가면, 나중에 다시 데리고 나왔을 때 "저도 이제 어른이 되었어요!"가 또 나오지 않게 그 순간을 마친 것으로 둔다.
             if old.isGrown { old.activeSeconds = max(old.activeSeconds, PetStage.grown.start + Self.growthMomentSeconds) }
             if old.isGrown { habitat.collection.append(old) } else { habitat.resting = resting + [old] }
         }

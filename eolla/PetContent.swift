@@ -217,14 +217,17 @@ enum PetContent {
         return (open.isEmpty ? families : open).filter { !$0.freeSpecies.isEmpty }.randomElement()?.draw(excluding: met)
     }
 
-    // 종족마다 지금 나올 확률. drawSpecies와 같은 순서로 계산한다: 유료(3%)가 아니면, 아직 못 만난 품종이 남은 종족 가운데
+    // 종족마다 나올 확률. drawSpecies와 같은 순서로 계산한다: 유료(3%)가 아니면, 아직 못 만난 품종이 남은 종족 가운데
     // 하나를 같은 확률로 고른다. 새 알 확률 화면(PetOddsView)이 쓴다. 품종별로 보이면 한 종족의 남은 품종 하나만 크게 튀어
     // 헷갈려서 종족별로 묶었다(사용자 의견, 2026-11-20). 그 안에서 못 만난 품종이 먼저라는 것은 화면 설명이 말한다.
+    // 무료 품종이 있는 모든 종족을 늘 보여 주고, 무료 품종을 다 만나 지금 나오지 않는 종족은 0%다(사용자 요청, 2026-11-27, EOLLA-155).
+    // 전에는 나올 수 있는 종족만 남겨 "지금 종족별 확률"이라고 적었다.
     static func familyOdds(excluding met: Set<String>) -> [(family: PetFamily, chance: Double)] {
         let free = 1 - (families.contains { $0.species.contains(where: \.paid) } ? PetFamily.paidChance : 0)
-        let open = families.filter { family in family.freeSpecies.contains { !met.contains($0.id) } }
-        let picked = (open.isEmpty ? families : open).filter { !$0.freeSpecies.isEmpty }
-        return picked.map { ($0, free / Double(picked.count)) }
+        let all = families.filter { !$0.freeSpecies.isEmpty }
+        let open = all.filter { family in family.freeSpecies.contains { !met.contains($0.id) } }
+        let picked = open.isEmpty ? all : open
+        return all.map { family in (family, picked.contains { $0.id == family.id } ? free / Double(picked.count) : 0) }
     }
 
     // 분류(class) 이름. 분류는 몇 개 안 되고 잘 바뀌지 않아 번역 문구로 둔다.

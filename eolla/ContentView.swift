@@ -266,23 +266,26 @@ struct ContentView: View {
     }
 }
 
-// 이름 밑의 상태 표시. 기호와 캡슐 없이 짧은 낱말만 쉼표로 이어 쓴다(사용자 결정, 2026-11-17). 문장은 쓰지 않는다.
+// 이름 밑의 상태 표시. 기호와 캡슐 없이 펫이 하는 짧은 말을 한 줄에 하나씩 쓴다(사용자 문구, 2026-11-27, EOLLA-155).
+// 전에는 짧은 낱말을 쉼표로 이어 한 줄에 썼는데, 문장이 되면서 이어 쓰면 읽기 어려워 줄을 나눴다. 긴 말은 두 줄까지 꺾는다.
 // 부화와 자람처럼 놓치면 아쉬운 순간(bright)만 밝은 글자로 두고 나머지는 옅게 둔다.
 struct PetStatusTags: View {
     let tags: [PetStatusTag]
 
     var body: some View {
-        tags.enumerated().reduce(Text(verbatim: "")) { line, item in
-            let word = Text(verbatim: item.element.title).foregroundStyle(item.element.bright ? HabitatStyle.ink : HabitatStyle.secondary)
-            return item.offset == 0 ? word : line + Text(verbatim: PetContent.listSeparator).foregroundStyle(HabitatStyle.secondary) + word
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(tags.enumerated()), id: \.offset) { _, tag in
+                Text(verbatim: tag.title)
+                    .foregroundStyle(tag.bright ? HabitatStyle.ink : HabitatStyle.secondary)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .petFont(15, .semibold)
-        .lineLimit(1)
         .contentTransition(.opacity)
         .animation(.easeInOut(duration: 0.25), value: tags)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("상태")
-        .accessibilityValue(Text(verbatim: tags.map(\.title).joined(separator: PetContent.listSeparator)))
+        .accessibilityValue(Text(verbatim: tags.map(\.title).joined(separator: " ")))
     }
 }
 
@@ -1137,7 +1140,7 @@ struct PetCollectionView: View {
                 // 도감 칸의 "상점" 링크와 같은 글자와 꺾쇠 모양이다(사용자 의견, 2026-11-18: 고급스럽게, 진행 별과 종 수는 뺐다).
                 Button { showingOdds = true } label: {
                     HStack(spacing: 4) {
-                        Text("새 알 확률 보기").petFont(12.5, .medium)
+                        Text("확률에 관하여").petFont(12.5, .medium)
                         Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
                     }
                     .foregroundStyle(HabitatStyle.muted).contentShape(Rectangle())
