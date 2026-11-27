@@ -266,26 +266,21 @@ struct ContentView: View {
     }
 }
 
-// 이름 밑의 상태 표시. 기호와 캡슐 없이 펫이 하는 짧은 말을 한 줄에 하나씩 쓴다(사용자 문구, 2026-11-27, EOLLA-155).
-// 전에는 짧은 낱말을 쉼표로 이어 한 줄에 썼는데, 문장이 되면서 이어 쓰면 읽기 어려워 줄을 나눴다. 긴 말은 두 줄까지 꺾는다.
+// 이름 밑의 상태 표시. 기호와 캡슐 없이 펫이 하는 짧은 말 한 줄이다(사용자 문구와 결정, 2026-11-27, EOLLA-155).
+// 상태가 여럿이면 PetStore.statusTags가 맨 앞 하나만 준다. 여러 줄로 쌓던 것은 너무 많이 떠서 뺐다.
 // 부화와 자람처럼 놓치면 아쉬운 순간(bright)만 밝은 글자로 두고 나머지는 옅게 둔다.
 struct PetStatusTags: View {
     let tags: [PetStatusTag]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(Array(tags.enumerated()), id: \.offset) { _, tag in
-                Text(verbatim: tag.title)
-                    .foregroundStyle(tag.bright ? HabitatStyle.ink : HabitatStyle.secondary)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .petFont(15, .semibold)
-        .contentTransition(.opacity)
-        .animation(.easeInOut(duration: 0.25), value: tags)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("상태")
-        .accessibilityValue(Text(verbatim: tags.map(\.title).joined(separator: " ")))
+        Text(verbatim: tags.first?.title ?? "")
+            .foregroundStyle(tags.first?.bright == true ? HabitatStyle.ink : HabitatStyle.secondary)
+            .petFont(15, .semibold)
+            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            .contentTransition(.opacity)
+            .animation(.easeInOut(duration: 0.25), value: tags)
+            .accessibilityLabel("상태")
+            .accessibilityValue(Text(verbatim: tags.first?.title ?? ""))
     }
 }
 
