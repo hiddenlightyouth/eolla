@@ -2911,20 +2911,45 @@ final class PetSCNView: SCNView {
         super.viewDidMoveToWindow()
         if let occlusion { NotificationCenter.default.removeObserver(occlusion) }
         occlusion = nil
+        awaitingOcclusion = false
         if let window {
             occlusion = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refreshPlaying() }
+                MainActor.assumeIsolated {
+                    self?.awaitingOcclusion = false
+                    self?.refreshPlaying()
+                }
+            }
+            // 끌기를 시작하며 방금 띄운 창으로 옮겨 왔을 때(DesktopPetController.handOff)는 창 서버가 보임 상태를 아직 계산하지 않았다.
+            // 그대로 두면 들어 올리는 순간 장면이 멈췄다가 다시 돈다. 알림이 오거나 0.5초가 지날 때까지는 보이는 것으로 둔다.
+            if window.isVisible, !window.occlusionState.contains(.visible) {
+                awaitingOcclusion = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    guard let self, self.awaitingOcclusion else { return }
+                    self.awaitingOcclusion = false
+                    self.refreshPlaying()
+                }
             }
         }
         refreshPlaying()
     }
+    private var awaitingOcclusion = false
+
+    // 이 뷰가 프레임을 몇 번 더 그린 뒤 한 번 부른다. 끌기를 시작하며 창을 옮길 때 누른 창에 남겨 둔 그림을 지우는 데 쓴다
+    // (DesktopPetController.handOff). 옮기는 순간 이미 그리던 프레임이 있을 수 있어 기본으로 두 번을 기다린다.
+    func afterFrames(_ count: Int = 2, _ action: @escaping () -> Void) {
+        frameWatcher.view = self
+        frameWatcher.remaining = count
+        frameWatcher.action = action
+        delegate = frameWatcher
+    }
+    private let frameWatcher = FrameWatcher()
 
     func refreshPlaying() {
         // 화면 주사율에 맞춰 내보내기를 기다리지 않는다. 기다리게 두면 바탕화면 펫과 관리 창처럼 장면 둘이 함께 그려질 때
         // 렌더 스레드가 다음 drawable을 기다리며 SceneKit 잠금을 쥐고, 프레임마다 자세를 쓰는 메인 스레드가 그 잠금에 막혔다
         // (sample로 확인, 2026-11-14: 메인 스레드의 20에서 60%가 대기). 그리는 박자는 그대로 display link가 정한다.
         if let metal = layer as? CAMetalLayer, metal.displaySyncEnabled { metal.displaySyncEnabled = false }
-        let shown = window?.occlusionState.contains(.visible) ?? false
+        let shown = awaitingOcclusion || (window?.occlusionState.contains(.visible) ?? false)
         let playing = wantsPlaying && !wantsPause && shown
         if isPlaying != playing { isPlaying = playing }
         controller?.pause(wantsPause || !shown)
@@ -2977,6 +3002,26 @@ final class PetSCNView: SCNView {
         interaction.trackContextMenu {
             PetContextMenu(feed: { [weak interaction] in interaction?.feed($0) }, hide: { [weak interaction] in interaction?.hide() })
                 .pop(snacks: interaction.foods(.snack), drink: interaction.foods(.drink).first, canFeed: interaction.canFeed, with: event, for: self)
+        }
+    }
+}
+
+// 렌더 스레드에서 프레임을 그릴 때마다 불린다. 정한 횟수를 채우면 메인 스레드에서 할 일을 한 번 하고 물러난다(PetSCNView.afterFrames).
+final class FrameWatcher: NSObject, SCNSceneRendererDelegate {
+    weak var view: SCNView?
+    var remaining = 0
+    var action: (() -> Void)?
+
+    nonisolated func renderer(_ renderer: any SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, let action = self.action else { return }
+                self.remaining -= 1
+                guard self.remaining <= 0 else { return }
+                self.action = nil
+                if self.view?.delegate === self { self.view?.delegate = nil }
+                action()
+            }
         }
     }
 }
