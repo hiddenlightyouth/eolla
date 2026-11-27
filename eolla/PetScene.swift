@@ -745,7 +745,7 @@ final class PetSceneController {
     private func refreshFrameRate() {
         let lively = liveMood == .held || liveMood == .happy || liveWalking != 0 || mealID != nil || livePetting || quirk != nil
             || lean != .zero || CACurrentMediaTime() < boostUntil
-        let resting = (liveMood == .asleep || liveMood == .sleepy) && mealID == nil && shownWeather == nil
+        let resting = (liveMood == .asleep || liveMood == .sleepy) && mealID == nil && !livePetting && shownWeather == nil
         // 30장으로 낮추는 것은 하루 종일 떠 있는 바탕화면 펫(roams)만이다. 관리 창 무대와 첫 만남 알은 가까이 크게 보여 평소에도 60장이다.
         // 크게 움직여도 60장까지만 그린다. 들고 끌 때만 화면 최대(ProMotion 120)로 그려 커서를 바로 따라오게 한다.
         // 배터리와 저전력 모드(발열 포함)에서는 바탕화면 펫을 덜 그린다(power, PetStore.updateRendering).

@@ -301,7 +301,7 @@ WindowServer의 이벤트 대상 결정 전후에 포인터가 빠르게 경계�
 3. 반짝이는 블록 펫에 맞춰 십자 막대와 가운데 정사각형으로 만든다. 색은 따뜻한 흰색, 연한 금색, 연한 분홍이며 조명 없이 늘 펫 앞에 그린다.
 4. 효과 노드와 사라지는 알 껍질은 `PetEffects.effectMask`를 쓴다. `PetSCNView.containsPet`은 `petMask`만 검사하므로 효과가 클릭을 가로채지 않는다. 새 효과 노드를 만들 때도 같은 마스크를 지정한다.
 5. 시무룩한 모습(배고프거나 목마름, docs/feature-feeding.md): 모델마다 처진 눈꺼풀 부위 `eyesDroop`(`face.mjs addEyelids`, 머리에 붙음)을 만들고, 장면이 `sulky`일 때 보인다(`applyDroop`). 고개와 걸음은 `tick`과 `DesktopPetController`가 느리게 한다. 생각 풍선(`stepThought`, `PetEffects.thought`)도 같이 뜬다. 눈물은 `stepTears`가 처진 눈꺼풀 경계 상자의 아래 바깥 끝에서 작은 하늘색 블록을 머리에 붙여 떨어뜨린다(이름 `tear`, 1.45초 뒤 지움).
-6. 그리기 횟수(출시 전 최적화, 2026-11-17): 자거나 졸 때 초당 15장, 앉아 쉬거나 일할 때 30장, 들기, 걷기, 먹기, 인사, 쓰다듬기, 버릇처럼 크게 움직일 때만 화면 최대 주사율로 그린다(`refreshFrameRate`). 전에는 가만히 있어도 60장이었다. 비와 눈이 내리는 동안은 자거나 졸아도 15장으로 낮추지 않는다(2026-11-24, EOLLA-25).
+6. 그리기 횟수(출시 전 최적화, 2026-11-17): 자거나 졸 때 초당 15장, 앉아 쉬거나 일할 때 30장, 들기, 걷기, 먹기, 인사, 쓰다듬기, 버릇처럼 크게 움직일 때는 최대 60장, 들고 끌 때는 화면 최대 주사율로 그린다(`refreshFrameRate`). 전에는 가만히 있어도 60장이었다. 비와 눈이 내리는 동안은 자거나 졸아도 15장으로 낮추지 않는다(2026-11-24, EOLLA-25).
 7. 첫 만남 알(온보딩, 연출 1번): `PetSceneView.lean`(포인터 쪽, 가로와 세로 -1에서 1)으로 몸을 기울이고(`turn`의 yaw와 pitch), `heartbeats`가 바뀔 때마다 콩닥 두 번 뛴다(`heartbeat`, `sway` 배율 4.5%). 바탕화면 펫은 첫 만남이 끝날 때 `PetStore.welcomeBeats`로 한 번 콩닥한다.
 8. 장면 컨트롤러의 `anchor(_:)`는 지금 모델의 높이 비율 위치를, `halfWidth`는 절반 폭을 돌려준다. 효과 위치를 정할 때 숫자를 하드코딩하지 않고 이 값을 쓴다.
 9. 지금 쓰는 곳: 부화, 단계가 오를 때(`PetStore.celebration`), 펫 바꾸기, 디버그 창의 반짝임. 다음에 쓸 곳: 특별 무늬 펫의 가끔 반짝임.
@@ -1281,3 +1281,7 @@ TestFlight 제보: 관리 창 무대에 금 간 회색 알과 다 큰 펫이 겹
 xcrun swiftc -D DEBUG -parse-as-library -swift-version 5 -default-isolation MainActor \
   $(ls eolla/*.swift | grep -v eollaApp) scripts/render/one.swift -o /tmp/one.app/Contents/MacOS/t
 ```
+
+### 2026-11-27 수면 중 쓰다듬기
+
+자거나 조는 펫을 쓰다듬는 동안 바탕화면 하트는 초당 최대 60장, 절전 모드에서는 최대 30장으로 그린다. 쓰다듬기와 수면이 겹치면 하트에도 수면 제한이 걸리던 문제를 고쳤다.
