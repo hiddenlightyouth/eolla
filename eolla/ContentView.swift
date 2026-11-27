@@ -1041,12 +1041,11 @@ struct PetCollectionView: View {
         var id: String { species.id }
         var shown: PetRecord? { pets.first }
         var met: Bool { shown != nil }
-        // 털색 점. 종의 실제 털색은 늘 자리를 두고(만난 색만 칠한다), 판타지 색은 만났을 때만 덧붙인다.
+        // 털색 점. 종의 실제 털색마다 자리를 두고 만난 색만 칠한다.
         // 몇 번 만났는지 숫자 대신 모은 털색으로 보여 준다(사용자 의견, 2026-11-17).
         var coats: [CoatDot] {
             let met = Set(pets.map { PetContent.resolveColor(species: species.id, $0.color) })
-            let own = (species.colors ?? []).map { CoatDot(color: $0, met: met.contains($0.id)) }
-            return own + PetContent.fantasyColors.filter { met.contains($0.id) }.map { CoatDot(color: $0, met: true) }
+            return (species.colors ?? []).map { CoatDot(color: $0, met: met.contains($0.id)) }
         }
     }
 
