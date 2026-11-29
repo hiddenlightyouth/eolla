@@ -635,6 +635,8 @@ final class PetSceneController {
     private var gait: CGFloat = 0
     private var stride: CGFloat = 0
     private var lift: CGFloat = 0
+    // 걷는 동안 창 자리의 소수 부분만큼 펫을 옆으로 옮기는 거리(장면 단위, EOLLA-206).
+    private var walkNudge: CGFloat = 0
     // 몸을 세운 정도(0에서 1)와 그때 들어 올린 높이
     private var rise: CGFloat = 0
     private var raise: CGFloat = 0
@@ -743,9 +745,11 @@ final class PetSceneController {
         refreshFrameRate()
     }
     private func refreshFrameRate() {
+        let boosted = CACurrentMediaTime() < boostUntil
         let lively = liveMood == .held || liveMood == .happy || liveWalking != 0 || mealID != nil || livePetting || quirk != nil
-            || lean != .zero || CACurrentMediaTime() < boostUntil
-        let resting = (liveMood == .asleep || liveMood == .sleepy) && mealID == nil && !livePetting && shownWeather == nil
+            || lean != .zero || boosted
+        // 잠깐 최대로 그리는 동안(boost)은 잠의 낮은 박자보다 앞선다. 전에는 자다 뒤척일 때 boost를 불러도 15장 그대로였다(EOLLA-207).
+        let resting = (liveMood == .asleep || liveMood == .sleepy) && mealID == nil && !livePetting && shownWeather == nil && !boosted
         // 30장으로 낮추는 것은 하루 종일 떠 있는 바탕화면 펫(roams)만이다. 관리 창 무대와 첫 만남 알은 가까이 크게 보여 평소에도 60장이다.
         // 크게 움직여도 60장까지만 그린다. 들고 끌 때만 화면 최대(ProMotion 120)로 그려 커서를 바로 따라오게 한다.
         // 배터리와 저전력 모드(발열 포함)에서는 바탕화면 펫을 덜 그린다(power, PetStore.updateRendering).
@@ -1008,6 +1012,11 @@ final class PetSceneController {
             interaction.advanceWandering()
             stridePace = interaction.stridePace
             interaction.refreshMouseRouting()
+            // 창이 정수 pt로만 옮겨지고 남은 소수 자리(DesktopPetController.walkNudge)를 장면 단위로 바꿔 펫을 옮겨 그린다(EOLLA-206).
+            // 정사영 카메라의 orthographicScale은 화면 높이의 절반이다.
+            if let view, view.bounds.height > 0, let scale = camera.camera?.orthographicScale {
+                walkNudge = interaction.walkNudge * 2 * scale / view.bounds.height
+            }
         }
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
@@ -1071,7 +1080,7 @@ final class PetSceneController {
         let settleSwap = exp(-dt / 0.09)
         swapOffset = SCNVector3(swapOffset.x * settleSwap, swapOffset.y * settleSwap, 0)
         if abs(swapOffset.x) + abs(swapOffset.y) < 0.01 { swapOffset = SCNVector3Zero }
-        Self.place(sway, at: SCNVector3(swapOffset.x, raise + lift + swapOffset.y, 0))
+        Self.place(sway, at: SCNVector3(swapOffset.x + walkNudge, raise + lift + swapOffset.y, 0))
         let heart = 1 + 0.045 * Self.beat(now - heartAt)
         Self.resize(sway, to: SCNVector3((1 + (1 - squash) * 0.5) * heart, squash * heart, (1 + (1 - squash) * 0.5) * heart))
         if Self.dropRequested, roams {
@@ -1413,19 +1422,26 @@ final class PetSceneController {
     private var look = Look.rest
     private var lookUntil: CFTimeInterval = CACurrentMediaTime() + .random(in: 4...9)
     private func attention(_ now: CFTimeInterval, rest: CGFloat) -> (yaw: CGFloat, pitch: CGFloat) {
+        func aim(_ look: Look) -> (yaw: CGFloat, pitch: CGFloat) {
+            switch look {
+            case .rest: return (rest * 0.75, 0)
+            case .front: return (0, -0.05)
+            case .other: return (-rest * 0.6, 0)
+            case .up: return (rest * 0.5, -0.16)
+            case .down: return (rest * 0.6, 0.14)
+            }
+        }
         if now >= lookUntil {
+            let before = aim(look)
             let roll = Double.random(in: 0..<1)
             // 관리 화면과 도감에서는 반대쪽으로 돌아서지 않는다. 크게 보이는 무대에서 몸을 통째로 뒤집으면 어색하다. 그만큼 정면을 더 본다.
             let next: Look = roll < 0.4 ? .rest : roll < 0.65 ? .front : roll < 0.8 ? (displayOnly ? .front : .other) : roll < 0.9 ? .up : .down
             setLook(next, until: now + (next == .rest ? .random(in: 4...9) : .random(in: 1.5...4)))
+            // 몸이 크게 돌아가는 시선(정면, 반대쪽)은 0.5초쯤에 걸쳐 돈다. 쉬는 박자(초당 30장)면 끊겨 보여 도는 동안 boost로 올린다(EOLLA-207).
+            // 고개만 살짝 드는 정도는 그대로 둔다. 몇 초마다 바뀌므로 모두 올리면 쉬는 동안 그리는 양이 크게 는다.
+            if abs(aim(look).yaw - before.yaw) > 0.2 { boost(0.8) }
         }
-        switch look {
-        case .rest: return (rest * 0.75, 0)
-        case .front: return (0, -0.05)
-        case .other: return (-rest * 0.6, 0)
-        case .up: return (rest * 0.5, -0.16)
-        case .down: return (rest * 0.6, 0.14)
-        }
+        return aim(look)
     }
 
     private func setLook(_ next: Look, until: CFTimeInterval) {
@@ -1816,7 +1832,7 @@ final class PetSceneController {
             if hypot(dx + swapOffset.x, dy + swapOffset.y) < 14 {
                 swapOffset.x += dx
                 swapOffset.y += dy
-                sway.position = SCNVector3(swapOffset.x, raise + lift + swapOffset.y, 0)
+                sway.position = SCNVector3(swapOffset.x + walkNudge, raise + lift + swapOffset.y, 0)
             }
         }
     }
@@ -2028,6 +2044,8 @@ final class PetSceneController {
                 if now - bigShiverAt > 600 {
                     bigShiverAt = now
                     shiverAt = now + .random(in: 30...150)
+                    // 떨림은 0.05초마다 방향을 바꾸므로 30장이면 박자가 어긋나 들쭉날쭉 흔들린다. 떠는 동안 boost로 올린다(EOLLA-207).
+                    boost(1.5)
                     body.runAction(.sequence([.wait(duration: 0.3), Self.shiver(0.05, 10)]), forKey: "bigShiver")
                 }
                 scheduleShiver()
@@ -2047,6 +2065,7 @@ final class PetSceneController {
             let move = SCNAction.rotateTo(x: target.x, y: target.y, z: target.z, duration: 0.3)
             move.timingMode = .easeInEaseOut
             node.runAction(move, forKey: "settle")
+            boost(0.4)
         }
     }
 
@@ -2190,16 +2209,19 @@ final class PetSceneController {
     private func idleMoments() {
         guard let head = parts["head"] else { return }
         let lids = parts["eyesClosed"], tongue = parts["tongue"]
-        let yawn = SCNAction.run { _ in
+        // 하품, 혀, 기지개는 쉬는 박자(초당 30장)에서 하면 뚝뚝 끊겨 보여 하는 동안만 boost로 올린다(EOLLA-207). 혀는 0.08초라 30장이면 두세 장이었다.
+        let yawn = SCNAction.run { [weak self] _ in
             DispatchQueue.main.async {
+                self?.boost(1.6)
                 lids?.isHidden = false
                 head.runAction(.sequence([.rotateBy(x: -0.22, y: 0, z: 0, duration: 0.4), .wait(duration: 0.7), .rotateBy(x: 0.22, y: 0, z: 0, duration: 0.4)]))
                 lids?.runAction(.sequence([.wait(duration: 1.4), .hide()]))
             }
         }
-        let flick = SCNAction.run { _ in
+        let flick = SCNAction.run { [weak self] _ in
             DispatchQueue.main.async {
                 guard let tongue else { return }
+                self?.boost(0.7)
                 let out = SCNAction.sequence([.unhide(), .scale(to: 1, duration: 0.08), .wait(duration: 0.08), .scale(to: 0.1, duration: 0.08), .hide()])
                 tongue.scale = SCNVector3(1, 1, 0.1)
                 tongue.runAction(.sequence([out, .wait(duration: 0.12), out]))
@@ -2228,6 +2250,7 @@ final class PetSceneController {
 
     // 기지개: 몸을 늘이며 두 팔을 벌렸다 내린다. 쉬다가 하거나, 푹 자고 깨어날 때 한다.
     private func playStretch() {
+        boost(1.4)
         let up = SCNAction.scale(to: 1.05, duration: 0.45)
         up.timingMode = .easeInEaseOut
         body.runAction(.sequence([up, .wait(duration: 0.4), .scale(to: 1, duration: 0.4)]), forKey: "stretch")
@@ -2251,7 +2274,8 @@ final class PetSceneController {
                 self.scheduleShiver()
             }
         }
-        body.runAction(.sequence([.wait(duration: max(1.5, shiverAt - now)), Self.shiver(0.025, 4), next]), forKey: "shiver")
+        let speedUp = SCNAction.run { [weak self] _ in DispatchQueue.main.async { self?.boost(0.6) } }
+        body.runAction(.sequence([.wait(duration: max(1.5, shiverAt - now)), speedUp, Self.shiver(0.025, 4), next]), forKey: "shiver")
     }
 
     private func blink() {

@@ -94,15 +94,21 @@ final class DesktopPetController {
         if over, mouseMoved { store.rub(x: mousePoint.x) }
     }
 
-    // 돌아다니는 동안 창은 화면 픽셀이 실제로 바뀔 때만 옮긴다. 120Hz 화면에서 초당 45pt로 걸으면 프레임마다 0.4pt라,
-    // 매 프레임 옮기면 절반 넘게 같은 픽셀에 창을 다시 놓으며 메인 스레드와 창 서버만 바쁘다(출시 전 점검, 2026-11-17).
-    private var lastWalkOrigin: NSPoint?
+    // 돌아다니는 동안 창은 자리가 실제로 바뀔 때만 옮긴다. 매 프레임 같은 자리에 다시 놓으면 메인 스레드와 창 서버만 바쁘다(출시 전 점검, 2026-11-17).
+    // 창은 정수 pt에만 놓인다. 레티나에서 0.5pt를 주어도 창 서버가 정수로 맞춰, 초당 45pt(60Hz에서 프레임마다 0.75pt)로 걸으면
+    // 1, 1, 1, 0pt처럼 네 프레임에 한 번 멈칫했다(EOLLA-206, 화면 캡처로 측정). 창은 정수 pt로 옮기고 남는 소수는 장면 안에서 옮긴다(walkNudge).
+    private var walkNudgeAt: (origin: NSPoint, x: CGFloat)?
     private func moveWhileWalking(_ panel: NSPanel, to point: NSPoint) {
-        let pixel = panel.backingScaleFactor
-        let snapped = NSPoint(x: (point.x * pixel).rounded() / pixel, y: (point.y * pixel).rounded() / pixel)
-        guard snapped != lastWalkOrigin || panel.frame.origin != snapped else { return }
-        lastWalkOrigin = snapped
+        let snapped = NSPoint(x: point.x.rounded(), y: point.y.rounded())
         if panel.frame.origin != snapped { panel.setFrameOrigin(snapped) }
+        walkNudgeAt = (panel.frame.origin, point.x - panel.frame.origin.x)
+    }
+
+    // 걷는 자리와 창 자리의 차이(pt, 1보다 작다). 장면이 펫을 그만큼 옆으로 옮겨 그린다(PetSceneController.tick).
+    // 끌기나 화면 맞추기처럼 다른 일로 창이 옮겨지면 0이 된다.
+    var walkNudge: CGFloat {
+        guard let panel, let nudge = walkNudgeAt, panel.frame.origin == nudge.origin else { return 0 }
+        return nudge.x
     }
 
     private func startMouseRouting() {
