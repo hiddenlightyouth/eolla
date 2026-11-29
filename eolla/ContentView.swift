@@ -351,7 +351,7 @@ struct PetOnboardingView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             // 다 자란 모습은 미리 보여 주지 않는다. 자라면서 알아가는 것이 가장 큰 놀라움이다.
-            PetSceneView(modelID: "egg", color: color, mood: step == 0 && reveal >= 3 ? .happy : .idle, reducedMotion: calm, closeUp: true, lean: lean, heartbeats: heartbeats)
+            PetSceneView(modelID: "egg", color: PetRecord.paintName(species: species, color: color), mood: step == 0 && reveal >= 3 ? .happy : .idle, reducedMotion: calm, closeUp: true, lean: lean, heartbeats: heartbeats)
                 .frame(width: 320, height: 264)
                 .contentShape(Rectangle())
                 .onTapGesture { heartbeats += 1 }

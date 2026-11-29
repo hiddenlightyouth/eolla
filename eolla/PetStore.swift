@@ -49,8 +49,13 @@ struct PetRecord: Codable, Equatable, Identifiable {
     var isGrown: Bool { activeSeconds >= PetStage.grown.start }
     // 장면에 칠할 색 이름("종/털색"). 상점에서 산 품종의 알은 금빛 별이 붙는다("paid:" 앞머리). 무료 알에서 나온 유료 품종은 붙지 않는다.
     var sceneColor: String {
-        let name = PetContent.species(species)?.colors == nil ? color : "\(species)/\(color)"
+        let name = Self.paintName(species: species, color: color)
         return stage == .egg && PetContent.species(species)?.paid == true && lucky != true ? PetTint.paidEgg(name) : name
+    }
+    // 종과 털색으로 장면에 칠할 이름. 털색 목록이 있는 종이면 "종/털색", 없으면 털색 그대로다.
+    // 온보딩의 알도 이 이름으로 칠해야 받은 뒤의 알과 색이 같다(EOLLA-208).
+    static func paintName(species: String, color: String) -> String {
+        PetContent.species(species)?.colors == nil ? color : "\(species)/\(color)"
     }
     // 종족 데이터에 있는 종인지. 저장 데이터를 읽을 때 손상 여부를 가린다.
     var isKnownSpecies: Bool { PetContent.family(family)?.contains(species) == true }
