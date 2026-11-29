@@ -1228,14 +1228,21 @@ final class PetStore: ObservableObject {
             try? await Task.sleep(for: .seconds(0.5))
             guard let self, self.petting else { return }
             guard ProcessInfo.processInfo.systemUptime - self.lastRubAt >= 0.9 else { self.finishPettingLater(); return }
-            self.petting = false
-            self.pettedAt = Date()
-            self.track("pet_petted", ["stage": self.current?.stage.rawValue ?? "none"])
-            self.noteGuide(.pet)
-            self.menuBarHops += 1
-            self.reactionUntil = Date().addingTimeInterval(1.5)
-            self.mood = .happy
+            self.finishPetting(react: true)
         }
+    }
+
+    // 쓰다듬기를 마친다. 다 받고 끝나면 폴짝 기뻐하고(react), 받는 도중에 들리면 기뻐하지 않고 들린 채로 둔다.
+    // 문지르기를 멈추고 1초 안에 집어 들면 들린 뒤에 기뻐하기가 와서 버둥거림이 앉은 자세로 바뀌었다(EOLLA-205).
+    private func finishPetting(react: Bool) {
+        petting = false
+        pettedAt = Date()
+        track("pet_petted", ["stage": current?.stage.rawValue ?? "none"])
+        noteGuide(.pet)
+        guard react else { return }
+        menuBarHops += 1
+        reactionUntil = Date().addingTimeInterval(1.5)
+        mood = .happy
     }
 
     // 펫 다루는 법 튜토리얼(PetGuideView, EOLLA-46). 쓰다듬기처럼 해 보지 않으면 모르는 조작을 관리 창에서 한 번 알려 준다.
@@ -1288,8 +1295,9 @@ final class PetStore: ObservableObject {
     }
 
     // 단계를 마쳐 칭찬할 때 폴짝 기뻐한다. 인사로 마친 단계는 이미 기뻐하고 있다.
+    // 들린 채로 쓰다듬기 단계를 마치면 기뻐하지 않는다. 들린 동안 기뻐하면 버둥대던 자세가 앉은 자세로 바뀐다(EOLLA-205).
     func guideHop() {
-        guard guide != nil, meal == nil, mood != .happy else { return }
+        guard guide != nil, meal == nil, mood != .happy, mood != .held else { return }
         reactionUntil = Date().addingTimeInterval(1.5)
         mood = .happy
     }
@@ -1342,6 +1350,7 @@ final class PetStore: ObservableObject {
 
     func hold(_ held: Bool) {
         if held, mood != .held { track("pet_picked_up", ["stage": current?.stage.rawValue ?? "none"]) }
+        if held, petting { finishPetting(react: false) }
         if held, let meal { finishMeal(meal.id); restAfterMeal() }
         reactionUntil = held ? .distantFuture : Date().addingTimeInterval(1)
         mood = held ? .held : .happy
