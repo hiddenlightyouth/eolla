@@ -1873,10 +1873,12 @@ final class PetStore: ObservableObject {
     // 배터리 상태를 흉내 낸다. 다음 배터리 읽기(5초 뒤)가 오면 실제 값으로 돌아간다.
     func debugBattery(level: Int, onPower: Bool) {
         let next = PetBattery.Reading(level: level, onPower: onPower)
-        if let previous = battery, !previous.onPower, onPower { cheer([String(localized: "힘이 나요!"), "\u{26A1}\u{FE0F}"]) }
+        let plugged = battery.map { !$0.onPower && onPower } == true
         battery = next
         lastBatteryCheck = ProcessInfo.processInfo.systemUptime + 25
         reactionUntil = .distantPast
+        // 반기기는 기분을 되돌린 뒤에 건다. 앞에서 걸면 바로 뒤의 reactionUntil이 지워 말풍선이 뜨지 않았다(2026-11-30 VM 점검).
+        if plugged { cheer([String(localized: "힘이 나요!"), "\u{26A1}\u{FE0F}"]) }
         tick()
     }
 
