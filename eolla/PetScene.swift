@@ -635,6 +635,8 @@ final class PetSceneController {
     private var gait: CGFloat = 0
     private var stride: CGFloat = 0
     private var lift: CGFloat = 0
+    // 걷는 동안 창 자리의 소수 부분만큼 펫을 옆으로 옮기는 거리(장면 단위, EOLLA-206).
+    private var walkNudge: CGFloat = 0
     // 몸을 세운 정도(0에서 1)와 그때 들어 올린 높이
     private var rise: CGFloat = 0
     private var raise: CGFloat = 0
@@ -1008,6 +1010,11 @@ final class PetSceneController {
             interaction.advanceWandering()
             stridePace = interaction.stridePace
             interaction.refreshMouseRouting()
+            // 창이 정수 pt로만 옮겨지고 남은 소수 자리(DesktopPetController.walkNudge)를 장면 단위로 바꿔 펫을 옮겨 그린다(EOLLA-206).
+            // 정사영 카메라의 orthographicScale은 화면 높이의 절반이다.
+            if let view, view.bounds.height > 0, let scale = camera.camera?.orthographicScale {
+                walkNudge = interaction.walkNudge * 2 * scale / view.bounds.height
+            }
         }
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
@@ -1071,7 +1078,7 @@ final class PetSceneController {
         let settleSwap = exp(-dt / 0.09)
         swapOffset = SCNVector3(swapOffset.x * settleSwap, swapOffset.y * settleSwap, 0)
         if abs(swapOffset.x) + abs(swapOffset.y) < 0.01 { swapOffset = SCNVector3Zero }
-        Self.place(sway, at: SCNVector3(swapOffset.x, raise + lift + swapOffset.y, 0))
+        Self.place(sway, at: SCNVector3(swapOffset.x + walkNudge, raise + lift + swapOffset.y, 0))
         let heart = 1 + 0.045 * Self.beat(now - heartAt)
         Self.resize(sway, to: SCNVector3((1 + (1 - squash) * 0.5) * heart, squash * heart, (1 + (1 - squash) * 0.5) * heart))
         if Self.dropRequested, roams {
@@ -1816,7 +1823,7 @@ final class PetSceneController {
             if hypot(dx + swapOffset.x, dy + swapOffset.y) < 14 {
                 swapOffset.x += dx
                 swapOffset.y += dy
-                sway.position = SCNVector3(swapOffset.x, raise + lift + swapOffset.y, 0)
+                sway.position = SCNVector3(swapOffset.x + walkNudge, raise + lift + swapOffset.y, 0)
             }
         }
     }
