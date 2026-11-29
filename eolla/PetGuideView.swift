@@ -536,17 +536,16 @@ private struct ClickRipple: View {
             .keyframeAnimator(initialValue: Wave(), trigger: trigger) { content, wave in
                 content.scaleEffect(wave.scale).opacity(wave.opacity)
             } keyframes: { _ in
-                // 키프레임 길이는 0으로 두지 않는다(빌더가 if를 받지 않아 아주 짧게 둔다). 첫 고리(delay 0)에 duration 0을 넣었더니 macOS 15에서 크기가 NaN이 되어
-                // AppKit이 앱을 멈췄다(setFrameTransform의 유한값 검사, 튜토리얼 시작 즉시, EOLLA-211). Tahoe 26과 27에서는 괜찮았다.
+                // 늦게 시작하는 고리의 기다림(delay)은 첫 키프레임 길이에 합친다. 그동안 투명도가 0이라 모습은 같다.
+                // 기다림을 따로 두면 첫 고리(delay 0)가 길이 0인 키프레임이 되어 macOS 15에서 크기가 NaN이 되고 AppKit이 앱을 멈췄다
+                // (setFrameTransform의 유한값 검사, EOLLA-211). 아주 짧은 길이(0.001초)로 피하는 것보다 키프레임을 하나 줄이는 편이 안전하다.
                 KeyframeTrack(\.scale) {
-                    LinearKeyframe(0.15, duration: 0.01)
-                    LinearKeyframe(0.15, duration: max(delay, 0.001))
+                    LinearKeyframe(0.15, duration: 0.01 + delay)
                     CubicKeyframe(reach * 0.75, duration: 0.18)
                     CubicKeyframe(reach, duration: 0.34)
                 }
                 KeyframeTrack(\.opacity) {
-                    LinearKeyframe(0, duration: 0.01)
-                    LinearKeyframe(0, duration: max(delay, 0.001))
+                    LinearKeyframe(0, duration: 0.01 + delay)
                     LinearKeyframe(strength, duration: 0.06)
                     LinearKeyframe(strength * 0.8, duration: 0.14)
                     LinearKeyframe(0, duration: 0.32)
