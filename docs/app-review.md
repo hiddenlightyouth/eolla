@@ -25,7 +25,7 @@ App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남�
 ## 남은 일
 
 1. 1.0 버전 페이지의 "앱 내 구입 및 구독" 칸에서 상품을 고르지 않는다(사용자). 1.0은 앱 내 구입 없이 낸다.
-2. App Store Connect 개인정보 라벨 입력: [analytics.md](analytics.md)의 일곱 가지 값을 넣는다(사용자).
+2. App Store Connect 개인정보 라벨 입력: 2026-11-30 완료(EOLLA-213, 에이전트가 사용자 로그인으로 입력하고 게시). 그 전까지 게시된 라벨은 "Data Not Collected"였다(1.0이 사용 통계를 켜면 보내는 것과 어긋났다). 지금은 [analytics.md](analytics.md)의 아홉 가지가 게시되어 있다.
 3. App Store Connect 메타데이터의 개인정보 처리방침 URL에 https://eolla.hidly.dev/privacy/ 를 넣는다. 지원 URL도 넣는다(사용자).
 4. 소개 사이트 배포 확인: Cloudflare는 eolla-intro의 `develop`을 배포한다(작업 브랜치 PR의 미리보기 빌드는 실패로 표시되지만 `develop` 배포는 된다, 2026-11-24 확인). 2026-11-24에 "Effective November 24, 2026"과 사용 통계 "off until you choose"가 실제 페이지에 보이는 것을 확인했다. 처리방침을 고치면 제출 전에 다시 확인한다.
 5. 실기 확인: 새 Mac 계정(또는 앱 데이터를 지운 상태)에서 온보딩의 자동 실행 단계가 보이는지, "직접 열게요"를 고르면 로그인 항목에 없는지, "자동으로 시작"을 고르면 시스템 설정의 로그인 항목에 Eolla가 생기는지 본다.
@@ -46,6 +46,7 @@ Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desk
 4. "Work together" (Settings, on by default, explained in the row) counts only how many keys were pressed, using the system's cumulative key-down counter (CGEventSource.counterForEventType). It never reads which keys and asks for no Input Monitoring or Accessibility permission.
 5. Location is requested as approximate only, and only for reacting to the weather (WeatherKit). The location is not stored.
 6. Anonymous usage statistics (Firebase Analytics) are off until the user chooses Send in onboarding or turns them on in Settings, Privacy. Firebase is not configured before that. The privacy policy is linked in Settings, Privacy.
+7. Send Feedback (Settings, Feedback, or the menu bar) sends the message only when the user clicks Send, together with the app and macOS versions, computer model, the current pet's state and main settings. Everything that is sent is listed under "Information sent with it" before sending. An email address is sent only if the user checks "Email me when it's resolved", and is used only to reply.
 ```
 
 ## 반려 회신 초안 (1.0, EOLLA-38)
@@ -64,7 +65,7 @@ We also made anonymous usage statistics opt-in. Nothing is collected until the u
 
 ## 문제없음으로 확인한 것
 
-1. 샌드박스와 Hardened Runtime이 켜져 있고, 쓰는 권한은 바깥 네트워크와 위치뿐이다. 임시 예외 entitlement가 없다.
+1. 샌드박스와 Hardened Runtime이 켜져 있고, 쓰는 권한은 바깥 네트워크와 위치뿐이다. 피드백 서버(`api.eolla.hidly.dev`, EOLLA-213)도 바깥 네트워크 권한으로 보낸다. 임시 예외 entitlement가 없다.
 2. 비공개 API(선택자 문자열 호출, `dlopen`, CGS 함수, 밑줄 키)를 쓰지 않는다.
 3. 1.0에는 앱 내 구입이 없다. 상점 화면과 구매 복원은 숨겨져 있고 StoreKit을 시작하지 않는다(고친 것 7번).
 4. 무료 알에서는 3% 확률로 특별한 품종(1.1에서 파는 품종)이 나온다(2026-11-18). 알은 사는 것이 아니라서 확률 공개(3.1.1의 구매하는 무작위 아이템) 대상은 아니지만 도감 맨 아래 "새 알 확률 보기" 화면(`PetOddsView`)에 모든 확률을 공개한다: 특별한 품종 3%(품종마다 0.33%), 금빛 특별 무늬 5%. 털색은 그 종의 실제 털색만 나온다(판타지 색은 EOLLA-159에서 없앰). 1.1에서는 산 품종에도 특별 무늬가 무작위로 붙으므로 상점에도 이 확률을 보여야 한다(3.1.1).
@@ -94,6 +95,7 @@ We also made anonymous usage statistics opt-in. Nothing is collected until the u
 2. 머지 전에 브랜치를 최신 `develop`과 합쳐 충돌을 풀고, 처리방침의 시행일(Effective)을 머지하는 날로 바꾼다. 그 사이 처리방침이 다른 이유로 바뀌었다면 장소 문장(familiar places, Saved Places, Nominatim, 동네 이름)이 다시 들어가지 않았는지 네 언어 모두 본다.
 3. 배포 뒤 https://eolla.hidly.dev/privacy/ 에서 장소 관련 문장이 사라지고 날씨와 대략적인 위치 문장은 남아 있는지 확인한다(남은 일 4번과 같은 방법).
 4. 앱 쪽은 이미 고쳤다: 위치 사용 이유 문구, 심사 메모 초안 5번, README Privacy. App Store Connect 개인정보 라벨의 대략적인 위치(분석 용도)는 그대로 둔다(Firebase가 IP로 대략적인 위치를 얻기 때문, [analytics.md](analytics.md)).
+6. 피드백 보내기(EOLLA-213): 처리방침에 피드백 절을 더한다. 받는 것(의견, 함께 보내는 진단 값, 고른 사람만 이메일), 쓰는 곳(문제 찾기, 결과 안내), 보관 기간(피드백은 기한 없이, 이메일은 결과를 알리면 바로, 늦어도 90일. 사용자 결정 2026-11-30), 처리 위치(AWS 서울 리전. CloudFront가 요청을 사용자와 가까운 곳에서 받아 넘기지만 저장은 서울에만 한다), 처리 위탁(Atlassian의 Jira에 의견과 진단 값을 이슈로 옮기고, Slack에 의견 앞부분과 진단 값을 알린다. 이메일은 둘 다 옮기지 않는다. 두 회사의 저장 위치에 따라 국외 이전으로 적는다), 지우기 요청 방법을 네 언어로 쓴다. 시행일이 12월 1일이므로 그날 안에 머지하면 시행일은 그대로 둔다. App Store Connect 개인정보 라벨에 이메일 주소와 고객 지원(사용자와 연결됨, 앱 기능)을 더하고 기타 진단 데이터를 사용자와 연결됨으로 바꾼다([analytics.md](analytics.md)). 서버(`api.eolla.hidly.dev`)가 배포되어 실제로 받는지 TestFlight에서 확인한다(배포 전이면 2.1 완성도 반려 위험).
 5. Windows판이 1.1.0보다 먼저 나가면 그동안 처리방침이 Windows판에 없는 장소 기능까지 적고 있게 된다. 실제보다 많이 적는 쪽이라 문제는 없고, 위 1번 머지로 함께 맞춘다.
 
 ## 새 기능을 만들 때 지킬 것

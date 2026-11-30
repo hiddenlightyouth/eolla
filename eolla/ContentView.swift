@@ -15,7 +15,8 @@ struct HabitatStyle {
     static let window = CGSize(width: 1000, height: 700)
 }
 
-enum PetHomePage { case settings, collection, shop, pets }
+// feedback은 피드백 보내기(EOLLA-213). 설정이나 메뉴 막대에서 연다.
+enum PetHomePage { case settings, collection, shop, pets, feedback }
 
 struct ContentView: View {
     @EnvironmentObject private var store: PetStore
@@ -27,6 +28,8 @@ struct ContentView: View {
     @ObservedObject private var update = AppUpdate.shared
     @State private var editingName = false
     @FocusState private var nameFocused: Bool
+    // 피드백 화면을 닫으면 연 곳으로 돌아간다(설정에서 열었으면 설정, 메뉴 막대에서 열었으면 첫 화면).
+    @State private var feedbackReturn: PetHomePage?
 
     var body: some View {
         ZStack {
@@ -58,6 +61,7 @@ struct ContentView: View {
                     case .collection: PetCollectionView(onShop: { self.page = .shop }) { self.page = nil }
                     case .shop: PetShopView { self.page = nil }
                     case .pets: PetMyPetsView { self.page = nil }
+                    case .feedback: PetFeedbackView { self.page = feedbackReturn }
                     }
                 }
                 .transition(.opacity)
@@ -68,6 +72,9 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.22), value: page)
+        .onChange(of: store.homePage) { previous, next in
+            if next == .feedback, previous != .feedback { feedbackReturn = previous }
+        }
         .animation(store.reducedMotion ? nil : .easeInOut(duration: 0.35), value: store.guide != nil)
         // 분양하거나 재설정해 화면이 바뀔 때 천천히 번갈아 나타난다.
         .animation(.easeInOut(duration: 0.9), value: store.current == nil)
@@ -128,11 +135,16 @@ struct ContentView: View {
     static var homepage: URL { PetContent.site() }
     static let developerPage = URL(string: "https://hidly.dev/")!
 
-    // 오른쪽 아래 구석의 작은 글자 링크 둘(사용자 요청, 2026-11-17). 펫보다 눈에 띄지 않게 옅은 글자로 둔다.
+    // 오른쪽 아래 구석의 작은 글자 링크(사용자 요청, 2026-11-17). 펫보다 눈에 띄지 않게 옅은 글자로 둔다.
     // 공식 홈페이지와 튜토리얼이다(EOLLA-46, 2026-11-27에 "튜토리얼 다시 보기"를 "튜토리얼"로 줄임). 개발자 소개는 설정 맨 아래로 옮겼다. 튜토리얼은 알이면 숨긴다.
     private var links: some View {
         HStack(spacing: 18) {
             Link("공식 홈페이지", destination: Self.homepage).petPointer()
+            // 피드백 보내기(EOLLA-213). 위쪽 버튼 줄에 두었다가 너무 커서 이 작은 글자 링크로 옮겼다(사용자 요청, 2026-11-30).
+            // 설정의 피드백 카드도 그대로 둔다.
+            Button("피드백") { page = .feedback }
+                .buttonStyle(.plain).petPointer()
+                .accessibilityInputLabels([Text("피드백"), Text("피드백 보내기")])
             if store.current?.stage != .egg {
                 Button("튜토리얼") { store.beginGuide(.replay) }
                     .buttonStyle(.plain).petPointer()
@@ -851,6 +863,14 @@ struct PetSettingsView: View {
                     Text("알림을 설정하지 못했습니다. 다시 시도해 주세요")
                         .petFont(13).foregroundStyle(HabitatStyle.secondary)
                         .padding(.horizontal, 22).padding(.bottom, 20)
+                }
+            }
+            // 피드백 보내기(EOLLA-213). 누르면 관리 창 전체에 피드백 화면을 펼치고, 닫으면 설정으로 돌아온다.
+            card("피드백") {
+                row("피드백 보내기", detail: "불편한 점이나 바라는 점을 Eolla 개발팀에 보냅니다.") {
+                    Button("보내기") { store.homePage = .feedback }.petPointer()
+                        .accessibilityLabel(Text("피드백 보내기"))
+                        .accessibilityInputLabels([Text("보내기"), Text("피드백 보내기")])
                 }
             }
             // 개인정보: 사용 통계(PetAnalytics, Firebase가 들어 있는 빌드에서만)와 개인정보 처리방침, 이용약관 링크.

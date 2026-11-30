@@ -27,6 +27,7 @@
 18. [docs/app-review.md](docs/app-review.md): App Store 심사 준비 (고친 것, 남은 일, 심사 메모 초안, 문제없음으로 확인한 것, 새 기능을 만들 때 지킬 것). 권한, 개인정보, 결제, 숨은 기능에 닿는 작업 전에 읽는다
 19. [docs/feature-events.md](docs/feature-events.md): 이벤트 (지운 크리스마스 이벤트, 화면 동작, 되살릴 파일과 명령, 다시 이어 붙일 곳, 번역, 되살리기 전에 정할 것). 출시 뒤 이벤트를 검토할 때 읽는다
 20. [docs/github-release.md](docs/github-release.md): GitHub 릴리스 (원칙, 버전 규칙, 태그와 제목, 순서, 노트 틀, 기록). 사용자가 릴리스를 요청할 때만 이 순서로 `main`의 버전을 릴리스한다
+21. [docs/feature-feedback.md](docs/feature-feedback.md): 피드백 보내기 (결정한 것, 사용 흐름, 함께 보내는 정보, 코드, 개인정보와 심사, 검증). 서버는 별도 저장소 `../eolla-server`(Lambda Web Functions)에 있고 요청 형식의 원본은 그 저장소의 `docs/api.md`다
 
 ## 문서 갱신 (필수)
 
