@@ -84,12 +84,13 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 3. **Reacts to the world.** With your permission, it feels the rain, snow and cold through WeatherKit. Only an approximate location is used.
 4. **Snacks and water.** Fullness and water slowly go down. A thought bubble pops up when it's hungry or thirsty, and each species has favorite foods. Care notifications can remind you, and you choose how often in Settings.
 5. **Pet it, pick it up.** Click to say hi, rub to pet, drag to move it somewhere else.
-6. **Up to three growing pets.** Only the pet that's out on the desktop grows. The others rest in My Pets in the main window until you bring them out again. Grown pets stay there too, and you can bring any of them back.
-7. **Collection and egg odds.** Three families (lizards, cats, dogs) and 17 species. Every egg is free. Most bring a regular breed, and about 3 in 100 bring one of nine special breeds (never your first egg). View egg odds at the bottom of the Collection lists the exact chance of every breed, color and golden pattern.
+6. **Up to three growing pets.** Only the pet that's out on the desktop grows. The others rest in My Pets in the main window until you bring them out again. Grown pets stay there too, and you can bring any of them back. When the pet that's out is grown, its card in My Pets lets you show it as a baby or a little one again.
+7. **Collection and egg odds.** Three families (lizards, cats, dogs) and 17 species. Every egg is free. Most bring a regular breed, and about 3 in 100 bring one of nine special breeds (never your first egg). About the Odds, at the top right of Collection, lists the exact chance of every breed, color and golden pattern.
 8. **Menu bar first.** After the first launch, the window steps aside. Snacks, water and hiding are in the menu bar, which also tells you when a new version is on the App Store. Switching pets and picking up new eggs happen in the main window.
 9. **iCloud backup.** Optional. Without it, everything stays on this Mac. There is no account to sign up for.
 10. **Four languages.** English, Korean, Japanese and Simplified Chinese. Follows your system language, or pick one in Settings.
 11. **Accessible.** VoiceOver, Voice Control, sufficient contrast, Reduce Motion and Dark Mode are supported. See [ACCESSIBILITY.md](.github/ACCESSIBILITY.md).
+12. **Send feedback.** Write to us from Settings or the menu bar. Everything sent along is shown before you send it, and you can ask for a reply by email.
 
 ### Privacy
 
@@ -97,7 +98,8 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 2. "Work along" only counts how many keys you press. It never knows which keys.
 3. Location is approximate and only used for weather. It is never stored, and weather reactions can be turned off in Settings.
 4. To check for updates, Eolla asks Apple's public App Store lookup for the latest version, sending only the app's bundle ID.
-5. Full privacy policy: https://eolla.hidly.dev/privacy/ (also linked in Settings, Privacy).
+5. Send Feedback sends your message to the Eolla server (`api.eolla.hidly.dev`) only when you click Send, together with the app and macOS versions, the computer model, the current pet's state and main settings. An email address is sent only if you check "Email me when it's resolved". Your pet's name and your location are not sent.
+6. Full privacy policy: https://eolla.hidly.dev/privacy/ (also linked in Settings, Privacy).
 
 ---
 
@@ -134,7 +136,7 @@ eolla/
 ├── ContentView.swift           # Onboarding, home, settings, collection
 ├── PetMyPetsView.swift         # My Pets (current, growing, grown)
 ├── PetOddsView.swift           # Egg odds
-├── PetShopView.swift           # Shop (off in 1.0)
+├── PetShopView.swift           # Shop (off for now)
 ├── DesktopPetController.swift  # Transparent desktop panel, dragging, wandering
 ├── PetScene.swift              # SceneKit rendering and per-frame motion
 ├── PetStore.swift              # State, growth, feeding, reactions, saving
@@ -144,6 +146,7 @@ eolla/
 ├── PetBattery.swift            # Battery level and charger (laptops only)
 ├── PetCareNotifications.swift  # Care notifications
 ├── AppUpdate.swift             # New version check
+├── PetFeedback.swift           # Send Feedback (request and retry queue)
 ├── BreedShop.swift             # StoreKit 2 and the shop switch
 ├── PetAnalytics.swift          # Usage statistics (Firebase Analytics)
 ├── Resources/                  # Family JSON, generated models, foods, colors
@@ -181,7 +184,7 @@ To regenerate pet models after editing a family in `scripts/models/species/`:
 node scripts/models/build.mjs
 ```
 
-Version 1.0 ships without in-app purchases, so the shop is switched off in code (`BreedShop.enabled = false`). In a Debug build you can turn it on with the 상점 보이기 (Show Shop) toggle in the debug window's admin tab. The shop uses `eolla.storekit` as the scheme's StoreKit configuration, so purchases can be tested locally. Selling special breeds is planned for 1.1.
+The app ships without in-app purchases for now, so the shop is switched off in code (`BreedShop.enabled = false`). In a Debug build you can turn it on with the 상점 보이기 (Show Shop) toggle in the debug window's admin tab. The shop uses `eolla.storekit` as the scheme's StoreKit configuration, so purchases can be tested locally. Selling special breeds will turn it back on.
 
 ---
 

@@ -42,11 +42,11 @@ Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desk
 
 1. On first launch an onboarding window appears: tap the egg, choose iCloud backup or This Mac only, choose whether Eolla starts at login (off unless you pick Start Automatically), then name the pet.
 2. After that, the pet appears in the lower corner of the desktop. Click the menu bar icon and choose Open Eolla for the main window, which has My Pets, Collection and Settings. Quit is in the same menu (Cmd+Q).
-3. This version has no in-app purchases. Some breeds can rarely hatch from free eggs (3%). All odds are shown via View egg odds at the bottom of Collection.
+3. This version has no in-app purchases. Some breeds can rarely hatch from free eggs (3%). All odds are shown under About the Odds at the top right of Collection.
 4. "Work together" (Settings, on by default, explained in the row) counts only how many keys were pressed, using the system's cumulative key-down counter (CGEventSource.counterForEventType). It never reads which keys and asks for no Input Monitoring or Accessibility permission.
 5. Location is requested as approximate only, and only for reacting to the weather (WeatherKit). The location is not stored.
 6. Anonymous usage statistics (Firebase Analytics) are off until the user chooses Send in onboarding or turns them on in Settings, Privacy. Firebase is not configured before that. The privacy policy is linked in Settings, Privacy.
-7. Send Feedback (Settings, Feedback, or the menu bar) sends the message only when the user clicks Send, together with the app and macOS versions, computer model, the current pet's state and main settings. Everything that is sent is listed under "Information sent with it" before sending. An email address is sent only if the user checks "Email me when it's resolved", and is used only to reply.
+7. Send Feedback (Settings, Feedback, or the menu bar) sends the message only when the user clicks Send, together with the app and macOS versions, computer model, the current pet's state and main settings. Everything that is sent is listed under "Information sent with your feedback" before sending. An email address is sent only if the user checks "Email me when it's resolved", and is used only to reply.
 ```
 
 ## 반려 회신 초안 (1.0, EOLLA-38)
@@ -91,12 +91,12 @@ We also made anonymous usage statistics opt-in. Nothing is collected until the u
 
 1.1.0 심사 점검을 요청받으면 위 "1.1에서 할 것"과 함께 아래를 한다(사용자 결정, 2026-11-27).
 
-1. 소개 사이트의 장소 기억하기 문구 지우기: eolla-intro의 `feat/EOLLA-185-remove-places` 브랜치에 네 언어의 개인정보 처리방침, 위치 질문, "낯선 곳에서는 조금 낯을 가려요" 카드를 날씨 전용으로 고친 변경이 있다. App Store에 있는 1.0에는 장소 기억하기가 아직 있어서 사이트를 먼저 바꾸면 처리방침이 실제 앱과 어긋난다. 그래서 1.1.0 심사 점검 때 이 브랜치를 `develop`으로 PR을 올려 머지한다(승인 규칙은 AGENTS.md Git 절 2번).
+1. 소개 사이트의 장소 기억하기 문구 지우기: eolla-intro의 `feat/EOLLA-185-remove-places` 브랜치에 네 언어의 개인정보 처리방침, 위치 질문, "낯선 곳에서는 조금 낯을 가려요" 카드를 날씨 전용으로 고친 변경이 있다. App Store에 있는 1.0에는 장소 기억하기가 아직 있어서 사이트를 먼저 바꾸면 처리방침이 실제 앱과 어긋난다. 그래서 1.1.0 심사 점검 때 이 브랜치를 `develop`으로 PR을 올려 머지한다(승인 규칙은 AGENTS.md Git 절 2번). 2026-11-30에 eolla-intro PR #2로 `develop`에 머지해 끝냈다.
 2. 머지 전에 브랜치를 최신 `develop`과 합쳐 충돌을 풀고, 처리방침의 시행일(Effective)을 머지하는 날로 바꾼다. 2026-11-30에 시행일을 심사 제출일인 2026년 12월 1일로 바꾸고(사용자 결정), 데이터 삭제 절을 1.1의 재설정(모든 펫 기록 삭제, EOLLA-181)에 맞추고, 바뀌기 전 방침(2026-11-24, 2026-11-27 시행)을 처리방침 위쪽 시행일 목록에서 고를 수 있게 남겼다. 그때 브랜치는 `develop`보다 앞서 있기만 해 충돌이 없었다. 12월 1일보다 늦게 머지하면 시행일을 머지하는 날로 다시 고친다. 그 사이 처리방침이 다른 이유로 바뀌었다면 장소 문장(familiar places, Saved Places, Nominatim, 동네 이름)이 다시 들어가지 않았는지 네 언어 모두 본다.
 3. 배포 뒤 https://eolla.hidly.dev/privacy/ 에서 장소 관련 문장이 사라지고 날씨와 대략적인 위치 문장은 남아 있는지 확인한다(남은 일 4번과 같은 방법).
 4. 앱 쪽은 이미 고쳤다: 위치 사용 이유 문구, 심사 메모 초안 5번, README Privacy. App Store Connect 개인정보 라벨의 대략적인 위치(분석 용도)는 그대로 둔다(Firebase가 IP로 대략적인 위치를 얻기 때문, [analytics.md](analytics.md)).
-6. 피드백 보내기(EOLLA-213): 처리방침에 피드백 절을 더한다(2026-11-30 완료: eolla-intro PR #3을 `develop`에 머지했고 https://eolla.hidly.dev/privacy/ 네 언어에 "Mac app feedback" 절이 보이는 것을 확인했다. App Store Connect 라벨도 같은 날 게시했다. 남은 것은 TestFlight 확인). 받는 것(의견, 함께 보내는 진단 값, 고른 사람만 이메일), 쓰는 곳(문제 찾기, 결과 안내), 보관 기간(피드백은 기한 없이, 이메일은 결과를 알리면 바로, 늦어도 90일. 사용자 결정 2026-11-30), 처리 위치(AWS 서울 리전. CloudFront가 요청을 사용자와 가까운 곳에서 받아 넘기지만 저장은 서울에만 한다), 처리 위탁(Atlassian의 Jira에 의견과 진단 값을 이슈로 옮기고, Slack에 의견 앞부분과 진단 값을 알린다. 이메일은 둘 다 옮기지 않는다. 두 회사의 저장 위치에 따라 국외 이전으로 적는다), 지우기 요청 방법을 네 언어로 쓴다. 시행일이 12월 1일이므로 그날 안에 머지하면 시행일은 그대로 둔다. App Store Connect 개인정보 라벨에 이메일 주소와 고객 지원(사용자와 연결됨, 앱 기능)을 더하고 기타 진단 데이터를 사용자와 연결됨으로 바꾼다([analytics.md](analytics.md)). 서버(`api.eolla.hidly.dev`)가 배포되어 실제로 받는지 TestFlight에서 확인한다(배포 전이면 2.1 완성도 반려 위험).
 5. Windows판이 1.1.0보다 먼저 나가면 그동안 처리방침이 Windows판에 없는 장소 기능까지 적고 있게 된다. 실제보다 많이 적는 쪽이라 문제는 없고, 위 1번 머지로 함께 맞춘다.
+6. 피드백 보내기(EOLLA-213): 처리방침에 피드백 절을 더한다(2026-11-30 완료: eolla-intro PR #3을 `develop`에 머지했고 https://eolla.hidly.dev/privacy/ 네 언어에 "Mac app feedback" 절이 보이는 것을 확인했다. App Store Connect 라벨도 같은 날 게시했다. 남은 것은 TestFlight 확인). 받는 것(의견, 함께 보내는 진단 값, 고른 사람만 이메일), 쓰는 곳(문제 찾기, 결과 안내), 보관 기간(피드백은 기한 없이, 이메일은 결과를 알리면 바로, 늦어도 90일. 사용자 결정 2026-11-30), 처리 위치(AWS 서울 리전. CloudFront가 요청을 사용자와 가까운 곳에서 받아 넘기지만 저장은 서울에만 한다), 처리 위탁(Atlassian의 Jira에 의견과 진단 값을 이슈로 옮기고, Slack에 의견 앞부분과 진단 값을 알린다. 이메일은 둘 다 옮기지 않는다. 두 회사의 저장 위치에 따라 국외 이전으로 적는다), 지우기 요청 방법을 네 언어로 쓴다. 시행일이 12월 1일이므로 그날 안에 머지하면 시행일은 그대로 둔다. App Store Connect 개인정보 라벨에 이메일 주소와 고객 지원(사용자와 연결됨, 앱 기능)을 더하고 기타 진단 데이터를 사용자와 연결됨으로 바꾼다([analytics.md](analytics.md)). 서버(`api.eolla.hidly.dev`)가 배포되어 실제로 받는지 TestFlight에서 확인한다(배포 전이면 2.1 완성도 반려 위험).
 
 ## 새 기능을 만들 때 지킬 것
 
