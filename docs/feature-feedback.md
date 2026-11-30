@@ -35,7 +35,7 @@
 ## 받은 피드백 보기
 
 1. 피드백이 오면 서버가 Jira EOLLA 프로젝트에 이슈를 만든다(2026-11-30, 사용자 결정). 종류는 `작업`, 라벨은 `Feedback`과 `macOS`, 제목은 "피드백: 의견 첫 줄"이다. 본문에 의견과 함께 보낸 정보가 있다.
-2. 이메일은 이슈에 넣지 않고 "답장 원함" 표시만 넣는다. 이메일은 `eolla-server`에서 `npm run feedback:list -- --emails`로 본다.
+2. 같은 때 Slack 채널에도 알림이 간다(Jira 링크, 의견 앞 300자, 앱 버전, 기기, 펫, 답장 원함 여부). 이메일은 이슈에도 Slack에도 넣지 않고 "답장 원함" 표시만 넣는다. 이메일은 `eolla-server`에서 `npm run feedback:list -- --emails`로 본다.
 3. 계정, 토큰, 다시 만들기는 `eolla-server/docs/deploy.md`의 피드백 보기에 있다.
 
 ## 함께 보내는 정보
