@@ -76,12 +76,16 @@
 
 ## 검증
 
-1. 2026-11-30 Debug 빌드 성공. `eolla-server` 테스트 27개 통과, 묶은 서버를 로컬에서 띄워 저장까지 확인.
-2. 2026-11-30 서버를 서울에 배포했다(`eolla-server/docs/deploy.md`의 첫 배포 기록). `curl`로 저장 201, CloudFront를 거치지 않은 요청 403, 형식 오류 400, 같은 IP 6번째 429를 확인했다.
-3. 아직 하지 않은 것: 앱 화면에서 실제로 보내기, VoiceOver로 입력란과 체크박스와 결과 알림 듣기, 네 언어 화면 확인, TestFlight 확인.
+1. 2026-11-30 Debug 빌드 성공. `eolla-server` 테스트 42개 통과.
+2. 2026-11-30 서버를 서울에 배포했다(`eolla-server/docs/deploy.md`의 첫 배포 기록). 실제 주소 `https://api.eolla.hidly.dev`로 저장 201, CloudFront를 거치지 않은 요청 403, 형식 오류 400, 같은 IP 6번째 429, Jira 이슈 생성과 Slack 알림, 같은 `requestId` 두 번째 전송의 중복 처리(이슈와 알림 한 번씩)를 확인했다. 시험으로 만든 Jira 이슈와 서버 항목은 지웠다.
+3. 같은 날 처리방침 피드백 절(eolla-intro PR #3)과 App Store Connect 개인정보 라벨 아홉 가지를 게시했다([app-review.md](app-review.md)).
+4. 아직 하지 않은 것: 앱 화면에서 실제로 보내기, 감사 화면, 1분 제한, 앱을 다시 켰을 때 다시 보내기, VoiceOver, 네 언어 화면. 모두 TestFlight에서 본다.
 
 ## 다음에 할 것
 
-1. Cloudflare의 `api.eolla` CNAME 연결 확인(값 `dsb256foax92k.cloudfront.net`, 프록시 끔).
-2. 처리 결과 메일과 관리 도구(서버 2단계, `eolla-server/docs/architecture.md`).
-3. Windows판 피드백 화면(같은 API, `app.platform: "windows"`).
+1. 1.1.0 제출(2026-12-01): PR #79(EOLLA-208에서 211, `docs/architecture.md` 충돌)를 정리해 `develop`에 머지하고, `develop`에서 `stage`로 올려 TestFlight에서 위 4번을 확인한다. 제출할 때 심사 메모 7번(피드백)을 넣는다([app-review.md](app-review.md)의 심사 메모 초안).
+2. Slack 웹훅 교체: 지금 웹훅 주소가 대화 기록에 노출되었다. Slack 앱 설정에서 새로 만들고 `eolla-server/docs/deploy.md`의 피드백 보기 절 명령으로 SSM 값을 바꾼 뒤 배포한다.
+3. GitHub Actions: 조직 결제 문제로 아직 한 번도 돌지 않았다. 풀리면 `eolla-server` Actions에서 Re-run all jobs로 첫 자동 배포를 확인하고, 권한이 빠졌으면 `infra/github-actions.yaml`에 더한다. 그때까지 서버 배포는 사용자 Mac에서 `npm run deploy`로 한다.
+4. AWS 로그인: 지금 루트 계정으로 배포했다. 관리자 권한의 IAM 사용자나 IAM Identity Center 사용자를 만들어 쓴다.
+5. 처리 결과 메일과 관리 도구(서버 2단계, `eolla-server/docs/architecture.md`). Jira 이슈를 완료로 옮기면 결과 메일이 가게 잇는다.
+6. Windows판 피드백 화면(같은 API, `app.platform: "windows"`, [feature-windows.md](feature-windows.md)의 미반영 표).
