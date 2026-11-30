@@ -28,6 +28,8 @@ struct ContentView: View {
     @ObservedObject private var update = AppUpdate.shared
     @State private var editingName = false
     @FocusState private var nameFocused: Bool
+    // 이름을 고치는 동안 입력란 바깥을 누르는지 지켜본다(EOLLA-232).
+    @State private var outsideClickMonitor: Any?
     // 피드백 화면을 닫으면 연 곳으로 돌아간다(설정에서 열었으면 설정, 메뉴 막대에서 열었으면 첫 화면).
     @State private var feedbackReturn: PetHomePage?
 
@@ -594,6 +596,9 @@ extension ContentView {
                         try? await Task.sleep(for: .milliseconds(60))
                         nameFocused = true
                     }
+                    // macOS에서는 빈 곳을 눌러도 입력란이 커서를 놓지 않는다. 바깥을 누르면 Enter처럼 저장하고 끝낸다(EOLLA-232).
+                    .onAppear { watchOutsideClicks() }
+                    .onDisappear { stopWatchingOutsideClicks() }
                     .accessibilityLabel("펫 이름")
             } else {
                 Text(store.name).lineLimit(1).accessibilityAddTraits(.isHeader)
@@ -607,10 +612,30 @@ extension ContentView {
     }
 
     private func finishNaming() {
+        guard editingName else { return }
         let trimmed = store.name.trimmingCharacters(in: .whitespacesAndNewlines)
         // 비워 두면 새 이름을 다시 뽑는다.
         store.setName(trimmed.isEmpty ? PetStore.randomNames.randomElement()! : trimmed, finished: true)
         editingName = false
+    }
+
+    // 창 안의 마우스 누름을 먼저 본다. 글 입력란이 아닌 곳이면 이름을 저장하고, 누른 동작(버튼, 펫 쓰다듬기)은 그대로 이어진다.
+    private func watchOutsideClicks() {
+        stopWatchingOutsideClicks()
+        outsideClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+            guard let content = event.window?.contentView else { return event }
+            let point = content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
+            let hit = content.hitTest(point)
+            if !(hit is NSTextField || hit is NSTextView) {
+                Task { @MainActor in finishNaming() }
+            }
+            return event
+        }
+    }
+
+    private func stopWatchingOutsideClicks() {
+        if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
+        outsideClickMonitor = nil
     }
 }
 

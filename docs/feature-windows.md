@@ -67,6 +67,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 
 | 날짜 | 변경 | 이유 | 해야 할 일 |
 | --- | --- | --- | --- |
+| 2026-12-01 | 관리 창 이름을 고치는 동안 입력란 바깥을 누르면 Enter처럼 저장하고 끝냄(EOLLA-232, `ContentView.watchOutsideClicks`) | 사용자가 Windows는 나중에 하기로 했다 | `HomeWindow.BeginRename`은 `LostFocus`로만 끝나는데 WinUI도 포커스를 받지 않는 빈 곳을 누르면 입력란이 포커스를 놓지 않는다. 창 내용에 `PointerPressed`를 `handledEventsToo`로 걸어 입력란 바깥이면 `Finish`를 부르고, 끝나면 핸들러를 뗀다 |
 | 2026-11-30 | 피드백 보내기(EOLLA-213): 첫 화면 오른쪽 아래 "피드백" 글자 링크, 설정 "피드백" 카드, 메뉴 막대 "피드백 보내기", 전송을 누르면 바로 감사 화면을 보이고 뒤에서 보내는 낙관적 처리(같은 `requestId`로 다시 보냄), 의견과 진단 정보와 고른 사람만 이메일을 `https://api.eolla.hidly.dev/v1/feedback`으로 보냄([feature-feedback.md](feature-feedback.md)) | 사용자가 이번 작업에서 Windows를 다루지 말라고 했다 | 같은 API를 `app.platform: "windows"`, `channel: "direct"`로 쓰는 피드백 페이지를 만든다. 형식은 `eolla-server/docs/api.md`, 시스템 묶음의 `os`와 `model`은 Windows 값으로 채운다. 화면 문구와 이메일 도메인 추천은 [feature-feedback.md](feature-feedback.md)의 사용 흐름을 따른다 |
 | 2026-11-30 | 걸을 때 멈칫(EOLLA-206): macOS는 창을 정수 pt로 옮기고 남는 소수 자리만큼 장면 안에서 펫을 옮겨 그린다(`DesktopPetController.walkNudge`) | Jira 이슈 라벨이 macOS뿐이다 | Windows에서 걷는 동안 창 위치가 정수 픽셀이나 DIP로 맞춰져 같은 멈칫이 생기는지 측정하고, 생기면 같은 방식으로 남는 자리를 장면에서 옮긴다 |
 | 2026-11-30 | 쉬거나 잘 때의 짧은 동작 프레임(EOLLA-207): 하품, 혀, 기지개, 떨림, 몸이 크게 도는 시선, 자세 맞추기, 자다 뒤척임 동안 boost, boost가 잠의 낮은 박자보다 앞섬 | Jira 이슈 라벨이 macOS뿐이다 | Windows 장면의 그리기 횟수 규칙에 같은 boost와 우선순위를 넣는다 |
