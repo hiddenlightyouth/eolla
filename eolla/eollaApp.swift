@@ -282,11 +282,18 @@ struct PetMenuView: View {
             menuAction(store.isVisible ? "hide" : "show")
             store.updatePreferences { $0.visible.toggle() }
         }.disabled(store.current == nil)
-        Menu("간식 주기") {
-            ForEach(store.foods(.snack)) { food in
-                Button(food.localizedName) { menuAction("snack"); store.feed(food.id) }
+        // 줄 수 없을 때(알, 먹는 중, 숨김 등)는 꺼진 버튼으로 둔다. 메뉴 막대 메뉴에서는 Menu에 건 .disabled가 먹지 않아
+        // 켜진 채로 빈 하위 메뉴가 열렸다(EOLLA-209, Tahoe 26.6.2 VM). 물 주기(Button)는 제대로 꺼졌다.
+        let snacks = store.foods(.snack)
+        if snacks.isEmpty || !store.canFeed {
+            Button("간식 주기") {}.disabled(true)
+        } else {
+            Menu("간식 주기") {
+                ForEach(snacks) { food in
+                    Button(food.localizedName) { menuAction("snack"); store.feed(food.id) }
+                }
             }
-        }.disabled(store.foods(.snack).isEmpty || !store.canFeed)
+        }
         Button("물 주기") {
             menuAction("water")
             if let water = store.foods(.drink).first { store.feed(water.id) }
