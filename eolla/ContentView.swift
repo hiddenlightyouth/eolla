@@ -1112,23 +1112,20 @@ struct PetCollectionView: View {
             })
         }
         return PetPage(title: "도감", width: 920, onClose: onClose) {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 44) {
-                    ForEach(sections, id: \.family.id) { section in self.section(section.family, section.list) }
-                }
-                // 새 알 확률은 도감 맨 아래의 옅은 글자 링크로 둔다. 큰 앱의 안내 링크처럼 칸들과 다투지 않게 하고,
-                // 도감 칸의 "상점" 링크와 같은 글자와 꺾쇠 모양이다(사용자 의견, 2026-11-18: 고급스럽게, 진행 별과 종 수는 뺐다).
-                Button { showingOdds = true } label: {
-                    HStack(spacing: 4) {
-                        Text("확률에 관하여").petFont(12.5, .medium)
-                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
-                    }
-                    .foregroundStyle(HabitatStyle.muted).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).petPointer()
-                .frame(maxWidth: .infinity)
-                .padding(.top, 56)
+            VStack(alignment: .leading, spacing: 44) {
+                ForEach(sections, id: \.family.id) { section in self.section(section.family, section.list) }
             }
+        } trailing: {
+            // 새 알 확률은 제목 줄 오른쪽 끝의 옅은 글자 링크로 둔다. 전에는 도감 맨 아래에 있어 끝까지 내려야 보였다(EOLLA-233).
+            // 도감 칸의 "상점" 링크와 같은 글자와 꺾쇠 모양이다(사용자 의견, 2026-11-18: 고급스럽게, 진행 별과 종 수는 뺐다).
+            Button { showingOdds = true } label: {
+                HStack(spacing: 4) {
+                    Text("확률에 관하여").petFont(12.5, .medium)
+                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                }
+                .foregroundStyle(HabitatStyle.muted).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).petPointer()
         }
     }
 
@@ -1303,11 +1300,13 @@ private struct SpeciesCard: View {
 #Preview("설정") { PetSettingsView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
 #Preview("도감") { PetCollectionView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
 // 창 전체를 쓰는 화면의 틀(설정, 도감, 상점, 내 펫). 왼쪽 위의 둥근 X나 Esc로 닫고, 내용은 가운데 폭 안에서 위아래로 스크롤한다.
-struct PetPage<Content: View>: View {
+struct PetPage<Content: View, Trailing: View>: View {
     let title: LocalizedStringKey
     var width: CGFloat = 520
     let onClose: () -> Void
     @ViewBuilder var content: Content
+    // 제목 줄 오른쪽 끝에 두는 것. 도감의 "확률에 관하여" 링크가 쓴다(EOLLA-233).
+    @ViewBuilder var trailing: Trailing
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1320,6 +1319,7 @@ struct PetPage<Content: View>: View {
                 .keyboardShortcut(.cancelAction).help("닫기").accessibilityLabel("닫기")
                 Text(title).petFont(22, .bold)
                 Spacer()
+                trailing
             }
             .padding(.horizontal, 40).padding(.top, 20).padding(.bottom, 16)
             ScrollView {
@@ -1330,6 +1330,12 @@ struct PetPage<Content: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(HabitatStyle.ink)
+    }
+}
+
+extension PetPage where Trailing == EmptyView {
+    init(title: LocalizedStringKey, width: CGFloat = 520, onClose: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+        self.init(title: title, width: width, onClose: onClose, content: content, trailing: { EmptyView() })
     }
 }
 
