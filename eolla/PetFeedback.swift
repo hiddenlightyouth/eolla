@@ -6,6 +6,8 @@ import Combine
 // 1. 보내기 버튼을 누를 때만 보낸다. 사용 통계를 꺼 둔 사람도 보낼 수 있다. 누르는 것이 동의이고, 보낼 값은 화면에 먼저 다 보여 준다.
 // 2. 펫 이름, 위치, 사용 통계 ID, 기기 고유 ID는 보내지 않는다.
 // 3. 이메일은 "처리 결과를 이메일로 받기"를 고른 사람만 보낸다. 서버는 피드백과 따로 두고 90일 안에 지운다.
+// 4. 낙관적으로 처리한다(사용자 결정, 2026-11-30). 전송을 누르면 바로 감사 화면을 보이고, 실제 전송은 PetFeedbackOutbox가 뒤에서 한다.
+//    서버가 잠들어 있다가 깨는 데(콜드 스타트) 걸리는 시간을 사용자가 기다리지 않게 하려는 것이다.
 enum PetFeedback {
     static let maxLength = 2000
     // 서버와 같은 느슨한 형식 검사. 실제로 받는 주소인지는 결과 메일이 알려 준다.
@@ -39,7 +41,7 @@ enum PetFeedback {
             }
         }
 
-        // "함께 보내는 정보"에 보이는 글자. 보내는 값을 그대로 보여 준다.
+        // "앱 정보 전송" 목록에 보이는 글자. 보내는 값을 그대로 보여 준다.
         var shown: String {
             switch self {
             case .text(let value): value
@@ -150,6 +152,7 @@ enum PetFeedback {
     }
 
     private struct Payload: Encodable {
+        let requestId: String
         let message: String
         let email: String?
         let locale: String
@@ -162,6 +165,7 @@ enum PetFeedback {
         // pet은 펫이 없을 때 null로 보낸다(api.md). email은 없으면 키를 뺀다.
         func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(requestId, forKey: .requestId)
             try container.encode(message, forKey: .message)
             try container.encodeIfPresent(email, forKey: .email)
             try container.encode(locale, forKey: .locale)
@@ -172,7 +176,7 @@ enum PetFeedback {
             try container.encode(settings, forKey: .settings)
         }
 
-        enum CodingKeys: String, CodingKey { case message, email, locale, app, system, pet, pets, settings }
+        enum CodingKeys: String, CodingKey { case requestId, message, email, locale, app, system, pet, pets, settings }
     }
 
     enum Outcome: Equatable {
@@ -185,8 +189,10 @@ enum PetFeedback {
         case failed
     }
 
-    static func body(message: String, email: String?, context: Context) throws -> Data {
+    // requestId는 피드백마다 하나다. 다시 보낼 때도 같은 값을 써서 서버가 한 번만 저장한다(eolla-server/docs/api.md).
+    static func body(requestId: UUID, message: String, email: String?, context: Context) throws -> Data {
         let payload = Payload(
+            requestId: requestId.uuidString.lowercased(),
             message: message.trimmingCharacters(in: .whitespacesAndNewlines),
             email: email?.trimmingCharacters(in: .whitespacesAndNewlines),
             locale: context.locale,
@@ -203,12 +209,13 @@ enum PetFeedback {
     // 쿠키와 캐시를 남기지 않는 세션으로 보낸다.
     private static let session = URLSession(configuration: .ephemeral)
 
-    static func send(message: String, email: String?, context: Context) async -> Outcome {
-        var request = URLRequest(url: endpoint, timeoutInterval: 20)
+    // 만들어 둔 본문을 한 번 보낸다. 다시 보내기는 PetFeedbackOutbox가 정한다.
+    static func post(_ body: Data) async -> Outcome {
+        var request = URLRequest(url: endpoint, timeoutInterval: 30)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
         do {
-            request.httpBody = try body(message: message, email: email, context: context)
             let (_, response) = try await session.data(for: request)
             switch (response as? HTTPURLResponse)?.statusCode {
             case 201: return .sent
@@ -234,5 +241,114 @@ final class PetFeedbackDraft: ObservableObject {
         message = ""
         wantsReply = false
         email = ""
+    }
+}
+
+// 보낼 피드백 줄(낙관적 처리, 2026-11-30). 화면은 전송을 누르면 바로 감사 화면으로 넘어가고, 여기서 뒤에서 보낸다.
+// 1. 줄은 앱 컨테이너의 Application Support/Feedback/outbox.json에 둔다. 앱을 껐다 켜도 이어서 보낸다.
+// 2. 실패하면 30초, 2분, 8분, 32분, 그다음은 1시간마다 다시 보낸다. 429(시간당 횟수 초과)는 1시간 뒤에 보낸다.
+// 3. 400(서버가 형식을 받지 않음)은 다시 보내도 같으므로 버린다. 14일이 지나도 못 보낸 것도 버린다(이메일을 오래 두지 않으려는 것).
+// 4. 같은 피드백은 같은 requestId로 다시 보내므로, 서버가 이미 받았는데 답만 못 받은 경우에도 두 번 저장되지 않는다.
+@MainActor
+final class PetFeedbackOutbox {
+    static let shared = PetFeedbackOutbox()
+
+    struct Item: Codable, Identifiable {
+        let id: UUID
+        let body: Data
+        let createdAt: Date
+        var attempts = 0
+        var nextAttemptAt: Date
+    }
+
+    private static let maxAge: TimeInterval = 14 * 24 * 3600
+    private var items: [Item] = []
+    private var loaded = false
+    private var sending = false
+    private var wake: Task<Void, Never>?
+
+    private var fileURL: URL? {
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        return base.appending(path: "Feedback", directoryHint: .isDirectory).appending(path: "outbox.json")
+    }
+
+    // 앱을 켤 때 부른다. 남은 피드백이 있으면 바로 보낸다.
+    func start() {
+        load()
+        flush()
+    }
+
+    func enqueue(id: UUID, body: Data) {
+        load()
+        items.append(Item(id: id, body: body, createdAt: Date(), nextAttemptAt: Date()))
+        save()
+        flush()
+    }
+
+    // 지금 보낼 차례인 것을 차례대로 보낸다. 한 번에 하나의 흐름만 돈다.
+    func flush() {
+        guard !sending else { return }
+        load()
+        let now = Date()
+        items.removeAll { now.timeIntervalSince($0.createdAt) > Self.maxAge }
+        guard let index = items.firstIndex(where: { $0.nextAttemptAt <= now }) else {
+            save()
+            scheduleWake()
+            return
+        }
+        sending = true
+        let item = items[index]
+        Task {
+            let outcome = await PetFeedback.post(item.body)
+            self.finish(item.id, outcome)
+        }
+    }
+
+    private func finish(_ id: UUID, _ outcome: PetFeedback.Outcome) {
+        sending = false
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            switch outcome {
+            case .sent, .rejected:
+                items.remove(at: index)
+            case .busy:
+                items[index].attempts += 1
+                items[index].nextAttemptAt = Date().addingTimeInterval(3600)
+            case .failed:
+                items[index].attempts += 1
+                let delay = min(3600, 30 * pow(4, Double(items[index].attempts - 1)))
+                items[index].nextAttemptAt = Date().addingTimeInterval(delay)
+            }
+        }
+        save()
+        flush()
+    }
+
+    // 가장 이른 다시 보낼 때에 맞춰 깨운다. 앱이 켜져 있는 동안만 돈다(꺼져 있으면 다음 실행 때 start가 보낸다).
+    private func scheduleWake() {
+        wake?.cancel()
+        guard let next = items.map(\.nextAttemptAt).min() else { wake = nil; return }
+        let delay = max(1, next.timeIntervalSinceNow)
+        wake = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            self?.flush()
+        }
+    }
+
+    private func load() {
+        guard !loaded else { return }
+        loaded = true
+        guard let url = fileURL, let data = try? Data(contentsOf: url) else { return }
+        items = (try? JSONDecoder().decode([Item].self, from: data)) ?? []
+    }
+
+    private func save() {
+        guard let url = fileURL else { return }
+        if items.isEmpty {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let data = try? JSONEncoder().encode(items) { try? data.write(to: url, options: .atomic) }
     }
 }

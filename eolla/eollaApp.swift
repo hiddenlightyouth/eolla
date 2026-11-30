@@ -194,6 +194,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 상점이 꺼져 있으면(1.0) StoreKit을 시작하지 않는다(BreedShop.enabled).
         if BreedShop.shared.isOpen { BreedShop.shared.start() }
         AppUpdate.shared.start()
+        // 지난번에 못 보낸 피드백이 있으면 이어서 보낸다(낙관적 처리, EOLLA-213).
+        PetFeedbackOutbox.shared.start()
         // TestFlight 여부(DebugAccess.check)는 사용 통계의 배포 경로 표시에만 쓰므로 사용 통계를 켠 사람만 PetAnalytics.begin에서 확인한다.
         // 고르기 전에 실행할 때마다 App Store 거래 정보(AppTransaction)를 묻지 않는다(EOLLA-38 재점검).
         // 튜토리얼(PetGuideView)이 뜰 때 관리 창이 닫혀 있으면 연다.

@@ -2,36 +2,39 @@ import SwiftUI
 
 // 피드백 보내기 화면(EOLLA-213). 설정의 "피드백" 카드와 메뉴 막대의 "피드백 보내기"에서 연다.
 // 관리 창 전체에 펼친다(설정, 도감과 같은 PetPage). 따로 작은 창을 띄우지 않는다(사용자 결정, 2026-11-12).
-// 보낼 진단 정보는 "함께 보내는 정보"에 모두 보여 준다(App Store 심사 지침 5.1.1). 보내는 방법과 형식은 PetFeedback에 있다.
+// 보낼 진단 정보는 "앱 정보 전송"에 모두 보여 준다(App Store 심사 지침 5.1.1). 보내는 방법과 형식은 PetFeedback에 있다.
+// 낙관적으로 처리한다(사용자 결정, 2026-11-30): 전송을 누르면 바로 감사 화면을 보이고, 실제 전송과 다시 보내기는
+// PetFeedbackOutbox가 뒤에서 한다. 그래서 이 화면에는 보내는 중이나 실패 안내가 없다.
+// 문구는 사용자가 피드백 화면 문구 정리 문서에서 정했다(2026-11-30).
 struct PetFeedbackView: View {
     @EnvironmentObject private var store: PetStore
     @ObservedObject private var draft = PetFeedbackDraft.shared
     var onClose: () -> Void = {}
-    @State private var phase = Phase.writing
+    @State private var sent = false
+    // 감사 화면 문구를 고르려고 보낸 순간의 선택을 기억한다(쓰던 글은 보내자마자 비운다).
+    @State private var sentWithEmail = false
     @State private var showsContext = false
     @FocusState private var focus: Field?
 
-    private enum Phase: Equatable { case writing, sending, sent, failed(PetFeedback.Outcome) }
     private enum Field { case message, email }
 
     private var context: PetFeedback.Context { PetFeedback.context(store: store) }
     private var trimmed: String { draft.message.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var emailInvalid: Bool { draft.wantsReply && !draft.email.isEmpty && !PetFeedback.isEmail(draft.email) }
     private var canSend: Bool {
-        !trimmed.isEmpty && draft.message.count <= PetFeedback.maxLength
-            && (!draft.wantsReply || PetFeedback.isEmail(draft.email)) && phase != .sending
+        !trimmed.isEmpty && draft.message.count <= PetFeedback.maxLength && (!draft.wantsReply || PetFeedback.isEmail(draft.email))
     }
 
     var body: some View {
         PetPage(title: "피드백 보내기", width: 640, onClose: onClose) {
-            if phase == .sent { thanks } else { form }
+            if sent { thanks } else { form }
         }
-        .onAppear { if phase != .sent { focus = .message } }
+        .onAppear { if !sent { focus = .message } }
     }
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 28) {
-            Text("Eolla를 쓰면서 불편했던 점이나 바라는 점을 자유롭게 적어 주세요. 개발팀이 모두 읽습니다.")
+            Text("Eolla를 쓰면서 불편했던 점이나 바라는 점을 알려주세요")
                 .petFont(14).foregroundStyle(HabitatStyle.secondary).fixedSize(horizontal: false, vertical: true)
             messageField
             replyField
@@ -40,17 +43,16 @@ struct PetFeedbackView: View {
         }
     }
 
-    // 의견 입력란. 비어 있을 때만 안내 글자를 겹쳐 둔다(VoiceOver는 입력란 이름으로 읽는다).
+    // 입력란. 비어 있을 때만 안내 글자를 겹쳐 둔다(VoiceOver는 입력란 이름으로 읽는다).
     private var messageField: some View {
         VStack(alignment: .leading, spacing: 8) {
             ZStack(alignment: .topLeading) {
                 TextEditor(text: $draft.message)
                     .font(PetFont.font(14)).scrollContentBackground(.hidden)
                     .focused($focus, equals: .message)
-                    .accessibilityLabel(Text("의견"))
-                    .disabled(phase == .sending)
+                    .accessibilityLabel(Text("피드백"))
                 if draft.message.isEmpty {
-                    Text("예: 펫이 가끔 화면 밖으로 나가요").petFont(14).foregroundStyle(HabitatStyle.muted)
+                    Text("피드백을 입력하세요").petFont(14).foregroundStyle(HabitatStyle.muted)
                         .padding(.leading, 5).allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
@@ -59,7 +61,7 @@ struct PetFeedbackView: View {
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(.white.opacity(focus == .message ? 0.25 : 0.08), lineWidth: 1))
             let over = draft.message.count > PetFeedback.maxLength
             HStack {
-                if over { Text("2,000자까지 보낼 수 있습니다") }
+                if over { Text("최대 2,000자까지 입력할 수 있습니다") }
                 Spacer()
                 Text(verbatim: "\(draft.message.count.formatted()) / \(PetFeedback.maxLength.formatted())").monospacedDigit()
                     .accessibilityLabel(Text("\(PetFeedback.maxLength)자 중 \(draft.message.count)자"))
@@ -74,7 +76,7 @@ struct PetFeedbackView: View {
             Toggle(isOn: $draft.wantsReply.animation(store.reducedMotion ? nil : .easeInOut(duration: 0.18))) {
                 Text("처리 결과를 이메일로 받기").petFont(14, .medium)
             }
-            .toggleStyle(.checkbox).petPointer().disabled(phase == .sending)
+            .toggleStyle(.checkbox).petPointer()
             .onChange(of: draft.wantsReply) { _, on in focus = on ? .email : .message }
             if draft.wantsReply {
                 VStack(alignment: .leading, spacing: 8) {
@@ -84,14 +86,11 @@ struct PetFeedbackView: View {
                         .padding(.horizontal, 14).frame(height: 40)
                         .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(emailInvalid ? HabitatStyle.danger : .white.opacity(focus == .email ? 0.25 : 0.08), lineWidth: 1))
-                        .accessibilityValue(emailInvalid ? Text("이메일 주소 형식이 맞지 않습니다") : Text(draft.email))
-                        .disabled(phase == .sending)
+                        .accessibilityValue(emailInvalid ? Text("이메일 주소가 올바르지 않습니다.") : Text(draft.email))
                     if emailInvalid {
-                        Label("이메일 주소 형식이 맞지 않습니다", systemImage: "exclamationmark.circle")
+                        Label("이메일 주소가 올바르지 않습니다.", systemImage: "exclamationmark.circle")
                             .petFont(12.5).foregroundStyle(HabitatStyle.danger)
                     }
-                    Text("처리 결과를 알리는 데만 쓰고, 알린 뒤 지웁니다. 알리지 못해도 90일 뒤에 지웁니다.")
-                        .petFont(12.5).foregroundStyle(HabitatStyle.muted).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.leading, 22)
                 .transition(.opacity)
@@ -99,7 +98,7 @@ struct PetFeedbackView: View {
         }
     }
 
-    // 함께 보내는 정보. 접어 두지만 펼치면 보낼 값을 그대로 보여 준다.
+    // 앱 정보 전송. 접어 두지만 펼치면 보낼 값을 그대로 보여 준다.
     private var contextList: some View {
         VStack(alignment: .leading, spacing: 10) {
             DisclosureGroup(isExpanded: $showsContext) {
@@ -123,36 +122,24 @@ struct PetFeedbackView: View {
                 }
                 .padding(.top, 12).padding(.leading, 4)
             } label: {
-                Text("함께 보내는 정보").petFont(14, .medium)
+                Text("앱 정보 전송").petFont(14, .medium)
             }
             .petPointer()
-            Text("앱과 macOS 버전, 기기 모델, 지금 펫의 상태와 주요 설정을 함께 보내 문제를 찾는 데 씁니다. 펫 이름, 위치, 기기 고유 번호는 보내지 않습니다.")
+            Text("사용자의 앱 정보를 함께 전송하여 빠른 문제 해결에 사용합니다")
                 .petFont(12.5).foregroundStyle(HabitatStyle.muted).fixedSize(horizontal: false, vertical: true)
-            Link("개인정보 처리방침", destination: PetSettingsView.privacyPolicy).petFont(12.5).petPointer()
         }
     }
 
     private var footer: some View {
-        HStack(alignment: .center, spacing: 16) {
-            if case .failed(let outcome) = phase {
-                Label(failureText(outcome), systemImage: "exclamationmark.triangle")
-                    .petFont(13).foregroundStyle(HabitatStyle.secondary).fixedSize(horizontal: false, vertical: true)
-            } else if phase == .sending {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("보내는 중")
-                }
-                .petFont(13).foregroundStyle(HabitatStyle.secondary)
-                .accessibilityElement(children: .combine)
-            }
+        HStack {
             Spacer(minLength: 0)
-            PetPrimaryButton(title: "보내기", symbol: "paperplane", height: 40, padding: 22) { send() }
+            PetPrimaryButton(title: "전송", symbol: "paperplane", height: 40, padding: 22) { send() }
                 .fixedSize()
                 .disabled(!canSend)
                 .opacity(canSend ? 1 : 0.45)
                 .keyboardShortcut(.return, modifiers: .command)
-                .help(Text("보내기"))
-                .accessibilityHint(canSend ? Text(verbatim: "") : Text("의견을 적어야 보낼 수 있습니다"))
+                .help(Text("전송"))
+                .accessibilityHint(canSend ? Text(verbatim: "") : Text("피드백을 입력해야 전송할 수 있습니다"))
         }
     }
 
@@ -160,50 +147,31 @@ struct PetFeedbackView: View {
         VStack(alignment: .leading, spacing: 16) {
             Image(systemName: "checkmark.circle").font(.system(size: 30, weight: .medium)).foregroundStyle(HabitatStyle.green)
                 .accessibilityHidden(true)
-            Text("보내 주셔서 고맙습니다").petFont(18, .semibold).accessibilityAddTraits(.isHeader)
-            Text(draft.wantsReply ? "꼼꼼히 읽어 보고, 처리 결과를 남겨 주신 이메일로 알려 드릴게요." : "꼼꼼히 읽어 보고 다음 업데이트에 반영할게요.")
+            Text("감사합니다").petFont(18, .semibold).accessibilityAddTraits(.isHeader)
+            Text(sentWithEmail
+                 ? "피드백 처리가 완료되면, 결과를 이메일로 전송해드리겠습니다. 참여해 주셔서 감사합니다."
+                 : "피드백 처리가 완료되면, 추후 업데이트에 반영됩니다. 참여해 주셔서 감사합니다.")
                 .petFont(14).foregroundStyle(HabitatStyle.secondary).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
-                PetPrimaryButton(title: "닫기", height: 40, padding: 22) {
-                    draft.clear()
-                    onClose()
-                }
-                .fixedSize()
-                Button("다른 의견 보내기") {
-                    draft.clear()
-                    phase = .writing
-                    focus = .message
-                }
-                .buttonStyle(.link).petPointer().petFont(13)
+            PetPrimaryButton(title: "닫기", height: 40, padding: 22) {
+                sent = false
+                onClose()
             }
+            .fixedSize()
             .padding(.top, 8)
         }
     }
 
-    private func failureText(_ outcome: PetFeedback.Outcome) -> LocalizedStringKey {
-        switch outcome {
-        case .busy: "잠시 동안 너무 많이 보냈습니다. 한 시간쯤 뒤에 다시 보내 주세요."
-        case .rejected: "보낼 내용을 확인하지 못했습니다. 앱을 최신 버전으로 업데이트한 뒤 다시 보내 주세요."
-        default: "보내지 못했습니다. 인터넷 연결을 확인하고 다시 보내 주세요. 쓴 글은 그대로 남아 있습니다."
-        }
-    }
-
+    // 본문을 만들어 보낼 줄에 넣고 바로 감사 화면으로 넘어간다. 실제 전송은 PetFeedbackOutbox가 한다.
     private func send() {
         guard canSend else { return }
-        let message = draft.message
+        let requestId = UUID()
         let email = draft.wantsReply ? draft.email : nil
-        let context = context
-        phase = .sending
-        Task {
-            let outcome = await PetFeedback.send(message: message, email: email, context: context)
-            if outcome == .sent {
-                phase = .sent
-                AccessibilityNotification.Announcement(String(localized: "피드백을 보냈습니다")).post()
-            } else {
-                phase = .failed(outcome)
-                AccessibilityNotification.Announcement(String(localized: "피드백을 보내지 못했습니다")).post()
-            }
-        }
+        guard let body = try? PetFeedback.body(requestId: requestId, message: draft.message, email: email, context: context) else { return }
+        PetFeedbackOutbox.shared.enqueue(id: requestId, body: body)
+        sentWithEmail = email != nil
+        draft.clear()
+        sent = true
+        AccessibilityNotification.Announcement(String(localized: "피드백을 전송했습니다")).post()
     }
 }
 

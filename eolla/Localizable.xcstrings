@@ -1,6 +1,342 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Eolla를 쓰면서 불편했던 점이나 바라는 점을 알려주세요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell us what bothered you or what you'd like to see in Eolla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eollaを使っていて不便だったことや、こうなってほしいことを教えてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla를 쓰면서 불편했던 점이나 바라는 점을 알려주세요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请告诉我们使用 Eolla 时觉得不方便的地方或希望改进的地方"
+          }
+        }
+      }
+    },
+    "피드백을 입력하세요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter your feedback"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィードバックを入力してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드백을 입력하세요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入反馈"
+          }
+        }
+      }
+    },
+    "최대 2,000자까지 입력할 수 있습니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can enter up to 2,000 characters"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大2,000文字まで入力できます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최대 2,000자까지 입력할 수 있습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多可输入 2,000 个字符"
+          }
+        }
+      }
+    },
+    "이메일 주소가 올바르지 않습니다." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This email address isn't valid."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メールアドレスが正しくありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이메일 주소가 올바르지 않습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电子邮件地址无效。"
+          }
+        }
+      }
+    },
+    "앱 정보 전송" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send app information"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリ情報の送信"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 정보 전송"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送应用信息"
+          }
+        }
+      }
+    },
+    "사용자의 앱 정보를 함께 전송하여 빠른 문제 해결에 사용합니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We send your app information along with your feedback to help solve problems quickly."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリの情報を一緒に送信し、問題の迅速な解決に役立てます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용자의 앱 정보를 함께 전송하여 빠른 문제 해결에 사용합니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将一并发送你的应用信息，用于快速解决问题。"
+          }
+        }
+      }
+    },
+    "전송" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전송"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送"
+          }
+        }
+      }
+    },
+    "감사합니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thank you"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ありがとうございます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "감사합니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "谢谢"
+          }
+        }
+      }
+    },
+    "피드백 처리가 완료되면, 결과를 이메일로 전송해드리겠습니다. 참여해 주셔서 감사합니다." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We'll email you the result once your feedback has been handled. Thank you for taking part."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィードバックの対応が終わったら、結果をメールでお知らせします。ご協力ありがとうございます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드백 처리가 완료되면, 결과를 이메일로 전송해드리겠습니다. 참여해 주셔서 감사합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "反馈处理完成后，我们会通过电子邮件告知结果。感谢你的参与。"
+          }
+        }
+      }
+    },
+    "피드백 처리가 완료되면, 추후 업데이트에 반영됩니다. 참여해 주셔서 감사합니다." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once your feedback has been handled, it will be reflected in a future update. Thank you for taking part."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィードバックの対応が終わったら、今後のアップデートに反映されます。ご協力ありがとうございます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드백 처리가 완료되면, 추후 업데이트에 반영됩니다. 참여해 주셔서 감사합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "反馈处理完成后，将在之后的更新中体现。感谢你的参与。"
+          }
+        }
+      }
+    },
+    "피드백을 입력해야 전송할 수 있습니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter your feedback to send it"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィードバックを入力すると送信できます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드백을 입력해야 전송할 수 있습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入反馈后才能发送"
+          }
+        }
+      }
+    },
+    "피드백을 전송했습니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feedback sent"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィードバックを送信しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드백을 전송했습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "反馈已发送"
+          }
+        }
+      }
+    },
     "앱" : {
       "localizations" : {
         "en" : {
@@ -701,174 +1037,6 @@
         }
       }
     },
-    "의견" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Feedback"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ご意見"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "의견"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "意见"
-          }
-        }
-      }
-    },
-    "보내는 중" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sending"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送信中"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보내는 중"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在发送"
-          }
-        }
-      }
-    },
-    "다른 의견 보내기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Send another"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ほかの意見を送る"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다른 의견 보내기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再发送一条意见"
-          }
-        }
-      }
-    },
-    "Eolla를 쓰면서 불편했던 점이나 바라는 점을 자유롭게 적어 주세요. 개발팀이 모두 읽습니다." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tell us anything that bothered you or anything you'd like to see in Eolla. The team reads every message."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eollaを使っていて不便だったことや、こうなってほしいことを自由に書いてください。開発チームがすべて読みます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eolla를 쓰면서 불편했던 점이나 바라는 점을 자유롭게 적어 주세요. 개발팀이 모두 읽습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请随意写下使用 Eolla 时觉得不方便的地方或希望改进的地方。开发团队会阅读每一条。"
-          }
-        }
-      }
-    },
-    "예: 펫이 가끔 화면 밖으로 나가요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "e.g. My pet sometimes walks off the screen"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "例: ペットがときどき画面の外に出てしまう"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "예: 펫이 가끔 화면 밖으로 나가요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "例如：宠物有时会走出屏幕"
-          }
-        }
-      }
-    },
-    "2,000자까지 보낼 수 있습니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You can send up to 2,000 characters"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2,000文字まで送れます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2,000자까지 보낼 수 있습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最多可发送 2,000 个字符"
-          }
-        }
-      }
-    },
     "%lld자 중 %lld자" : {
       "localizations" : {
         "en" : {
@@ -949,370 +1117,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "电子邮件地址"
-          }
-        }
-      }
-    },
-    "이메일 주소 형식이 맞지 않습니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This email address doesn't look right"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "メールアドレスの形式が正しくありません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이메일 주소 형식이 맞지 않습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "电子邮件地址格式不正确"
-          }
-        }
-      }
-    },
-    "처리 결과를 알리는 데만 쓰고, 알린 뒤 지웁니다. 알리지 못해도 90일 뒤에 지웁니다." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Used only to tell you the result, then deleted. If we can't reach you, it's deleted after 90 days."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "対応結果のお知らせにだけ使い、お知らせしたあと削除します。お知らせできなくても90日後に削除します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "처리 결과를 알리는 데만 쓰고, 알린 뒤 지웁니다. 알리지 못해도 90일 뒤에 지웁니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仅用于通知处理结果，通知后即删除。即使未能通知，也会在 90 天后删除。"
-          }
-        }
-      }
-    },
-    "함께 보내는 정보" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Information sent with it"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一緒に送る情報"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "함께 보내는 정보"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一并发送的信息"
-          }
-        }
-      }
-    },
-    "앱과 macOS 버전, 기기 모델, 지금 펫의 상태와 주요 설정을 함께 보내 문제를 찾는 데 씁니다. 펫 이름, 위치, 기기 고유 번호는 보내지 않습니다." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To help find problems, we also send the app and macOS versions, your computer model, your current pet's state, and key settings. We never send your pet's name, your location, or device identifiers."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "問題を見つけるために、アプリとmacOSのバージョン、機種、いまのペットの状態、主な設定を一緒に送ります。ペットの名前、位置情報、デバイス固有の番号は送りません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "앱과 macOS 버전, 기기 모델, 지금 펫의 상태와 주요 설정을 함께 보내 문제를 찾는 데 씁니다. 펫 이름, 위치, 기기 고유 번호는 보내지 않습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "为了帮助查找问题，会一并发送应用和 macOS 版本、机型、当前宠物的状态以及主要设置。不会发送宠物名字、位置或设备唯一标识。"
-          }
-        }
-      }
-    },
-    "의견을 적어야 보낼 수 있습니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Write your feedback to send it"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ご意見を書くと送信できます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "의견을 적어야 보낼 수 있습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "填写意见后才能发送"
-          }
-        }
-      }
-    },
-    "보내 주셔서 고맙습니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thanks for your feedback"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送ってくださりありがとうございます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보내 주셔서 고맙습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "感谢你的反馈"
-          }
-        }
-      }
-    },
-    "꼼꼼히 읽어 보고, 처리 결과를 남겨 주신 이메일로 알려 드릴게요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We'll read it carefully and email you the result."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "しっかり読んで、対応結果をいただいたメールアドレスにお知らせします。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "꼼꼼히 읽어 보고, 처리 결과를 남겨 주신 이메일로 알려 드릴게요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "我们会认真阅读，并通过你留下的电子邮件告知处理结果。"
-          }
-        }
-      }
-    },
-    "꼼꼼히 읽어 보고 다음 업데이트에 반영할게요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We'll read it carefully and use it to improve future updates."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "しっかり読んで、今後のアップデートに活かします。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "꼼꼼히 읽어 보고 다음 업데이트에 반영할게요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "我们会认真阅读，并在之后的更新中参考。"
-          }
-        }
-      }
-    },
-    "잠시 동안 너무 많이 보냈습니다. 한 시간쯤 뒤에 다시 보내 주세요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Too many messages were sent in a short time. Please try again in about an hour."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "短い間に送信が多すぎました。1時間ほどしてからもう一度送ってください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "잠시 동안 너무 많이 보냈습니다. 한 시간쯤 뒤에 다시 보내 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "短时间内发送次数过多。请大约一小时后再试。"
-          }
-        }
-      }
-    },
-    "보낼 내용을 확인하지 못했습니다. 앱을 최신 버전으로 업데이트한 뒤 다시 보내 주세요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your feedback couldn't be accepted. Update the app to the latest version and try again."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送信内容を確認できませんでした。アプリを最新バージョンにアップデートしてから、もう一度送ってください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보낼 내용을 확인하지 못했습니다. 앱을 최신 버전으로 업데이트한 뒤 다시 보내 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法确认要发送的内容。请将应用更新到最新版本后再试。"
-          }
-        }
-      }
-    },
-    "보내지 못했습니다. 인터넷 연결을 확인하고 다시 보내 주세요. 쓴 글은 그대로 남아 있습니다." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't send. Check your internet connection and try again. What you wrote is still here."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送信できませんでした。インターネット接続を確認して、もう一度送ってください。書いた内容はそのまま残っています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보내지 못했습니다. 인터넷 연결을 확인하고 다시 보내 주세요. 쓴 글은 그대로 남아 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发送失败。请检查网络连接后再试。你写的内容仍会保留。"
-          }
-        }
-      }
-    },
-    "피드백을 보냈습니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Feedback sent"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フィードバックを送信しました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "피드백을 보냈습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "反馈已发送"
-          }
-        }
-      }
-    },
-    "피드백을 보내지 못했습니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't send feedback"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フィードバックを送信できませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "피드백을 보내지 못했습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "反馈发送失败"
           }
         }
       }
