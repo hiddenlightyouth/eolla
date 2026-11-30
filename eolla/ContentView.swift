@@ -93,17 +93,19 @@ struct ContentView: View {
             Spacer()
             // App Store에 새 버전이 있으면 버튼 줄 왼쪽에 업데이트 버튼이 나온다(AppUpdate). 금빛 기호로 눈에 띄게 한다.
             if let version = update.available {
-                Button { update.openStore() } label: {
+                Button { update.openStore(from: "home") } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "arrow.down.circle.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(HabitatStyle.gold)
-                        Text("새 버전 업데이트").petFont(13, .semibold)
+                        Text("업데이트 준비됨").petFont(13, .semibold)
                     }
                     .padding(.horizontal, 16).frame(height: 40).contentShape(Capsule())
                 }
                 .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
+                // 테두리에 금빛이 한 바퀴씩 돈다(사용자 요청, 2026-12-01). 움직임 줄이기면 멈춘 금빛 테두리다. 다른 화면을 펼친 동안은 멈춘다.
+                .overlay { UpdateShineBorder(animated: !store.reducedMotion && page == nil) }
                 .help(Text("새 버전 \(version) 업데이트"))
                 .accessibilityLabel(Text("새 버전 \(version) 업데이트"))
-                .accessibilityInputLabels([Text("새 버전 업데이트"), Text("업데이트")])
+                .accessibilityInputLabels([Text("업데이트 준비됨"), Text("업데이트")])
                 .transition(.opacity)
             }
             HStack(spacing: 8) {
@@ -889,6 +891,11 @@ struct PetSettingsView: View {
                         .petFont(13).foregroundStyle(HabitatStyle.secondary)
                         .padding(.horizontal, 22).padding(.bottom, 20)
                 }
+                line
+                // App Store 새 버전을 시스템 알림으로 알린다(AppUpdate, EOLLA-234). 끄면 관리 창 위쪽, 메뉴 막대, 이 화면 맨 아래 표시만 남는다.
+                row("업데이트 알림", detail: "App Store에 새 버전이 나오면 알립니다. 같은 버전은 7일에 한 번만 다시 알립니다.") {
+                    toggle("업데이트 알림", $update.alertsEnabled)
+                }
             }
             // 피드백 보내기(EOLLA-213). 누르면 관리 창 전체에 피드백 화면을 펼치고, 닫으면 설정으로 돌아온다.
             card("피드백") {
@@ -966,7 +973,7 @@ struct PetSettingsView: View {
             if let version = update.available {
                 HStack(spacing: 8) {
                     Text("새 버전이 나왔습니다 (\(version))").foregroundStyle(HabitatStyle.secondary)
-                    Button("업데이트") { update.openStore() }.buttonStyle(.link).petPointer()
+                    Button("업데이트") { update.openStore(from: "settings") }.buttonStyle(.link).petPointer()
                 }
                 .petFont(12.5).frame(maxWidth: .infinity).padding(.top, -24)
             }
