@@ -88,4 +88,4 @@
 3. GitHub Actions: 조직 결제 문제로 아직 한 번도 돌지 않았다. 풀리면 `eolla-server` Actions에서 Re-run all jobs로 첫 자동 배포를 확인하고, 권한이 빠졌으면 `infra/github-actions.yaml`에 더한다. 그때까지 서버 배포는 사용자 Mac에서 `npm run deploy`로 한다.
 4. AWS 로그인: 지금 루트 계정으로 배포했다. 관리자 권한의 IAM 사용자나 IAM Identity Center 사용자를 만들어 쓴다.
 5. 처리 결과 메일과 관리 도구(서버 2단계, `eolla-server/docs/architecture.md`). Jira 이슈를 완료로 옮기면 결과 메일이 가게 잇는다.
-6. Windows판 피드백 화면(같은 API, `app.platform: "windows"`, [feature-windows.md](feature-windows.md)의 미반영 표).
+6. Windows판 피드백 화면은 2026-12-01에 만들었다(EOLLA-242, `app.platform: "windows"`, `channel: "direct"`, 서버의 번체 `zh-Hant`는 EOLLA-241). 실제 Windows PC에서 보내기 확인이 남았다. 소개 사이트 처리방침의 피드백 절 이름이 "Mac app feedback"이라 Windows도 담도록 고칠지 정한다.
