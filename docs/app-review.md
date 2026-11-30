@@ -25,7 +25,7 @@ App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남�
 ## 남은 일
 
 1. 1.0 버전 페이지의 "앱 내 구입 및 구독" 칸에서 상품을 고르지 않는다(사용자). 1.0은 앱 내 구입 없이 낸다.
-2. App Store Connect 개인정보 라벨 입력: [analytics.md](analytics.md)의 일곱 가지 값을 넣는다(사용자).
+2. App Store Connect 개인정보 라벨 입력: 2026-11-30 완료(EOLLA-213, 에이전트가 사용자 로그인으로 입력하고 게시). 그 전까지 게시된 라벨은 "Data Not Collected"였다(1.0이 사용 통계를 켜면 보내는 것과 어긋났다). 지금은 [analytics.md](analytics.md)의 아홉 가지가 게시되어 있다.
 3. App Store Connect 메타데이터의 개인정보 처리방침 URL에 https://eolla.hidly.dev/privacy/ 를 넣는다. 지원 URL도 넣는다(사용자).
 4. 소개 사이트 배포 확인: Cloudflare는 eolla-intro의 `develop`을 배포한다(작업 브랜치 PR의 미리보기 빌드는 실패로 표시되지만 `develop` 배포는 된다, 2026-11-24 확인). 2026-11-24에 "Effective November 24, 2026"과 사용 통계 "off until you choose"가 실제 페이지에 보이는 것을 확인했다. 처리방침을 고치면 제출 전에 다시 확인한다.
 5. 실기 확인: 새 Mac 계정(또는 앱 데이터를 지운 상태)에서 온보딩의 자동 실행 단계가 보이는지, "직접 열게요"를 고르면 로그인 항목에 없는지, "자동으로 시작"을 고르면 시스템 설정의 로그인 항목에 Eolla가 생기는지 본다.
