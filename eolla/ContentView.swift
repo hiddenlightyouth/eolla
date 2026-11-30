@@ -85,7 +85,7 @@ struct ContentView: View {
         .frame(minWidth: HabitatStyle.window.width, maxWidth: .infinity, minHeight: HabitatStyle.window.height, maxHeight: .infinity)
     }
 
-    // 위쪽 줄: 오른쪽에 둥근 유리 버튼(내 펫, 도감, 상점, 설정, 공유). 도움말은 뺐다(사용자 결정, 2026-11-17). 이벤트 화면은 나중에 다시 만들기로 하고 뺐다(사용자 결정, 2026-11-18). 로고와 앱 이름은 두지 않는다(사용자 결정, 2026-11-12). 온보딩에는 이 줄이 없다.
+    // 위쪽 줄: 오른쪽에 둥근 유리 버튼(내 펫, 도감, 상점, 설정, 피드백, 공유). 도움말은 뺐다(사용자 결정, 2026-11-17). 이벤트 화면은 나중에 다시 만들기로 하고 뺐다(사용자 결정, 2026-11-18). 로고와 앱 이름은 두지 않는다(사용자 결정, 2026-11-12). 온보딩에는 이 줄이 없다.
     private var header: some View {
         HStack(spacing: 10) {
             Spacer()
@@ -111,6 +111,9 @@ struct ContentView: View {
                 // 상점 상태는 이 작은 뷰만 지켜본다. 관리 창 전체가 결제 상태가 바뀔 때마다 다시 그려지지 않게 한다.
                 ShopHeaderButton { headerButton("bag", "상점") { page = .shop } }
                 headerButton("slider.horizontal.3", "설정") { page = .settings }
+                // 피드백 보내기(EOLLA-213). 첫 화면에서도 바로 연다(사용자 요청, 2026-11-30). 설정의 피드백 카드도 그대로 둔다.
+                headerButton("bubble.left", "피드백") { page = .feedback }
+                    .accessibilityInputLabels([Text("피드백"), Text("피드백 보내기")])
                 shareButton
             }
         }

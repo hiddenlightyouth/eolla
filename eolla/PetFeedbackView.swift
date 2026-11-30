@@ -99,9 +99,25 @@ struct PetFeedbackView: View {
     }
 
     // 앱 정보 전송. 접어 두지만 펼치면 보낼 값을 그대로 보여 준다.
+    // 여닫는 줄은 줄 전체를 누를 수 있는 버튼이다. 기본 DisclosureGroup은 꺾쇠와 글자만 눌려 잘 안 눌렸다(사용자 의견, 2026-11-30).
+    // 모양과 동작은 확률 화면의 펼치기 줄(PetOddsView.disclosure)과 같다.
     private var contextList: some View {
         VStack(alignment: .leading, spacing: 10) {
-            DisclosureGroup(isExpanded: $showsContext) {
+            Button {
+                withAnimation(store.reducedMotion ? nil : .easeInOut(duration: 0.2)) { showsContext.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                        .rotationEffect(.degrees(showsContext ? 90 : 0))
+                        .foregroundStyle(HabitatStyle.muted)
+                    Text("앱 정보 전송").petFont(14, .medium)
+                    Spacer(minLength: 8)
+                }
+                .frame(height: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).petPointer()
+            .accessibilityValue(showsContext ? Text("펼침") : Text("접힘"))
+            if showsContext {
                 VStack(alignment: .leading, spacing: 16) {
                     ForEach(context.sections) { section in
                         VStack(alignment: .leading, spacing: 6) {
@@ -120,11 +136,9 @@ struct PetFeedbackView: View {
                         }
                     }
                 }
-                .padding(.top, 12).padding(.leading, 4)
-            } label: {
-                Text("앱 정보 전송").petFont(14, .medium)
+                .padding(.top, 4).padding(.leading, 20)
+                .transition(.opacity)
             }
-            .petPointer()
             Text("사용자의 앱 정보를 함께 전송하여 빠른 문제 해결에 사용합니다")
                 .petFont(12.5).foregroundStyle(HabitatStyle.muted).fixedSize(horizontal: false, vertical: true)
         }
