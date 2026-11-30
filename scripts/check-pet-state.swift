@@ -303,6 +303,50 @@ struct PetStateChecks {
             let afterMerge = PetStore.merged(local: store.habitat, remote: beforeRemove, preferCloud: preferCloud)
             precondition(!afterMerge.ownedPets.contains { $0.id == debugGrown.id || $0.id == debugWaiting.id }, "디버그로 지운 펫은 iCloud 합치기에서 되살아나지 않음")
         }
+        // 어른 펫의 모습 고르기(EOLLA-204). 보이는 모습만 바뀌고 진짜 단계와 기록은 그대로다.
+        var styled = grownPet()
+        precondition(styled.shownStage == .grown && styled.look == nil, "이전 데이터는 어른 모습")
+        let plainJSON = String(decoding: try JSONEncoder().encode(styled), as: UTF8.self)
+        precondition(!plainJSON.contains("look"), "모습을 고르지 않으면 저장 JSON이 그대로")
+        styled.look = "baby"
+        precondition(styled.shownStage == .baby && styled.stage == .grown && styled.isGrown && styled.modelID == styled.modelID(for: .baby), "아기 모습을 고른 어른")
+        for odd in ["egg", "future-stage", "grown"] {
+            styled.look = odd
+            precondition(styled.shownStage == .grown && styled.modelID == styled.modelID(for: .grown), "모르는 모습이나 알은 어른 모습으로")
+        }
+        let futureJSON = String(decoding: try JSONEncoder().encode(styled), as: UTF8.self).replacingOccurrences(of: "\"look\":\"grown\"", with: "\"look\":\"teen\"")
+        let futureRecord = try JSONDecoder().decode(PetRecord.self, from: Data(futureJSON.utf8))
+        precondition(futureRecord.shownStage == .grown, "나중 버전의 모습 값도 읽힘")
+        var young = PetRecord(species: "gecko", family: "lizard"); young.hatched = true; young.activeSeconds = PetStage.little.start; young.look = "baby"
+        precondition(young.shownStage == .little, "어른이 아니면 고른 모습을 쓰지 않음")
+        let lookPet = grownPet()
+        store.habitat.collection.append(lookPet)
+        let lookKey = lookPet.sceneKey
+        store.setLook(.egg, id: lookPet.id)
+        precondition(store.grownPets.first { $0.id == lookPet.id }?.look == nil, "알 모습은 고를 수 없음")
+        store.setLook(.little, id: lookPet.id)
+        let chosenLook = store.grownPets.first { $0.id == lookPet.id }
+        precondition(chosenLook?.shownStage == .little && chosenLook?.lookChangedAt != nil && chosenLook?.sceneKey != lookKey, "다 자란 펫의 모습 고르기")
+        store.bringOut(id: lookPet.id, source: "check")
+        precondition(store.current?.shownStage == .little && store.modelID == lookPet.modelID(for: .little) && store.dexPets.contains { $0.id == lookPet.id && $0.stage == .grown }, "고른 모습으로 나오고 도감은 어른")
+        precondition(store.growthMoment == nil, "고른 모습이면 다 자란 순간 문구 없음")
+        store.setLook(.grown, id: lookPet.id)
+        precondition(store.current?.look == nil && store.current?.shownStage == .grown, "나와 있는 펫을 어른 모습으로 되돌림")
+        if let raising = store.resting.first {
+            store.setLook(.baby, id: raising.id)
+            precondition(store.resting.first { $0.id == raising.id }?.look == nil, "자라는 펫은 모습을 고를 수 없음")
+        }
+        // iCloud 합치기: 나중에 고른 모습을 따르고, 이 필드를 모르는 이전 버전이 빼고 올린 기록에는 지지 않는다.
+        var picked = grownPet(); picked.look = "baby"; picked.lookChangedAt = Date()
+        var unaware = picked; unaware.look = nil; unaware.lookChangedAt = nil; unaware.activeSeconds += 600
+        var reverted = picked; reverted.look = nil; reverted.lookChangedAt = Date().addingTimeInterval(60)
+        for preferTheirs in [false, true] {
+            precondition(PetStore.mergedRecord(picked, unaware, preferTheirs: preferTheirs).look == "baby" && PetStore.mergedRecord(unaware, picked, preferTheirs: preferTheirs).look == "baby", "이전 버전 기록과 합쳐도 고른 모습 유지")
+            precondition(PetStore.mergedRecord(picked, reverted, preferTheirs: preferTheirs).look == nil && PetStore.mergedRecord(reverted, picked, preferTheirs: preferTheirs).look == nil, "나중에 어른으로 되돌린 쪽을 따름")
+        }
+        var laterSave = SavedHabitat(); laterSave.collection = [unaware]; laterSave.updatedAt = Date().addingTimeInterval(120)
+        var earlierSave = SavedHabitat(); earlierSave.collection = [picked]; earlierSave.updatedAt = Date()
+        precondition(PetStore.merged(local: earlierSave, remote: laterSave, preferCloud: true).collection.first?.look == "baby", "더 최근인 이전 버전 저장과 합쳐도 고른 모습 유지")
         // 처음부터 다시 하면 모두 비운다.
         let grownOut = grownPet("frilled")
         store.habitat.collection.append(grownOut)

@@ -146,7 +146,7 @@ Swift는 셀 위치에서 축 좌표를 빼서 부위 내부 좌표로 옮긴다
 
 ## 성장과 저장
 
-`PetRecord`는 UUID, 종, 색, 누적 활성 초, 입양 날짜, 특별 무늬 여부와 이름을 가진다. 이름은 입양할 때 `PetStore.randomNames`에서 무작위로 정하고 사용자가 메인 화면의 연필 버튼으로 바꾼다. 최대 12자이며 비워 두면 다시 무작위로 뽑는다. 이름은 옵셔널이라 이름이 없던 기존 버전 1 데이터도 그대로 읽고, 읽을 때 무작위 이름을 채운다. 만난 친구들에는 이름을 표시하고 이름이 없는 기록은 종 이름을 표시한다. `SavedHabitat`는 버전, 현재 친구, 이전 친구 목록, 설정과 `updatedAt`을 가진다. `updatedAt`은 분양, 다시 시작, 이름 변경 시각이며 iCloud와 합칠 때 쓴다(색은 분양 뒤 바뀌지 않는다. 디버그 패널에서만 바꾼다).
+`PetRecord`는 UUID, 종, 색, 누적 활성 초, 입양 날짜, 특별 무늬 여부와 이름을 가진다. 이름은 입양할 때 `PetStore.randomNames`에서 무작위로 정하고 사용자가 메인 화면의 연필 버튼으로 바꾼다. 최대 12자이며 비워 두면 다시 무작위로 뽑는다. 이름은 옵셔널이라 이름이 없던 기존 버전 1 데이터도 그대로 읽고, 읽을 때 무작위 이름을 채운다. 만난 친구들에는 이름을 표시하고 이름이 없는 기록은 종 이름을 표시한다. 어른은 바탕화면에 보일 모습(`look`, `lookChangedAt`)을 고를 수 있고, 모델은 보이는 단계(`shownStage`)를 따른다(EOLLA-204, [feature-pet-look.md](feature-pet-look.md)). `SavedHabitat`는 버전, 현재 친구, 이전 친구 목록, 설정과 `updatedAt`을 가진다. `updatedAt`은 분양, 다시 시작, 이름 변경 시각이며 iCloud와 합칠 때 쓴다(색은 분양 뒤 바뀌지 않는다. 디버그 패널에서만 바꾼다).
 
 | 활성 시간 | 선택 모델 |
 | --- | --- |
@@ -1311,6 +1311,7 @@ xcrun swiftc -D DEBUG -parse-as-library -swift-version 5 -default-isolation Main
 9. 측정하지 않은 것: 120Hz 내장 화면, 배터리와 저전력 모드(일부러 덜 그리는 박자), 먹기, 잠과 뒤척임의 실제 화면(잠든 상태를 만들지 못했다), 들고 놓는 순간의 한두 프레임(11-12 기록, 이번 측정에서 들고 있는 동안 늦은 프레임은 180개 중 2개였다).
 10. 측정 도구 메모: ScreenCaptureKit `SCContentFilter(display:including:[앱])`로 그 앱 창만 담고, `SCStreamFrameInfo.status`가 `complete`인 프레임의 표시 시각과 픽셀 해시를 남기면 된다. 프레임마다 무거운 계산을 하면 캡처가 스스로 프레임을 놓치므로 해시만 계산한다. 기준 창(매 프레임 색이 바뀌는 창)을 같이 측정해 손실률을 빼고 본다.
 
+
 ### 2026-11-30 디버그 펫 지우기가 iCloud 합치기에서 되살아남
 
 EOLLA-35(펫 하나 지우기, 만들지 않기로 함. [feature-friends.md](feature-friends.md) 6절)를 보다가 같은 뿌리에서 찾았다.
@@ -1318,3 +1319,12 @@ EOLLA-35(펫 하나 지우기, 만들지 않기로 함. [feature-friends.md](fea
 1. 원인: 디버그 창 관리자 탭의 "펫 지우기"(`PetStore.debugRemovePet`)가 쉬는 펫과 다 자란 펫만 비우고 지운 ID를 `removedPetIDs`에 남기지 않았다. 지우기 전 기록이 남은 다른 Mac과 iCloud로 합치면 `merged`가 그 펫을 다시 살렸다. 대기 칸(`waiting`)의 펫은 지우지 못했다.
 2. 고침: 지운 ID를 남기는 일을 `markRemoved`로 모아 재설정(`abandon`)과 디버그 펫 지우기가 같이 쓴다. `removedPetIDs`가 처음 생기면 예전 재설정 기준이 `resetAt`에서 `legacyResetAt`으로 넘어가므로(`resetCutoff`), 먼저 지금 기준을 옮겨 둔다. 대기 칸 펫도 지운다.
 3. 검증: 상태 검사에 어른과 대기 펫 지우기, 예전 재설정 기준 유지, 지우기 전 기록과 어느 쪽을 앞세워 합쳐도 되살아나지 않음을 더했다. 고치기 전 코드로 돌리면 실패하고 고친 코드로는 통과한다.
+
+### 2026-12-01 어른 펫의 모습 고르기 (EOLLA-204)
+
+1. 배경: 카드 "펫 회춘 기능". 어른이 된 펫을 내 펫에서 고른 성장 단계 모습으로 내보내고 싶다는 요청. 정한 것과 화면은 [feature-pet-look.md](feature-pet-look.md).
+2. 구조: 단계는 저장하지 않고 성장 시간에서 계산한다(`PetRecord.stage`). 진짜 단계는 그대로 두고 보이는 단계(`shownStage`)만 따로 두어, 모델(`modelID`), 무대 크기(`stageFill`), 인사말(`greetingLines`)만 따르게 했다. 성장, 알이 오는 때(`eggVisits`), 자리, 도감(`dexPets`, 칸 그림은 `modelID(for: stage)`), 통계는 진짜 단계를 쓴다.
+3. 저장: `PetRecord.look`(글자, 비우면 어른)과 `lookChangedAt`. 고르지 않으면 JSON에 없다. 모르는 값은 어른 모습으로 읽어 나중 버전 기록도 손상으로 보지 않는다. `mergedRecord`는 `lookChangedAt`이 늦은 쪽을 따르므로 필드를 모르는 이전 버전 앱을 거쳐도 고른 모습이 남는다.
+4. 연출: 장면은 펫 id 대신 `sceneKey`(id와 보이는 단계)로 바꾸는 연출을 가린다(`PetSceneView.petKey`, `switchPet`). 다 자란 순간 문구(`growthMoment`)는 어른 모습일 때만.
+5. 검증: 상태 검사에 모습 항목(이전 데이터, 모르는 값, 고르기와 되돌리기, 도감, iCloud 합치기 양쪽)을 더했고 모두 통과했다. 확인 창은 화면 밖에서 네 언어로 그려 봤다. 실제 앱 클릭과 바탕화면 연출은 사용자가 확인한다.
+6. 확인 창 디자인: 처음 그린 카드 셋은 밋밋하다는 의견으로 에어팟 듣기 모드 모양으로 다시 그렸다. 시안을 화면 밖 캡처로 그려 비교하고, 캡처만 보는 별도 디자인 검토를 받아 반영했다. 알약 테두리(`strokeBorder`)는 칸 경계에 세로 줄을 비쳐 빼고, 발밑 그림자는 모델마다 바닥 높이가 달라 거북이가 떠 보여 뺐다([feature-pet-look.md](feature-pet-look.md) 1절).

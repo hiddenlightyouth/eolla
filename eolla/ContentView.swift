@@ -172,7 +172,7 @@ struct ContentView: View {
                           rare: store.current?.isRare ?? false, calm: store.reducedMotion,
                           egg: store.eggPhase, paused: page != nil || store.guide != nil,
                           crisp: true,
-                          fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.stage) * 0.92),
+                          fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.shownStage) * 0.92),
                           onEggTap: { store.greet() })
                 // VoiceOver와 음성 명령에서는 무대의 펫이 누를 수 있는 버튼 하나다. 누르면 화면을 누른 것과 같다.
                 .accessibilityLabel(Text(store.name))
@@ -1201,7 +1201,8 @@ private struct SpeciesCard: View {
         VStack(spacing: 0) {
             ZStack {
                 if let pet {
-                    PetPortrait(modelID: pet.modelID, color: pet.sceneColor, rare: pet.isRare, order: order)
+                    // 도감은 고른 모습이 아니라 진짜 단계 모습이다(EOLLA-204).
+                    PetPortrait(modelID: pet.modelID(for: pet.stage), color: pet.sceneColor, rare: pet.isRare, order: order)
                 } else {
                     Circle().fill(RadialGradient(colors: [.white.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 62))
                         .frame(width: 124, height: 124).offset(y: 6)

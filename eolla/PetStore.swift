@@ -33,14 +33,32 @@ struct PetRecord: Codable, Equatable, Identifiable {
     // 사용자가 눌러 알을 깬 때. 함께한 시간은 여기서부터 센다. 알일 때는 시간이 흐르지 않는다(사용자 결정, 2026-11-18).
     // 이 값이 생기기 전에 깬 펫(nil)은 데려온 때부터 센다.
     var hatchedAt: Date?
+    // 어른이 된 펫이 바탕화면과 관리 창에 보일 모습("baby", "little"). 비우면 어른 모습이다. 내 펫에서 고른다(EOLLA-204).
+    // 진짜 단계(stage)는 그대로라 성장, 알이 오는 때, 자리, 도감, 통계는 바뀌지 않는다.
+    // PetStage가 아니라 글자로 둔다. 나중 버전이 새 값을 써도 이 버전이 기록 전체를 손상으로 읽지 않고 어른 모습으로 둔다.
+    var look: String?
+    // 모습을 고른 때. 이름(renamedAt)처럼 iCloud로 합칠 때 나중에 고른 쪽을 따른다. 이 필드를 모르는 이전 버전 앱이 빼고 올려도
+    // 시각이 없는 쪽이 지므로 고른 모습이 남는다.
+    var lookChangedAt: Date?
 
     static let hatchSeconds = PetStage.baby.start
     // 다 자란 알이 사용자를 기다리는 중. 이때는 성장 시간을 더하지 않는다.
     var isEggWaiting: Bool { hatched == false && activeSeconds >= Self.hatchSeconds }
 
     var stage: PetStage { hatched == false ? .egg : PetStage(activeSeconds: activeSeconds) }
+    // 보이는 단계. 어른이 고른 모습(look)이 아기나 꼬마면 그 단계이고, 아니면 진짜 단계다(EOLLA-204).
+    // 모델, 무대 크기, 인사말이 이 값을 쓴다. 성장 규칙과 기록은 stage를 쓴다.
+    var shownStage: PetStage {
+        guard isGrown, let chosen = look.flatMap(PetStage.init(rawValue:)), Self.looks.contains(chosen) else { return stage }
+        return chosen
+    }
+    // 어른이 고를 수 있는 모습. 알은 모든 종이 같은 모델이고 누르면 깨는 동작과 부딪혀 뺐다(사용자 결정, 2026-11-30).
+    static let looks: [PetStage] = [.baby, .little, .grown]
     // 단계와 종에 맞는 모델 이름은 종족 데이터가 정한다.
-    var modelID: String { PetContent.family(family)?.modelID(stage: stage, species: species) ?? stage.rawValue }
+    var modelID: String { modelID(for: shownStage) }
+    func modelID(for stage: PetStage) -> String { PetContent.family(family)?.modelID(stage: stage, species: species) ?? stage.rawValue }
+    // 장면이 펫 바꾸기 연출을 할지 가리는 값. 다른 펫이 나오거나 같은 펫의 모습이 바뀌면 달라진다(PetSceneView.petKey).
+    var sceneKey: String { "\(id.uuidString)/\(shownStage.rawValue)" }
     // 다음 단계의 모델 이름. 다 자랐으면 nil이다. 바탕화면 장면이 미리 풀어 두어 알이 깨거나 자라는 순간 멈칫하지 않는다(EOLLA-42).
     var nextModelID: String? {
         guard let next = PetStage.allCases.first(where: { $0 > stage }) else { return nil }
@@ -895,6 +913,31 @@ final class PetStore: ObservableObject {
 
     func bringOutResting(_ id: UUID) { bringOut(id: id, source: "menu") }
 
+    // 어른 펫의 모습을 고른다(EOLLA-204). 나와 있는 펫이면 바로 바뀌고(바꾸는 연출), 아니면 다음에 나올 때 그 모습이다.
+    // 다시 고르기 전까지 그대로다. 어른이 아니거나 고를 수 없는 단계면 하지 않는다.
+    func setLook(_ stage: PetStage, id: UUID) {
+        guard canPersist, PetRecord.looks.contains(stage) else { return }
+        let look = stage == .grown ? nil : stage.rawValue
+        func change(_ pet: inout PetRecord) -> Bool {
+            guard pet.id == id, pet.isGrown, pet.shownStage != stage else { return false }
+            pet.look = look
+            pet.lookChangedAt = Date()
+            track("pet_look_changed", petParameters(pet).merging(["look": stage.rawValue, "out": current?.id == id]) { $1 })
+            return true
+        }
+        var changed = false
+        if var pet = habitat.current, change(&pet) { habitat.current = pet; changed = true }
+        // 기록을 복사해 고친 뒤 되돌려 넣는다. 저장소 안의 기록을 inout으로 넘기면 change 안의 current 읽기와 겹쳐 접근 충돌이 난다.
+        if let index = habitat.collection.firstIndex(where: { $0.id == id }) {
+            var pet = habitat.collection[index]
+            if change(&pet) { habitat.collection[index] = pet; changed = true }
+        }
+        guard changed else { return }
+        habitat.updatedAt = Date()
+        save()
+        desktop?.sync()
+    }
+
     // 나온 친구가 꼬마, 어른이 되는 순간 문 앞에 알 하나가 찾아온다. 이미 기다리는 알이 있으면 쌓지 않고 지나간다.
     private func eggVisits(from before: Double, to after: Double) {
         guard habitat.doorEgg == nil, current?.hatched != false else { return }
@@ -1045,7 +1088,7 @@ final class PetStore: ObservableObject {
     // 자라는 순간(어른이 되어 종이 드러난 뒤 30분). 메뉴 막대가 이 순간을 크게 받아 준다.
     static let growthMomentSeconds: Double = 1800
     var growthMoment: PetStage? {
-        guard let pet = current, pet.stage == .grown, pet.activeSeconds - pet.stage.start < Self.growthMomentSeconds else { return nil }
+        guard let pet = current, pet.stage == .grown, pet.shownStage == .grown, pet.activeSeconds - pet.stage.start < Self.growthMomentSeconds else { return nil }
         return pet.stage
     }
 
@@ -1146,7 +1189,8 @@ final class PetStore: ObservableObject {
         menuBarHops += 1
         reactionUntil = Date().addingTimeInterval(2)
         mood = .happy
-        let lines = Self.greetingLines(stage: current?.stage, at: Date())
+        // 인사말은 보이는 모습을 따른다. 아기 모습을 고른 어른은 아기 말을 한다(EOLLA-204).
+        let lines = Self.greetingLines(stage: current?.shownStage, at: Date())
         greetingLine = lines.filter { $0 != greetingLine }.randomElement() ?? lines[0]
         greeting = true
     }
@@ -1525,6 +1569,12 @@ final class PetStore: ObservableObject {
         merged.lucky = mine.lucky ?? theirs.lucky
         // 두 Mac에서 따로 깼다면 먼저 깬 때를 남긴다.
         if let hatchedAt = [mine.hatchedAt, theirs.hatchedAt].compactMap({ $0 }).min() { merged.hatchedAt = hatchedAt }
+        // 모습은 나중에 고른 쪽을 따른다(EOLLA-204). 이 필드를 모르는 이전 버전 앱을 거친 기록은 시각이 없어 진다.
+        if mine.lookChangedAt != theirs.lookChangedAt {
+            let chosen = (mine.lookChangedAt ?? .distantPast) > (theirs.lookChangedAt ?? .distantPast) ? mine : theirs
+            merged.look = chosen.look
+            merged.lookChangedAt = chosen.lookChangedAt
+        }
         return merged
     }
 

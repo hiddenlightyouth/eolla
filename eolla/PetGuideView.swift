@@ -221,10 +221,10 @@ struct PetGuideView: View {
                      // 끌기 연출에서 들린 동안은 바탕화면과 같은 들림 자세로 목덜미를 잡힌 채 버둥거린다.
                      mood: lifted ? .held : store.mood == .happy ? .happy : .idle,
                      reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false,
-                     petID: store.current?.id, meal: store.meal,
+                     petKey: store.current?.sceneKey, meal: store.meal,
                      onMealEnd: { store.finishMealOffDesktop($0) },
                      petting: store.petting,
-                     fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.stage) * 0.62),
+                     fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.shownStage) * 0.62),
                      // 배고픔 단계에서는 생각 풍선(고기, 물방울)을 직접 보여 준다.
                      craving: step == .needs ? demoCraving : [],
                      greets: store.greets, greetLevel: store.greetLevel,
