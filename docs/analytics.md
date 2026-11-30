@@ -97,8 +97,8 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `app_quit` | 정상 종료 | |
 | `app_uptime` | 30분마다, 잠자기, 종료 | 위 표 |
 | `screen_view` | 관리 창 안의 화면 전환 | `screen_name`: home, settings, collection, shop, events |
-| `home_opened` | 관리 창 열기 | `source`: menu_bar, reopen, care_reminder, guide(튜토리얼이 창을 엶) |
-| `menu_bar_action` | 메뉴 막대 항목 | `action`: hide, show, snack, water, update, quit. 펫 바꾸기는 메뉴 막대에서 뺐다(2026-11-17) |
+| `home_opened` | 관리 창 열기 | `source`: menu_bar, reopen, care_reminder, guide(튜토리얼이 창을 엶), feedback(메뉴 막대의 피드백 보내기, EOLLA-213) |
+| `menu_bar_action` | 메뉴 막대 항목 | `action`: hide, show, snack, water, update, feedback(EOLLA-213), quit. 펫 바꾸기는 메뉴 막대에서 뺐다(2026-11-17) |
 | `tutorial_begin`, `onboarding_step`, `tutorial_complete` | 첫 만남 화면(단계 0 알, 1 iCloud, 2 자동 실행, 3 사용 통계, 4 이름. 사용 통계를 켠 뒤의 단계만 보내진다) | `step`, `cloud_choice`, `login_choice`(on, off, none), `cloud_sync`, `launch_at_login`, `name_empty` |
 | `guide_begin`, `guide_step`, `guide_skip`, `guide_complete` | 펫 다루는 법 튜토리얼(`PetGuideView`, EOLLA-46). 첫 만남 화면의 `tutorial_*`와 다른 이벤트다. 단계 1 인사, 2 쓰다듬기, 3 끌어서 옮기기, 4 우클릭 메뉴, 5 배고픔과 목마름 | `guide_begin`: `source`(hatch, launch, replay, debug), `stage`. `guide_step`: `step`, `name`, `by`(action은 실제로 해 봄, button은 다음 버튼). `guide_skip`: `step`, `reason`(skip은 건너뛰기나 Esc, closed는 창 닫기) |
 | `pet_adopted` | 새 펫 | petParameters, `source`(onboarding, new_egg, door_egg, shop), `paid`, `first_pet`, `cloud_sync` |
@@ -144,10 +144,10 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 
 ## App Store Connect 개인정보 라벨
 
-1. 수집하는 데이터: 사용 데이터의 제품 상호작용, 구입 항목의 구입 내역, 식별자의 기기 ID(Firebase 앱 인스턴스 ID), 위치의 대략적인 위치, 진단의 충돌 데이터, 성능 데이터, 기타 진단 데이터(2026-11-17 오류 보고를 더하며 진단이 생김).
-2. 제품 상호작용, 구입 내역, 기기 ID, 대략적인 위치의 용도는 분석이고, 진단 셋의 용도는 앱 기능(충돌과 성능 문제 줄이기)이다. 모두 사용자와 연결되지 않음, 추적에 쓰지 않음.
+1. 수집하는 데이터: 사용 데이터의 제품 상호작용, 구입 항목의 구입 내역, 식별자의 기기 ID(Firebase 앱 인스턴스 ID), 위치의 대략적인 위치, 진단의 충돌 데이터, 성능 데이터, 기타 진단 데이터(2026-11-17 오류 보고를 더하며 진단이 생김), 연락처 정보의 이메일 주소와 사용자 콘텐츠의 고객 지원(2026-11-30 피드백 보내기, EOLLA-213).
+2. 제품 상호작용, 구입 내역, 기기 ID, 대략적인 위치의 용도는 분석이고, 진단 셋의 용도는 앱 기능(충돌과 성능 문제 줄이기)이다. 모두 추적에 쓰지 않음. 이메일 주소와 고객 지원(피드백 본문)은 용도가 앱 기능이고 사용자와 연결됨이다. 피드백과 함께 보내는 진단 값이 남긴 이메일과 묶일 수 있어 기타 진단 데이터도 사용자와 연결됨으로 바꿨다(2026-11-30). 나머지는 사용자와 연결되지 않음.
 3. 대략적인 위치를 넣는 이유: 앱은 위치를 보내지 않지만 Google 문서에 "Analytics derives general location data from users' masked IP addresses"라고 되어 있다. 적게 신고하는 쪽이 심사에서 위험하므로 넣는다(2026-11-17 결정). 앱의 위치 기능(날씨)은 Apple이 처리하고 저장하지 않으므로 따로 넣지 않는다.
-4. 개인정보 매니페스트(`eolla/PrivacyInfo.xcprivacy`)도 위 일곱 가지와 같게 둔다. Firebase Analytics SDK는 자체 매니페스트에 수집 항목을 적지 않는다.
+4. 개인정보 매니페스트(`eolla/PrivacyInfo.xcprivacy`)도 위 아홉 가지와 같게 둔다. Firebase Analytics SDK는 자체 매니페스트에 수집 항목을 적지 않는다.
 5. 개인정보처리방침(https://eolla.hidly.dev/privacy/, eolla-intro 저장소의 `src/i18n/en.ts` `legal`)의 "Usage statistics and error reports" 절에 보내는 것과 보내지 않는 것, 끄는 법을 적었다(2026-11-17). 이벤트나 보내는 값이 바뀌면 그 절도 같이 고친다. 앱 설정의 개인정보 카드에 이 주소로 가는 링크가 있다.
 
 ## 새 이벤트를 더할 때

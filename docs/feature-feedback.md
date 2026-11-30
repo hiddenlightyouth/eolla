@@ -1,0 +1,78 @@
+# 피드백 보내기
+
+> 2026-11-30 처음 작성(EOLLA-213). 1.1.0(12월 1일 심사 제출)에 넣는다. 서버는 별도 저장소 `eolla-server`(로컬 `../eolla-server`)에 있다.
+
+## 한 줄 요약
+
+앱 안에서 의견을 써서 보내면, 앱과 macOS 버전, 지금 펫 상태, 주요 설정이 함께 `https://api.eolla.hidly.dev/v1/feedback`으로 간다. 원하는 사람만 이메일을 남겨 처리 결과를 받는다.
+
+## 결정한 것 (사용자 결정, 2026-11-30)
+
+1. 첫 백엔드는 AWS Lambda Web Functions(Node.js 24)로 만들고 `eolla-server` 저장소에 둔다. 배포는 사용자가 `eolla-server/docs/deploy.md` 순서대로 직접 한다.
+2. 주소는 `api.eolla.hidly.dev`다. 앞에 CloudFront를 둔다(Web Function 엔드포인트에는 도메인을 바로 붙일 수 없다).
+3. 1.1.0에는 받아서 저장하는 데까지만 넣는다. 처리 결과 메일(SES)과 관리 도구는 서버만 고치면 되므로 심사 뒤에 붙인다.
+4. Windows는 이번 작업에서 다루지 않는다. "Windows에 아직 반영되지 않은 변경" 표에 적어 둔다.
+5. 보관 기간: 피드백은 기한 없이 두고, 이메일은 90일 둔다(결과를 알리면 바로 지운다). 바꾸려면 서버 설정(`FEEDBACK_DAYS`, `CONTACT_DAYS`), 처리방침, 이 문서를 같이 고친다.
+
+## 사용 흐름
+
+1. 여는 곳은 두 군데다.
+   1. 설정의 "피드백" 카드, "피드백 보내기" 줄의 보내기 버튼. 닫으면 설정으로 돌아온다.
+   2. 메뉴 막대의 "피드백 보내기". 관리 창을 열고 피드백 화면을 펼친다. 닫으면 첫 화면이다. 펫이 없는 첫 실행(온보딩)에는 꺼져 있다.
+2. 화면(`PetFeedbackView`)은 관리 창 전체에 펼치는 `PetPage`다. 따로 작은 창을 띄우지 않는다.
+   1. 안내 한 줄.
+   2. 의견 입력란. 2,000자까지, 아래에 글자 수를 보인다. 넘으면 붉은 글자로 알리고 보내기를 막는다.
+   3. "처리 결과를 이메일로 받기" 체크박스. 처음에는 꺼져 있다. 켜면 이메일 입력란과 "처리 결과를 알리는 데만 쓰고, 알린 뒤 지웁니다. 알리지 못해도 90일 뒤에 지웁니다."가 나온다. 형식이 틀리면 붉은 테두리와 글자로 알린다.
+   4. "함께 보내는 정보" 접이식 목록. 펼치면 보낼 값을 묶음(앱, 시스템, 지금 펫, 펫 수, 설정)마다 그대로 보여 준다. 그 아래 보내지 않는 것(펫 이름, 위치, 기기 고유 번호)과 개인정보 처리방침 링크를 둔다.
+   5. 보내기 버튼(Command-Return). 의견이 비었거나 이메일을 고르고 형식이 틀리면 꺼진다.
+3. 보내면 "보내는 중"을 보이고, 성공하면 "보내 주셔서 고맙습니다" 화면으로 바뀐다. 닫거나 "다른 의견 보내기"를 누르면 쓴 글을 비운다.
+4. 실패하면 이유에 맞는 안내를 보이고 쓴 글은 그대로 둔다.
+   1. 429(시간당 횟수 초과): 한 시간쯤 뒤에 다시.
+   2. 400(서버가 형식을 받지 않음): 앱 업데이트 뒤 다시.
+   3. 그 밖(연결 실패, 500): 인터넷 연결 확인 뒤 다시.
+5. 쓰던 글(`PetFeedbackDraft`)은 화면을 닫았다 열어도 남고, 앱을 끄면 사라진다.
+
+## 함께 보내는 정보
+
+요청 형식의 원본은 `eolla-server/docs/api.md`다. 키를 바꾸면 그 문서와 서버 검사(`src/feedback.ts`)를 같이 고친다.
+
+| 묶음 | 키 | 값 |
+| --- | --- | --- |
+| 앱 | `platform`, `version`, `build`, `channel` | `macos`, 버전, 빌드 번호, `app_store`, `testflight`, `debug`. 배포 경로는 영수증만 본다(App Store 거래 정보를 묻지 않음, 심사 점검 고친 것 14번) |
+| 시스템 | `os`, `model`, `arch`, `language` | macOS 버전(`15.5.0`), 기기 모델 식별자(`sysctl hw.model`, 예: `Mac15,3`), `arm64` 또는 `x86_64`, 시스템 첫 언어 |
+| 지금 펫 | `species`, `family`, `color`, `stage`, `activeHours`, `hunger`, `thirst`, `mood`, `rare`, `lucky`, `hatched` | 펫이 없으면 `null` |
+| 펫 수 | `raising`, `grown`, `waiting` | 키우는 펫, 다 자란 펫, 기다리는 펫 |
+| 설정 | `visible`, `size`, `reducedMotion`, `weather`, `workAlong`, `cloudSync`, `careReminders`, `launchAtLogin` | 참거짓, 크기는 퍼센트 |
+| 그 밖 | `message`, `email`, `locale` | 의견, 고른 사람만 이메일, 앱 화면 언어(`ko`, `en`, `ja`, `zh-Hans`) |
+
+보내지 않는 것: 펫 이름, 위치, 사용 통계 ID, 기기 고유 ID. 사용 통계를 꺼 둔 사람도 보낼 수 있다. 보내기 버튼을 누르는 것이 동의이고, 보낼 값은 화면에 먼저 다 보여 준다.
+
+## 코드
+
+| 위치 | 하는 일 |
+| --- | --- |
+| `eolla/PetFeedback.swift` | 보낼 값 모으기(`PetFeedback.context`), 요청 본문(`body`), 보내기(`send`, 쿠키와 캐시를 남기지 않는 세션), 쓰던 글(`PetFeedbackDraft`) |
+| `eolla/PetFeedbackView.swift` | 피드백 화면 |
+| `eolla/ContentView.swift` | `PetHomePage.feedback`, 닫으면 연 곳으로 돌아가기(`feedbackReturn`), 설정의 "피드백" 카드 |
+| `eolla/eollaApp.swift` | 메뉴 막대 "피드백 보내기", `AppDelegate.showFeedback` |
+
+개발 빌드에서는 환경 변수 `EOLLA_API_BASE`(예: `http://localhost:3000`)로 로컬 서버에 보낼 수 있다. Xcode의 Edit Scheme, Run, Arguments, Environment Variables에 넣는다. 로컬 서버는 `../eolla-server`에서 `npm start`로 띄운다(메모리 저장소, 원본 확인 없음). 로컬 `http`로 보내려면 App Transport Security 예외가 필요할 수 있다. 막히면 배포한 주소로 시험한다.
+
+## 개인정보와 심사
+
+1. 개인정보 매니페스트(`PrivacyInfo.xcprivacy`)에 이메일 주소(`EmailAddress`)와 고객 지원(`CustomerSupport`)을 더했다. 둘 다 사용자와 연결됨, 추적 아님, 용도 앱 기능이다. 피드백과 함께 가는 진단 값이 이메일과 묶일 수 있어 기타 진단 데이터(`OtherDiagnosticData`)를 사용자와 연결됨으로 바꿨다. App Store Connect 라벨 값은 [analytics.md](analytics.md)의 "App Store Connect 개인정보 라벨"에 있다.
+2. 소개 사이트 처리방침에 피드백 절(받는 것, 보관 기간, 이메일 지우는 때, 처리 위치인 AWS 서울 리전)을 더한다. 1.1.0 제출 전에 머지한다([app-review.md](app-review.md)의 1.1.0 심사 점검).
+3. 심사 메모 7번에 피드백과 이메일 선택을 적었다([app-review.md](app-review.md)).
+4. 바깥 네트워크 권한(`ENABLE_OUTGOING_NETWORK_CONNECTIONS`)은 이미 켜져 있어 entitlement는 바꾸지 않았다. 해시나 암호화를 직접 하지 않아 수출 규정 신고(`ITSAppUsesNonExemptEncryption = NO`)도 그대로다.
+
+## 검증
+
+1. 2026-11-30 Debug 빌드 성공. `eolla-server` 테스트 27개 통과, 묶은 서버를 로컬에서 띄워 저장까지 확인.
+2. 2026-11-30 서버를 서울에 배포했다(`eolla-server/docs/deploy.md`의 첫 배포 기록). `curl`로 저장 201, CloudFront를 거치지 않은 요청 403, 형식 오류 400, 같은 IP 6번째 429를 확인했다.
+3. 아직 하지 않은 것: 앱 화면에서 실제로 보내기, VoiceOver로 입력란과 체크박스와 결과 알림 듣기, 네 언어 화면 확인, TestFlight 확인.
+
+## 다음에 할 것
+
+1. Cloudflare의 `api.eolla` CNAME 연결 확인(값 `dsb256foax92k.cloudfront.net`, 프록시 끔).
+2. 처리 결과 메일과 관리 도구(서버 2단계, `eolla-server/docs/architecture.md`).
+3. Windows판 피드백 화면(같은 API, `app.platform: "windows"`).
