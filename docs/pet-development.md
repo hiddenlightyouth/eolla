@@ -1311,3 +1311,10 @@ xcrun swiftc -D DEBUG -parse-as-library -swift-version 5 -default-isolation Main
 9. 측정하지 않은 것: 120Hz 내장 화면, 배터리와 저전력 모드(일부러 덜 그리는 박자), 먹기, 잠과 뒤척임의 실제 화면(잠든 상태를 만들지 못했다), 들고 놓는 순간의 한두 프레임(11-12 기록, 이번 측정에서 들고 있는 동안 늦은 프레임은 180개 중 2개였다).
 10. 측정 도구 메모: ScreenCaptureKit `SCContentFilter(display:including:[앱])`로 그 앱 창만 담고, `SCStreamFrameInfo.status`가 `complete`인 프레임의 표시 시각과 픽셀 해시를 남기면 된다. 프레임마다 무거운 계산을 하면 캡처가 스스로 프레임을 놓치므로 해시만 계산한다. 기준 창(매 프레임 색이 바뀌는 창)을 같이 측정해 손실률을 빼고 본다.
 
+### 2026-11-30 디버그 펫 지우기가 iCloud 합치기에서 되살아남
+
+EOLLA-35(펫 하나 지우기, 만들지 않기로 함. [feature-friends.md](feature-friends.md) 6절)를 보다가 같은 뿌리에서 찾았다.
+
+1. 원인: 디버그 창 관리자 탭의 "펫 지우기"(`PetStore.debugRemovePet`)가 쉬는 펫과 다 자란 펫만 비우고 지운 ID를 `removedPetIDs`에 남기지 않았다. 지우기 전 기록이 남은 다른 Mac과 iCloud로 합치면 `merged`가 그 펫을 다시 살렸다. 대기 칸(`waiting`)의 펫은 지우지 못했다.
+2. 고침: 지운 ID를 남기는 일을 `markRemoved`로 모아 재설정(`abandon`)과 디버그 펫 지우기가 같이 쓴다. `removedPetIDs`가 처음 생기면 예전 재설정 기준이 `resetAt`에서 `legacyResetAt`으로 넘어가므로(`resetCutoff`), 먼저 지금 기준을 옮겨 둔다. 대기 칸 펫도 지운다.
+3. 검증: 상태 검사에 어른과 대기 펫 지우기, 예전 재설정 기준 유지, 지우기 전 기록과 어느 쪽을 앞세워 합쳐도 되살아나지 않음을 더했다. 고치기 전 코드로 돌리면 실패하고 고친 코드로는 통과한다.

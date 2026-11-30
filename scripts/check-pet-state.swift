@@ -288,6 +288,21 @@ struct PetStateChecks {
         var broken = store.habitat
         broken.resting = [PetRecord(species: "unknown", family: "lizard")]
         precondition(!PetStore.isValid(broken) && PetStore.isValid(store.habitat), "우리 집 손상 데이터")
+        // 디버그 펫 지우기는 지운 ID를 남겨, 지우기 전 기록이 남은 다른 Mac과 합쳐도 되살아나지 않는다(EOLLA-35). 대기 칸 펫도 지운다.
+        let debugGrown = grownPet()
+        var debugWaiting = PetRecord(species: "gecko", family: "lizard"); debugWaiting.hatched = true; debugWaiting.activeSeconds = PetStage.baby.start
+        store.habitat.collection.append(debugGrown)
+        store.habitat.waiting = [debugWaiting]
+        var beforeRemove = store.habitat; beforeRemove.updatedAt = Date().addingTimeInterval(-60)
+        let oldCutoff = store.habitat.resetCutoff
+        store.debugRemovePet(debugGrown.id)
+        store.debugRemovePet(debugWaiting.id)
+        precondition(!store.grownPets.contains { $0.id == debugGrown.id } && store.waitingPets.isEmpty, "디버그 펫 지우기는 어른과 대기 펫을 지움")
+        precondition(store.habitat.resetCutoff == oldCutoff, "지운 ID를 처음 남겨도 예전 재설정 기준은 그대로")
+        for preferCloud in [false, true] {
+            let afterMerge = PetStore.merged(local: store.habitat, remote: beforeRemove, preferCloud: preferCloud)
+            precondition(!afterMerge.ownedPets.contains { $0.id == debugGrown.id || $0.id == debugWaiting.id }, "디버그로 지운 펫은 iCloud 합치기에서 되살아나지 않음")
+        }
         // 처음부터 다시 하면 모두 비운다.
         let grownOut = grownPet("frilled")
         store.habitat.collection.append(grownOut)

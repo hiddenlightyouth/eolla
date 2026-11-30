@@ -927,10 +927,7 @@ final class PetStore: ObservableObject {
         pendingGrowth = 0
         pendingCare = 0
         clearPetInteraction()
-        habitat.legacyResetAt = habitat.resetCutoff
-        // 지운 펫은 ID로 남겨 다른 Mac의 기록과 합칠 때 되살아나지 않게 한다(merged의 retained).
-        let removed = habitat.ownedPets + [doorEgg].compactMap { $0 }
-        habitat.removedPetIDs = Set((habitat.removedPetIDs ?? []) + removed.map(\.id)).sorted { $0.uuidString < $1.uuidString }
+        markRemoved((habitat.ownedPets + [doorEgg].compactMap { $0 }).map(\.id))
         habitat.current = nil
         habitat.resting = nil
         habitat.waiting = nil
@@ -1831,16 +1828,26 @@ final class PetStore: ObservableObject {
         desktop?.sync()
     }
 
-    // 관리자: 문 앞에 알을 바로 부른다(이미 있으면 새 알로 바꾼다).
-    // 개발하며 생긴 펫을 지운다(디버그 창 관리자 탭). 나와 있는 펫은 지우지 않는다. 사용자 화면에는 지우는 기능이 없다(펫은 사라지지 않는다).
+    // 개발하며 생긴 펫을 지운다(디버그 창 관리자 탭). 나와 있는 펫은 지우지 않는다. 사용자 화면에는 지우는 기능이 없다(펫은 사라지지 않는다, EOLLA-35).
+    // 지운 ID를 남긴다. 전에는 남기지 않아 iCloud로 다른 Mac의 기록과 합치면 되살아났고, 대기 칸(waiting)의 펫은 지우지 못했다(2026-11-30).
     func debugRemovePet(_ id: UUID) {
         guard canPersist, current?.id != id else { return }
         habitat.resting = resting.filter { $0.id != id }
+        habitat.waiting = waitingPets.contains { $0.id == id } ? waitingPets.filter { $0.id != id } : habitat.waiting
         habitat.collection.removeAll { $0.id == id }
+        markRemoved([id])
         habitat.updatedAt = Date()
         save()
     }
 
+    // 지운 펫의 ID를 남겨 다른 Mac의 기록과 합칠 때 되살아나지 않게 한다(merged의 retained). 재설정과 디버그 펫 지우기가 같이 쓴다.
+    // removedPetIDs가 처음 생기면 예전 재설정 기준이 resetAt에서 legacyResetAt으로 넘어가므로(resetCutoff), 먼저 지금 기준을 옮겨 둔다.
+    private func markRemoved(_ ids: [UUID]) {
+        habitat.legacyResetAt = habitat.resetCutoff
+        habitat.removedPetIDs = Set((habitat.removedPetIDs ?? []) + ids).sorted { $0.uuidString < $1.uuidString }
+    }
+
+    // 관리자: 문 앞에 알을 바로 부른다(이미 있으면 새 알로 바꾼다).
     func debugDoorEgg() {
         let species = drawSpecies()
         habitat.doorEgg = PetRecord(species: species, color: PetContent.randomColor(species: species), name: Self.randomNames.randomElement(), family: PetContent.family(of: species)?.id ?? PetContent.defaultFamily)
