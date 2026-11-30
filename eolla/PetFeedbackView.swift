@@ -24,6 +24,8 @@ struct PetFeedbackView: View {
     private var canSend: Bool {
         !trimmed.isEmpty && draft.message.count <= PetFeedback.maxLength && (!draft.wantsReply || PetFeedback.isEmail(draft.email))
     }
+    // 전송 뒤 1분 동안은 다시 보낼 수 없다(EOLLA-223, PetFeedbackOutbox.cooldown).
+    private func coolingDown(_ now: Date) -> Bool { PetFeedbackOutbox.shared.cooldownRemaining(now: now) > 0 }
 
     var body: some View {
         PetPage(title: "피드백 보내기", width: 640, onClose: onClose) {
@@ -144,16 +146,24 @@ struct PetFeedbackView: View {
         }
     }
 
+    // 1초마다 다시 그려 1분 기다림이 끝나면 버튼이 저절로 켜진다.
     private var footer: some View {
-        HStack {
-            Spacer(minLength: 0)
-            PetPrimaryButton(title: "전송", symbol: "paperplane", height: 40, padding: 22) { send() }
-                .fixedSize()
-                .disabled(!canSend)
-                .opacity(canSend ? 1 : 0.45)
-                .keyboardShortcut(.return, modifiers: .command)
-                .help(Text("전송"))
-                .accessibilityHint(canSend ? Text(verbatim: "") : Text("피드백을 입력해야 전송할 수 있습니다"))
+        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            let waiting = coolingDown(timeline.date)
+            let ready = canSend && !waiting
+            HStack(spacing: 16) {
+                if waiting {
+                    Text("1분 뒤에 다시 전송할 수 있습니다").petFont(13).foregroundStyle(HabitatStyle.secondary)
+                }
+                Spacer(minLength: 0)
+                PetPrimaryButton(title: "전송", symbol: "paperplane", height: 40, padding: 22) { send() }
+                    .fixedSize()
+                    .disabled(!ready)
+                    .opacity(ready ? 1 : 0.45)
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .help(Text("전송"))
+                    .accessibilityHint(ready ? Text(verbatim: "") : waiting ? Text("1분 뒤에 다시 전송할 수 있습니다") : Text("피드백을 입력해야 전송할 수 있습니다"))
+            }
         }
     }
 
@@ -177,7 +187,7 @@ struct PetFeedbackView: View {
 
     // 본문을 만들어 보낼 줄에 넣고 바로 감사 화면으로 넘어간다. 실제 전송은 PetFeedbackOutbox가 한다.
     private func send() {
-        guard canSend else { return }
+        guard canSend, !coolingDown(Date()) else { return }
         let requestId = UUID()
         let email = draft.wantsReply ? draft.email : nil
         guard let body = try? PetFeedback.body(requestId: requestId, message: draft.message, email: email, context: context) else { return }

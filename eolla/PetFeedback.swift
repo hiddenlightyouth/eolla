@@ -262,6 +262,10 @@ final class PetFeedbackOutbox {
     }
 
     private static let maxAge: TimeInterval = 14 * 24 * 3600
+    // 과다 전송 방지(EOLLA-223). 전송 뒤 1분 동안은 다시 보낼 수 없고, 앱에 쌓아 두는 보낼 피드백은 10개까지다.
+    static let cooldown: TimeInterval = 60
+    private static let maxItems = 10
+    private static let lastQueuedKey = "eolla.feedback.lastQueuedAt"
     private var items: [Item] = []
     private var loaded = false
     private var sending = false
@@ -278,8 +282,21 @@ final class PetFeedbackOutbox {
         flush()
     }
 
+    // 마지막으로 전송을 누른 뒤 남은 기다림(초). 0이면 보낼 수 있다. 앱을 다시 켜도 이어진다.
+    func cooldownRemaining(now: Date = Date()) -> TimeInterval {
+        let last = UserDefaults.standard.double(forKey: Self.lastQueuedKey)
+        guard last > 0 else { return 0 }
+        return max(0, Self.cooldown - now.timeIntervalSince(Date(timeIntervalSince1970: last)))
+    }
+
     func enqueue(id: UUID, body: Data) {
         load()
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastQueuedKey)
+        // 10개가 차 있으면 가장 오래된 것을 버리고 새 것을 넣는다.
+        if items.count >= Self.maxItems {
+            items.sort { $0.createdAt < $1.createdAt }
+            items.removeFirst(items.count - Self.maxItems + 1)
+        }
         items.append(Item(id: id, body: body, createdAt: Date(), nextAttemptAt: Date()))
         save()
         flush()
