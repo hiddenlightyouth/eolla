@@ -116,13 +116,43 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
         }
     }
 
+    // App Store 새 버전 알림(AppUpdate, EOLLA-234). 돌봄 알림 권한을 같이 쓰고 새로 묻지 않는다. 허용하지 않았으면 보내지 않고 false를 돌려준다.
+    // 돌봄 알림을 지울 때(cancel) 지워지지 않게 다른 식별자를 쓴다.
+    static let updateIdentifier = "eolla.update"
+
+    func sendUpdate(version: String) async -> Bool {
+        guard Bundle.main.bundleIdentifier != nil else { return false }
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        remember(settings.authorizationStatus)
+        guard settings.authorizationStatus == .authorized else { return false }
+        center.delegate = self
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "새 버전을 사용할 수 있음")
+        content.body = String(localized: "App Store에서 \(version) 버전으로 업데이트할 수 있어요!")
+        content.sound = .default
+        do {
+            try await center.add(UNNotificationRequest(identifier: Self.updateIdentifier, content: content, trigger: nil))
+            return true
+        } catch {
+            PetAnalytics.shared.error("notification_send", error)
+            return false
+        }
+    }
+
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .sound])
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        let identifier = response.notification.request.identifier
         Task { @MainActor in
-            PetCareNotifications.shared.onOpen?()
+            // 업데이트 알림을 누르면 App Store를 연다(EOLLA-234). 나머지는 돌봄 알림이라 관리 화면을 연다.
+            if identifier == PetCareNotifications.updateIdentifier {
+                AppUpdate.shared.openStore(from: "notification")
+            } else {
+                PetCareNotifications.shared.onOpen?()
+            }
         }
         completionHandler()
     }

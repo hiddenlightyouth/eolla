@@ -5,6 +5,9 @@ import Combine
 // App Store판은 스스로 업데이트하지 않고, 새 버전이 있으면 관리 창 위쪽, 메뉴 막대, 설정에 알린 뒤 App Store를 열어 준다.
 // 확인은 Apple의 공개 조회 API(iTunes Search lookup)에 번들 ID만 보낸다. 사용자 정보는 보내지 않는다.
 // 켤 때 한 번, 그 뒤 6시간마다 확인한다. 하루 종일 켜 두는 앱이라 이 박자면 충분하다.
+// 관리 창을 열지 않는 사람도 알 수 있게 알림을 허용한 사람에게 시스템 알림을 보낸다(EOLLA-234).
+// 같은 버전은 7일에 한 번만 다시 알리고, 더 새 버전이 나오면 바로 알린다. 로그인할 때 저절로 켜지는 앱이라 켤 때마다 알리면 매일 아침 보게 된다.
+// 따로 떠 있는 창이나 관리 창 안의 안내 시트도 만들어 봤지만 뺐다. 위쪽 "업데이트 준비됨" 버튼 테두리가 반짝여 눈에 잘 띄기 때문이다(사용자 결정, 2026-12-01).
 @MainActor
 final class AppUpdate: ObservableObject {
     static let shared = AppUpdate()
@@ -14,6 +17,14 @@ final class AppUpdate: ObservableObject {
     private var storeURL: URL?
     private var timer: Timer?
     private var checking = false
+    // 설정의 "업데이트 알림". 끄면 시스템 알림을 보내지 않고 관리 창 위쪽, 메뉴 막대, 설정의 표시만 남는다. 이 Mac에만 저장한다.
+    @Published var alertsEnabled = UserDefaults.standard.object(forKey: AppUpdate.alertsKey) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(alertsEnabled, forKey: Self.alertsKey) }
+    }
+    private static let alertsKey = "update.alerts"
+    private static let alertedVersionKey = "update.alertedVersion"
+    private static let alertedAtKey = "update.alertedAt"
+    private static let alertInterval: TimeInterval = 7 * 24 * 3600
 
     static let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
 
@@ -45,14 +56,33 @@ final class AppUpdate: ObservableObject {
         if Self.isNewer(found.version, than: Self.current) {
             available = found.version
             storeURL = URL(string: "macappstore://apps.apple.com/app/id\(found.trackId)")
+            await announce(found.version)
         } else {
             available = nil
         }
     }
 
+    // 알릴 때면 시스템 알림을 보낸다. 보내지 못했으면(알림 거절 등) 기록하지 않아 다음 확인 때 다시 해 본다.
+    private func announce(_ version: String) async {
+        guard alertsEnabled, Self.due(version),
+              await PetCareNotifications.shared.sendUpdate(version: version) else { return }
+        UserDefaults.standard.set(version, forKey: Self.alertedVersionKey)
+        UserDefaults.standard.set(Date(), forKey: Self.alertedAtKey)
+        PetAnalytics.shared.log("update_notified", ["from": Self.current, "to": version])
+    }
+
+    // 이 버전을 알린 적이 없거나, 마지막으로 알린 지 7일이 지났으면 알릴 때다.
+    private static func due(_ version: String) -> Bool {
+        let defaults = UserDefaults.standard
+        guard defaults.string(forKey: alertedVersionKey) == version,
+              let at = defaults.object(forKey: alertedAtKey) as? Date else { return true }
+        return Date().timeIntervalSince(at) >= alertInterval
+    }
+
     // App Store 앱의 이 앱 페이지를 연다. 주소를 아직 모르면 업데이트 목록을 연다.
-    func openStore() {
-        PetAnalytics.shared.log("update_opened", ["from": Self.current, "to": available ?? ""])
+    // source는 누른 곳이다: home, menu_bar, settings, notification.
+    func openStore(from source: String) {
+        PetAnalytics.shared.log("update_opened", ["from": Self.current, "to": available ?? "", "source": source])
         guard let url = storeURL ?? URL(string: "macappstore://showUpdatesPage") else { return }
         NSWorkspace.shared.open(url)
     }

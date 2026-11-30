@@ -67,8 +67,13 @@ struct PetRecord: Codable, Equatable, Identifiable {
     var isGrown: Bool { activeSeconds >= PetStage.grown.start }
     // 장면에 칠할 색 이름("종/털색"). 상점에서 산 품종의 알은 금빛 별이 붙는다("paid:" 앞머리). 무료 알에서 나온 유료 품종은 붙지 않는다.
     var sceneColor: String {
-        let name = PetContent.species(species)?.colors == nil ? color : "\(species)/\(color)"
+        let name = Self.paintName(species: species, color: color)
         return stage == .egg && PetContent.species(species)?.paid == true && lucky != true ? PetTint.paidEgg(name) : name
+    }
+    // 종과 털색으로 장면에 칠할 이름. 털색 목록이 있는 종이면 "종/털색", 없으면 털색 그대로다.
+    // 온보딩의 알도 이 이름으로 칠해야 받은 뒤의 알과 색이 같다(EOLLA-208).
+    static func paintName(species: String, color: String) -> String {
+        PetContent.species(species)?.colors == nil ? color : "\(species)/\(color)"
     }
     // 종족 데이터에 있는 종인지. 저장 데이터를 읽을 때 손상 여부를 가린다.
     var isKnownSpecies: Bool { PetContent.family(family)?.contains(species) == true }
@@ -1925,10 +1930,12 @@ final class PetStore: ObservableObject {
     // 배터리 상태를 흉내 낸다. 다음 배터리 읽기(5초 뒤)가 오면 실제 값으로 돌아간다.
     func debugBattery(level: Int, onPower: Bool) {
         let next = PetBattery.Reading(level: level, onPower: onPower)
-        if let previous = battery, !previous.onPower, onPower { cheer([String(localized: "힘이 나요!"), "\u{26A1}\u{FE0F}"]) }
+        let plugged = battery.map { !$0.onPower && onPower } == true
         battery = next
         lastBatteryCheck = ProcessInfo.processInfo.systemUptime + 25
         reactionUntil = .distantPast
+        // 반기기는 기분을 되돌린 뒤에 건다. 앞에서 걸면 바로 뒤의 reactionUntil이 지워 말풍선이 뜨지 않았다(2026-11-30 VM 점검).
+        if plugged { cheer([String(localized: "힘이 나요!"), "\u{26A1}\u{FE0F}"]) }
         tick()
     }
 

@@ -424,7 +424,9 @@ final class DesktopPetController {
         window.hasShadow = false
         window.level = .floating
         // 전체 화면 공간에는 따라 들어가지 않는다.
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenNone]
+        // 바탕화면처럼 제자리에 둔다(stationary). 없으면 "배경화면을 클릭하여 데스크탑 보기"(Sonoma 이후, Tahoe 기본)와 Mission Control이
+        // 다른 창처럼 펫을 화면 밖으로 치웠다. 바탕화면을 보려고 누르면 바탕화면에 사는 펫이 사라졌다(EOLLA-210, Tahoe 26.6.2 VM).
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenNone, .stationary]
         window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
         window.isMovableByWindowBackground = false
