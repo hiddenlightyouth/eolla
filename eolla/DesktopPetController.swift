@@ -424,7 +424,9 @@ final class DesktopPetController {
         window.hasShadow = false
         window.level = .floating
         // 전체 화면 공간에는 따라 들어가지 않는다.
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenNone]
+        // 바탕화면처럼 제자리에 둔다(stationary). 없으면 "배경화면을 클릭하여 데스크탑 보기"(Sonoma 이후, Tahoe 기본)와 Mission Control이
+        // 다른 창처럼 펫을 화면 밖으로 치웠다. 바탕화면을 보려고 누르면 바탕화면에 사는 펫이 사라졌다(EOLLA-210, Tahoe 26.6.2 VM).
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenNone, .stationary]
         window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
         window.isMovableByWindowBackground = false
@@ -556,7 +558,7 @@ struct DesktopPetView: View {
     }
 
     var body: some View {
-        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, petID: store.current?.id, meal: store.meal, work: store.work, petting: store.petting, paused: store.renderRest, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats, greets: store.greets, greetLevel: store.greetLevel, power: store.power, upcoming: store.current?.nextModelID)
+        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, petKey: store.current?.sceneKey, meal: store.meal, work: store.work, petting: store.petting, paused: store.renderRest, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats, greets: store.greets, greetLevel: store.greetLevel, power: store.power, upcoming: store.current?.nextModelID)
             // 디버그: 투명 창의 테두리. 이 사각형 안이라도 펫 표면이 아니면 클릭은 뒤 앱으로 지나간다.
             .overlay { if showBounds { Rectangle().stroke(.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])).allowsHitTesting(false) } }
             .overlay {

@@ -106,6 +106,7 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `pet_hatched` | 알을 눌러 깨움 | petParameters |
 | `pet_stage_reached` | 꼬마, 어른이 됨 | petParameters |
 | `door_egg_arrived`, `door_egg_taken`, `pet_switched` | 여러 펫 | `egg_species`, `has_room`, `previous_stage`, `raising`. `pet_switched`는 `grown`(다 자란 펫을 데리고 나왔는지)과 `source`(my_pets)도 남긴다 |
+| `pet_look_changed` | 어른 펫의 모습을 고름(EOLLA-204) | petParameters(`stage`는 진짜 단계), `look`(baby, little, grown), `out`(나와 있는 펫이었는지) |
 | `pet_reset` | 설정의 재설정(EOLLA-181부터 다 자란 펫과 도감까지 지움. 예전 "재설정하기", "처음부터 다시") | petParameters, `resting`, `grown_pets`, `door_egg` |
 | `pet_fed` | 간식 주기, 물 주기 | petParameters, `food`, `kind`, `reaction`(favorite, normal, full), `fullness`, `hydration`, `craving`, `first_favorite` |
 | `pet_greeted`, `pet_petted`, `pet_picked_up` | 클릭, 쓰다듬기, 들기 | `stage`, `mood` |
@@ -117,7 +118,8 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `purchase_started`, `purchase_completed`, `purchase_cancelled`, `purchase_pending`, `purchase_failed` | 상점 결제. 1.0은 상점을 숨겨(`BreedShop.enabled = false`, 2026-11-18) 이 줄부터 `shop_load_failed`까지 구매 이벤트가 오지 않는다. 1.1에서 상점을 켜면 다시 온다 | `species`(전체 해금 묶음은 `all`), `product`, `price`, `owned`, `reason` |
 | `purchase`(Firebase 표준) | 결제 성공 | `Analytics.logTransaction`이 금액과 통화를 채운다 |
 | `purchase_restored`, `purchase_restore_failed`, `shop_load_failed` | 복원, 상점 오류 | `owned_before` |
-| `update_opened` | 새 버전 업데이트 누름 | `from`, `to` |
+| `update_opened` | 업데이트 누름 | `from`, `to`, `source`(home, menu_bar, settings, notification, 2026-12-01 EOLLA-234) |
+| `update_notified` | 새 버전 시스템 알림을 보냄(7일에 한 번, EOLLA-234) | `from`, `to` |
 | `storage_read_failed`, `cloud_quota_exceeded`, `cloud_record_unreadable` | 저장 오류. `cloud_record_unreadable`은 iCloud 기록을 읽을 수 없을 때(2026-11-17). `reason`이 `newer`면 다른 Mac의 새 버전 기록이라 올리기를 멈췄고, `corrupt`면 깨진 기록이라 원본을 이 Mac에 보관하고 덮었다 | |
 | `app_error` | 앱이 잡은 오류(같은 곳은 한 시간에 한 번) | `area`, `error_domain`, `error_code` |
 | `app_crash` | 강제 종료(MetricKit, 다음 실행 때) | `build`, `exception_type`, `exception_code`, `signal`, `termination_reason` |

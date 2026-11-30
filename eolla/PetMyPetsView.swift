@@ -1,6 +1,8 @@
 import SwiftUI
 
 // 내 펫 화면(docs/feature-friends.md 5절). 내가 가진 펫을 모두 카드로 보여 주고, 누르면 확인 없이 바로 바탕화면에 데리고 나온다.
+// 지금 나와 있는 펫이 어른이면 "현재 펫" 카드 안 아래쪽에 모습 고르기(PetLookPicker)를 달아 고른 모습이 바로 바탕화면에 보인다(EOLLA-204, 윤환 의견 2026-12-01).
+// 처음에는 카드를 누르면 확인 창이 떴지만, 바로 보여 주고 고르기는 밑에 다는 쪽으로 바꿨다.
 // 맨 위에 지금 바탕화면에 나와 있는 펫을 먼저 두고(사용자 요청, 2026-11-17), 그 아래를 자라는 펫(자리 셋)과 다 자란 펫으로 나눈다.
 // 나와 있는 펫도 아래 원래 묶음에 "사용 중"으로 남는다(EOLLA-160). 전에는 아래에서 빠져 유일한 어른을 꺼내면 "성장 완료 1" 아래가 비었다.
 // 아래 카드는 입양한 순서로 두어 펫을 바꿔도 자리가 그대로이고 "사용 중" 표시만 옮겨 간다.
@@ -10,7 +12,6 @@ import SwiftUI
 struct PetMyPetsView: View {
     @EnvironmentObject private var store: PetStore
     var onClose: () -> Void = {}
-
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 16), count: 3)
 
     // 아래 묶음의 카드 순서. 입양한 때, 같으면 ID 순서다. PetStore.allPets는 나온 펫이 맨 앞이고 최근에 나온 순서라,
@@ -38,7 +39,11 @@ struct PetMyPetsView: View {
                 if let current {
                     VStack(alignment: .leading, spacing: 14) {
                         heading("현재 펫", count: nil)
-                        LazyVGrid(columns: columns, spacing: 16) { card(current, order: 0) }
+                        LazyVGrid(columns: columns, spacing: 16) {
+                            // 어른이면 카드 안 아래쪽에 모습 고르기. 고르면 바로 바탕화면에 그 모습으로 보이고 펫마다 저장된다.
+                            PetSwitchCard(pet: current, out: true, order: 0, calm: store.reducedMotion,
+                                          footer: current.isGrown ? AnyView(PetLookPicker(pet: current, calm: store.reducedMotion) { store.setLook($0, id: current.id) }) : nil) {}
+                        }
                     }
                 }
                 VStack(alignment: .leading, spacing: 14) {
@@ -145,8 +150,29 @@ struct PetSwitchCard: View {
     let calm: Bool
     // 자리를 기다리는 펫(PetStore.waitingPets). 흐리게 보이고 누를 수 없다.
     var waiting = false
+    // 카드 안 아래쪽에 붙이는 것. 현재 펫이 어른이면 모습 고르기다(EOLLA-204). 카드를 누르는 버튼 밖에 두어 그 안의 버튼이 따로 눌린다.
+    var footer: AnyView? = nil
     let bringOut: () -> Void
     @State private var hovering = false
+
+    // 어른이 고른 모습의 표시("아기 모습", "꼬마 모습"). 어른 모습이면 없다.
+    private var look: LocalizedStringKey? {
+        guard pet.isGrown else { return nil }
+        switch pet.shownStage {
+        case .baby: return "아기 모습"
+        case .little: return "꼬마 모습"
+        default: return nil
+        }
+    }
+
+    // VoiceOver 이름에 넣는 고른 모습.
+    private var lookLabel: [String] {
+        guard pet.isGrown, pet.shownStage != .grown else { return [] }
+        return [pet.shownStage == .baby ? String(localized: "아기 모습") : String(localized: "꼬마 모습")]
+    }
+
+    // 누를 수 있는지. 나와 있는 펫은 눌러도 아무 일이 없다(모습은 현재 펫 카드 밑에서 고른다).
+    private var tappable: Bool { !waiting && !out }
 
     static let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
@@ -164,53 +190,127 @@ struct PetSwitchCard: View {
     }
 
     var body: some View {
-        Button(action: { if !out { bringOut() } }) {
-            VStack(spacing: 0) {
-                PetPortrait(modelID: pet.modelID, color: pet.sceneColor, rare: pet.isRare, order: order)
-                    .frame(height: 180)
-                    .overlay(alignment: .topTrailing) {
-                        if out { PetCardBadge(title: "사용 중") }
-                        if waiting { PetCardBadge(title: "대기 중") }
+        VStack(spacing: 0) {
+            Button(action: { if tappable { bringOut() } }) {
+                VStack(spacing: 0) {
+                    PetPortrait(modelID: pet.modelID, color: pet.sceneColor, rare: pet.isRare, order: order)
+                        .frame(height: 180)
+                        .overlay(alignment: .topTrailing) {
+                            if out { PetCardBadge(title: "사용 중") }
+                            if waiting { PetCardBadge(title: "대기 중") }
+                        }
+                        // 어른이 아기나 꼬마 모습을 고르면 그림이 그 모습이라, 글("종, 어른")과 어긋나 보이지 않게 고른 모습을 적는다(EOLLA-204).
+                        .overlay(alignment: .bottomLeading) {
+                            // 모습 고르기가 붙은 카드는 그 고르기가 같은 것을 보여 표시를 두지 않는다.
+                            if let look, footer == nil { PetCardBadge(title: look, color: HabitatStyle.secondary) }
+                        }
+                    VStack(spacing: 5) {
+                        HStack(spacing: 4) {
+                            Text(verbatim: pet.name ?? speciesName).petFont(15, .semibold).lineLimit(1)
+                            if pet.isRare { Image(systemName: "sparkle").font(.system(size: 10, weight: .semibold)).foregroundStyle(HabitatStyle.gold).accessibilityLabel("특별 무늬") }
+                        }
+                        Text(verbatim: kind).petFont(12.5).foregroundStyle(HabitatStyle.secondary).lineLimit(1)
+                        TimelineView(.periodic(from: .now, by: 60)) { timeline in
+                            Text(verbatim: detail(timeline.date)).petFont(12.5).monospacedDigit().foregroundStyle(HabitatStyle.muted).lineLimit(1)
+                        }
+                        // 나와 있는 펫은 오른쪽 위 "사용 중" 표시로 충분해 글을 두지 않는다. 다른 펫의 "사용하기"는 눈에 띄지 않게 옅게 두고 포인터를 올리면 밝힌다.
                     }
-                VStack(spacing: 5) {
-                    HStack(spacing: 4) {
-                        Text(verbatim: pet.name ?? speciesName).petFont(15, .semibold).lineLimit(1)
-                        if pet.isRare { Image(systemName: "sparkle").font(.system(size: 10, weight: .semibold)).foregroundStyle(HabitatStyle.gold).accessibilityLabel("특별 무늬") }
-                    }
-                    Text(verbatim: kind).petFont(12.5).foregroundStyle(HabitatStyle.secondary).lineLimit(1)
-                    TimelineView(.periodic(from: .now, by: 60)) { timeline in
-                        Text(verbatim: detail(timeline.date)).petFont(12.5).monospacedDigit().foregroundStyle(HabitatStyle.muted).lineLimit(1)
-                    }
-                    // 나와 있는 펫은 오른쪽 위 "사용 중" 표시로 충분해 글을 두지 않는다. 다른 펫의 "사용하기"는 눈에 띄지 않게 옅게 두고 포인터를 올리면 밝힌다.
+                    .frame(height: 78, alignment: .top).padding(.top, 10)
                 }
-                .frame(height: 78, alignment: .top).padding(.top, 10)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity)
-            .background { Self.shape.fill(LinearGradient(colors: [.white.opacity(out ? 0.11 : 0.07), .white.opacity(0.02)], startPoint: .top, endPoint: .bottom)) }
-            .overlay {
-                let edge = pet.isRare ? HabitatStyle.gold : Color.white
-                Self.shape.strokeBorder(LinearGradient(colors: [edge.opacity(out ? 0.5 : hovering ? 0.32 : 0.18), edge.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            .buttonStyle(.plain)
+            .disabled(waiting)
+            // 누르면 데리고 나오는 카드라 손가락 커서를 보인다. 나와 있는 펫은 눌러도 아무 일이 없어 화살표로 둔다.
+            .pointerStyle(tappable ? .link : nil)
+            .help(waiting ? Text("자리가 나면 저절로 들어와요") : out ? Text("사용 중") : Text("사용하기"))
+            // 카드 하나를 한 번에 읽고, 누르면 데리고 나온다. 아래 모습 고르기는 따로 읽는다.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: ([pet.name ?? speciesName, kind] + lookLabel + [detail(.now)]).joined(separator: PetContent.listSeparator)))
+            .accessibilityValue(waiting ? Text("대기 중") : out ? Text("사용 중") : Text(""))
+            .accessibilityHint(tappable ? Text("사용하기") : Text(""))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityInputLabels([Text(verbatim: pet.name ?? speciesName)])
+            if let footer {
+                footer.padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 16)
             }
-            .contentShape(Self.shape)
         }
-        .buttonStyle(.plain)
-        .disabled(waiting)
+        .frame(maxWidth: .infinity)
+        .background { Self.shape.fill(LinearGradient(colors: [.white.opacity(out ? 0.11 : 0.07), .white.opacity(0.02)], startPoint: .top, endPoint: .bottom)) }
+        .overlay {
+            let edge = pet.isRare ? HabitatStyle.gold : Color.white
+            Self.shape.strokeBorder(LinearGradient(colors: [edge.opacity(out ? 0.5 : hovering ? 0.32 : 0.18), edge.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+        }
+        .contentShape(Self.shape)
         .opacity(waiting ? 0.45 : 1)
-        // 누르면 데리고 나오는 카드라 손가락 커서를 보인다. 나와 있는 펫은 눌러도 아무 일이 없어 화살표로 둔다.
-        .pointerStyle(out || waiting ? nil : .link)
         // 나와 있는 펫은 눌러도 아무 일이 없다. 막아 두면 카드가 흐려져서 대신 동작에서 거른다.
-        .scaleEffect(hovering && !out && !waiting && !calm ? 1.025 : 1)
+        .scaleEffect(hovering && tappable && !calm ? 1.025 : 1)
         .animation(.easeOut(duration: 0.2), value: hovering)
         .onHover { hovering = $0 }
-        .help(waiting ? Text("자리가 나면 저절로 들어와요") : out ? Text("사용 중") : Text("사용하기"))
-        // 카드 하나를 한 번에 읽고, 누르면 데리고 나온다.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: [pet.name ?? speciesName, kind, detail(.now)].joined(separator: PetContent.listSeparator)))
-        .accessibilityValue(waiting ? Text("대기 중") : out ? Text("사용 중") : Text(""))
-        .accessibilityHint(out || waiting ? Text("") : Text("사용하기"))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityInputLabels([Text(verbatim: pet.name ?? speciesName)])
     }
+}
+
+// 어른의 모습 고르기(EOLLA-204). Apple 에어팟 설정의 듣기 모드처럼 긴 알약 트랙 안에 아기, 꼬마, 어른 그림을 두고,
+// 고른 칸에 검은 알약이 미끄러져 옮겨 간다. 단계 이름은 트랙 아래에 둔다(윤환 참고 화면, 2026-12-01). 현재 펫 카드 안 아래쪽에 단다.
+// 그림은 단계마다 높이를 달리하고(32, 39, 46) 바닥을 맞춰 자람이 보인다. 고르지 않은 그림은 색을 두고 흐리게만 한다(흑백은 고장 난 것처럼 보였다).
+// 고르면 바로 저장하고 바탕화면에 그 모습이 보인다(PetStore.setLook). 다시 고르기 전까지 그대로다.
+struct PetLookPicker: View {
+    let pet: PetRecord
+    var calm = false
+    let choose: (PetStage) -> Void
+    @Namespace private var thumb
+
+    private static func height(_ look: PetStage) -> CGFloat { look == .baby ? 32 : look == .little ? 39 : 46 }
+
+    var body: some View {
+        let chosen = pet.shownStage
+        VStack(spacing: 10) {
+            HStack(spacing: 0) {
+                ForEach(PetRecord.looks, id: \.self) { look in
+                    let selected = chosen == look
+                    Button {
+                        withAnimation(calm ? nil : .spring(response: 0.36, dampingFraction: 0.84)) { choose(look) }
+                    } label: {
+                        PetPortrait(modelID: pet.modelID(for: look), color: pet.sceneColor, rare: pet.isRare, fill: 0.95)
+                            .frame(width: Self.height(look) * 2, height: Self.height(look))
+                            .frame(maxWidth: .infinity).frame(height: 50, alignment: .bottom)
+                            .opacity(selected ? 1 : 0.75)
+                            .frame(height: 60)
+                            .background {
+                                // 테두리나 그림자 없이 채우기만 한다. 테두리(strokeBorder)는 칸 경계에 세로 줄이 비쳤다(2026-12-01 캡처로 확인).
+                                if selected { Capsule().fill(.black).matchedGeometryEffect(id: "thumb", in: thumb) }
+                            }
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain).petPointer()
+                    .accessibilityLabel(Text(verbatim: look.title))
+                    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+            .padding(4)
+            .background(Capsule().fill(Color(white: 0.17)))
+            // 이름은 트랙 아래에 칸마다 둔다. VoiceOver는 위 버튼이 같은 이름을 읽으므로 숨긴다.
+            HStack(spacing: 0) {
+                ForEach(PetRecord.looks, id: \.self) { look in
+                    Text(verbatim: look.title).petFont(14, chosen == look ? .semibold : .medium)
+                        .foregroundStyle(chosen == look ? HabitatStyle.ink : HabitatStyle.muted)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.horizontal, 4)
+            .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("모습"))
+    }
+}
+
+#Preview("모습 고르기") {
+    var pet = PetRecord(species: "gecko", family: "lizard")
+    pet.hatched = true
+    pet.activeSeconds = PetStage.grown.start
+    return PetLookPicker(pet: pet) { _ in }.frame(width: 280).padding()
 }
 
 #Preview("내 펫") { PetMyPetsView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }

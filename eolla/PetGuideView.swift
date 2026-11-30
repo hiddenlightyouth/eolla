@@ -221,10 +221,10 @@ struct PetGuideView: View {
                      // 끌기 연출에서 들린 동안은 바탕화면과 같은 들림 자세로 목덜미를 잡힌 채 버둥거린다.
                      mood: lifted ? .held : store.mood == .happy ? .happy : .idle,
                      reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false,
-                     petID: store.current?.id, meal: store.meal,
+                     petKey: store.current?.sceneKey, meal: store.meal,
                      onMealEnd: { store.finishMealOffDesktop($0) },
                      petting: store.petting,
-                     fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.stage) * 0.62),
+                     fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.shownStage) * 0.62),
                      // 배고픔 단계에서는 생각 풍선(고기, 물방울)을 직접 보여 준다.
                      craving: step == .needs ? demoCraving : [],
                      greets: store.greets, greetLevel: store.greetLevel,
@@ -536,15 +536,16 @@ private struct ClickRipple: View {
             .keyframeAnimator(initialValue: Wave(), trigger: trigger) { content, wave in
                 content.scaleEffect(wave.scale).opacity(wave.opacity)
             } keyframes: { _ in
+                // 늦게 시작하는 고리의 기다림(delay)은 첫 키프레임 길이에 합친다. 그동안 투명도가 0이라 모습은 같다.
+                // 기다림을 따로 두면 첫 고리(delay 0)가 길이 0인 키프레임이 되어 macOS 15에서 크기가 NaN이 되고 AppKit이 앱을 멈췄다
+                // (setFrameTransform의 유한값 검사, EOLLA-211). 아주 짧은 길이(0.001초)로 피하는 것보다 키프레임을 하나 줄이는 편이 안전하다.
                 KeyframeTrack(\.scale) {
-                    LinearKeyframe(0.15, duration: 0.01)
-                    LinearKeyframe(0.15, duration: delay)
+                    LinearKeyframe(0.15, duration: 0.01 + delay)
                     CubicKeyframe(reach * 0.75, duration: 0.18)
                     CubicKeyframe(reach, duration: 0.34)
                 }
                 KeyframeTrack(\.opacity) {
-                    LinearKeyframe(0, duration: 0.01)
-                    LinearKeyframe(0, duration: delay)
+                    LinearKeyframe(0, duration: 0.01 + delay)
                     LinearKeyframe(strength, duration: 0.06)
                     LinearKeyframe(strength * 0.8, duration: 0.14)
                     LinearKeyframe(0, duration: 0.32)

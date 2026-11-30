@@ -33,14 +33,32 @@ struct PetRecord: Codable, Equatable, Identifiable {
     // 사용자가 눌러 알을 깬 때. 함께한 시간은 여기서부터 센다. 알일 때는 시간이 흐르지 않는다(사용자 결정, 2026-11-18).
     // 이 값이 생기기 전에 깬 펫(nil)은 데려온 때부터 센다.
     var hatchedAt: Date?
+    // 어른이 된 펫이 바탕화면과 관리 창에 보일 모습("baby", "little"). 비우면 어른 모습이다. 내 펫에서 고른다(EOLLA-204).
+    // 진짜 단계(stage)는 그대로라 성장, 알이 오는 때, 자리, 도감, 통계는 바뀌지 않는다.
+    // PetStage가 아니라 글자로 둔다. 나중 버전이 새 값을 써도 이 버전이 기록 전체를 손상으로 읽지 않고 어른 모습으로 둔다.
+    var look: String?
+    // 모습을 고른 때. 이름(renamedAt)처럼 iCloud로 합칠 때 나중에 고른 쪽을 따른다. 이 필드를 모르는 이전 버전 앱이 빼고 올려도
+    // 시각이 없는 쪽이 지므로 고른 모습이 남는다.
+    var lookChangedAt: Date?
 
     static let hatchSeconds = PetStage.baby.start
     // 다 자란 알이 사용자를 기다리는 중. 이때는 성장 시간을 더하지 않는다.
     var isEggWaiting: Bool { hatched == false && activeSeconds >= Self.hatchSeconds }
 
     var stage: PetStage { hatched == false ? .egg : PetStage(activeSeconds: activeSeconds) }
+    // 보이는 단계. 어른이 고른 모습(look)이 아기나 꼬마면 그 단계이고, 아니면 진짜 단계다(EOLLA-204).
+    // 모델, 무대 크기, 인사말이 이 값을 쓴다. 성장 규칙과 기록은 stage를 쓴다.
+    var shownStage: PetStage {
+        guard isGrown, let chosen = look.flatMap(PetStage.init(rawValue:)), Self.looks.contains(chosen) else { return stage }
+        return chosen
+    }
+    // 어른이 고를 수 있는 모습. 알은 모든 종이 같은 모델이고 누르면 깨는 동작과 부딪혀 뺐다(사용자 결정, 2026-11-30).
+    static let looks: [PetStage] = [.baby, .little, .grown]
     // 단계와 종에 맞는 모델 이름은 종족 데이터가 정한다.
-    var modelID: String { PetContent.family(family)?.modelID(stage: stage, species: species) ?? stage.rawValue }
+    var modelID: String { modelID(for: shownStage) }
+    func modelID(for stage: PetStage) -> String { PetContent.family(family)?.modelID(stage: stage, species: species) ?? stage.rawValue }
+    // 장면이 펫 바꾸기 연출을 할지 가리는 값. 다른 펫이 나오거나 같은 펫의 모습이 바뀌면 달라진다(PetSceneView.petKey).
+    var sceneKey: String { "\(id.uuidString)/\(shownStage.rawValue)" }
     // 다음 단계의 모델 이름. 다 자랐으면 nil이다. 바탕화면 장면이 미리 풀어 두어 알이 깨거나 자라는 순간 멈칫하지 않는다(EOLLA-42).
     var nextModelID: String? {
         guard let next = PetStage.allCases.first(where: { $0 > stage }) else { return nil }
@@ -49,8 +67,13 @@ struct PetRecord: Codable, Equatable, Identifiable {
     var isGrown: Bool { activeSeconds >= PetStage.grown.start }
     // 장면에 칠할 색 이름("종/털색"). 상점에서 산 품종의 알은 금빛 별이 붙는다("paid:" 앞머리). 무료 알에서 나온 유료 품종은 붙지 않는다.
     var sceneColor: String {
-        let name = PetContent.species(species)?.colors == nil ? color : "\(species)/\(color)"
+        let name = Self.paintName(species: species, color: color)
         return stage == .egg && PetContent.species(species)?.paid == true && lucky != true ? PetTint.paidEgg(name) : name
+    }
+    // 종과 털색으로 장면에 칠할 이름. 털색 목록이 있는 종이면 "종/털색", 없으면 털색 그대로다.
+    // 온보딩의 알도 이 이름으로 칠해야 받은 뒤의 알과 색이 같다(EOLLA-208).
+    static func paintName(species: String, color: String) -> String {
+        PetContent.species(species)?.colors == nil ? color : "\(species)/\(color)"
     }
     // 종족 데이터에 있는 종인지. 저장 데이터를 읽을 때 손상 여부를 가린다.
     var isKnownSpecies: Bool { PetContent.family(family)?.contains(species) == true }
@@ -895,6 +918,31 @@ final class PetStore: ObservableObject {
 
     func bringOutResting(_ id: UUID) { bringOut(id: id, source: "menu") }
 
+    // 어른 펫의 모습을 고른다(EOLLA-204). 나와 있는 펫이면 바로 바뀌고(바꾸는 연출), 아니면 다음에 나올 때 그 모습이다.
+    // 다시 고르기 전까지 그대로다. 어른이 아니거나 고를 수 없는 단계면 하지 않는다.
+    func setLook(_ stage: PetStage, id: UUID) {
+        guard canPersist, PetRecord.looks.contains(stage) else { return }
+        let look = stage == .grown ? nil : stage.rawValue
+        func change(_ pet: inout PetRecord) -> Bool {
+            guard pet.id == id, pet.isGrown, pet.shownStage != stage else { return false }
+            pet.look = look
+            pet.lookChangedAt = Date()
+            track("pet_look_changed", petParameters(pet).merging(["look": stage.rawValue, "out": current?.id == id]) { $1 })
+            return true
+        }
+        var changed = false
+        if var pet = habitat.current, change(&pet) { habitat.current = pet; changed = true }
+        // 기록을 복사해 고친 뒤 되돌려 넣는다. 저장소 안의 기록을 inout으로 넘기면 change 안의 current 읽기와 겹쳐 접근 충돌이 난다.
+        if let index = habitat.collection.firstIndex(where: { $0.id == id }) {
+            var pet = habitat.collection[index]
+            if change(&pet) { habitat.collection[index] = pet; changed = true }
+        }
+        guard changed else { return }
+        habitat.updatedAt = Date()
+        save()
+        desktop?.sync()
+    }
+
     // 나온 친구가 꼬마, 어른이 되는 순간 문 앞에 알 하나가 찾아온다. 이미 기다리는 알이 있으면 쌓지 않고 지나간다.
     private func eggVisits(from before: Double, to after: Double) {
         guard habitat.doorEgg == nil, current?.hatched != false else { return }
@@ -927,10 +975,7 @@ final class PetStore: ObservableObject {
         pendingGrowth = 0
         pendingCare = 0
         clearPetInteraction()
-        habitat.legacyResetAt = habitat.resetCutoff
-        // 지운 펫은 ID로 남겨 다른 Mac의 기록과 합칠 때 되살아나지 않게 한다(merged의 retained).
-        let removed = habitat.ownedPets + [doorEgg].compactMap { $0 }
-        habitat.removedPetIDs = Set((habitat.removedPetIDs ?? []) + removed.map(\.id)).sorted { $0.uuidString < $1.uuidString }
+        markRemoved((habitat.ownedPets + [doorEgg].compactMap { $0 }).map(\.id))
         habitat.current = nil
         habitat.resting = nil
         habitat.waiting = nil
@@ -1048,7 +1093,7 @@ final class PetStore: ObservableObject {
     // 자라는 순간(어른이 되어 종이 드러난 뒤 30분). 메뉴 막대가 이 순간을 크게 받아 준다.
     static let growthMomentSeconds: Double = 1800
     var growthMoment: PetStage? {
-        guard let pet = current, pet.stage == .grown, pet.activeSeconds - pet.stage.start < Self.growthMomentSeconds else { return nil }
+        guard let pet = current, pet.stage == .grown, pet.shownStage == .grown, pet.activeSeconds - pet.stage.start < Self.growthMomentSeconds else { return nil }
         return pet.stage
     }
 
@@ -1149,7 +1194,8 @@ final class PetStore: ObservableObject {
         menuBarHops += 1
         reactionUntil = Date().addingTimeInterval(2)
         mood = .happy
-        let lines = Self.greetingLines(stage: current?.stage, at: Date())
+        // 인사말은 보이는 모습을 따른다. 아기 모습을 고른 어른은 아기 말을 한다(EOLLA-204).
+        let lines = Self.greetingLines(stage: current?.shownStage, at: Date())
         greetingLine = lines.filter { $0 != greetingLine }.randomElement() ?? lines[0]
         greeting = true
     }
@@ -1528,6 +1574,12 @@ final class PetStore: ObservableObject {
         merged.lucky = mine.lucky ?? theirs.lucky
         // 두 Mac에서 따로 깼다면 먼저 깬 때를 남긴다.
         if let hatchedAt = [mine.hatchedAt, theirs.hatchedAt].compactMap({ $0 }).min() { merged.hatchedAt = hatchedAt }
+        // 모습은 나중에 고른 쪽을 따른다(EOLLA-204). 이 필드를 모르는 이전 버전 앱을 거친 기록은 시각이 없어 진다.
+        if mine.lookChangedAt != theirs.lookChangedAt {
+            let chosen = (mine.lookChangedAt ?? .distantPast) > (theirs.lookChangedAt ?? .distantPast) ? mine : theirs
+            merged.look = chosen.look
+            merged.lookChangedAt = chosen.lookChangedAt
+        }
         return merged
     }
 
@@ -1831,16 +1883,26 @@ final class PetStore: ObservableObject {
         desktop?.sync()
     }
 
-    // 관리자: 문 앞에 알을 바로 부른다(이미 있으면 새 알로 바꾼다).
-    // 개발하며 생긴 펫을 지운다(디버그 창 관리자 탭). 나와 있는 펫은 지우지 않는다. 사용자 화면에는 지우는 기능이 없다(펫은 사라지지 않는다).
+    // 개발하며 생긴 펫을 지운다(디버그 창 관리자 탭). 나와 있는 펫은 지우지 않는다. 사용자 화면에는 지우는 기능이 없다(펫은 사라지지 않는다, EOLLA-35).
+    // 지운 ID를 남긴다. 전에는 남기지 않아 iCloud로 다른 Mac의 기록과 합치면 되살아났고, 대기 칸(waiting)의 펫은 지우지 못했다(2026-11-30).
     func debugRemovePet(_ id: UUID) {
         guard canPersist, current?.id != id else { return }
         habitat.resting = resting.filter { $0.id != id }
+        habitat.waiting = waitingPets.contains { $0.id == id } ? waitingPets.filter { $0.id != id } : habitat.waiting
         habitat.collection.removeAll { $0.id == id }
+        markRemoved([id])
         habitat.updatedAt = Date()
         save()
     }
 
+    // 지운 펫의 ID를 남겨 다른 Mac의 기록과 합칠 때 되살아나지 않게 한다(merged의 retained). 재설정과 디버그 펫 지우기가 같이 쓴다.
+    // removedPetIDs가 처음 생기면 예전 재설정 기준이 resetAt에서 legacyResetAt으로 넘어가므로(resetCutoff), 먼저 지금 기준을 옮겨 둔다.
+    private func markRemoved(_ ids: [UUID]) {
+        habitat.legacyResetAt = habitat.resetCutoff
+        habitat.removedPetIDs = Set((habitat.removedPetIDs ?? []) + ids).sorted { $0.uuidString < $1.uuidString }
+    }
+
+    // 관리자: 문 앞에 알을 바로 부른다(이미 있으면 새 알로 바꾼다).
     func debugDoorEgg() {
         let species = drawSpecies()
         habitat.doorEgg = PetRecord(species: species, color: PetContent.randomColor(species: species), name: Self.randomNames.randomElement(), family: PetContent.family(of: species)?.id ?? PetContent.defaultFamily)
@@ -1868,10 +1930,12 @@ final class PetStore: ObservableObject {
     // 배터리 상태를 흉내 낸다. 다음 배터리 읽기(5초 뒤)가 오면 실제 값으로 돌아간다.
     func debugBattery(level: Int, onPower: Bool) {
         let next = PetBattery.Reading(level: level, onPower: onPower)
-        if let previous = battery, !previous.onPower, onPower { cheer([String(localized: "힘이 나요!"), "\u{26A1}\u{FE0F}"]) }
+        let plugged = battery.map { !$0.onPower && onPower } == true
         battery = next
         lastBatteryCheck = ProcessInfo.processInfo.systemUptime + 25
         reactionUntil = .distantPast
+        // 반기기는 기분을 되돌린 뒤에 건다. 앞에서 걸면 바로 뒤의 reactionUntil이 지워 말풍선이 뜨지 않았다(2026-11-30 VM 점검).
+        if plugged { cheer([String(localized: "힘이 나요!"), "\u{26A1}\u{FE0F}"]) }
         tick()
     }
 

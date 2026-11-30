@@ -105,9 +105,8 @@ struct PetShopView: View {
                 if let offered { store.adopt(species: offered.id, color: picked[offered.id]) }
                 onClose()
             }
-        } message: {
-            Text("현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 언제든 다시 바탕화면에 표시할 수 있어요.")
         }
+        // 안내 문장("현재 펫은 쉬러 가요...")은 윤환 의견으로 뺐다(EOLLA-204, 2026-12-01). 제목과 "알 받기"만 둔다.
     }
 
     // 전체 해금 묶음 칸. 가격을 받았고 아직 다 갖지 않았을 때만 보인다(상품이 없으면 눌러도 살 수 없는 칸이 되므로 숨긴다).

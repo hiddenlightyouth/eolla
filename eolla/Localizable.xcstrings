@@ -1,6 +1,118 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "새 버전을 사용할 수 있음" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A new version is available"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいバージョンが利用可能です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 버전을 사용할 수 있음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新版本可用"
+          }
+        }
+      }
+    },
+    "App Store에서 %@ 버전으로 업데이트할 수 있어요!" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can update to version %@ on the App Store!"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Storeでバージョン %@ にアップデートできます！"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store에서 %@ 버전으로 업데이트할 수 있어요!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以在 App Store 更新到 %@ 版本！"
+          }
+        }
+      }
+    },
+    "업데이트 알림" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update alerts"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデートの通知"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 알림"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新提醒"
+          }
+        }
+      }
+    },
+    "App Store에 새 버전이 나오면 알립니다. 같은 버전은 7일에 한 번만 다시 알립니다." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tells you when a new version is on the App Store. Reminds you about the same version at most once every 7 days."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Storeに新しいバージョンが出たらお知らせします。同じバージョンは7日に1回だけもう一度お知らせします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store에 새 버전이 나오면 알립니다. 같은 버전은 7일에 한 번만 다시 알립니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store 有新版本时提醒你。同一版本每 7 天最多再提醒一次。"
+          }
+        }
+      }
+    },
     "1분 뒤에 다시 전송할 수 있습니다" : {
       "localizations" : {
         "en" : {
@@ -141,58 +253,30 @@
         }
       }
     },
-    "앱 정보 전송" : {
+    "함께 전송되는 정보" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send app information"
+            "value" : "Information sent with your feedback"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アプリ情報の送信"
+            "value" : "一緒に送信される情報"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "앱 정보 전송"
+            "value" : "함께 전송되는 정보"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "发送应用信息"
-          }
-        }
-      }
-    },
-    "사용자의 앱 정보를 함께 전송하여 빠른 문제 해결에 사용합니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We send your app information along with your feedback to help solve problems quickly."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アプリの情報を一緒に送信し、問題の迅速な解決に役立てます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "사용자의 앱 정보를 함께 전송하여 빠른 문제 해결에 사용합니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将一并发送你的应用信息，用于快速解决问题。"
+            "value" : "一并发送的信息"
           }
         }
       }
@@ -2960,6 +3044,34 @@
         }
       }
     },
+    "꼬마 모습" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Little Look"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チビの姿"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "꼬마 모습"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小家伙样子"
+          }
+        }
+      }
+    },
     "꼼지락, 안에서 움직이고 있어요" : {
       "localizations" : {
         "en" : {
@@ -5581,30 +5693,30 @@
         }
       }
     },
-    "새 버전 업데이트" : {
+    "업데이트 준비됨" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Update Available"
+            "value" : "Update Ready"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アップデートがあります"
+            "value" : "アップデートの準備完了"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "새 버전 업데이트"
+            "value" : "업데이트 준비됨"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有可用更新"
+            "value" : "更新已就绪"
           }
         }
       }
@@ -6143,6 +6255,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "宝宝"
+          }
+        }
+      }
+    },
+    "아기 모습" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baby Look"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あかちゃんの姿"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아기 모습"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宝宝样子"
           }
         }
       }
@@ -10286,34 +10426,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "当前宠物"
-          }
-        }
-      }
-    },
-    "현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 언제든 다시 바탕화면에 표시할 수 있어요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your current pet takes a rest (grown pets stay in the collection). Show it on your desktop again anytime from My Pets."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今のペットは休憩に入ります（おとなは図鑑に残ります）。マイペットからいつでもまたデスクトップに表示できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 언제든 다시 바탕화면에 표시할 수 있어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前宠物会去休息（成年宠物会保留在图鉴中）。随时可以在“我的宠物”中把它重新显示在桌面上。"
           }
         }
       }

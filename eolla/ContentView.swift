@@ -28,6 +28,8 @@ struct ContentView: View {
     @ObservedObject private var update = AppUpdate.shared
     @State private var editingName = false
     @FocusState private var nameFocused: Bool
+    // 이름을 고치는 동안 입력란 바깥을 누르는지 지켜본다(EOLLA-232).
+    @State private var outsideClickMonitor: Any?
     // 피드백 화면을 닫으면 연 곳으로 돌아간다(설정에서 열었으면 설정, 메뉴 막대에서 열었으면 첫 화면).
     @State private var feedbackReturn: PetHomePage?
 
@@ -91,17 +93,19 @@ struct ContentView: View {
             Spacer()
             // App Store에 새 버전이 있으면 버튼 줄 왼쪽에 업데이트 버튼이 나온다(AppUpdate). 금빛 기호로 눈에 띄게 한다.
             if let version = update.available {
-                Button { update.openStore() } label: {
+                Button { update.openStore(from: "home") } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "arrow.down.circle.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(HabitatStyle.gold)
-                        Text("새 버전 업데이트").petFont(13, .semibold)
+                        Text("업데이트 준비됨").petFont(13, .semibold)
                     }
                     .padding(.horizontal, 16).frame(height: 40).contentShape(Capsule())
                 }
                 .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
+                // 테두리에 금빛이 한 바퀴씩 돈다(사용자 요청, 2026-12-01). 움직임 줄이기면 멈춘 금빛 테두리다. 다른 화면을 펼친 동안은 멈춘다.
+                .overlay { UpdateShineBorder(animated: !store.reducedMotion && page == nil) }
                 .help(Text("새 버전 \(version) 업데이트"))
                 .accessibilityLabel(Text("새 버전 \(version) 업데이트"))
-                .accessibilityInputLabels([Text("새 버전 업데이트"), Text("업데이트")])
+                .accessibilityInputLabels([Text("업데이트 준비됨"), Text("업데이트")])
                 .transition(.opacity)
             }
             HStack(spacing: 8) {
@@ -172,7 +176,7 @@ struct ContentView: View {
                           rare: store.current?.isRare ?? false, calm: store.reducedMotion,
                           egg: store.eggPhase, paused: page != nil || store.guide != nil,
                           crisp: true,
-                          fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.stage) * 0.92),
+                          fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.shownStage) * 0.92),
                           onEggTap: { store.greet() })
                 // VoiceOver와 음성 명령에서는 무대의 펫이 누를 수 있는 버튼 하나다. 누르면 화면을 누른 것과 같다.
                 .accessibilityLabel(Text(store.name))
@@ -363,7 +367,7 @@ struct PetOnboardingView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             // 다 자란 모습은 미리 보여 주지 않는다. 자라면서 알아가는 것이 가장 큰 놀라움이다.
-            PetSceneView(modelID: "egg", color: color, mood: step == 0 && reveal >= 3 ? .happy : .idle, reducedMotion: calm, closeUp: true, lean: lean, heartbeats: heartbeats)
+            PetSceneView(modelID: "egg", color: PetRecord.paintName(species: species, color: color), mood: step == 0 && reveal >= 3 ? .happy : .idle, reducedMotion: calm, closeUp: true, lean: lean, heartbeats: heartbeats)
                 .frame(width: 320, height: 264)
                 .contentShape(Rectangle())
                 .onTapGesture { heartbeats += 1 }
@@ -594,6 +598,9 @@ extension ContentView {
                         try? await Task.sleep(for: .milliseconds(60))
                         nameFocused = true
                     }
+                    // macOS에서는 빈 곳을 눌러도 입력란이 커서를 놓지 않는다. 바깥을 누르면 Enter처럼 저장하고 끝낸다(EOLLA-232).
+                    .onAppear { watchOutsideClicks() }
+                    .onDisappear { stopWatchingOutsideClicks() }
                     .accessibilityLabel("펫 이름")
             } else {
                 Text(store.name).lineLimit(1).accessibilityAddTraits(.isHeader)
@@ -607,10 +614,30 @@ extension ContentView {
     }
 
     private func finishNaming() {
+        guard editingName else { return }
         let trimmed = store.name.trimmingCharacters(in: .whitespacesAndNewlines)
         // 비워 두면 새 이름을 다시 뽑는다.
         store.setName(trimmed.isEmpty ? PetStore.randomNames.randomElement()! : trimmed, finished: true)
         editingName = false
+    }
+
+    // 창 안의 마우스 누름을 먼저 본다. 글 입력란이 아닌 곳이면 이름을 저장하고, 누른 동작(버튼, 펫 쓰다듬기)은 그대로 이어진다.
+    private func watchOutsideClicks() {
+        stopWatchingOutsideClicks()
+        outsideClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+            guard let content = event.window?.contentView else { return event }
+            let point = content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
+            let hit = content.hitTest(point)
+            if !(hit is NSTextField || hit is NSTextView) {
+                Task { @MainActor in finishNaming() }
+            }
+            return event
+        }
+    }
+
+    private func stopWatchingOutsideClicks() {
+        if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
+        outsideClickMonitor = nil
     }
 }
 
@@ -864,6 +891,11 @@ struct PetSettingsView: View {
                         .petFont(13).foregroundStyle(HabitatStyle.secondary)
                         .padding(.horizontal, 22).padding(.bottom, 20)
                 }
+                line
+                // App Store 새 버전을 시스템 알림으로 알린다(AppUpdate, EOLLA-234). 끄면 관리 창 위쪽, 메뉴 막대, 이 화면 맨 아래 표시만 남는다.
+                row("업데이트 알림", detail: "App Store에 새 버전이 나오면 알립니다. 같은 버전은 7일에 한 번만 다시 알립니다.") {
+                    toggle("업데이트 알림", $update.alertsEnabled)
+                }
             }
             // 피드백 보내기(EOLLA-213). 누르면 관리 창 전체에 피드백 화면을 펼치고, 닫으면 설정으로 돌아온다.
             card("피드백") {
@@ -941,7 +973,7 @@ struct PetSettingsView: View {
             if let version = update.available {
                 HStack(spacing: 8) {
                     Text("새 버전이 나왔습니다 (\(version))").foregroundStyle(HabitatStyle.secondary)
-                    Button("업데이트") { update.openStore() }.buttonStyle(.link).petPointer()
+                    Button("업데이트") { update.openStore(from: "settings") }.buttonStyle(.link).petPointer()
                 }
                 .petFont(12.5).frame(maxWidth: .infinity).padding(.top, -24)
             }
@@ -1112,23 +1144,20 @@ struct PetCollectionView: View {
             })
         }
         return PetPage(title: "도감", width: 920, onClose: onClose) {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 44) {
-                    ForEach(sections, id: \.family.id) { section in self.section(section.family, section.list) }
-                }
-                // 새 알 확률은 도감 맨 아래의 옅은 글자 링크로 둔다. 큰 앱의 안내 링크처럼 칸들과 다투지 않게 하고,
-                // 도감 칸의 "상점" 링크와 같은 글자와 꺾쇠 모양이다(사용자 의견, 2026-11-18: 고급스럽게, 진행 별과 종 수는 뺐다).
-                Button { showingOdds = true } label: {
-                    HStack(spacing: 4) {
-                        Text("확률에 관하여").petFont(12.5, .medium)
-                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
-                    }
-                    .foregroundStyle(HabitatStyle.muted).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).petPointer()
-                .frame(maxWidth: .infinity)
-                .padding(.top, 56)
+            VStack(alignment: .leading, spacing: 44) {
+                ForEach(sections, id: \.family.id) { section in self.section(section.family, section.list) }
             }
+        } trailing: {
+            // 새 알 확률은 제목 줄 오른쪽 끝의 옅은 글자 링크로 둔다. 전에는 도감 맨 아래에 있어 끝까지 내려야 보였다(EOLLA-233).
+            // 도감 칸의 "상점" 링크와 같은 글자와 꺾쇠 모양이다(사용자 의견, 2026-11-18: 고급스럽게, 진행 별과 종 수는 뺐다).
+            Button { showingOdds = true } label: {
+                HStack(spacing: 4) {
+                    Text("확률에 관하여").petFont(12.5, .medium)
+                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                }
+                .foregroundStyle(HabitatStyle.muted).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).petPointer()
         }
     }
 
@@ -1201,7 +1230,8 @@ private struct SpeciesCard: View {
         VStack(spacing: 0) {
             ZStack {
                 if let pet {
-                    PetPortrait(modelID: pet.modelID, color: pet.sceneColor, rare: pet.isRare, order: order)
+                    // 도감은 고른 모습이 아니라 진짜 단계 모습이다(EOLLA-204).
+                    PetPortrait(modelID: pet.modelID(for: pet.stage), color: pet.sceneColor, rare: pet.isRare, order: order)
                 } else {
                     Circle().fill(RadialGradient(colors: [.white.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 62))
                         .frame(width: 124, height: 124).offset(y: 6)
@@ -1303,11 +1333,13 @@ private struct SpeciesCard: View {
 #Preview("설정") { PetSettingsView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
 #Preview("도감") { PetCollectionView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
 // 창 전체를 쓰는 화면의 틀(설정, 도감, 상점, 내 펫). 왼쪽 위의 둥근 X나 Esc로 닫고, 내용은 가운데 폭 안에서 위아래로 스크롤한다.
-struct PetPage<Content: View>: View {
+struct PetPage<Content: View, Trailing: View>: View {
     let title: LocalizedStringKey
     var width: CGFloat = 520
     let onClose: () -> Void
     @ViewBuilder var content: Content
+    // 제목 줄 오른쪽 끝에 두는 것. 도감의 "확률에 관하여" 링크가 쓴다(EOLLA-233).
+    @ViewBuilder var trailing: Trailing
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1320,6 +1352,7 @@ struct PetPage<Content: View>: View {
                 .keyboardShortcut(.cancelAction).help("닫기").accessibilityLabel("닫기")
                 Text(title).petFont(22, .bold)
                 Spacer()
+                trailing
             }
             .padding(.horizontal, 40).padding(.top, 20).padding(.bottom, 16)
             ScrollView {
@@ -1330,6 +1363,12 @@ struct PetPage<Content: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(HabitatStyle.ink)
+    }
+}
+
+extension PetPage where Trailing == EmptyView {
+    init(title: LocalizedStringKey, width: CGFloat = 520, onClose: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+        self.init(title: title, width: width, onClose: onClose, content: content, trailing: { EmptyView() })
     }
 }
 

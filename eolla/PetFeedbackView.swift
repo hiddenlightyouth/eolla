@@ -2,7 +2,7 @@ import SwiftUI
 
 // 피드백 보내기 화면(EOLLA-213). 설정의 "피드백" 카드와 메뉴 막대의 "피드백 보내기"에서 연다.
 // 관리 창 전체에 펼친다(설정, 도감과 같은 PetPage). 따로 작은 창을 띄우지 않는다(사용자 결정, 2026-11-12).
-// 보낼 진단 정보는 "앱 정보 전송"에 모두 보여 준다(App Store 심사 지침 5.1.1). 보내는 방법과 형식은 PetFeedback에 있다.
+// 보낼 진단 정보는 "함께 전송되는 정보"에 모두 보여 준다(App Store 심사 지침 5.1.1). 보내는 방법과 형식은 PetFeedback에 있다.
 // 낙관적으로 처리한다(사용자 결정, 2026-11-30): 전송을 누르면 바로 감사 화면을 보이고, 실제 전송과 다시 보내기는
 // PetFeedbackOutbox가 뒤에서 한다. 그래서 이 화면에는 보내는 중이나 실패 안내가 없다.
 // 문구는 사용자가 피드백 화면 문구 정리 문서에서 정했다(2026-11-30).
@@ -82,7 +82,8 @@ struct PetFeedbackView: View {
             .onChange(of: draft.wantsReply) { _, on in focus = on ? .email : .message }
             if draft.wantsReply {
                 VStack(alignment: .leading, spacing: 8) {
-                    TextField("이메일 주소", text: $draft.email, prompt: Text(verbatim: "name@example.com"))
+                    TextField("이메일 주소", text: $draft.email, prompt: Text("이메일 주소"))
+                        .textInputSuggestions { ForEach(emailSuggestions, id: \.self) { Text(verbatim: $0).textInputCompletion($0) } }
                         .textFieldStyle(.plain).textContentType(.emailAddress).autocorrectionDisabled()
                         .petFont(14).focused($focus, equals: .email)
                         .padding(.horizontal, 14).frame(height: 40)
@@ -100,7 +101,7 @@ struct PetFeedbackView: View {
         }
     }
 
-    // 앱 정보 전송. 접어 두지만 펼치면 보낼 값을 그대로 보여 준다.
+    // 함께 전송되는 정보. 접어 두지만 펼치면 보낼 값을 그대로 보여 준다.
     // 여닫는 줄은 줄 전체를 누를 수 있는 버튼이다. 기본 DisclosureGroup은 꺾쇠와 글자만 눌려 잘 안 눌렸다(사용자 의견, 2026-11-30).
     // 모양과 동작은 확률 화면의 펼치기 줄(PetOddsView.disclosure)과 같다.
     private var contextList: some View {
@@ -112,7 +113,7 @@ struct PetFeedbackView: View {
                     Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                         .rotationEffect(.degrees(showsContext ? 90 : 0))
                         .foregroundStyle(HabitatStyle.muted)
-                    Text("앱 정보 전송").petFont(14, .medium)
+                    Text("함께 전송되는 정보").petFont(14, .medium)
                     Spacer(minLength: 8)
                 }
                 .frame(height: 36).contentShape(Rectangle())
@@ -141,9 +142,18 @@ struct PetFeedbackView: View {
                 .padding(.top, 4).padding(.leading, 20)
                 .transition(.opacity)
             }
-            Text("사용자의 앱 정보를 함께 전송하여 빠른 문제 해결에 사용합니다")
-                .petFont(12.5).foregroundStyle(HabitatStyle.muted).fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    // 이메일 아이디를 치면 자주 쓰는 메일 주소를 이어 붙여 추천한다. "@" 뒤를 치기 시작하면 그 글자로 시작하는 곳만 남긴다.
+    private static let emailDomains = ["gmail.com", "naver.com", "icloud.com", "daum.net", "hanmail.net", "kakao.com", "outlook.com", "nate.com"]
+
+    private var emailSuggestions: [String] {
+        let text = draft.email.trimmingCharacters(in: .whitespaces)
+        let parts = text.split(separator: "@", omittingEmptySubsequences: false)
+        guard let id = parts.first, !id.isEmpty, parts.count <= 2, !text.contains(" ") else { return [] }
+        let typed = parts.count == 2 ? parts[1].lowercased() : ""
+        return Self.emailDomains.filter { $0.hasPrefix(typed) && $0 != typed }.map { "\(id)@\($0)" }
     }
 
     // 1초마다 다시 그려 1분 기다림이 끝나면 버튼이 저절로 켜진다.

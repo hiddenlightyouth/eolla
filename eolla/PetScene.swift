@@ -1718,10 +1718,10 @@ final class PetSceneController {
     }
 
     // 다른 펫으로 바꿀 때(펫 바꾸기): 지금 펫이 반짝이며 줄어 사라지고 새 펫이 같은 자리에 톡 튀어나온다(docs/feature-friends.md 5절).
-    // 장면은 펫 기록 id가 바뀐 것으로 안다. 처음 그릴 때와 움직임 줄이기에서는 바로 바뀐다.
-    private var shownPet: UUID?
+    // 장면은 펫 기록 id와 모습(PetRecord.sceneKey)이 바뀐 것으로 안다. 처음 그릴 때와 움직임 줄이기에서는 바로 바뀐다.
+    private var shownPet: String?
     private var switching = false
-    func switchPet(_ id: UUID?, reduced: Bool) {
+    func switchPet(_ id: String?, reduced: Bool) {
         defer { shownPet = id }
         guard let id, let old = shownPet, old != id, driving, !reduced else { return }
         switching = true
@@ -2808,8 +2808,9 @@ struct PetSceneView: NSViewRepresentable {
     var celebration = 0
     var showBounds = false
     var walking = 0
-    // 지금 보여 주는 펫 기록. 바뀌면 바꾸는 연출을 한다(switchPet). nil이면 연출하지 않는다.
-    var petID: UUID? = nil
+    // 지금 보여 주는 펫 기록과 모습(PetRecord.sceneKey). 바뀌면 바꾸는 연출을 한다(switchPet). nil이면 연출하지 않는다.
+    // 같은 펫의 모습만 바꿔도 연출한다(EOLLA-204).
+    var petKey: String? = nil
     var meal: PetMeal? = nil
     // 바탕화면이 아닌 곳에서 먹이 연출이 끝났을 때. 바탕화면은 DesktopPetController가 받는다.
     var onMealEnd: ((Int) -> Void)? = nil
@@ -2875,7 +2876,7 @@ struct PetSceneView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: SCNView, context: Context) {
-        context.coordinator.switchPet(petID, reduced: reducedMotion)
+        context.coordinator.switchPet(petKey, reduced: reducedMotion)
         context.coordinator.upcoming = upcoming
         context.coordinator.briskThoughts = briskThoughts
         context.coordinator.update(modelID: modelID, color: color, mood: mood, reduced: reducedMotion, rare: rare, egg: egg, walking: walking, meal: meal, work: work, petting: petting, craving: craving)
