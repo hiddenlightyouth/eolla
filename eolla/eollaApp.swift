@@ -273,7 +273,7 @@ struct PetMenuView: View {
     var body: some View {
         // App Store에 새 버전이 있으면 맨 위에 알린다(AppUpdate).
         if let version = update.available {
-            Button("새 버전 \(version) 업데이트") { menuAction("update"); update.openStore() }
+            Button("새 버전 \(version) 업데이트") { menuAction("update"); update.openStore(from: "menu_bar") }
             Divider()
         }
         Button("Eolla 열기") { AppDelegate.shared?.showHome() }
