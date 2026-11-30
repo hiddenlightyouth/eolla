@@ -67,6 +67,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 
 | 날짜 | 변경 | 이유 | 해야 할 일 |
 | --- | --- | --- | --- |
+| 2026-11-30 | 피드백 보내기(EOLLA-213): 첫 화면 오른쪽 아래 "피드백" 글자 링크, 설정 "피드백" 카드, 메뉴 막대 "피드백 보내기", 전송을 누르면 바로 감사 화면을 보이고 뒤에서 보내는 낙관적 처리(같은 `requestId`로 다시 보냄), 의견과 진단 정보와 고른 사람만 이메일을 `https://api.eolla.hidly.dev/v1/feedback`으로 보냄([feature-feedback.md](feature-feedback.md)) | 사용자가 이번 작업에서 Windows를 다루지 말라고 했다 | 같은 API를 `app.platform: "windows"`, `channel: "direct"`로 쓰는 피드백 페이지를 만든다. 형식은 `eolla-server/docs/api.md`, 시스템 묶음의 `os`와 `model`은 Windows 값으로 채운다. 화면 문구와 이메일 도메인 추천은 [feature-feedback.md](feature-feedback.md)의 사용 흐름을 따른다 |
 | 2026-11-30 | 걸을 때 멈칫(EOLLA-206): macOS는 창을 정수 pt로 옮기고 남는 소수 자리만큼 장면 안에서 펫을 옮겨 그린다(`DesktopPetController.walkNudge`) | Jira 이슈 라벨이 macOS뿐이다 | Windows에서 걷는 동안 창 위치가 정수 픽셀이나 DIP로 맞춰져 같은 멈칫이 생기는지 측정하고, 생기면 같은 방식으로 남는 자리를 장면에서 옮긴다 |
 | 2026-11-30 | 쉬거나 잘 때의 짧은 동작 프레임(EOLLA-207): 하품, 혀, 기지개, 떨림, 몸이 크게 도는 시선, 자세 맞추기, 자다 뒤척임 동안 boost, boost가 잠의 낮은 박자보다 앞섬 | Jira 이슈 라벨이 macOS뿐이다 | Windows 장면의 그리기 횟수 규칙에 같은 boost와 우선순위를 넣는다 |
 | 2026-11-30 | 쓰다듬은 직후 들기(EOLLA-205): 쓰다듬기가 끝나기 전에 들면 끝나는 순간의 기뻐하기가 들린 상태를 덮어써 들고 있는데도 앉아서 꼬리를 흔들었다. macOS는 들 때 쓰다듬기를 바로 마치고 기뻐하지 않는다(`PetStore.finishPetting(react:)`), `guideHop`도 들린 동안은 하지 않는다 | Jira 이슈 라벨이 macOS뿐이다 | `PetStore.Hold(true)`에서 `Petting`이면 기뻐하기 없이 쓰다듬기를 마치는 함수로 나누고(`Track`, `NoteGuide`, `lastPetted`는 남김), 튜토리얼을 넣을 때 칭찬 폴짝(macOS `guideHop`)에도 들린 동안은 기분을 바꾸지 않는 조건을 둔다 |

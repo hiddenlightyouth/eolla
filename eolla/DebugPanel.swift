@@ -30,7 +30,7 @@ final class DebugAccess: ObservableObject {
 
     // Mac 앱의 App Store 영수증에는 받은 경로가 적혀 있다. TestFlight는 "ProductionSandbox", App Store는 "Production"이다.
     // macOS TestFlight에서 AppTransaction 환경이 sandbox로 오지 않아(빌드 17에서 확인) 영수증을 먼저 본다.
-    private static var receiptIsTestFlight: Bool {
+    static var receiptIsTestFlight: Bool {
         guard let url = Bundle.main.appStoreReceiptURL, let data = try? Data(contentsOf: url) else { return false }
         return data.range(of: Data("ProductionSandbox".utf8)) != nil
     }
