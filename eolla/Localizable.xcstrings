@@ -3044,6 +3044,34 @@
         }
       }
     },
+    "꼬마 모습" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Little Look"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チビの姿"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "꼬마 모습"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小家伙样子"
+          }
+        }
+      }
+    },
     "꼼지락, 안에서 움직이고 있어요" : {
       "localizations" : {
         "en" : {
@@ -6227,6 +6255,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "宝宝"
+          }
+        }
+      }
+    },
+    "아기 모습" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baby Look"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あかちゃんの姿"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아기 모습"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宝宝样子"
           }
         }
       }
@@ -10370,34 +10426,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "当前宠物"
-          }
-        }
-      }
-    },
-    "현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 언제든 다시 바탕화면에 표시할 수 있어요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your current pet takes a rest (grown pets stay in the collection). Show it on your desktop again anytime from My Pets."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今のペットは休憩に入ります（おとなは図鑑に残ります）。マイペットからいつでもまたデスクトップに表示できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 언제든 다시 바탕화면에 표시할 수 있어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前宠物会去休息（成年宠物会保留在图鉴中）。随时可以在“我的宠物”中把它重新显示在桌面上。"
           }
         }
       }
