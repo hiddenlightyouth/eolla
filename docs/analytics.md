@@ -27,7 +27,7 @@
 | Google 애널리틱스 연결 확인 | 사용자가 할 일. 받은 파일의 `IS_ANALYTICS_ENABLED`가 false다. 요즘 SDK는 이 값을 보지 않지만, Firebase 콘솔의 프로젝트 설정, 통합에서 Google 애널리틱스가 연결돼 있는지 한 번 본다 |
 | Swift Package 추가 | 완료(2026-11-17, 사용자가 Xcode에서 추가). Firebase 13.2.0을 넣은 Debug 빌드 성공 |
 | Xcode Cloud 설정 파일 | 스크립트 완료. 워크플로 비밀 환경 변수 `GOOGLE_SERVICE_INFO_PLIST_BASE64` 등록은 사용자가 할 일(아래 "설정 파일 관리") |
-| App Store Connect 개인정보 라벨과 개인정보처리방침 | 처리방침 갱신 완료(2026-11-17, eolla-intro). App Store Connect 라벨 입력은 사용자가 할 일(아래 "App Store Connect 개인정보 라벨") |
+| App Store Connect 개인정보 라벨과 개인정보처리방침 | 처리방침 갱신 완료(2026-11-17, eolla-intro). App Store Connect 라벨 아홉 가지 입력과 게시 완료(2026-11-30, EOLLA-213. 그 전까지는 "Data Not Collected"로 게시되어 있었다) |
 | GA4 맞춤 측정기준과 측정항목 등록 | 사용자가 할 일(아래 표) |
 
 ## 처음 켜는 순서
@@ -82,7 +82,6 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `asleep_seconds` | 펫이 졸거나 자던 시간 |
 | `working_seconds` | 펫이 같이 일하던(맥북을 꺼낸) 시간 |
 | `eating_seconds` | 먹던 시간 |
-| `shy_seconds` | 낯선 곳에서 낯가리던 시간 |
 | `weather_seconds` | 비, 눈, 추위에 반응하던 시간 |
 | `warm_seconds` | 발열이나 더위로 더워하던 시간 |
 | `hungry_seconds`, `thirsty_seconds` | 게이지가 20% 아래였던 시간 |
@@ -98,23 +97,22 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `app_quit` | 정상 종료 | |
 | `app_uptime` | 30분마다, 잠자기, 종료 | 위 표 |
 | `screen_view` | 관리 창 안의 화면 전환 | `screen_name`: home, settings, collection, shop, events |
-| `home_opened` | 관리 창 열기 | `source`: menu_bar, reopen, care_reminder |
-| `menu_bar_action` | 메뉴 막대 항목 | `action`: hide, show, snack, water, update, quit. 펫 바꾸기는 메뉴 막대에서 뺐다(2026-11-17) |
+| `home_opened` | 관리 창 열기 | `source`: menu_bar, reopen, care_reminder, guide(튜토리얼이 창을 엶), feedback(메뉴 막대의 피드백 보내기, EOLLA-213) |
+| `menu_bar_action` | 메뉴 막대 항목 | `action`: hide, show, snack, water, update, feedback(EOLLA-213), quit. 펫 바꾸기는 메뉴 막대에서 뺐다(2026-11-17) |
 | `tutorial_begin`, `onboarding_step`, `tutorial_complete` | 첫 만남 화면(단계 0 알, 1 iCloud, 2 자동 실행, 3 사용 통계, 4 이름. 사용 통계를 켠 뒤의 단계만 보내진다) | `step`, `cloud_choice`, `login_choice`(on, off, none), `cloud_sync`, `launch_at_login`, `name_empty` |
+| `guide_begin`, `guide_step`, `guide_skip`, `guide_complete` | 펫 다루는 법 튜토리얼(`PetGuideView`, EOLLA-46). 첫 만남 화면의 `tutorial_*`와 다른 이벤트다. 단계 1 인사, 2 쓰다듬기, 3 끌어서 옮기기, 4 우클릭 메뉴, 5 배고픔과 목마름 | `guide_begin`: `source`(hatch, launch, replay, debug), `stage`. `guide_step`: `step`, `name`, `by`(action은 실제로 해 봄, button은 다음 버튼). `guide_skip`: `step`, `reason`(skip은 건너뛰기나 Esc, closed는 창 닫기) |
 | `pet_adopted` | 새 펫 | petParameters, `source`(onboarding, new_egg, door_egg, shop), `paid`, `first_pet`, `cloud_sync` |
 | `egg_ready` | 알이 30분을 채움 | petParameters |
 | `pet_hatched` | 알을 눌러 깨움 | petParameters |
 | `pet_stage_reached` | 꼬마, 어른이 됨 | petParameters |
 | `door_egg_arrived`, `door_egg_taken`, `pet_switched` | 여러 펫 | `egg_species`, `has_room`, `previous_stage`, `raising`. `pet_switched`는 `grown`(다 자란 펫을 데리고 나왔는지)과 `source`(my_pets)도 남긴다 |
-| `pet_reset` | 재설정하기(예전 "처음부터 다시") | petParameters, `resting`, `grown_pets`, `door_egg` |
+| `pet_reset` | 설정의 재설정(EOLLA-181부터 다 자란 펫과 도감까지 지움. 예전 "재설정하기", "처음부터 다시") | petParameters, `resting`, `grown_pets`, `door_egg` |
 | `pet_fed` | 간식 주기, 물 주기 | petParameters, `food`, `kind`, `reaction`(favorite, normal, full), `fullness`, `hydration`, `craving`, `first_favorite` |
 | `pet_greeted`, `pet_petted`, `pet_picked_up` | 클릭, 쓰다듬기, 들기 | `stage`, `mood` |
 | `pet_renamed` | 이름 입력을 마침 | petParameters, `name_length` |
 | `care_reminder_sent`, `care_reminder_opened` | 돌봄 알림 | `hunger`, `thirst` |
 | `weather_reaction` | 날씨 분류가 바뀜 | `weather` |
-| `location_access` | 위치 권한 상태가 바뀜 | `feature`(weather, places), `access` |
-| `place_strange`, `place_returned` | 낯선 곳, 익숙한 곳으로 돌아옴 | `known_places`(기억한 칸 수) |
-| `places_viewed` | 설정에서 저장된 위치 목록을 엶 | `known_places`(기억한 칸 수) |
+| `location_access` | 위치 권한 상태가 바뀜 | `feature`(weather), `access` |
 | `setting_changed` | 설정 값이 바뀜(2초 멈춘 뒤 한 번) | `setting`, `setting_value` |
 | `purchase_started`, `purchase_completed`, `purchase_cancelled`, `purchase_pending`, `purchase_failed` | 상점 결제. 1.0은 상점을 숨겨(`BreedShop.enabled = false`, 2026-11-18) 이 줄부터 `shop_load_failed`까지 구매 이벤트가 오지 않는다. 1.1에서 상점을 켜면 다시 온다 | `species`(전체 해금 묶음은 `all`), `product`, `price`, `owned`, `reason` |
 | `purchase`(Firebase 표준) | 결제 성공 | `Analytics.logTransaction`이 금액과 통화를 채운다 |
@@ -129,9 +127,11 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 
 ## 사용자 속성
 
-25개까지다. 지금 23개다.
+25개까지다. 지금 22개다. 1분마다 켜 둔 시간을 셀 때(`sample`) 모두 다시 계산해 바뀐 것만 Firebase에 넣는다. 저장할 때는 설정이 바뀌었을 때만 2초 멈춘 뒤 한 번 더 계산해 `setting_changed`를 바로 남긴다(EOLLA-188, 전에는 1분 자동 저장마다 했다).
 
-`build_channel`, `app_language`, `launch_at_login`, `paid_breeds`, `system_reduce_motion`, `weather_on`, `places_on`, `work_along`, `reduced_motion`, `hide_in_shares`, `cloud_sync`, `care_reminders`, `snack_hours`, `water_hours`, `pet_size`(10% 단위), `pet_visible`, `pet_stage`, `pet_family`, `pet_species`, `pets_grown`, `pets_raising`, `door_egg_waiting`, `days_with_pet`.
+`build_channel`, `app_language`, `launch_at_login`, `paid_breeds`, `system_reduce_motion`, `weather_on`, `work_along`, `reduced_motion`, `hide_in_shares`, `cloud_sync`, `care_reminders`, `snack_hours`, `water_hours`, `pet_size`(10% 단위), `pet_visible`, `pet_stage`, `pet_family`, `pet_species`, `pets_grown`, `pets_raising`, `door_egg_waiting`, `days_with_pet`.
+
+장소 기억하기를 지우며(2026-11-27, EOLLA-185) 속성 `places_on`, 이벤트 `places_viewed`, `place_strange`, `place_returned`, `location_access`의 `places`, 켜 둔 시간의 `shy_seconds`를 뺐다. Firebase는 한 번 정한 속성을 기기에 남기므로 앱이 실행마다 처음 한 번 `places_on`을 비운다(`PetAnalytics.removedProperties`). GA4에 이 이름들을 맞춤 정의로 등록했다면 보관 처리해도 된다. Windows판 사용 통계 중계(eolla-intro `worker/collect.js`)는 이전 Windows판이 보내는 이 이름들을 받아야 요청 전체가 거절되지 않아 허용 목록에 남겨 둔다.
 
 ## GA4에 등록할 것
 
@@ -144,10 +144,18 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 
 ## App Store Connect 개인정보 라벨
 
-1. 수집하는 데이터: 사용 데이터의 제품 상호작용, 구입 항목의 구입 내역, 식별자의 기기 ID(Firebase 앱 인스턴스 ID), 위치의 대략적인 위치, 진단의 충돌 데이터, 성능 데이터, 기타 진단 데이터(2026-11-17 오류 보고를 더하며 진단이 생김).
-2. 제품 상호작용, 구입 내역, 기기 ID, 대략적인 위치의 용도는 분석이고, 진단 셋의 용도는 앱 기능(충돌과 성능 문제 줄이기)이다. 모두 사용자와 연결되지 않음, 추적에 쓰지 않음.
-3. 대략적인 위치를 넣는 이유: 앱은 위치를 보내지 않지만 Google 문서에 "Analytics derives general location data from users' masked IP addresses"라고 되어 있다. 적게 신고하는 쪽이 심사에서 위험하므로 넣는다(2026-11-17 결정). 앱의 위치 기능(날씨, 익숙한 곳, 동네 이름)은 Apple이 처리하거나 이 Mac에만 남으므로 따로 넣지 않는다.
-4. 개인정보 매니페스트(`eolla/PrivacyInfo.xcprivacy`)도 위 일곱 가지와 같게 둔다. Firebase Analytics SDK는 자체 매니페스트에 수집 항목을 적지 않는다.
+> 2026-11-30 아래 아홉 가지를 App Store Connect에 입력하고 게시했다(EOLLA-213). 앱 개인정보 보호 화면의 라벨은 버전과 따로 바로 게시되므로, 보내는 데이터가 바뀌면 그 버전을 제출할 때 같이 고친다. 추적에 쓰는 항목은 없다.
+>
+> | 데이터 | 용도 | 사용자와 연결 |
+> | --- | --- | --- |
+> | 이메일 주소, 고객 지원, 기타 진단 데이터 | 앱 기능 | 연결됨 |
+> | 충돌 데이터, 성능 데이터 | 앱 기능 | 연결 안 됨 |
+> | 기기 ID, 구입 내역, 제품 상호작용, 대략적인 위치 | 분석 | 연결 안 됨 |
+
+1. 수집하는 데이터: 사용 데이터의 제품 상호작용, 구입 항목의 구입 내역, 식별자의 기기 ID(Firebase 앱 인스턴스 ID), 위치의 대략적인 위치, 진단의 충돌 데이터, 성능 데이터, 기타 진단 데이터(2026-11-17 오류 보고를 더하며 진단이 생김), 연락처 정보의 이메일 주소와 사용자 콘텐츠의 고객 지원(2026-11-30 피드백 보내기, EOLLA-213).
+2. 제품 상호작용, 구입 내역, 기기 ID, 대략적인 위치의 용도는 분석이고, 진단 셋의 용도는 앱 기능(충돌과 성능 문제 줄이기)이다. 모두 추적에 쓰지 않음. 이메일 주소와 고객 지원(피드백 본문)은 용도가 앱 기능이고 사용자와 연결됨이다. 피드백과 함께 보내는 진단 값이 남긴 이메일과 묶일 수 있어 기타 진단 데이터도 사용자와 연결됨으로 바꿨다(2026-11-30). 나머지는 사용자와 연결되지 않음.
+3. 대략적인 위치를 넣는 이유: 앱은 위치를 보내지 않지만 Google 문서에 "Analytics derives general location data from users' masked IP addresses"라고 되어 있다. 적게 신고하는 쪽이 심사에서 위험하므로 넣는다(2026-11-17 결정). 앱의 위치 기능(날씨)은 Apple이 처리하고 저장하지 않으므로 따로 넣지 않는다.
+4. 개인정보 매니페스트(`eolla/PrivacyInfo.xcprivacy`)도 위 아홉 가지와 같게 둔다. Firebase Analytics SDK는 자체 매니페스트에 수집 항목을 적지 않는다.
 5. 개인정보처리방침(https://eolla.hidly.dev/privacy/, eolla-intro 저장소의 `src/i18n/en.ts` `legal`)의 "Usage statistics and error reports" 절에 보내는 것과 보내지 않는 것, 끄는 법을 적었다(2026-11-17). 이벤트나 보내는 값이 바뀌면 그 절도 같이 고친다. 앱 설정의 개인정보 카드에 이 주소로 가는 링크가 있다.
 
 ## 새 이벤트를 더할 때

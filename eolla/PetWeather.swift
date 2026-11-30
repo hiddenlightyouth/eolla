@@ -17,7 +17,7 @@ enum PetWeather: String, CaseIterable {
     }
 }
 
-// 위치 권한과 받기 상태. 날씨와 익숙한 곳이 같이 쓰고, 설정 화면에 그대로 보여 준다.
+// 위치 권한과 날씨 받기 상태. 설정 화면에 그대로 보여 준다.
 enum LocationAccess: Equatable {
     case off, asking, denied, ready, failed
 }
@@ -34,6 +34,15 @@ final class WeatherWatcher: NSObject, CLLocationManagerDelegate {
     private var timer: Timer?
     private var fetchTask: Task<Void, Never>?
     private var lastSuccess: Date?
+    // 화면이 잠겼거나 꺼졌거나 시스템이 잠든 동안(PetStore.updateOutsideRest). 이때 온 차례는 미뤘다가 풀리면 바로 받는다.
+    private var missed = false
+    var resting = false {
+        didSet {
+            guard !resting, oldValue, missed else { return }
+            missed = false
+            refresh()
+        }
+    }
     private let report: (PetWeather?, LocationAccess) -> Void
 
     init(report: @escaping (PetWeather?, LocationAccess) -> Void) {
@@ -69,7 +78,10 @@ final class WeatherWatcher: NSObject, CLLocationManagerDelegate {
         }
         guard timer == nil else { return }
         let timer = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if self.resting { self.missed = true } else { self.refresh() }
+            }
         }
         timer.tolerance = 60
         RunLoop.main.add(timer, forMode: .common)
@@ -79,6 +91,7 @@ final class WeatherWatcher: NSObject, CLLocationManagerDelegate {
     func stop() {
         timer?.invalidate()
         timer = nil
+        missed = false
         fetchTask?.cancel()
         fetchTask = nil
         manager.stopUpdatingLocation()

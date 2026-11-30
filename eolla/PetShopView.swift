@@ -12,6 +12,7 @@ struct PetShopView: View {
     @State private var restoring = false
     // 품종을 살 때마다 늘어난다. 폭죽(PetFireworks)이 이 값을 보고 터진다.
     @State private var cheers = 0
+    @Environment(\.scenePhase) private var scenePhase
     var onClose: () -> Void = {}
 
     // 유료 품종이 있는 종족과 그 품종들. order는 상점 전체에서 몇 번째 칸인지다.
@@ -46,7 +47,7 @@ struct PetShopView: View {
                     } label: {
                         HStack(spacing: 5) {
                             if restoring { ProgressView().controlSize(.mini) }
-                            Text("구매 복원")
+                            Text("구입 복원")
                         }
                         .petFont(12.5, .medium).foregroundStyle(HabitatStyle.ink)
                         .padding(.horizontal, 12).frame(height: 28).contentShape(Capsule())
@@ -71,13 +72,20 @@ struct PetShopView: View {
                     .padding(.top, 16)
                 }
                 if !shop.ownsBundle, let price = shop.bundlePrice { bundle(price).padding(.top, 16) }
-                VStack(alignment: .leading, spacing: 44) {
-                    ForEach(sections, id: \.family.id) { section in
-                        VStack(alignment: .leading, spacing: 14) {
-                            PetFamilyHeading(family: section.family)
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 3), spacing: 16) {
-                                ForEach(section.items, id: \.species.id) { item in
-                                    card(section.family, item.species, order: item.order)
+                // 성장 연출 시계. 모든 칸이 같은 순간에 바뀌므로 상점에 하나만 두고 지금 박자를 칸에 넘긴다(EOLLA-187).
+                // 전에는 칸마다 그림과 털색 줄이 시계를 하나씩 두어 칸 수의 두 배가 돌았다.
+                // 앱이 앞에 있으면 창이 키 창이 아니어도(디버그 창을 눌러도) 돈다. 동작 줄이기를 켰거나 앱이 뒤에 있으면 시계를 멈추고 어른 그림에 둔다.
+                let moving = !store.reducedMotion && scenePhase == .active
+                TimelineView(ShopBeat(paused: !moving)) { timeline in
+                    let tick = moving ? ShopBeat.tick(at: timeline.date) : nil
+                    VStack(alignment: .leading, spacing: 44) {
+                        ForEach(sections, id: \.family.id) { section in
+                            VStack(alignment: .leading, spacing: 14) {
+                                PetFamilyHeading(family: section.family)
+                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 3), spacing: 16) {
+                                    ForEach(section.items, id: \.species.id) { item in
+                                        card(section.family, item.species, order: item.order, tick: tick)
+                                    }
                                 }
                             }
                         }
@@ -98,7 +106,7 @@ struct PetShopView: View {
                 onClose()
             }
         } message: {
-            Text("현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 다시 데리고 나올 수 있어요.")
+            Text("현재 펫은 쉬러 가요(어른이면 도감에 남아요). 내 펫에서 언제든 다시 바탕화면에 표시할 수 있어요.")
         }
     }
 
@@ -112,7 +120,7 @@ struct PetShopView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text("모든 품종 한 번에").petFont(15, .semibold)
-                Text("지금 있는 품종 \(BreedShop.bundleSpecies.count)종을 모두 열어요. 따로 사는 것보다 싸요. 이미 산 품종이 있어도 값은 같아요.")
+                Text("지금 있는 품종 \(BreedShop.bundleSpecies.count)가지를 모두 열어요. 따로 구입하는 것보다 싸요. 이미 구입한 품종이 있어도 값은 같아요.")
                     .petFont(12.5).foregroundStyle(HabitatStyle.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 12)
@@ -132,7 +140,7 @@ struct PetShopView: View {
             }
             .buttonStyle(.plain).petPointer().disabled(busy)
             .accessibilityLabel(Text("모든 품종 한 번에, \(price)"))
-            .accessibilityValue(busy ? Text("구매 중") : Text(verbatim: ""))
+            .accessibilityValue(busy ? Text("구입 중") : Text(verbatim: ""))
         }
         .padding(.horizontal, 20).padding(.vertical, 16)
         .background { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.06)) }
@@ -146,10 +154,10 @@ struct PetShopView: View {
         if let id = picked[species.id], let color = species.colors?.first(where: { $0.id == id }) {
             return String(localized: "\(name) (\(PetContent.localized(color.name))) 알을 받을까요?")
         }
-        return String(localized: "\(name) 알을 받을까요? 털색은 무작위예요.")
+        return String(localized: "\(name) 알을 받을까요? 색상은 무작위예요.")
     }
 
-    private func card(_ family: PetFamily, _ species: PetFamily.Species, order: Int) -> some View {
+    private func card(_ family: PetFamily, _ species: PetFamily.Species, order: Int, tick: Int?) -> some View {
         let owned = shop.owns(species.id)
         let price = shop.price(species.id)
         let action: ShopCard.Action
@@ -175,7 +183,32 @@ struct PetShopView: View {
                         species: species.id, colors: species.colors ?? [],
                         picked: Binding(get: { picked[species.id] }, set: { picked[species.id] = $0 }),
                         owned: owned, busy: shop.state == .purchasing(species.id), calm: store.reducedMotion,
-                        order: order, action: action)
+                        order: order, tick: tick, action: action)
+    }
+}
+
+// 상점 성장 연출의 박자. 아기, 꼬마, 어른이 각각 2초씩 머물고 모든 칸이 같은 순간에 함께 바뀐다.
+// 칸마다 어긋나게 바뀌면 화면 여기저기가 깜빡거려 보였다(사용자 의견, 2026-11-18).
+// 멈춘 동안(paused)은 처음 한 번만 그리고 다시 깨우지 않는다.
+private struct ShopBeat: TimelineSchedule {
+    static let beat: TimeInterval = 2
+    let paused: Bool
+
+    // 지금 몇 번째 박자인지. 모든 칸이 같은 값을 쓴다.
+    static func tick(at date: Date) -> Int { Int((date.timeIntervalSinceReferenceDate / beat).rounded()) }
+
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
+        if paused {
+            var sent = false
+            return AnyIterator {
+                guard !sent else { return nil }
+                sent = true
+                return startDate
+            }
+        }
+        var entries = PeriodicTimelineSchedule(from: Date(timeIntervalSinceReferenceDate: 0), by: Self.beat)
+            .entries(from: startDate, mode: mode).makeIterator()
+        return AnyIterator { entries.next() }
     }
 }
 
@@ -186,7 +219,7 @@ struct PetShopView: View {
 // 첫 판(투명도만, 모든 칸이 한꺼번에)은 "애매하다"는 의견이라 진화 연출처럼 다듬었다(2026-11-18): 다음 단계가 작게 웅크렸다가
 // 통 튀어 오르며 커지고(스프링), 앞 단계는 살짝 커지며 사라진다. 칸마다 박자를 조금씩 늦춰 물결처럼 바뀌고,
 // 왼쪽 위 작은 알약에 지금 단계(아기, 꼬마, 어른)를 적고 아래 점 셋으로 어디쯤인지 보인다. 어른에서 두 박자 머문다.
-// 앱이 앞에 있으면 창이 키 창이 아니어도(디버그 창을 눌러도) 계속 돈다. 동작 줄이기를 켰거나 앱이 뒤에 있으면 어른 그림에 멈춘다.
+// 박자(tick)는 상점의 시계 하나(ShopBeat)에서 받는다. 동작 줄이기를 켰거나 앱이 뒤에 있으면 nil이고 어른 그림에 멈춘다.
 private struct ShopCard: View {
     struct Action {
         let title: String
@@ -205,18 +238,15 @@ private struct ShopCard: View {
     let busy: Bool
     let calm: Bool
     let order: Int
+    // 지금 박자. nil이면 성장 연출을 멈추고 어른 그림을 보인다.
+    let tick: Int?
     let action: Action
     @State private var hovering = false
-    @Environment(\.scenePhase) private var scenePhase
 
     private static let fills: [CGFloat] = [0.56, 0.7, 0.82]
     private static let stages: [PetStage] = [.baby, .little, .grown]
-    // 한 박자. 순서는 아기, 꼬마, 어른, 어른이다. 모든 칸이 같은 시계를 보되 칸마다 조금씩 늦게 시작한다.
-    // 아기, 꼬마, 어른이 각각 2초씩 머문다. 칸마다 어긋나게 바뀌면 화면 여기저기가 깜빡거려 보여서
-    // 모든 칸이 같은 순간에 함께 바뀐다(사용자 의견, 2026-11-18).
-    private static let beat: TimeInterval = 2
+    // 아기, 꼬마, 어른 순서로 한 박자(ShopBeat.beat)씩 머문다.
     private static let sequence = [0, 1, 2]
-    private static let stagger: TimeInterval = 0
 
     // 지금 보일 털색 순서. 고른 색이 있으면 그 색, 아니면 성장 연출 한 바퀴(아기부터 어른까지)마다 다음 색이다.
     private func colorIndex(tick: Int, moving: Bool) -> Int {
@@ -242,10 +272,9 @@ private struct ShopCard: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // 0.1초마다 다시 그리지 않도록, 이 칸의 박자가 바뀌는 순간(늦게 시작한 만큼 어긋난 시각)에만 깨운다.
-            TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: Double(order) * Self.stagger), by: Self.beat)) { timeline in
-                let moving = !calm && scenePhase == .active
-                let tick = Int(((timeline.date.timeIntervalSinceReferenceDate - Double(order) * Self.stagger) / Self.beat).rounded())
+            Group {
+                let moving = self.tick != nil
+                let tick = self.tick ?? 0
                 let shown = moving ? Self.sequence[((tick % Self.sequence.count) + Self.sequence.count) % Self.sequence.count] : models.count - 1
                 let tone = colorIndex(tick: tick, moving: moving)
                 let color = coat(tone)
@@ -293,16 +322,14 @@ private struct ShopCard: View {
             .frame(height: 200)
             .accessibilityHidden(true)
             .overlay(alignment: .topTrailing) {
-                if owned { PetCardBadge(title: "구매함", symbol: "checkmark") }
+                if owned { PetCardBadge(title: "구입함", symbol: "checkmark") }
             }
             // 이름 아래에 털색 동그라미. 지금 보이는 색에 테두리를 두르고, 누르면 그 색에 멈춰 그 색으로 알을 받는다. 다시 누르면 풀린다.
             Text(name).petFont(15, .semibold).lineLimit(1)
                 .padding(.top, 8)
             if colors.count > 1 {
-                TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: Double(order) * Self.stagger), by: Self.beat)) { timeline in
-                    let moving = !calm && scenePhase == .active
-                    let tick = Int(((timeline.date.timeIntervalSinceReferenceDate - Double(order) * Self.stagger) / Self.beat).rounded())
-                    let tone = colorIndex(tick: tick, moving: moving)
+                Group {
+                    let tone = colorIndex(tick: tick ?? 0, moving: tick != nil)
                     HStack(spacing: 8) {
                         ForEach(colors.indices, id: \.self) { index in
                             let item = colors[index]
@@ -339,7 +366,7 @@ private struct ShopCard: View {
             // 버튼 글자가 가격뿐이라 VoiceOver에서는 품종 이름을 앞에 붙인다. 음성 명령은 화면 글자(가격)나 이름으로 부를 수 있다.
             .accessibilityLabel(Text(verbatim: name + PetContent.listSeparator + action.title))
             .accessibilityInputLabels([Text(verbatim: action.title), Text(verbatim: name)])
-            .accessibilityValue(busy ? Text("구매 중") : Text(verbatim: ""))
+            .accessibilityValue(busy ? Text("구입 중") : Text(verbatim: ""))
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 16)
         }
         .frame(maxWidth: .infinity)

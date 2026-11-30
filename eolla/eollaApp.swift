@@ -194,8 +194,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 상점이 꺼져 있으면(1.0) StoreKit을 시작하지 않는다(BreedShop.enabled).
         if BreedShop.shared.isOpen { BreedShop.shared.start() }
         AppUpdate.shared.start()
+        // 지난번에 못 보낸 피드백이 있으면 이어서 보낸다(낙관적 처리, EOLLA-213).
+        PetFeedbackOutbox.shared.start()
         // TestFlight 여부(DebugAccess.check)는 사용 통계의 배포 경로 표시에만 쓰므로 사용 통계를 켠 사람만 PetAnalytics.begin에서 확인한다.
         // 고르기 전에 실행할 때마다 App Store 거래 정보(AppTransaction)를 묻지 않는다(EOLLA-38 재점검).
+        // 튜토리얼(PetGuideView)이 뜰 때 관리 창이 닫혀 있으면 연다.
+        store.showHome = { [weak self] source in self?.showHome(from: source) }
         let desktop = DesktopPetController(store: store)
         store.desktop = desktop
         desktop.sync()
@@ -235,6 +239,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         if let openHome { openHome() } else { homePending = true }
         NSApp.activate()
+    }
+
+    // 메뉴 막대의 "피드백 보내기". 관리 창의 다른 화면 위에 피드백 화면을 펼친다.
+    func showFeedback() {
+        store.homePage = .feedback
+        showHome(from: "feedback")
     }
 
     func closeWindows() {
@@ -283,6 +293,10 @@ struct PetMenuView: View {
         }.disabled(store.foods(.drink).isEmpty || !store.canFeed)
         // 펫 바꾸기는 메뉴 막대에 두지 않고 관리 창의 "내 펫" 화면에서만 한다. 새 알은 관리 창 첫 화면의 알 도착 칸이 알린다(2026-11-17 사용자 결정).
         Divider()
+        // 피드백 보내기(EOLLA-213). 관리 창을 열고 피드백 화면을 펼친다. 펫이 없는 첫 실행(온보딩)에는 막는다.
+        Button("피드백 보내기") { menuAction("feedback"); AppDelegate.shared?.showFeedback() }
+            .disabled(store.current == nil)
+        Divider()
         Button("종료") { menuAction("quit"); NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 
@@ -310,8 +324,10 @@ struct PetLabView: View {
             Text("펫 작업실").font(.title2)
             Text("실제 펫의 성장과 저장 데이터에는 영향을 주지 않아요.").font(.caption).foregroundStyle(.secondary)
             PetSceneView(modelID: model, color: color, mood: mood, reducedMotion: reduced, rare: rare, egg: egg).frame(height: 350)
-                .overlay(alignment: .top) {
-                    if model == "egg" && egg == .ready { EggCallBubble(reducedMotion: reduced).padding(.top, 24) }
+                .overlay {
+                    GeometryReader { geometry in
+                        if model == "egg" && egg == .ready { EggCallBubble(reducedMotion: reduced, area: geometry.size, top: 24) }
+                    }
                 }
             if model == "egg" {
                 // 부화를 다시 보려면 다른 단계를 골랐다가 hatching을 고른다.

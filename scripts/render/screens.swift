@@ -35,7 +35,7 @@ struct Screens {
         let main = HabitatStyle.window
         shoot(ContentView().environmentObject(store { grown($0, "nureong", "blue", names[0], 300000) }), size: main, to: "\(out)/home-adult.png")
         shoot(ContentView().environmentObject(store { grown($0, "gecko", "grove", names[1], 1800); $0.habitat.current?.hatched = false }), size: main, to: "\(out)/home-egg.png")
-        shoot(PetSettingsView().environmentObject(store { grown($0, "gecko", "grove", names[1], 5000); $0.habitat.preferences.weather = true; $0.habitat.preferences.places = true }), size: NSSize(width: 440, height: 900), to: "\(out)/settings.png")
+        shoot(PetSettingsView().environmentObject(store { grown($0, "gecko", "grove", names[1], 5000); $0.habitat.preferences.weather = true }), size: NSSize(width: 440, height: 900), to: "\(out)/settings.png")
         shoot(PetCollectionView().environmentObject(store { s in
             s.habitat.collection = [PetRecord(species: "gecko", color: "rose", activeSeconds: 300000, adoptedAt: Date().addingTimeInterval(-3456000), isRare: true, name: names[0], hatched: true, family: "lizard"), PetRecord(species: "cheese", color: "grove", activeSeconds: 300000, adoptedAt: Date().addingTimeInterval(-1728000), name: names[1], hatched: true, family: "cat")]
             grown(s, "nureong", "ocean", names[2], 120000) }), size: main, to: "\(out)/collection.png", wait: 3.5)

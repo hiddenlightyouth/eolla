@@ -83,7 +83,7 @@ struct PetTint {
         let (h, s, l) = Self.cream(Self.hsl(base))
         body = Self.color(h, s, l)
         belly = coat["belly"].flatMap(Self.hex) ?? Self.color(h, s * 0.55, min(0.95, l + 0.28))
-        // 무늬와 얼룩은 몸보다 진하되 채도에 상한을 둔다. 상한이 없으면 판타지 색의 무늬가 원색처럼 튀었다.
+        // 무늬와 얼룩은 몸보다 진하되 채도에 상한을 둔다. 상한이 없으면 쨍한 몸색의 무늬가 원색처럼 튀었다.
         stripe = coat["stripe"].flatMap(Self.hex) ?? Self.color(h, min(0.6, s * 0.85), max(0.2, l - 0.18))
         shell = Self.color(h, s * 0.7, min(0.92, max(0.8, l + 0.2)))
         dark = Self.color(h, s * 0.6, 0.3)
@@ -236,8 +236,9 @@ struct FoodModel: Decodable {
     }
 }
 
-struct VoxelModel: Decodable {
-    struct Cell: Decodable {
+// 메인 스레드 밖에서도 풀 수 있게 격리하지 않는다. 바탕화면 장면이 다음에 쓸 자세 모델을 백그라운드에서 미리 푼다(PetSceneController.predecode).
+nonisolated struct VoxelModel: Decodable, Sendable {
+    nonisolated struct Cell: Sendable {
         let p: [Float]
         let s: [Float]
         let slot: String
@@ -260,6 +261,48 @@ struct VoxelModel: Decodable {
     let sheds: Bool?
     let pivots: [String: [Float]]
     let cells: [Cell]
+
+    // 파일은 압축 형식이다(2026-11-25, EOLLA-43, scripts/models/build.mjs의 compact). 칸 종류 표(kinds)와,
+    // 같은 종류가 이어지는 칸 묶음(runs: [종류 번호, x, y, z, x, y, z, ...])을 읽어 예전과 같은 순서의 칸 목록으로 되살린다.
+    // 크기가 없으면 [1, 1, 1], 회전이 없으면 nil이다. 숫자 글자는 예전과 같아서 풀린 값도 비트까지 같다.
+    private enum CodingKeys: String, CodingKey { case id, name, yaw, tone, stage, coat, quirk, gait, sheds, pivots, kinds, runs }
+    private struct Kind: Decodable {
+        let part: String
+        let slot: String
+        let s: [Float]?
+        let r: [Float]?
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        yaw = try container.decode(Float.self, forKey: .yaw)
+        tone = try container.decodeIfPresent([String: Float].self, forKey: .tone)
+        stage = try container.decodeIfPresent(String.self, forKey: .stage)
+        coat = try container.decodeIfPresent([String: String].self, forKey: .coat)
+        quirk = try container.decodeIfPresent(String.self, forKey: .quirk)
+        gait = try container.decodeIfPresent(String.self, forKey: .gait)
+        sheds = try container.decodeIfPresent(Bool.self, forKey: .sheds)
+        pivots = try container.decode([String: [Float]].self, forKey: .pivots)
+        let kinds = try container.decode([Kind].self, forKey: .kinds)
+        let runs = try container.decode([[Float]].self, forKey: .runs)
+        let unit: [Float] = [1, 1, 1]
+        var cells: [Cell] = []
+        cells.reserveCapacity(runs.reduce(0) { $0 + $1.count / 3 })
+        for run in runs {
+            guard let first = run.first, let index = Int(exactly: first), kinds.indices.contains(index), run.count % 3 == 1 else {
+                throw DecodingError.dataCorruptedError(forKey: .runs, in: container, debugDescription: "칸 묶음 형식이 맞지 않는다")
+            }
+            let kind = kinds[index]
+            var at = 1
+            while at < run.count {
+                cells.append(Cell(p: [run[at], run[at + 1], run[at + 2]], s: kind.s ?? unit, slot: kind.slot, part: kind.part, r: kind.r))
+                at += 3
+            }
+        }
+        self.cells = cells
+    }
 
     // 모델 배열 JSON을 풀지 않고 훑어서 모델마다 바이트 조각으로 나눈다. 이름은 조각 맨 앞의 "id" 값에서 읽는다.
     // 생성기(scripts/models/build.mjs)는 JSON.stringify로 id를 맨 앞에 쓴다. 다른 순서면 그 조각만 풀어 이름을 얻는다.
@@ -320,7 +363,7 @@ final class FrameLink: NSObject {
 
 @MainActor
 final class PetSceneController {
-    // 모델 파일(pet-models.json, 157개, 약 10MB)은 한 번에 풀지 않는다(앱 최적화, 2026-11-17).
+    // 모델 파일(pet-models.json, 206개, 약 2.2MB의 압축 형식)은 한 번에 풀지 않는다(앱 최적화, 2026-11-17).
     // 전에는 처음 쓸 때 모두 풀어서 메인 스레드가 0.4초쯤 멈추고 쓰지 않는 모델까지 메모리에 올렸다.
     // 이제 파일을 메모리에 비추기만(mapped) 하고, 한 번 훑어 모델마다 바이트 범위와 이름만 적어 둔다. 모델은 처음 찾을 때 그것만 풀어 기억한다.
     private static let source: (order: [String], ranges: [String: Data]) = {
@@ -334,9 +377,23 @@ final class PetSceneController {
     // 이름으로 찾는다. 돌아다니기와 장면 갱신이 자주 묻는다. 처음 한 번만 풀고 그 뒤로는 기억한 것을 준다.
     static func model(_ id: String) -> VoxelModel? {
         if let model = decoded[id] { return model }
-        guard let slice = source.ranges[id], let model = try? JSONDecoder().decode(VoxelModel.self, from: slice) else { return nil }
+        guard let slice = source.ranges[id], let model = decode(slice) else { return nil }
         decoded[id] = model
         return model
+    }
+    nonisolated private static func decode(_ slice: Data) -> VoxelModel? { try? JSONDecoder().decode(VoxelModel.self, from: slice) }
+    // 아직 풀지 않은 모델을 백그라운드에서 풀어 기억하고 메인 스레드에서 done을 부른다. 모델 하나를 푸는 데 3에서 10ms가 든다.
+    // 바탕화면 펫이 자세나 단계를 바꾸는 프레임에서 이 시간이 빠지도록 미리 풀어 둔다(앱 최적화 4차, EOLLA-42).
+    static func predecode(_ ids: [String], then done: @escaping @MainActor @Sendable () -> Void) {
+        let work = ids.filter { decoded[$0] == nil }.compactMap { id in source.ranges[id].map { (id, $0) } }
+        guard !work.isEmpty else { done(); return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let models = work.compactMap { id, slice in decode(slice).map { (id, $0) } }
+            DispatchQueue.main.async {
+                for (id, model) in models where decoded[id] == nil { decoded[id] = model }
+                done()
+            }
+        }
     }
     static func hasModel(_ id: String) -> Bool { source.ranges[id] != nil }
     // 도감과 상점을 보고 나면 풀어 둔 모델과 꼭짓점이 앱이 끝날 때까지 남아 수십 MB가 된다.
@@ -483,6 +540,8 @@ final class PetSceneController {
     private var thoughtTarget: (x: CGFloat, mirrored: Bool)?
     private var thoughtX: CGFloat = 0
     private var nextThoughtSpot: CFTimeInterval = 0
+    // 튜토리얼처럼 생각 풍선을 보여 주는 게 목적인 장면. 곧바로 띄우고 2.2초마다 쉬지 않고 음식을 번갈아 바꾼다.
+    var briskThoughts = false
     // 시무룩: 배고프거나 목마를 때(포만감이나 수분 20% 이하). 생각 풍선과 함께 보인다(2026-11-17 사용자 결정). 성장에는 영향이 없고 모습만 바뀐다(docs/feature-feeding.md).
     // 눈꼬리가 처진 눈꺼풀(eyesDroop), 떨군 고개와 한숨, 느릿느릿한 걸음. 먹으면 게이지가 차면서 바로 돌아온다.
     private var sulky: Bool { !craving.isEmpty && key != "egg" && !key.hasSuffix("-sleep") }
@@ -541,6 +600,8 @@ final class PetSceneController {
     // 6. 바닥 그림자: 바탕화면 펫 아래에 가장자리가 흐린 그림자를 깐다. 높이 뜰수록 작고 옅어진다.
     // 움직임 줄이기에서는 돌지 않는다. 먹이 연출 중에는 그 연출이 자세를 정하므로 쉰다.
     weak var view: SCNView?
+    // 지금 펫의 다음 단계 모델 이름(PetRecord.nextModelID). 바탕화면 장면이 미리 풀어 둔다. 다 자랐으면 nil이다.
+    var upcoming: String?
     private var driver: Timer?
     // 화면이 그려지는 박자에 맞춰 tick을 부른다. 타이머로 돌리면 그리는 박자와 어긋나 움직임이 끊겨 보였다.
     private var link: CADisplayLink?
@@ -574,6 +635,8 @@ final class PetSceneController {
     private var gait: CGFloat = 0
     private var stride: CGFloat = 0
     private var lift: CGFloat = 0
+    // 걷는 동안 창 자리의 소수 부분만큼 펫을 옆으로 옮기는 거리(장면 단위, EOLLA-206).
+    private var walkNudge: CGFloat = 0
     // 몸을 세운 정도(0에서 1)와 그때 들어 올린 높이
     private var rise: CGFloat = 0
     private var raise: CGFloat = 0
@@ -682,9 +745,11 @@ final class PetSceneController {
         refreshFrameRate()
     }
     private func refreshFrameRate() {
+        let boosted = CACurrentMediaTime() < boostUntil
         let lively = liveMood == .held || liveMood == .happy || liveWalking != 0 || mealID != nil || livePetting || quirk != nil
-            || lean != .zero || CACurrentMediaTime() < boostUntil
-        let resting = (liveMood == .asleep || liveMood == .sleepy) && mealID == nil && shownWeather == nil
+            || lean != .zero || boosted
+        // 잠깐 최대로 그리는 동안(boost)은 잠의 낮은 박자보다 앞선다. 전에는 자다 뒤척일 때 boost를 불러도 15장 그대로였다(EOLLA-207).
+        let resting = (liveMood == .asleep || liveMood == .sleepy) && mealID == nil && !livePetting && shownWeather == nil && !boosted
         // 30장으로 낮추는 것은 하루 종일 떠 있는 바탕화면 펫(roams)만이다. 관리 창 무대와 첫 만남 알은 가까이 크게 보여 평소에도 60장이다.
         // 크게 움직여도 60장까지만 그린다. 들고 끌 때만 화면 최대(ProMotion 120)로 그려 커서를 바로 따라오게 한다.
         // 배터리와 저전력 모드(발열 포함)에서는 바탕화면 펫을 덜 그린다(power, PetStore.updateRendering).
@@ -947,6 +1012,11 @@ final class PetSceneController {
             interaction.advanceWandering()
             stridePace = interaction.stridePace
             interaction.refreshMouseRouting()
+            // 창이 정수 pt로만 옮겨지고 남은 소수 자리(DesktopPetController.walkNudge)를 장면 단위로 바꿔 펫을 옮겨 그린다(EOLLA-206).
+            // 정사영 카메라의 orthographicScale은 화면 높이의 절반이다.
+            if let view, view.bounds.height > 0, let scale = camera.camera?.orthographicScale {
+                walkNudge = interaction.walkNudge * 2 * scale / view.bounds.height
+            }
         }
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
@@ -1010,7 +1080,7 @@ final class PetSceneController {
         let settleSwap = exp(-dt / 0.09)
         swapOffset = SCNVector3(swapOffset.x * settleSwap, swapOffset.y * settleSwap, 0)
         if abs(swapOffset.x) + abs(swapOffset.y) < 0.01 { swapOffset = SCNVector3Zero }
-        Self.place(sway, at: SCNVector3(swapOffset.x, raise + lift + swapOffset.y, 0))
+        Self.place(sway, at: SCNVector3(swapOffset.x + walkNudge, raise + lift + swapOffset.y, 0))
         let heart = 1 + 0.045 * Self.beat(now - heartAt)
         Self.resize(sway, to: SCNVector3((1 + (1 - squash) * 0.5) * heart, squash * heart, (1 + (1 - squash) * 0.5) * heart))
         if Self.dropRequested, roams {
@@ -1229,7 +1299,7 @@ final class PetSceneController {
         if let shown = shownThought {
             if !can || now >= thoughtUntil || !craving.contains(shown) {
                 hideThought(animated: true)
-                nextThought = now + .random(in: 14...22)
+                nextThought = now + (briskThoughts ? 0.35 : .random(in: 14...22))
             } else {
                 if now >= nextThoughtSpot, let spot = thoughtSpot(size: thoughtSize) {
                     nextThoughtSpot = now + 0.1
@@ -1242,10 +1312,10 @@ final class PetSceneController {
             }
         } else if !can {
             // 깨어나거나 다 먹은 직후에 바로 뜨지 않게 조금 기다린다.
-            nextThought = max(nextThought, now + 3)
+            nextThought = max(nextThought, now + (briskThoughts ? 0.3 : 3))
         } else if now >= nextThought {
             thoughtTurn += 1
-            if showThought(craving[thoughtTurn % craving.count], animated: true) { thoughtUntil = now + 5 } else { nextThought = now + 20 }
+            if showThought(craving[thoughtTurn % craving.count], animated: true) { thoughtUntil = now + (briskThoughts ? 2.2 : 5) } else { nextThought = now + (briskThoughts ? 0.5 : 20) }
         }
     }
 
@@ -1352,19 +1422,26 @@ final class PetSceneController {
     private var look = Look.rest
     private var lookUntil: CFTimeInterval = CACurrentMediaTime() + .random(in: 4...9)
     private func attention(_ now: CFTimeInterval, rest: CGFloat) -> (yaw: CGFloat, pitch: CGFloat) {
+        func aim(_ look: Look) -> (yaw: CGFloat, pitch: CGFloat) {
+            switch look {
+            case .rest: return (rest * 0.75, 0)
+            case .front: return (0, -0.05)
+            case .other: return (-rest * 0.6, 0)
+            case .up: return (rest * 0.5, -0.16)
+            case .down: return (rest * 0.6, 0.14)
+            }
+        }
         if now >= lookUntil {
+            let before = aim(look)
             let roll = Double.random(in: 0..<1)
             // 관리 화면과 도감에서는 반대쪽으로 돌아서지 않는다. 크게 보이는 무대에서 몸을 통째로 뒤집으면 어색하다. 그만큼 정면을 더 본다.
             let next: Look = roll < 0.4 ? .rest : roll < 0.65 ? .front : roll < 0.8 ? (displayOnly ? .front : .other) : roll < 0.9 ? .up : .down
             setLook(next, until: now + (next == .rest ? .random(in: 4...9) : .random(in: 1.5...4)))
+            // 몸이 크게 돌아가는 시선(정면, 반대쪽)은 0.5초쯤에 걸쳐 돈다. 쉬는 박자(초당 30장)면 끊겨 보여 도는 동안 boost로 올린다(EOLLA-207).
+            // 고개만 살짝 드는 정도는 그대로 둔다. 몇 초마다 바뀌므로 모두 올리면 쉬는 동안 그리는 양이 크게 는다.
+            if abs(aim(look).yaw - before.yaw) > 0.2 { boost(0.8) }
         }
-        switch look {
-        case .rest: return (rest * 0.75, 0)
-        case .front: return (0, -0.05)
-        case .other: return (-rest * 0.6, 0)
-        case .up: return (rest * 0.5, -0.16)
-        case .down: return (rest * 0.6, 0.14)
-        }
+        return aim(look)
     }
 
     private func setLook(_ next: Look, until: CFTimeInterval) {
@@ -1435,7 +1512,7 @@ final class PetSceneController {
 
     func update(modelID: String, color: String, mood: PetMood, reduced: Bool, rare: Bool = false, egg: EggPhase? = nil, walking: Int = 0, meal: PetMeal? = nil, work: PetWork? = nil, petting: Bool = false, craving: [String] = []) {
         paint = (color, rare)
-        if self.craving.isEmpty, !craving.isEmpty { nextThought = CACurrentMediaTime() + 2 }
+        if self.craving.isEmpty, !craving.isEmpty { nextThought = CACurrentMediaTime() + (briskThoughts ? 0.3 : 2) }
         self.craving = craving
         defer { if !driving { stillThought() } }
         if petting != livePetting {
@@ -1735,17 +1812,17 @@ final class PetSceneController {
         }
         // 바탕화면과 작업실은 앉기, 걷기, 잠 모델을 미리 만들고 그래픽 메모리에도 올려 둔다.
         // 들거나 놓는 순간의 끊김을 줄인다. 관리 화면과 도감은 사용하지 않는 자세를 준비하지 않는다.
+        // 모델은 백그라운드에서 풀고, 부위 도형은 한 프레임에 자세 하나씩 만든다. 전에는 세 자세를 한 번에 풀고 만들어
+        // 펫이 바뀐 직후 메인 스레드가 10에서 17ms 멈췄다(앱 최적화 4차, EOLLA-42). 다음 단계 모델(upcoming)도 미리 풀어 자라는 순간을 가볍게 한다.
+        // 백그라운드 풀기는 이 프레임의 일이 끝난 뒤 시작한다. 같이 돌면 메인 스레드의 모델 풀기가 3에서 5ms 느려졌다.
         if driving, !silhouette, !displayOnly {
+            let poses = [base, base + "-walk", base + "-sleep", base + "-hold"]
+            let next = upcoming.map { [$0, $0 + "-walk"] } ?? []
             DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                var fresh: [SCNNode] = []
-                for other in [base, base + "-walk", base + "-sleep", base + "-hold"] where self.built[other] == nil {
-                    if let model = Self.model(other) {
-                        fresh += self.templates(for: model).values
-                        _ = Self.shape(of: model)
-                    }
+                Self.predecode(poses + next) {
+                    self?.preparePoses(poses[...], base: base)
+                    self?.prepareUpcoming()
                 }
-                if !fresh.isEmpty { self.view?.prepare(fresh, completionHandler: nil) }
             }
         }
         finishRebuild(id)
@@ -1755,9 +1832,27 @@ final class PetSceneController {
             if hypot(dx + swapOffset.x, dy + swapOffset.y) < 14 {
                 swapOffset.x += dx
                 swapOffset.y += dy
-                sway.position = SCNVector3(swapOffset.x, raise + lift + swapOffset.y, 0)
+                sway.position = SCNVector3(swapOffset.x + walkNudge, raise + lift + swapOffset.y, 0)
             }
         }
+    }
+
+    // 자세 모델의 부위 도형을 한 프레임에 하나씩 만들어 그래픽 메모리에 올린다. 그 사이 다른 펫으로 바뀌면 멈춘다.
+    private func preparePoses(_ ids: ArraySlice<String>, base: String) {
+        guard let id = ids.first, Self.baseID(key) == base else { return }
+        if built[id] == nil, let model = Self.model(id) {
+            let fresh = Array(templates(for: model).values)
+            _ = Self.shape(of: model)
+            if !fresh.isEmpty { view?.prepare(fresh, completionHandler: nil) }
+        }
+        DispatchQueue.main.async { [weak self] in self?.preparePoses(ids.dropFirst(), base: base) }
+    }
+
+    // 다음 단계 모델의 카메라 배율은 같은 단계의 치즈 고양이와 견줘 정한다(viewScale). 그 모델도 미리 풀고 배율을 계산해 둔다.
+    private func prepareUpcoming() {
+        guard let upcoming, let stage = Self.model(upcoming)?.stage, upcoming.hasPrefix("cat-") || upcoming.hasPrefix("dog-") else { return }
+        let reference = "cat-\(stage)-cheese"
+        Self.predecode([reference, reference + "-walk"]) { _ = Self.viewScale(upcoming) }
     }
 
     // 모델의 부위별 블록을 합친 노드. 같은 부위의 블록을 합쳐 렌더링 호출을 줄이고 관절 축은 보존한다.
@@ -1921,8 +2016,7 @@ final class PetSceneController {
         } else if keyIsWalk, mood != .held {
             // 걸음은 프레임 구동(tick)이 그린다. 먹이를 향해 걸을 때도 같다.
         } else if key != "egg", mood != .held {
-            // 낯선 곳과 추위에서는 몸을 조금 웅크린다. 숨쉬기가 이 높이를 지우지 않게 먼저 정한다.
-            if mood == .shy { body.scale.y = 0.95 }
+            // 추위에서는 몸을 조금 웅크린다. 숨쉬기가 이 높이를 지우지 않게 먼저 정한다.
             if mood == .cold { body.scale.y = 0.96 }
             // 숨쉬기: 더우면 빠르게, 푹 잘 때는 느리고 깊게. 웅크린 높이(졸 때 0.92 등)에 숨 크기를 곱한다.
             // scale(to:)로 세 축을 함께 맞추면 웅크린 몸이 첫 숨에 원래 키로 부풀었다.
@@ -1942,12 +2036,6 @@ final class PetSceneController {
                 let hop = SCNAction.sequence([up, up.reversed()])
                 body.runAction(.sequence([.wait(duration: 0.6), hop, .wait(duration: 0.25), hop, .repeatForever(.sequence([.wait(duration: 14, withRange: 20), hop]))]), forKey: "hop")
             }
-            if mood == .shy {
-                // 낯선 곳: 몸을 조금 웅크리고 처음에 고개를 좌우로 빠르게 두 번 두리번거린다. 그 뒤로는 몇 초에 한 번만 둘러본다(2026-11-22 사용자 결정).
-                let look = SCNAction.sequence([.rotateTo(x: 0, y: 0.32, z: 0, duration: 0.25), .wait(duration: 0.6), .rotateTo(x: 0, y: -0.32, z: 0, duration: 0.3), .wait(duration: 0.5), .rotateTo(x: 0, y: 0, z: 0, duration: 0.2)])
-                parts["head"]?.runAction(.sequence([look, .wait(duration: 0.8), look, .repeatForever(.sequence([.wait(duration: 8, withRange: 8), look]))]))
-                parts["tail"]?.runAction(.repeatForever(.sequence([.rotateTo(x: 0, y: 0.1, z: 0, duration: 0.5), .rotateTo(x: 0, y: -0.1, z: 0, duration: 0.5)])))
-            }
             if mood == .cold {
                 // 추움: 추워지는 순간 한 번 크게 부르르 떨고, 그 뒤로는 웅크린 채 1에서 2분에 한 번만 작게 떤다. 숙인 고개는 tick이 그린다.
                 // 몇 초마다 계속 떨면 화면 구석에서 하루 종일 움직여 거슬렸다(2026-11-19 사용자 결정).
@@ -1956,6 +2044,8 @@ final class PetSceneController {
                 if now - bigShiverAt > 600 {
                     bigShiverAt = now
                     shiverAt = now + .random(in: 30...150)
+                    // 떨림은 0.05초마다 방향을 바꾸므로 30장이면 박자가 어긋나 들쭉날쭉 흔들린다. 떠는 동안 boost로 올린다(EOLLA-207).
+                    boost(1.5)
                     body.runAction(.sequence([.wait(duration: 0.3), Self.shiver(0.05, 10)]), forKey: "bigShiver")
                 }
                 scheduleShiver()
@@ -1975,6 +2065,7 @@ final class PetSceneController {
             let move = SCNAction.rotateTo(x: target.x, y: target.y, z: target.z, duration: 0.3)
             move.timingMode = .easeInEaseOut
             node.runAction(move, forKey: "settle")
+            boost(0.4)
         }
     }
 
@@ -2118,16 +2209,19 @@ final class PetSceneController {
     private func idleMoments() {
         guard let head = parts["head"] else { return }
         let lids = parts["eyesClosed"], tongue = parts["tongue"]
-        let yawn = SCNAction.run { _ in
+        // 하품, 혀, 기지개는 쉬는 박자(초당 30장)에서 하면 뚝뚝 끊겨 보여 하는 동안만 boost로 올린다(EOLLA-207). 혀는 0.08초라 30장이면 두세 장이었다.
+        let yawn = SCNAction.run { [weak self] _ in
             DispatchQueue.main.async {
+                self?.boost(1.6)
                 lids?.isHidden = false
                 head.runAction(.sequence([.rotateBy(x: -0.22, y: 0, z: 0, duration: 0.4), .wait(duration: 0.7), .rotateBy(x: 0.22, y: 0, z: 0, duration: 0.4)]))
                 lids?.runAction(.sequence([.wait(duration: 1.4), .hide()]))
             }
         }
-        let flick = SCNAction.run { _ in
+        let flick = SCNAction.run { [weak self] _ in
             DispatchQueue.main.async {
                 guard let tongue else { return }
+                self?.boost(0.7)
                 let out = SCNAction.sequence([.unhide(), .scale(to: 1, duration: 0.08), .wait(duration: 0.08), .scale(to: 0.1, duration: 0.08), .hide()])
                 tongue.scale = SCNVector3(1, 1, 0.1)
                 tongue.runAction(.sequence([out, .wait(duration: 0.12), out]))
@@ -2135,7 +2229,7 @@ final class PetSceneController {
         }
         let stretch = SCNAction.run { [weak self] _ in DispatchQueue.main.async { self?.playStretch() } }
         let habit = SCNAction.run { [weak self] _ in DispatchQueue.main.async { self?.playQuirk() } }
-        // 관리 화면과 도감은 잠깐 들여다보는 곳이라 10에서 26초마다 보여 준다.
+        // 관리 화면과 도감은 잠깐 들여다보는 곳이라 2에서 34초(평균 18초)마다 보여 준다. 바탕화면은 15에서 115초마다다.
         // 품종 버릇이 있으면 하품, 혀, 기지개 사이에 끼워 넣는다(몇 분에 한 번).
         let order = Self.model(key)?.quirk == nil ? [yawn, flick, stretch] : [yawn, habit, flick, stretch, habit]
         // 다음 때를 따로 기억해 두고 남은 만큼만 기다린다. 바탕화면에서는 6에서 15초마다 걷고 앉을 때 animate가 동작을 모두 지우는데,
@@ -2156,6 +2250,7 @@ final class PetSceneController {
 
     // 기지개: 몸을 늘이며 두 팔을 벌렸다 내린다. 쉬다가 하거나, 푹 자고 깨어날 때 한다.
     private func playStretch() {
+        boost(1.4)
         let up = SCNAction.scale(to: 1.05, duration: 0.45)
         up.timingMode = .easeInEaseOut
         body.runAction(.sequence([up, .wait(duration: 0.4), .scale(to: 1, duration: 0.4)]), forKey: "stretch")
@@ -2179,7 +2274,8 @@ final class PetSceneController {
                 self.scheduleShiver()
             }
         }
-        body.runAction(.sequence([.wait(duration: max(1.5, shiverAt - now)), Self.shiver(0.025, 4), next]), forKey: "shiver")
+        let speedUp = SCNAction.run { [weak self] _ in DispatchQueue.main.async { self?.boost(0.6) } }
+        body.runAction(.sequence([.wait(duration: max(1.5, shiverAt - now)), speedUp, Self.shiver(0.025, 4), next]), forKey: "shiver")
     }
 
     private func blink() {
@@ -2740,6 +2836,12 @@ struct PetSceneView: NSViewRepresentable {
     var displayOnly = false
     // displayOnly 장면 가운데 크게 보이는 것만 4배 안티앨리어싱으로 그린다.
     var crisp = false
+    // 다음 단계 모델 이름. 바탕화면 장면이 미리 풀어 자라는 순간 멈칫하지 않게 한다.
+    var upcoming: String? = nil
+    // 바탕화면이 아닌 곳(튜토리얼 카드)의 우클릭과 Control 클릭. 바탕화면 펫은 interaction이 메뉴를 띄운다.
+    var onRightClick: ((NSEvent, NSView) -> Void)? = nil
+    // 생각 풍선을 곧바로 띄우고 쉬지 않고 번갈아 보여 준다(튜토리얼의 배고픔 단계).
+    var briskThoughts = false
 
     func makeCoordinator() -> PetSceneController { PetSceneController() }
     func makeNSView(context: Context) -> SCNView {
@@ -2774,6 +2876,8 @@ struct PetSceneView: NSViewRepresentable {
 
     func updateNSView(_ view: SCNView, context: Context) {
         context.coordinator.switchPet(petID, reduced: reducedMotion)
+        context.coordinator.upcoming = upcoming
+        context.coordinator.briskThoughts = briskThoughts
         context.coordinator.update(modelID: modelID, color: color, mood: mood, reduced: reducedMotion, rare: rare, egg: egg, walking: walking, meal: meal, work: work, petting: petting, craving: craving)
         context.coordinator.updateWeather(weather, reduced: reducedMotion)
         context.coordinator.celebrate(celebration, reduced: reducedMotion)
@@ -2794,6 +2898,7 @@ struct PetSceneView: NSViewRepresentable {
         context.coordinator.power = power
         if let view = view as? PetSCNView {
             view.controller = context.coordinator
+            view.onRightClick = onRightClick
             view.wantsPlaying = !reducedMotion
             view.wantsPause = paused
             view.refreshPlaying()
@@ -2811,6 +2916,7 @@ enum PetPower { case plugged, battery, saver }
 final class PetSCNView: SCNView {
     weak var interaction: DesktopPetController?
     weak var controller: PetSceneController?
+    var onRightClick: ((NSEvent, NSView) -> Void)?
     var wantsPlaying = true
     var wantsPause = false
     private var occlusion: NSObjectProtocol?
@@ -2822,20 +2928,45 @@ final class PetSCNView: SCNView {
         super.viewDidMoveToWindow()
         if let occlusion { NotificationCenter.default.removeObserver(occlusion) }
         occlusion = nil
+        awaitingOcclusion = false
         if let window {
             occlusion = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refreshPlaying() }
+                MainActor.assumeIsolated {
+                    self?.awaitingOcclusion = false
+                    self?.refreshPlaying()
+                }
+            }
+            // 끌기를 시작하며 방금 띄운 창으로 옮겨 왔을 때(DesktopPetController.handOff)는 창 서버가 보임 상태를 아직 계산하지 않았다.
+            // 그대로 두면 들어 올리는 순간 장면이 멈췄다가 다시 돈다. 알림이 오거나 0.5초가 지날 때까지는 보이는 것으로 둔다.
+            if window.isVisible, !window.occlusionState.contains(.visible) {
+                awaitingOcclusion = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    guard let self, self.awaitingOcclusion else { return }
+                    self.awaitingOcclusion = false
+                    self.refreshPlaying()
+                }
             }
         }
         refreshPlaying()
     }
+    private var awaitingOcclusion = false
+
+    // 이 뷰가 프레임을 몇 번 더 그린 뒤 한 번 부른다. 끌기를 시작하며 창을 옮길 때 누른 창에 남겨 둔 그림을 지우는 데 쓴다
+    // (DesktopPetController.handOff). 옮기는 순간 이미 그리던 프레임이 있을 수 있어 기본으로 두 번을 기다린다.
+    func afterFrames(_ count: Int = 2, _ action: @escaping () -> Void) {
+        frameWatcher.view = self
+        frameWatcher.remaining = count
+        frameWatcher.action = action
+        delegate = frameWatcher
+    }
+    private let frameWatcher = FrameWatcher()
 
     func refreshPlaying() {
         // 화면 주사율에 맞춰 내보내기를 기다리지 않는다. 기다리게 두면 바탕화면 펫과 관리 창처럼 장면 둘이 함께 그려질 때
         // 렌더 스레드가 다음 drawable을 기다리며 SceneKit 잠금을 쥐고, 프레임마다 자세를 쓰는 메인 스레드가 그 잠금에 막혔다
         // (sample로 확인, 2026-11-14: 메인 스레드의 20에서 60%가 대기). 그리는 박자는 그대로 display link가 정한다.
         if let metal = layer as? CAMetalLayer, metal.displaySyncEnabled { metal.displaySyncEnabled = false }
-        let shown = window?.occlusionState.contains(.visible) ?? false
+        let shown = awaitingOcclusion || (window?.occlusionState.contains(.visible) ?? false)
         let playing = wantsPlaying && !wantsPause && shown
         if isPlaying != playing { isPlaying = playing }
         controller?.pause(wantsPause || !shown)
@@ -2856,7 +2987,12 @@ final class PetSCNView: SCNView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard let interaction else { super.mouseDown(with: event); return }
+        guard let interaction else {
+            // Control 클릭은 macOS에서 우클릭과 같다.
+            if let onRightClick, event.modifierFlags.contains(.control) { onRightClick(event, self); return }
+            super.mouseDown(with: event)
+            return
+        }
         guard containsPet(at: convert(event.locationInWindow, from: nil)) else {
             interaction.refreshMouseRouting()
             return
@@ -2875,39 +3011,82 @@ final class PetSCNView: SCNView {
     }
 
     override func rightMouseDown(with event: NSEvent) {
-        guard let interaction else { super.rightMouseDown(with: event); return }
+        guard let interaction else {
+            if let onRightClick { onRightClick(event, self) } else { super.rightMouseDown(with: event) }
+            return
+        }
         guard containsPet(at: convert(event.locationInWindow, from: nil)) else { return }
         interaction.trackContextMenu {
-            let menu = NSMenu()
-            // 먹이: 간식은 이 펫의 종족이 먹는 음식을 하위 메뉴로 펼치고, 물은 바로 준다. 알이면 없고, 먹이를 줄 수 없을 때(PetStore.canFeed)는 꺼진다.
-            let snacks = interaction.foods(.snack)
-            if !snacks.isEmpty {
-                let item = menu.addItem(withTitle: String(localized: "간식 주기"), action: nil, keyEquivalent: "")
-                let submenu = NSMenu()
-                for food in snacks {
-                    let entry = submenu.addItem(withTitle: food.localizedName, action: #selector(feedPet(_:)), keyEquivalent: "")
-                    entry.target = self
-                    entry.representedObject = food.id
-                    entry.isEnabled = interaction.canFeed
-                }
-                item.submenu = submenu
-                item.isEnabled = interaction.canFeed
-            }
-            if let water = interaction.foods(.drink).first {
-                let item = menu.addItem(withTitle: String(localized: "물 주기"), action: #selector(feedPet(_:)), keyEquivalent: "")
-                item.target = self
-                item.representedObject = water.id
-                item.isEnabled = interaction.canFeed
-            }
-            // 숨기기는 알도 할 수 있다. 다시 보이기는 메뉴 막대와 관리 창에서 한다.
-            if !menu.items.isEmpty { menu.addItem(.separator()) }
-            let hide = menu.addItem(withTitle: String(localized: "잠시 숨기기"), action: #selector(hidePet), keyEquivalent: "")
-            hide.target = self
-            menu.autoenablesItems = false
-            NSMenu.popUpContextMenu(menu, with: event, for: self)
+            PetContextMenu(feed: { [weak interaction] in interaction?.feed($0) }, hide: { [weak interaction] in interaction?.hide() })
+                .pop(snacks: interaction.foods(.snack), drink: interaction.foods(.drink).first, canFeed: interaction.canFeed, with: event, for: self)
         }
     }
+}
 
-    @objc private func hidePet() { interaction?.hide() }
-    @objc private func feedPet(_ sender: NSMenuItem) { (sender.representedObject as? String).map { interaction?.feed($0) } }
+// 렌더 스레드에서 프레임을 그릴 때마다 불린다. 정한 횟수를 채우면 메인 스레드에서 할 일을 한 번 하고 물러난다(PetSCNView.afterFrames).
+final class FrameWatcher: NSObject, SCNSceneRendererDelegate {
+    weak var view: SCNView?
+    var remaining = 0
+    var action: (() -> Void)?
+
+    nonisolated func renderer(_ renderer: any SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, let action = self.action else { return }
+                self.remaining -= 1
+                guard self.remaining <= 0 else { return }
+                self.action = nil
+                if self.view?.delegate === self { self.view?.delegate = nil }
+                action()
+            }
+        }
+    }
+}
+
+// 펫 우클릭 메뉴. 바탕화면 펫과 튜토리얼 카드(PetGuideView)가 같이 쓴다.
+// 먹이: 간식은 이 펫의 종족이 먹는 음식을 하위 메뉴로 펼치고, 물은 바로 준다. 알이면 없고, 먹이를 줄 수 없을 때(PetStore.canFeed)는 꺼진다.
+// 메뉴가 닫힐 때까지 popUpContextMenu가 돌아오지 않으므로 그동안 이 객체가 항목의 대상으로 살아 있다.
+final class PetContextMenu: NSObject {
+    private let feed: (String) -> Void
+    private let hide: () -> Void
+
+    init(feed: @escaping (String) -> Void, hide: @escaping () -> Void) {
+        self.feed = feed
+        self.hide = hide
+    }
+
+    func pop(snacks: [PetFood], drink: PetFood?, canFeed: Bool, with event: NSEvent, for view: NSView) {
+        NSMenu.popUpContextMenu(make(snacks: snacks, drink: drink, canFeed: canFeed), with: event, for: view)
+    }
+
+    func make(snacks: [PetFood], drink: PetFood?, canFeed: Bool) -> NSMenu {
+        let menu = NSMenu()
+        if !snacks.isEmpty {
+            let item = menu.addItem(withTitle: String(localized: "간식 주기"), action: nil, keyEquivalent: "")
+            let submenu = NSMenu()
+            for food in snacks {
+                let entry = submenu.addItem(withTitle: food.localizedName, action: #selector(feedPet(_:)), keyEquivalent: "")
+                entry.target = self
+                entry.representedObject = food.id
+                entry.isEnabled = canFeed
+            }
+            item.submenu = submenu
+            item.isEnabled = canFeed
+        }
+        if let drink {
+            let item = menu.addItem(withTitle: String(localized: "물 주기"), action: #selector(feedPet(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = drink.id
+            item.isEnabled = canFeed
+        }
+        // 숨기기는 알도 할 수 있다. 다시 보이기는 메뉴 막대와 관리 창에서 한다.
+        if !menu.items.isEmpty { menu.addItem(.separator()) }
+        let hideItem = menu.addItem(withTitle: String(localized: "잠시 숨기기"), action: #selector(hidePet), keyEquivalent: "")
+        hideItem.target = self
+        menu.autoenablesItems = false
+        return menu
+    }
+
+    @objc private func hidePet() { hide() }
+    @objc private func feedPet(_ sender: NSMenuItem) { (sender.representedObject as? String).map(feed) }
 }

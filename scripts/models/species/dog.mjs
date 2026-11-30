@@ -43,6 +43,7 @@ function features(size, breed) {
     tailW: [2, 2],
     bibGap: 1,
     tailLinePaint: (f) => (f > 0.75 ? 'belly' : 'body'),
+    tailTipPaint: (f) => (f > 0.75 ? 'belly' : undefined), // 잠 꼬리의 끝 색. 앉은 꼬리와 같은 흰 끝이다(EOLLA-34)
     tailKind: shape.tail ?? 'dog', // 걷기와 잠 자세의 품종 꼬리(poses.mjs). 기본은 짧게 솟는 강아지 꼬리
     fur: shape.fur === 'long' ? 'long' : undefined,
     headPaint: (x, y, z) => {

@@ -140,11 +140,11 @@ final class BreedShop: ObservableObject {
                 return true
             case .success(.unverified):
                 PetAnalytics.shared.log("purchase_failed", event.merging(["reason": "unverified"]) { $1 })
-                state = .failed(String(localized: "구매를 확인하지 못했어요. 구매 복원을 눌러 주세요."))
+                state = .failed(String(localized: "구입을 확인하지 못했어요. 구입 복원을 클릭해 주세요."))
             case .pending:
                 PetAnalytics.shared.log("purchase_pending", event)
                 // 자녀 구매 요청처럼 승인을 기다리면 실패처럼 보이지 않게 알려 준다. 승인되면 Transaction.updates가 반영한다.
-                state = .failed(String(localized: "구매 승인을 기다리고 있어요. 승인되면 자동으로 열려요."))
+                state = .failed(String(localized: "구입 승인을 기다리고 있어요. 승인되면 자동으로 열려요."))
             case .userCancelled:
                 PetAnalytics.shared.log("purchase_cancelled", event)
             @unknown default:
@@ -153,7 +153,7 @@ final class BreedShop: ObservableObject {
         } catch {
             PetAnalytics.shared.log("purchase_failed", event.merging(["reason": "error"]) { $1 })
             PetAnalytics.shared.error("purchase", error)
-            state = .failed(String(localized: "구매하지 못했어요. 잠시 뒤에 다시 시도해 주세요."))
+            state = .failed(String(localized: "구입하지 못했어요. 잠시 뒤에 다시 시도해 주세요."))
         }
         return false
     }
@@ -171,7 +171,7 @@ final class BreedShop: ObservableObject {
         } catch {
             PetAnalytics.shared.log("purchase_restore_failed")
             PetAnalytics.shared.error("purchase_restore", error)
-            state = .failed(String(localized: "구매 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."))
+            state = .failed(String(localized: "구입 내역을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요."))
         }
         await refreshOwned()
         return restored

@@ -127,7 +127,7 @@ extension View {
     }
 }
 
-// 도감과 상점 칸의 오른쪽 위 표시("함께하는 중", "구매함"). 10pt로는 답답해 12pt로 키웠다(사용자 의견, 2026-11-17).
+// 도감과 상점 칸의 오른쪽 위 표시("사용 중", "구입함"). 10pt로는 답답해 12pt로 키웠다(사용자 의견, 2026-11-17).
 struct PetCardBadge: View {
     let title: LocalizedStringKey
     var symbol = ""
@@ -166,11 +166,11 @@ struct PetCareRow: View {
 
     var body: some View {
         // 먹다가 들려 쉬는 동안(mealResting)도 먹는 중으로 보인다. 버튼을 눌러도 받지 않아서다.
-        if store.meal != nil || store.mealResting {
-            Label(store.isDrinking ? LocalizedStringKey("마시는 중") : LocalizedStringKey("먹는 중"), systemImage: store.isDrinking ? "drop" : "fork.knife").labelStyle(CareLabelStyle()).foregroundStyle(HabitatStyle.secondary)
-                .frame(height: height)
-                .background(.white.opacity(0.05), in: Capsule())
-        } else {
+        let eating = store.meal != nil || store.mealResting
+        // 먹는 동안에도 유리 버튼을 빼지 않고 투명하게 둔다(EOLLA-156). 관리 창은 닫혀도 화면이 살아 있어서,
+        // 버튼을 뺐다 넣으면 창이 안 보이는 동안 유리 버튼이 새로 만들어진다. Tahoe 26(26.6, 26.6.2, 26.7.3에서 확인)에서는
+        // 그때 버튼 글자가 위아래로 뒤집혀 그려졌다. 27.2.1과 Sequoia 15에서는 생기지 않았다.
+        ZStack {
             HStack(spacing: 6) {
                 Menu {
                     ForEach(store.foods(.snack)) { food in
@@ -197,6 +197,15 @@ struct PetCareRow: View {
                         .disabled(!store.isVisible)
                         .opacity(store.isVisible ? 1 : 0.55)
                 }
+            }
+            // 먹는 동안은 보이지도 눌리지도 않고 VoiceOver와 키보드 이동에서도 빠진다.
+            .disabled(eating)
+            .opacity(eating ? 0 : 1)
+            .accessibilityHidden(eating)
+            if eating {
+                Label(store.isDrinking ? LocalizedStringKey("마시는 중") : LocalizedStringKey("먹는 중"), systemImage: store.isDrinking ? "drop" : "fork.knife").labelStyle(CareLabelStyle()).foregroundStyle(HabitatStyle.secondary)
+                    .frame(height: height)
+                    .background(.white.opacity(0.05), in: Capsule())
             }
         }
     }
@@ -230,6 +239,8 @@ struct CareLabelStyle: LabelStyle {
 // 무채색 화면에서 여기만 색을 쓴다. 터지는 2.6초 동안만 그리고 끝나면 그리기를 멈춘다. 움직임 줄이기에서는 부르는 쪽이 건너뛴다.
 struct PetFireworks: View {
     let trigger: Int
+    // 가볍게: 가운데 한 번만 작게 터진다(튜토리얼). 기본은 세 군데에서 크게 터진다(상점).
+    var light = false
 
     private struct Spark {
         let origin: CGPoint
@@ -249,7 +260,7 @@ struct PetFireworks: View {
         HabitatStyle.gold, Color(red: 1, green: 0.55, blue: 0.68), Color(red: 0.47, green: 0.78, blue: 1),
         Color(red: 0.55, green: 0.9, blue: 0.7), Color(red: 0.76, green: 0.62, blue: 1), .white
     ]
-    private static let life = 1.5
+    private var life: Double { light ? 1.0 : 1.5 }
 
     var body: some View {
         ZStack {
@@ -259,17 +270,19 @@ struct PetFireworks: View {
                         let now = timeline.date.timeIntervalSince(started)
                         for spark in sparks {
                             let age = now - spark.delay
-                            guard age > 0, age < Self.life else { continue }
+                            guard age > 0, age < life else { continue }
                             // 빠르게 퍼졌다가 느려지고, 그 뒤로는 아래로 떨어진다.
                             let travel = spark.reach * (1 - pow(1 - min(1, age / 0.8), 3))
                             var piece = context
-                            piece.opacity = age < Self.life * 0.6 ? 1 : 1 - (age - Self.life * 0.6) / (Self.life * 0.4)
+                            piece.opacity = age < life * 0.6 ? 1 : 1 - (age - life * 0.6) / (life * 0.4)
                             piece.translateBy(x: spark.origin.x * size.width + cos(spark.angle) * travel,
                                               y: spark.origin.y * size.height + sin(spark.angle) * travel + 110 * age * age)
                             piece.rotate(by: .radians(spark.spin * age))
                             piece.fill(Path(CGRect(x: -spark.size / 2, y: -spark.size / 2, width: spark.size, height: spark.size)), with: .color(spark.color))
                         }
                     }
+                    // Canvas는 기본으로 매 프레임 CPU에서 비트맵을 다시 그려 펫 장면 위에서 프레임이 떨어졌다. Metal로 그린다.
+                    .drawingGroup()
                 }
             }
         }
@@ -280,17 +293,18 @@ struct PetFireworks: View {
     }
 
     private func play() {
-        let origins = [CGPoint(x: 0.5, y: 0.36), CGPoint(x: 0.24, y: 0.46), CGPoint(x: 0.76, y: 0.42)]
+        let origins = light ? [CGPoint(x: 0.5, y: 0.45)] : [CGPoint(x: 0.5, y: 0.36), CGPoint(x: 0.24, y: 0.46), CGPoint(x: 0.76, y: 0.42)]
+        let reach = light ? 40.0...110.0 : 60.0...210.0
         sparks = origins.enumerated().flatMap { index, origin in
-            (0..<44).map { _ in
-                Spark(origin: origin, angle: .random(in: 0..<(2 * .pi)), reach: .random(in: 60...210), size: .random(in: 5...10),
+            (0..<(light ? 14 : 44)).map { _ in
+                Spark(origin: origin, angle: .random(in: 0..<(2 * .pi)), reach: .random(in: reach), size: .random(in: light ? 4...7 : 5...10),
                       spin: .random(in: -7...7), delay: Double(index) * 0.28 + .random(in: 0...0.06), color: Self.colors.randomElement()!)
             }
         }
         started = .now
         ending?.cancel()
         ending = Task {
-            try? await Task.sleep(for: .seconds(Self.life + 0.75))
+            try? await Task.sleep(for: .seconds(life + 0.75))
             guard !Task.isCancelled else { return }
             started = nil
         }

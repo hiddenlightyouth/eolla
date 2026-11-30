@@ -2,7 +2,7 @@
 
 App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남은 일, 심사 메모 초안이다. 새 기능이 아래 "새 기능을 만들 때 지킬 것"에 걸리면 같은 작업 안에서 이 문서를 고친다.
 
-> 마지막 갱신: 2026-11-24, 1.0 (34)가 5.1.1(iv)(위치 권한 앞 화면의 "Allow Access" 버튼)와 5.2.5(부제의 Mac)로 반려되어 고쳤다(EOLLA-38). 같은 작업에서 전체를 다시 점검해 사용 통계를 고르기 전 꺼짐으로(5.1.1(ii)), 함께 일하기 설명(2.5.14), 거절 뒤 안내 문구를 고쳤다(고친 것 10번에서 13번). 같은 날 다시 점검: 사용 통계를 고르기 전에도 실행할 때마다 App Store 거래 정보를 묻던 것(고친 것 14번), 소개 사이트 처리방침 배포 확인(남은 일 4번), Firebase 패키지의 광고 식별자 모듈 확인(남은 일 8번, 문제없음). 그 전: 2026-11-18, 출시 전 다시 점검(고친 것 8, 9번. 빌드한 Info.plist, 매니페스트, 권한 API, 숨은 기능, 번역 누락, 상점 노출을 다시 봤다). 같은 날: 1.0을 앱 내 구입 없이 내기로 해(사용자 결정, 승인이 늦어서) 심사 메모에서 구입 문장을 빼고 앱 내 구입 항목을 "1.1에서 할 것"으로 옮겼다. 상점 스위치(`BreedShop.enabled`)는 코드 상수라 원격으로 켜지지 않는다(고친 것 7번). 같은 날: 무료 알의 유료 품종 3%와 전체 해금 묶음을 반영(문제없음 4번). 그 전: 2026-11-17, 처음 작성. 코드, 빌드한 Info.plist, 개인정보 매니페스트, 소개 사이트의 개인정보 처리방침을 보고 점검했다.
+> 마지막 갱신: 2026-11-27, 장소 기억하기를 지워(EOLLA-185) 심사 메모 5번을 날씨에만 위치를 쓴다는 말로 바꿨다. 소개 사이트의 처리방침은 1.0과 어긋나지 않게 1.1.0 심사 점검 때 바꾼다("1.1.0 심사 점검 때 같이 할 것"). 위치 권한, 사용 이유 문구, 개인정보 매니페스트의 대략적인 위치(분석 용도)는 그대로다. 그 전: 2026-11-24, 1.0 (34)가 5.1.1(iv)(위치 권한 앞 화면의 "Allow Access" 버튼)와 5.2.5(부제의 Mac)로 반려되어 고쳤다(EOLLA-38). 같은 작업에서 전체를 다시 점검해 사용 통계를 고르기 전 꺼짐으로(5.1.1(ii)), 함께 일하기 설명(2.5.14), 거절 뒤 안내 문구를 고쳤다(고친 것 10번에서 13번). 같은 날 다시 점검: 사용 통계를 고르기 전에도 실행할 때마다 App Store 거래 정보를 묻던 것(고친 것 14번), 소개 사이트 처리방침 배포 확인(남은 일 4번), Firebase 패키지의 광고 식별자 모듈 확인(남은 일 8번, 문제없음). 그 전: 2026-11-18, 출시 전 다시 점검(고친 것 8, 9번. 빌드한 Info.plist, 매니페스트, 권한 API, 숨은 기능, 번역 누락, 상점 노출을 다시 봤다). 같은 날: 1.0을 앱 내 구입 없이 내기로 해(사용자 결정, 승인이 늦어서) 심사 메모에서 구입 문장을 빼고 앱 내 구입 항목을 "1.1에서 할 것"으로 옮겼다. 상점 스위치(`BreedShop.enabled`)는 코드 상수라 원격으로 켜지지 않는다(고친 것 7번). 같은 날: 무료 알의 유료 품종 3%와 전체 해금 묶음을 반영(문제없음 4번). 그 전: 2026-11-17, 처음 작성. 코드, 빌드한 Info.plist, 개인정보 매니페스트, 소개 사이트의 개인정보 처리방침을 보고 점검했다.
 
 ## 고친 것
 
@@ -25,12 +25,12 @@ App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남�
 ## 남은 일
 
 1. 1.0 버전 페이지의 "앱 내 구입 및 구독" 칸에서 상품을 고르지 않는다(사용자). 1.0은 앱 내 구입 없이 낸다.
-2. App Store Connect 개인정보 라벨 입력: [analytics.md](analytics.md)의 일곱 가지 값을 넣는다(사용자).
+2. App Store Connect 개인정보 라벨 입력: 2026-11-30 완료(EOLLA-213, 에이전트가 사용자 로그인으로 입력하고 게시). 그 전까지 게시된 라벨은 "Data Not Collected"였다(1.0이 사용 통계를 켜면 보내는 것과 어긋났다). 지금은 [analytics.md](analytics.md)의 아홉 가지가 게시되어 있다.
 3. App Store Connect 메타데이터의 개인정보 처리방침 URL에 https://eolla.hidly.dev/privacy/ 를 넣는다. 지원 URL도 넣는다(사용자).
 4. 소개 사이트 배포 확인: Cloudflare는 eolla-intro의 `develop`을 배포한다(작업 브랜치 PR의 미리보기 빌드는 실패로 표시되지만 `develop` 배포는 된다, 2026-11-24 확인). 2026-11-24에 "Effective November 24, 2026"과 사용 통계 "off until you choose"가 실제 페이지에 보이는 것을 확인했다. 처리방침을 고치면 제출 전에 다시 확인한다.
 5. 실기 확인: 새 Mac 계정(또는 앱 데이터를 지운 상태)에서 온보딩의 자동 실행 단계가 보이는지, "직접 열게요"를 고르면 로그인 항목에 없는지, "자동으로 시작"을 고르면 시스템 설정의 로그인 항목에 Eolla가 생기는지 본다.
 6. 심사 메모를 아래 초안으로 넣는다.
-7. 1.0 (34) 반려 대응(EOLLA-38, 사용자): App Store Connect, 앱 정보의 부제 다섯 언어에서 Mac을 뺐다(2026-11-24 완료, 한국어 "화면 구석에서 함께 일하는 나만의 친구", 영어 "Your cozy desktop work buddy", 일본어 "画面の隅っこで、いっしょに働く相棒", 중국어 간체 "屏幕角落里,陪你一起打工的小伙伴", 번체 "螢幕角落裡,陪你一起上班的小夥伴"). 영어, 일본어, 중국어 설명의 "opens a tiny MacBook"는 "laptop"으로 바꾼다. 새 빌드를 올린 뒤 아래 "반려 회신 초안"을 남기고 다시 제출한다.
+7. 1.0 (34) 반려 대응(EOLLA-38, 사용자): App Store Connect, 앱 정보의 부제 다섯 언어에서 Mac을 뺐다(2026-11-24 완료, 한국어 "화면 구석에서 함께 일하는 나만의 친구", 영어 "Your cozy desktop work buddy", 일본어 "画面の隅っこで、いっしょに働く相棒", 중국어 간체 "屏幕角落里,陪你一起打工的小伙伴", 번체 "螢幕角落裡,陪你一起上班的小夥伴"). 설명의 "opens a tiny MacBook"는 "laptop"으로 바꿨다. 빌드 37로 2026-11-24에 다시 제출했다(심사 대기). 제출 뒤 설명과 프로모션 텍스트 다섯 언어에 남은 Mac도 모두 뺐다. "your Mac"은 "your screen", "your computer"로, 한국어는 "화면", "컴퓨터"로, 일본어는 "パソコン"으로, 중국어는 "电脑", "電腦"로 바꿨고, "Designed to fit your Mac" 같은 소제목은 "Light and out of your way"처럼 Mac 없이 고쳤다. Dock, iCloud, 메뉴 막대 같은 기능 이름은 그대로 둔다.
 8. Firebase 패키지 제품(선택, 사용자 결정): 지금 연결한 `FirebaseAnalytics`(13.2.0)는 광고 식별자 지원(`GoogleAppMeasurementIdentitySupport`)과 Google 광고 전환 측정(`GoogleAdsOnDeviceConversion`) 모듈을 같이 넣는다. 2026-11-24에 빌드한 앱의 세 Firebase 프레임워크를 봤을 때 AdSupport와 AppTrackingTransparency를 연결하지 않고 광고 식별자 API 이름도 없었다. 앱은 추적 허용(ATT)을 묻지 않고 광고 개인화 신호도 끈다(`AllowAdPersonalizationSignals`). 그래서 지금은 반려 사유로 보지 않는다. 더 깔끔하게 하려면 Xcode에서 패키지 제품을 `FirebaseAnalyticsCore`(광고 식별자 없는 판, `import FirebaseAnalytics`는 그대로)로 바꿀 수 있다.
 
 ## 심사 메모 초안
@@ -44,8 +44,9 @@ Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desk
 2. After that, the pet appears in the lower corner of the desktop. Click the menu bar icon and choose Open Eolla for the main window, which has My Pets, Collection and Settings. Quit is in the same menu (Cmd+Q).
 3. This version has no in-app purchases. Some breeds can rarely hatch from free eggs (3%). All odds are shown via View egg odds at the bottom of Collection.
 4. "Work together" (Settings, on by default, explained in the row) counts only how many keys were pressed, using the system's cumulative key-down counter (CGEventSource.counterForEventType). It never reads which keys and asks for no Input Monitoring or Accessibility permission.
-5. Location is requested as approximate only, for weather (WeatherKit) and for telling familiar places from new ones. Familiar places stay on the Mac. Settings, See Saved Places shows them and looks up neighborhood names from Apple only while the list is open.
+5. Location is requested as approximate only, and only for reacting to the weather (WeatherKit). The location is not stored.
 6. Anonymous usage statistics (Firebase Analytics) are off until the user chooses Send in onboarding or turns them on in Settings, Privacy. Firebase is not configured before that. The privacy policy is linked in Settings, Privacy.
+7. Send Feedback (Settings, Feedback, or the menu bar) sends the message only when the user clicks Send, together with the app and macOS versions, computer model, the current pet's state and main settings. Everything that is sent is listed under "Information sent with it" before sending. An email address is sent only if the user checks "Email me when it's resolved", and is used only to reply.
 ```
 
 ## 반려 회신 초안 (1.0, EOLLA-38)
@@ -64,10 +65,10 @@ We also made anonymous usage statistics opt-in. Nothing is collected until the u
 
 ## 문제없음으로 확인한 것
 
-1. 샌드박스와 Hardened Runtime이 켜져 있고, 쓰는 권한은 바깥 네트워크와 위치뿐이다. 임시 예외 entitlement가 없다.
+1. 샌드박스와 Hardened Runtime이 켜져 있고, 쓰는 권한은 바깥 네트워크와 위치뿐이다. 피드백 서버(`api.eolla.hidly.dev`, EOLLA-213)도 바깥 네트워크 권한으로 보낸다. 임시 예외 entitlement가 없다.
 2. 비공개 API(선택자 문자열 호출, `dlopen`, CGS 함수, 밑줄 키)를 쓰지 않는다.
 3. 1.0에는 앱 내 구입이 없다. 상점 화면과 구매 복원은 숨겨져 있고 StoreKit을 시작하지 않는다(고친 것 7번).
-4. 무료 알에서는 3% 확률로 특별한 품종(1.1에서 파는 품종)이 나온다(2026-11-18). 알은 사는 것이 아니라서 확률 공개(3.1.1의 구매하는 무작위 아이템) 대상은 아니지만 도감 맨 아래 "새 알 확률 보기" 화면(`PetOddsView`)에 모든 확률을 공개한다: 특별한 품종 3%(품종마다 0.33%), 금빛 특별 무늬 5%, 판타지 털색 20%(색마다 4%). 1.1에서는 산 품종에도 특별 무늬와 판타지 색이 무작위로 붙으므로 상점에도 이 확률을 보여야 한다(3.1.1).
+4. 무료 알에서는 3% 확률로 특별한 품종(1.1에서 파는 품종)이 나온다(2026-11-18). 알은 사는 것이 아니라서 확률 공개(3.1.1의 구매하는 무작위 아이템) 대상은 아니지만 도감 맨 아래 "새 알 확률 보기" 화면(`PetOddsView`)에 모든 확률을 공개한다: 특별한 품종 3%(품종마다 0.33%), 금빛 특별 무늬 5%. 털색은 그 종의 실제 털색만 나온다(판타지 색은 EOLLA-159에서 없앰). 1.1에서는 산 품종에도 특별 무늬가 무작위로 붙으므로 상점에도 이 확률을 보여야 한다(3.1.1).
 5. 업데이트는 App Store로만 한다(`AppUpdate`, 번들 ID만 보내는 공개 조회 API). 스스로 내려받아 설치하지 않는다(2.4.5(vii)).
 6. Apple 날씨 출처 표시와 법적 고지 링크가 설정에 있다.
 7. 위치 권한 문구(`NSLocationUsageDescription`, `NSLocationWhenInUseUsageDescription`)가 한국어, 영어, 일본어, 중국어 간체로 있다. 알림과 위치 권한은 펫이 생긴 뒤에 묻는다.
@@ -86,6 +87,17 @@ We also made anonymous usage statistics opt-in. Nothing is collected until the u
 
    "3. In-app purchases: open Shop from the main window, click the price button on a breed, then adopt its egg from the same card. Restore Purchases is in Shop and Settings. The Shop also offers one non-consumable that unlocks all nine current breeds. Eggs are free and never purchased: a free egg has a 3% chance to hatch a breed that is also sold, and the odds are shown at the bottom of Collection. Purchases are never randomized."
 
+## 1.1.0 심사 점검 때 같이 할 것 (EOLLA-185)
+
+1.1.0 심사 점검을 요청받으면 위 "1.1에서 할 것"과 함께 아래를 한다(사용자 결정, 2026-11-27).
+
+1. 소개 사이트의 장소 기억하기 문구 지우기: eolla-intro의 `feat/EOLLA-185-remove-places` 브랜치에 네 언어의 개인정보 처리방침, 위치 질문, "낯선 곳에서는 조금 낯을 가려요" 카드를 날씨 전용으로 고친 변경이 있다. App Store에 있는 1.0에는 장소 기억하기가 아직 있어서 사이트를 먼저 바꾸면 처리방침이 실제 앱과 어긋난다. 그래서 1.1.0 심사 점검 때 이 브랜치를 `develop`으로 PR을 올려 머지한다(승인 규칙은 AGENTS.md Git 절 2번).
+2. 머지 전에 브랜치를 최신 `develop`과 합쳐 충돌을 풀고, 처리방침의 시행일(Effective)을 머지하는 날로 바꾼다. 그 사이 처리방침이 다른 이유로 바뀌었다면 장소 문장(familiar places, Saved Places, Nominatim, 동네 이름)이 다시 들어가지 않았는지 네 언어 모두 본다.
+3. 배포 뒤 https://eolla.hidly.dev/privacy/ 에서 장소 관련 문장이 사라지고 날씨와 대략적인 위치 문장은 남아 있는지 확인한다(남은 일 4번과 같은 방법).
+4. 앱 쪽은 이미 고쳤다: 위치 사용 이유 문구, 심사 메모 초안 5번, README Privacy. App Store Connect 개인정보 라벨의 대략적인 위치(분석 용도)는 그대로 둔다(Firebase가 IP로 대략적인 위치를 얻기 때문, [analytics.md](analytics.md)).
+6. 피드백 보내기(EOLLA-213): 처리방침에 피드백 절을 더한다(2026-11-30 완료: eolla-intro PR #3을 `develop`에 머지했고 https://eolla.hidly.dev/privacy/ 네 언어에 "Mac app feedback" 절이 보이는 것을 확인했다. App Store Connect 라벨도 같은 날 게시했다. 남은 것은 TestFlight 확인). 받는 것(의견, 함께 보내는 진단 값, 고른 사람만 이메일), 쓰는 곳(문제 찾기, 결과 안내), 보관 기간(피드백은 기한 없이, 이메일은 결과를 알리면 바로, 늦어도 90일. 사용자 결정 2026-11-30), 처리 위치(AWS 서울 리전. CloudFront가 요청을 사용자와 가까운 곳에서 받아 넘기지만 저장은 서울에만 한다), 처리 위탁(Atlassian의 Jira에 의견과 진단 값을 이슈로 옮기고, Slack에 의견 앞부분과 진단 값을 알린다. 이메일은 둘 다 옮기지 않는다. 두 회사의 저장 위치에 따라 국외 이전으로 적는다), 지우기 요청 방법을 네 언어로 쓴다. 시행일이 12월 1일이므로 그날 안에 머지하면 시행일은 그대로 둔다. App Store Connect 개인정보 라벨에 이메일 주소와 고객 지원(사용자와 연결됨, 앱 기능)을 더하고 기타 진단 데이터를 사용자와 연결됨으로 바꾼다([analytics.md](analytics.md)). 서버(`api.eolla.hidly.dev`)가 배포되어 실제로 받는지 TestFlight에서 확인한다(배포 전이면 2.1 완성도 반려 위험).
+5. Windows판이 1.1.0보다 먼저 나가면 그동안 처리방침이 Windows판에 없는 장소 기능까지 적고 있게 된다. 실제보다 많이 적는 쪽이라 문제는 없고, 위 1번 머지로 함께 맞춘다.
+
 ## 새 기능을 만들 때 지킬 것
 
 1. 사용자가 고르기 전에 로그인 항목, 알림, 위치처럼 시스템에 남는 것을 켜지 않는다(2.4.5(iii), 5.1.1).
@@ -95,4 +107,4 @@ We also made anonymous usage statistics opt-in. Nothing is collected until the u
 5. 새 권한이나 entitlement가 필요하면 권한 문구를 지원하는 네 언어(한국어, 영어, 일본어, 중국어 간체)로 쓰고 이 문서의 "문제없음으로 확인한 것"을 고친다.
 6. 시스템 권한 창 앞에 직접 만든 안내를 두면 버튼은 "계속"(Continue)이나 "다음"처럼 중립적인 말로 쓴다. "허용", "Allow", "켜 주세요"처럼 허용을 권하는 말을 쓰지 않고, 왜 필요한지만 알린다. 거절한 사람에게는 시스템 설정으로 가는 길만 둔다(5.1.1(iv), 1.0 (34) 반려).
 7. 사용자나 사용 데이터를 기기 밖으로 보내는 것은 고르기 전에는 꺼짐으로 두고, 동의 화면의 두 답은 같은 모양으로 둔다(5.1.1(ii)).
-8. 메타데이터(이름, 부제, 설명, 키워드, 스크린샷)에 Mac, MacBook, Apple 같은 상표를 제품 이름처럼 쓰지 않는다. "on your Mac"처럼 Apple 상표 지침에 맞는 표현만 쓴다(5.2.5, 1.0 (34) 반려).
+8. 메타데이터(이름, 부제, 설명, 키워드, 스크린샷)에 Mac, MacBook, Apple 같은 상표를 제품 이름처럼 쓰지 않는다. "on your Mac"은 상표 지침상 허용되지만 심사에서 문제 삼을 여지를 없애려고 지금은 Mac이라는 말을 아예 쓰지 않고 "화면", "컴퓨터"로 쓴다(5.2.5, 1.0 (34) 반려, 2026-11-24 결정).

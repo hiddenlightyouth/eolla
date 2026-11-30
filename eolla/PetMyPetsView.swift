@@ -1,7 +1,9 @@
 import SwiftUI
 
 // 내 펫 화면(docs/feature-friends.md 5절). 내가 가진 펫을 모두 카드로 보여 주고, 누르면 확인 없이 바로 바탕화면에 데리고 나온다.
-// 맨 위에 지금 바탕화면에 나와 있는 펫을 먼저 두고(사용자 요청, 2026-11-17), 그 아래를 자라는 펫(쉬는 펫, 자리 셋)과 다 자란 펫으로 나눈다.
+// 맨 위에 지금 바탕화면에 나와 있는 펫을 먼저 두고(사용자 요청, 2026-11-17), 그 아래를 자라는 펫(자리 셋)과 다 자란 펫으로 나눈다.
+// 나와 있는 펫도 아래 원래 묶음에 "사용 중"으로 남는다(EOLLA-160). 전에는 아래에서 빠져 유일한 어른을 꺼내면 "성장 완료 1" 아래가 비었다.
+// 아래 카드는 입양한 순서로 두어 펫을 바꿔도 자리가 그대로이고 "사용 중" 표시만 옮겨 간다.
 // 문 앞 알("사용 가능")과 빈 자리("비어 있음")도 카드로 보여 자리 셋 규칙이 눈에 보이게 한다. 나와 있는 펫이 자라는 중이면 자리 하나를 차지한다.
 // 다 자란 펫은 자리를 차지하지 않아 몇 마리든 모이므로 종마다 묶어 보인다(사용자 요청, 2026-11-17). 종 순서는 도감과 같다.
 // 도감은 만난 종의 기록이고, 이 화면은 내 펫 목록이다.
@@ -11,7 +13,13 @@ struct PetMyPetsView: View {
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 16), count: 3)
 
-    // 다 자란 펫을 종마다 묶는다. 종 순서는 종족 파일 순서(도감 순서)이고, 묶음 안은 최근에 나온 순서다.
+    // 아래 묶음의 카드 순서. 입양한 때, 같으면 ID 순서다. PetStore.allPets는 나온 펫이 맨 앞이고 최근에 나온 순서라,
+    // 그대로 쓰면 누를 때마다 카드가 첫 칸으로 뛴다(EOLLA-160).
+    private static func adopted(_ a: PetRecord, _ b: PetRecord) -> Bool {
+        a.adoptedAt != b.adoptedAt ? a.adoptedAt < b.adoptedAt : a.id.uuidString < b.id.uuidString
+    }
+
+    // 다 자란 펫을 종마다 묶는다. 종 순서는 종족 파일 순서(도감 순서)이고, 묶음 안은 입양한 순서다.
     private static func bySpecies(_ pets: [PetRecord]) -> [(species: String, pets: [PetRecord])] {
         let order = Dictionary(PetContent.allFamilies.flatMap(\.species).enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         return Dictionary(grouping: pets, by: \.species)
@@ -21,9 +29,9 @@ struct PetMyPetsView: View {
 
     var body: some View {
         let current = store.current
-        let others = store.allPets.filter { $0.id != current?.id }
-        let raising = others.filter { !$0.isGrown }
-        let grown = others.filter(\.isGrown)
+        let pets = store.allPets.sorted(by: Self.adopted)
+        let raising = pets.filter { !$0.isGrown }
+        let grown = pets.filter(\.isGrown)
         let empty = max(0, PetStore.raisingLimit - store.raisingCount - (store.doorEgg != nil && store.hasRoom ? 1 : 0))
         PetPage(title: "내 펫", width: 920, onClose: onClose) {
             VStack(alignment: .leading, spacing: 40) {
@@ -44,9 +52,9 @@ struct PetMyPetsView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    heading("성장 완료", count: Text("\(store.grownPets.count + (current?.isGrown == true ? 1 : 0))"))
+                    heading("어른", count: Text("\(grown.count)"))
                     if grown.isEmpty {
-                        Text(current?.isGrown == true ? "다른 어른 펫이 생기면 여기에 종마다 모여요." : "어른이 된 펫은 여기에 종마다 모여요. 언제든 다시 데리고 나올 수 있어요.")
+                        Text("어른이 된 펫은 여기에 품종마다 모여요. 언제든 다시 바탕화면에 표시할 수 있어요.")
                             .petFont(13).foregroundStyle(HabitatStyle.muted)
                     } else {
                         VStack(alignment: .leading, spacing: 28) {
@@ -98,7 +106,7 @@ struct PetMyPetsView: View {
                 .frame(height: 180)
                 .overlay(alignment: .topTrailing) { PetCardBadge(title: "사용 가능", color: HabitatStyle.gold) }
             VStack(spacing: 8) {
-                Text("새로운 펫이 찾아왔어요!").petFont(15, .semibold).lineLimit(1)
+                Text("새 알이 도착했어요").petFont(15, .semibold).lineLimit(1)
                 Button { store.takeDoorEgg() } label: {
                     Text(store.hasRoom ? "알 받기" : "자리가 없어요").petFont(12.5, .medium)
                         .padding(.horizontal, 14).frame(height: 30).contentShape(Capsule())
@@ -112,7 +120,7 @@ struct PetMyPetsView: View {
         .background { PetSwitchCard.shape.fill(.white.opacity(0.05)) }
         .overlay { PetSwitchCard.shape.strokeBorder(HabitatStyle.gold.opacity(0.35), lineWidth: 1) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("새로운 펫이 찾아왔어요!, 사용 가능"))
+        .accessibilityLabel(Text("새 알이 도착했어요, 사용 가능"))
     }
 
     private func waitingCard(_ pet: PetRecord, order: Int) -> some View {
@@ -144,10 +152,10 @@ struct PetSwitchCard: View {
 
     private var speciesName: String { PetContent.species(pet.species).map { PetContent.localized($0.name) } ?? "" }
 
-    // 둘째 줄. 다 자란 펫은 "성장 완료" 묶음에 있으니 단계를 빼고 종 이름만 적는다(사용자 결정, 2026-11-17).
+    // 둘째 줄은 모든 카드가 "종, 단계"다(EOLLA-31). 알은 종을 숨겨 단계만 적는다.
+    // 전에는 다 자란 펫이 "어른" 묶음에 있다고 보고 종 이름만 적어(2026-11-17), 맨 위 "현재 펫" 칸의 어른은 단계가 어디에도 보이지 않았다.
     private var kind: String {
-        if pet.isGrown { return speciesName }
-        return pet.stage.revealsSpecies ? speciesName + PetContent.listSeparator + pet.stage.title : pet.stage.title
+        pet.stage.revealsSpecies ? speciesName + PetContent.listSeparator + pet.stage.title : pet.stage.title
     }
 
     // 셋째 줄. 성장까지 남은 시간은 보이지 않기로 해서(사용자 결정, 2026-11-17) 그 펫과 함께한 시간을 적는다. 알은 깬 뒤부터 세므로 알 문구를 적는다.
@@ -162,7 +170,7 @@ struct PetSwitchCard: View {
                     .frame(height: 180)
                     .overlay(alignment: .topTrailing) {
                         if out { PetCardBadge(title: "사용 중") }
-                        if waiting { PetCardBadge(title: "자리를 기다려요") }
+                        if waiting { PetCardBadge(title: "대기 중") }
                     }
                 VStack(spacing: 5) {
                     HStack(spacing: 4) {
@@ -198,7 +206,7 @@ struct PetSwitchCard: View {
         // 카드 하나를 한 번에 읽고, 누르면 데리고 나온다.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: [pet.name ?? speciesName, kind, detail(.now)].joined(separator: PetContent.listSeparator)))
-        .accessibilityValue(waiting ? Text("자리를 기다려요") : out ? Text("사용 중") : Text(""))
+        .accessibilityValue(waiting ? Text("대기 중") : out ? Text("사용 중") : Text(""))
         .accessibilityHint(out || waiting ? Text("") : Text("사용하기"))
         .accessibilityAddTraits(.isButton)
         .accessibilityInputLabels([Text(verbatim: pet.name ?? speciesName)])

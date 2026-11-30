@@ -1,69 +1,53 @@
 import SwiftUI
 
-// 새 알 확률 화면(사용자 요청, 2026-11-18). 도감 오른쪽 위 "확률 보기"를 누르면 도감 안에서 바뀌어 보이고, 닫으면 도감으로 돌아온다.
+// 새 알 확률 화면(사용자 요청, 2026-11-18). 도감 맨 아래 "확률에 관하여"를 누르면 도감 안에서 바뀌어 보이고, 닫으면 도감으로 돌아온다.
 // 설정 화면과 같은 무채색 묶음 목록이다. 색 막대, 색 점, 칩, 큰 숫자는 시끄러워 보여 뺐다(사용자 의견, 2026-11-18: 고급스럽게).
 // 항목(품종, 무늬, 털색)마다 묶음 하나, 줄마다 이름과 설명, 오른쪽 끝에 확률이다. 세부 목록은 글자만 둔다.
-// 숫자는 모두 코드 값에서 계산한다: 유료 품종 PetFamily.paidChance, 특별 무늬 PetRecord.rareOdds, 판타지 털색 PetContent.fantasyChance.
+// 숫자는 모두 코드 값에서 계산한다: 유료 품종 PetFamily.paidChance, 특별 무늬 PetRecord.rareOdds.
+// 털색은 그 종의 실제 털색만 나온다. 실제에 없는 판타지 색과 그 줄은 없앴다(EOLLA-159).
 // 확률이나 유료 품종 수를 바꾸면 이 화면은 저절로 맞는다. 규칙은 docs/eolla-rules.md 7절.
 struct PetOddsView: View {
     var onClose: () -> Void = {}
-    // 이미 만난 품종(PetStore.metSpecies). 못 만난 품종이 먼저 나오므로 지금 확률이 사람마다 다르다.
+    // 이미 만난 품종(PetStore.metSpecies). 못 만난 품종이 먼저 나오므로 종족별 확률이 사람마다 다르다. 나오지 않는 종족은 0%다.
     var met: Set<String> = []
-    // 품종마다, 색마다의 세부 확률은 접어 두고 필요할 때만 펼친다(사용자 요청, 2026-11-18).
+    // 품종마다의 세부 확률은 접어 두고 필요할 때만 펼친다(사용자 요청, 2026-11-18).
     @State private var showingBreeds = false
-    @State private var showingColors = false
     @State private var showingFree = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var paidBreeds: [PetFamily.Species] { PetContent.families.flatMap { $0.species.filter(\.paid) } }
     private var paid: Double { paidBreeds.isEmpty ? 0 : PetFamily.paidChance }
     private var rare: Double { 1 / Double(PetRecord.rareOdds) }
-    private var fantasyColors: [CoatDot] { PetContent.fantasyColors.map { CoatDot(color: $0, met: true) } }
-    private var fantasy: Double { fantasyColors.isEmpty ? 0 : PetContent.fantasyChance }
 
     var body: some View {
-        PetPage(title: "새 알 확률", width: 560, onClose: onClose) {
+        PetPage(title: "확률에 관하여", width: 560, onClose: onClose) {
             VStack(alignment: .leading, spacing: 28) {
                 group("품종") {
                     // 예전 설명("아직 만나지 못한 종족을 먼저")은 실제 뽑기와 달랐고, 97% 하나만 보여 품종마다 똑같이 나누는 줄 알기 쉬웠다(사용자 피드백, 2026-11-20).
-                    row("일반 품종", detail: "종족을 같은 확률로 고른 뒤, 아직 만나지 못한 품종이 먼저 나와요", value: 1 - paid)
+                    row("일반 품종", detail: "아직 집사님의 품으로 오지 못한 품종이 먼저 찾아옵니다.", value: 1 - paid)
                     line
-                    disclosure("지금 종족별 확률", open: $showingFree)
+                    disclosure("종족별 확률 살펴보기", open: $showingFree)
                     if showingFree {
-                        list(PetContent.familyOdds(excluding: met).map { (PetContent.localized($0.family.name), nil, $0.chance) })
+                        list(PetContent.familyOdds(excluding: met).map { (PetContent.localized($0.family.name), $0.chance) })
                             .padding(.top, -6)
                     }
                     if !paidBreeds.isEmpty {
                         line
-                        row("특별한 품종", detail: "\(paidBreeds.count)가지 품종이 같은 확률로 나와요", value: paid)
+                        row("특별 품종", detail: "\(paidBreeds.count)가지 품종이 동등한 확률로 찾아옵니다.", value: paid)
                         line
-                        disclosure("품종별 확률", open: $showingBreeds)
+                        disclosure("품종별 확률 살펴보기", open: $showingBreeds)
                         if showingBreeds {
-                            list(paidBreeds.map { (PetContent.localized($0.name), nil, paid / Double(paidBreeds.count)) })
+                            list(paidBreeds.map { (PetContent.localized($0.name), paid / Double(paidBreeds.count)) })
                                 .padding(.top, -6)
                         }
                     }
                 }
-                group("털색") {
-                    row("실제 털색", detail: "그 종의 털색 가운데 하나가 같은 확률로 나와요", value: 1 - fantasy)
-                    if !fantasyColors.isEmpty {
-                        line
-                        row("특별한 색", detail: "실제에는 없는 색 \(fantasyColors.count)가지예요", value: fantasy)
-                        line
-                        disclosure("색별 확률", open: $showingColors)
-                        if showingColors {
-                            list(fantasyColors.map { ($0.name, $0.fill, fantasy / Double(fantasyColors.count)) })
-                                .padding(.top, -6)
-                        }
-                    }
+                group("색상") {
+                    row("품종별 색상", detail: "품종의 색상은 동등한 확률로 결정됩니다.", value: 1)
                 }
                 group("무늬") {
-                    row("금빛 특별 무늬", detail: "품종과 상관없이 모든 알에 같은 확률이에요", value: rare)
+                    row("금빛 특별 무늬", detail: "품종과 상관없이 모든 알에서 동등한 확률로 나타납니다.", value: rare)
                 }
-                Text("새 알은 무료예요. 알마다 위 확률로 따로 정해지고, 첫 알에서는 특별한 품종이 나오지 않아요.")
-                    .petFont(12.5).foregroundStyle(HabitatStyle.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 6)
             }
         }
     }
@@ -92,14 +76,11 @@ struct PetOddsView: View {
         .accessibilityElement(children: .combine)
     }
 
-    // 세부 목록: 이름과 확률만 두 열로. 털색은 이름 앞에 작은 색 점 하나를 둔다(장식이라 읽지 않는다).
-    private func list(_ items: [(name: String, tint: Color?, chance: Double)]) -> some View {
+    // 세부 목록: 이름과 확률만 두 열로.
+    private func list(_ items: [(name: String, chance: Double)]) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 28), GridItem(.flexible(), spacing: 28)], alignment: .leading, spacing: 12) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(spacing: 8) {
-                    if let tint = item.tint {
-                        Circle().fill(tint).frame(width: 6, height: 6).opacity(0.85).accessibilityHidden(true)
-                    }
                     Text(verbatim: item.name).petFont(13).foregroundStyle(HabitatStyle.secondary).lineLimit(1)
                     Spacer(minLength: 6)
                     Text(verbatim: Self.percent(item.chance)).petFont(13).monospacedDigit().foregroundStyle(HabitatStyle.muted)
@@ -136,4 +117,4 @@ struct PetOddsView: View {
     }
 }
 
-#Preview("새 알 확률") { PetOddsView().frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
+#Preview("확률에 관하여") { PetOddsView().frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }

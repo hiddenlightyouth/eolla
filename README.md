@@ -81,7 +81,7 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 
 1. **Lives on your desktop.** A transparent panel with only the pet on it. Clicks pass through everywhere except the pet itself, so it never gets in the way.
 2. **Reacts to your Mac.** It types on a tiny MacBook while you type, gets hot when your Mac heats up, dozes off when you step away or the battery runs low, cheers when you plug in the charger, and hides during screen capture if you want.
-3. **Reacts to the world.** With your permission, it feels the rain, snow and cold through WeatherKit, and acts a little shy in a place it hasn't been before. Only an approximate location is used.
+3. **Reacts to the world.** With your permission, it feels the rain, snow and cold through WeatherKit. Only an approximate location is used.
 4. **Snacks and water.** Fullness and water slowly go down. A thought bubble pops up when it's hungry or thirsty, and each species has favorite foods. Care notifications can remind you, and you choose how often in Settings.
 5. **Pet it, pick it up.** Click to say hi, rub to pet, drag to move it somewhere else.
 6. **Up to three growing pets.** Only the pet that's out on the desktop grows. The others rest in My Pets in the main window until you bring them out again. Grown pets stay there too, and you can bring any of them back.
@@ -95,7 +95,7 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 
 1. No tracking and no ads. Anonymous usage statistics (how long Eolla stays open and which features are used) are sent with Firebase Analytics only if you choose Send during onboarding or turn on Settings, Privacy, Share usage statistics. Nothing is sent before that. Your pet's name, your location and what you type are never sent. Firebase may estimate a rough region from the network address, as with any web request.
 2. "Work along" only counts how many keys you press. It never knows which keys.
-3. Location is approximate and only used for weather and familiar places. Both can be turned off. Familiar places stay on your Mac. You can see them in Settings, See Saved Places, which looks up neighborhood names from Apple only while the list is open.
+3. Location is approximate and only used for weather. It is never stored, and weather reactions can be turned off in Settings.
 4. To check for updates, Eolla asks Apple's public App Store lookup for the latest version, sending only the app's bundle ID.
 5. Full privacy policy: https://eolla.hidly.dev/privacy/ (also linked in Settings, Privacy).
 
@@ -140,7 +140,6 @@ eolla/
 ├── PetStore.swift              # State, growth, feeding, reactions, saving
 ├── PetContent.swift            # Families, species, foods, stages
 ├── PetWeather.swift            # WeatherKit
-├── PetPlaces.swift             # Familiar places
 ├── PetWork.swift               # Work along (key press counter)
 ├── PetBattery.swift            # Battery level and charger (laptops only)
 ├── PetCareNotifications.swift  # Care notifications

@@ -10,6 +10,15 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
     @Published private(set) var requesting = false
     private static let identifier = "eolla.care"
     private var generation = 0
+    // 마지막으로 확인한 권한과 그때(시스템 가동 시간). 허용이 아니면 10분 동안 다시 묻지 않는다.
+    // 전에는 거절한 사람도 알림 때가 되면 60초마다 시스템에 권한을 물었다(최적화, EOLLA-41).
+    // 관리 창이 앞으로 오면 refresh()가 바로 다시 읽으므로, 설정에서 허용으로 바꾸면 그때부터 보낸다.
+    private var status: UNAuthorizationStatus?
+    private var statusAt: TimeInterval = 0
+    private static let recheck: TimeInterval = 600
+    // 보냈을 수 있는 알림이 남아 있는지. 없으면 지우기 호출(XPC)을 건너뛴다.
+    // 앱을 켜기 전에 보낸 알림이 알림 센터에 남아 있을 수 있어 처음에는 true다.
+    private var mayHaveSent = true
     // 알림을 눌렀을 때 관리 화면을 연다. AppDelegate가 채운다(검증 프로그램은 AppDelegate 없이 빌드한다).
     var onOpen: (() -> Void)?
 
@@ -22,7 +31,14 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
     func refresh() async {
         guard Bundle.main.bundleIdentifier != nil else { return }
         let settings = await UNUserNotificationCenter.current().notificationSettings()
-        denied = settings.authorizationStatus == .denied
+        remember(settings.authorizationStatus)
+    }
+
+    private func remember(_ status: UNAuthorizationStatus) {
+        self.status = status
+        statusAt = ProcessInfo.processInfo.systemUptime
+        // @Published는 같은 값을 넣어도 화면을 다시 그리게 하므로 바뀔 때만 쓴다.
+        if denied != (status == .denied) { denied = status == .denied }
     }
 
     // 돌봄 알림은 기본으로 켜져 있다. 아직 답하지 않은 권한만 한 번 묻고, 이미 답했으면 그대로 둔다.
@@ -31,7 +47,7 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         let settings = await center.notificationSettings()
-        if settings.authorizationStatus == .notDetermined { _ = await authorize() } else { denied = settings.authorizationStatus == .denied }
+        if settings.authorizationStatus == .notDetermined { _ = await authorize() } else { remember(settings.authorizationStatus) }
     }
 
     func authorize() async -> Bool {
@@ -61,7 +77,8 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
 
     func cancel() {
         generation += 1
-        guard Bundle.main.bundleIdentifier != nil else { return }
+        guard Bundle.main.bundleIdentifier != nil, mayHaveSent else { return }
+        mayHaveSent = false
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.identifier])
         center.removeDeliveredNotifications(withIdentifiers: [Self.identifier])
@@ -70,17 +87,20 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
     func send(name: String, hunger: Bool, thirst: Bool) async -> Bool {
         let version = generation
         let center = UNUserNotificationCenter.current()
+        if let status, status != .authorized, ProcessInfo.processInfo.systemUptime - statusAt < Self.recheck { return false }
         let settings = await center.notificationSettings()
+        remember(settings.authorizationStatus)
         guard generation == version, settings.authorizationStatus == .authorized else { return false }
         center.delegate = self
         let content = UNMutableNotificationContent()
         content.title = name
         content.body = hunger && thirst
-            ? String(localized: "배가 고프고 목도 말라요... 간식이랑 물 주세요...")
-            : hunger ? String(localized: "배가 고파요... 간식 하나만 주시면 안 될까요?")
-            : String(localized: "목말라요... 물 주세요...")
+            ? String(localized: "배가 고프고 목도 말라요… 간식이랑 물 주세요…")
+            : hunger ? String(localized: "배가 고파요… 간식 하나만 주시면 안 될까요?")
+            : String(localized: "목말라요… 물 주세요…")
         content.sound = .default
         do {
+            mayHaveSent = true
             try await center.add(UNNotificationRequest(identifier: Self.identifier, content: content, trigger: nil))
             guard generation == version else {
                 center.removePendingNotificationRequests(withIdentifiers: [Self.identifier])
