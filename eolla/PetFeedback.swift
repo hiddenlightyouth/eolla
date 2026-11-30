@@ -41,7 +41,7 @@ enum PetFeedback {
             }
         }
 
-        // "앱 정보 전송" 목록에 보이는 글자. 보내는 값을 그대로 보여 준다.
+        // "함께 전송되는 정보" 목록에 보이는 글자. 보내는 값을 그대로 보여 준다.
         var shown: String {
             switch self {
             case .text(let value): value

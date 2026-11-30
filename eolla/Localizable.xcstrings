@@ -141,58 +141,30 @@
         }
       }
     },
-    "앱 정보 전송" : {
+    "함께 전송되는 정보" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send app information"
+            "value" : "Information sent with your feedback"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アプリ情報の送信"
+            "value" : "一緒に送信される情報"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "앱 정보 전송"
+            "value" : "함께 전송되는 정보"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "发送应用信息"
-          }
-        }
-      }
-    },
-    "사용자의 앱 정보를 함께 전송하여 빠른 문제 해결에 사용합니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We send your app information along with your feedback to help solve problems quickly."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アプリの情報を一緒に送信し、問題の迅速な解決に役立てます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "사용자의 앱 정보를 함께 전송하여 빠른 문제 해결에 사용합니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将一并发送你的应用信息，用于快速解决问题。"
+            "value" : "一并发送的信息"
           }
         }
       }
