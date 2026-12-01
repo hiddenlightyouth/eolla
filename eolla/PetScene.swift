@@ -522,7 +522,8 @@ final class PetSceneController {
     // 맥북 보기(PetWork). 꺼내 둔 맥북, 놓은 쪽(1이면 오른쪽), 지금 모습, 코드 줄을 바꿀 시각.
     private var laptop: PetLaptop?
     private var workSide: CGFloat = 1
-    private var liveWork: PetWork?
+    // 바뀌면 그리는 장 수를 다시 정한다. 타자 치는 동안은 크게 움직일 때처럼 그린다(refreshFrameRate, EOLLA-250).
+    private var liveWork: PetWork? { didSet { if oldValue != liveWork { refreshFrameRate() } } }
     private var previousWork: PetWork?
     private var nextScribble: CFTimeInterval = 0
     // 쓰다듬기. 받는 동안 눈을 감고 기대며 하트가 떠오른다.
@@ -755,10 +756,16 @@ final class PetSceneController {
         // 배터리와 저전력 모드(발열 포함)에서는 바탕화면 펫을 덜 그린다(power, PetStore.updateRendering).
         // 비와 눈이 내리는 동안은 졸거나 자도 쉬는 박자(15장)로 낮추지 않는다. 빗줄기가 뚝뚝 끊겨 보였다(EOLLA-25).
         let move = liveMood == .held ? displayRate : min(displayRate, 60)
+        // 손을 번갈아 치고 빨리 칠 때 몸이 초당 7번 통통 튀는 동안은 쉬는 박자보다 많이 그린다(EOLLA-250).
+        // 전에는 쉬는 박자(전원 30장, 배터리 24장, 저전력 15장)로 그려 한 번 튈 때 2에서 3장뿐이라 끊겨 약해 보였다.
+        // 타자는 몇 시간씩 이어질 수 있어 배터리에서는 40장으로 아낀다(앱 CPU가 30장 4%, 40장 5%, 60장 12.5%, M4 Pro MacBook Pro에서 잼).
+        // 40장은 120Hz 화면에서 고르게 나뉜다. 60Hz 화면에서는 고르지 않게 끊기므로 30장으로 둔다.
+        let typing = liveWork == .typing || liveWork == .fast
+        let tapping = displayRate % 40 == 0 ? 40 : 30
         let desired = switch power {
-        case .plugged: resting ? 15 : lively ? move : roams ? 30 : 60
-        case .battery: resting ? 10 : lively ? move : roams ? 24 : 60
-        case .saver: resting ? 10 : lively ? min(move, 30) : roams ? 15 : 30
+        case .plugged: resting ? 15 : lively || typing ? move : roams ? 30 : 60
+        case .battery: resting ? 10 : lively ? move : typing ? min(move, tapping) : roams ? 24 : 60
+        case .saver: resting ? 10 : lively || typing ? min(move, 30) : roams ? 15 : 30
         }
         let rate = min(desired, frameRateLimit ?? displayRate)
         if frameRate != rate {
@@ -3018,8 +3025,11 @@ final class PetSCNView: SCNView {
         }
         guard containsPet(at: convert(event.locationInWindow, from: nil)) else { return }
         interaction.trackContextMenu {
-            PetContextMenu(feed: { [weak interaction] in interaction?.feed($0) }, hide: { [weak interaction] in interaction?.hide() })
-                .pop(snacks: interaction.foods(.snack), drink: interaction.foods(.drink).first, canFeed: interaction.canFeed, with: event, for: self)
+            // 메뉴 항목의 target은 약한 참조라 메뉴가 닫힐 때까지 이 객체를 붙잡아 둔다(EOLLA-249, Release 빌드의 컴파일러 경고).
+            let menu = PetContextMenu(feed: { [weak interaction] in interaction?.feed($0) }, hide: { [weak interaction] in interaction?.hide() })
+            withExtendedLifetime(menu) {
+                menu.pop(snacks: interaction.foods(.snack), drink: interaction.foods(.drink).first, canFeed: interaction.canFeed, with: event, for: self)
+            }
         }
     }
 }
@@ -3046,7 +3056,7 @@ final class FrameWatcher: NSObject, SCNSceneRendererDelegate {
 
 // 펫 우클릭 메뉴. 바탕화면 펫과 튜토리얼 카드(PetGuideView)가 같이 쓴다.
 // 먹이: 간식은 이 펫의 종족이 먹는 음식을 하위 메뉴로 펼치고, 물은 바로 준다. 알이면 없고, 먹이를 줄 수 없을 때(PetStore.canFeed)는 꺼진다.
-// 메뉴가 닫힐 때까지 popUpContextMenu가 돌아오지 않으므로 그동안 이 객체가 항목의 대상으로 살아 있다.
+// 메뉴가 닫힐 때까지 popUpContextMenu가 돌아오지 않는다. 항목의 target은 약한 참조라 부르는 쪽이 withExtendedLifetime으로 이 객체를 붙잡아 둔다(EOLLA-249).
 final class PetContextMenu: NSObject {
     private let feed: (String) -> Void
     private let hide: () -> Void

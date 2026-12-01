@@ -11,7 +11,7 @@
 1. 첫 백엔드는 AWS Lambda Web Functions(Node.js 24)로 만들고 `eolla-server` 저장소에 둔다. 배포는 사용자가 `eolla-server/docs/deploy.md` 순서대로 직접 한다.
 2. 주소는 `api.eolla.hidly.dev`다. 앞에 CloudFront를 둔다(Web Function 엔드포인트에는 도메인을 바로 붙일 수 없다).
 3. 1.1.0에는 받아서 저장하는 데까지만 넣는다. 처리 결과 메일(SES)과 관리 도구는 서버만 고치면 되므로 심사 뒤에 붙인다.
-4. Windows는 이번 작업에서 다루지 않는다. "Windows에 아직 반영되지 않은 변경" 표에 적어 둔다.
+4. Windows는 이번 작업에서 다루지 않는다. "Windows에 아직 반영되지 않은 변경" 표에 적어 둔다(Windows판은 2026-12-01 EOLLA-242로 만들고 표에서 지웠다. 다음에 할 것 6번).
 5. 보관 기간: 피드백은 기한 없이 두고, 이메일은 90일 둔다(결과를 알리면 바로 지운다). 바꾸려면 서버 설정(`FEEDBACK_DAYS`, `CONTACT_DAYS`), 처리방침, 이 문서를 같이 고친다.
 
 ## 사용 흐름
@@ -37,7 +37,7 @@
 
 ## 받은 피드백 보기
 
-1. 피드백이 오면 서버가 Jira EOLLA 프로젝트에 이슈를 만든다(2026-11-30, 사용자 결정). 종류는 `작업`, 라벨은 `Feedback`과 `macOS`, 제목은 "피드백: 의견 첫 줄"이다. 본문에 의견과 함께 보낸 정보가 있다.
+1. 피드백이 오면 서버가 Jira EOLLA 프로젝트에 이슈를 만든다(2026-11-30, 사용자 결정). 종류는 `작업`, 라벨은 `Feedback`과 보낸 앱에 따라 `macOS` 또는 `Windows`, 제목은 "피드백: 의견 첫 줄"이다. 본문에 의견과 함께 보낸 정보가 있다.
 2. 같은 때 Slack 채널에도 알림이 간다(Jira 링크, 의견 앞 300자, 앱 버전, 기기, 펫, 답장 원함 여부). 이메일은 이슈에도 Slack에도 넣지 않고 "답장 원함" 표시만 넣는다. 이메일은 `eolla-server`에서 `npm run feedback:list -- --emails`로 본다.
 3. 계정, 토큰, 다시 만들기는 `eolla-server/docs/deploy.md`의 피드백 보기에 있다.
 
@@ -50,7 +50,7 @@
 | 앱 | `platform`, `version`, `build`, `channel` | `macos`, 버전, 빌드 번호, `app_store`, `testflight`, `debug`. 배포 경로는 영수증만 본다(App Store 거래 정보를 묻지 않음, 심사 점검 고친 것 14번) |
 | 시스템 | `os`, `model`, `arch`, `language` | macOS 버전(`15.5.0`), 기기 모델 식별자(`sysctl hw.model`, 예: `Mac15,3`), `arm64` 또는 `x86_64`, 시스템 첫 언어 |
 | 지금 펫 | `species`, `family`, `color`, `stage`, `activeHours`, `hunger`, `thirst`, `mood`, `rare`, `lucky`, `hatched` | 펫이 없으면 `null` |
-| 펫 수 | `raising`, `grown`, `waiting` | 키우는 펫, 다 자란 펫, 기다리는 펫 |
+| 펫 수 | `raising`, `grown` | 키우는 펫, 다 자란 펫. 기다리는 펫(`waiting`)은 대기 칸을 없애며 뺐다(EOLLA-45). 서버는 없는 키를 건너뛴다 |
 | 설정 | `visible`, `size`, `reducedMotion`, `weather`, `workAlong`, `cloudSync`, `careReminders`, `launchAtLogin` | 참거짓, 크기는 퍼센트 |
 | 그 밖 | `message`, `email`, `locale` | 의견, 고른 사람만 이메일, 앱 화면 언어(`ko`, `en`, `ja`, `zh-Hans`) |
 
@@ -70,7 +70,7 @@
 ## 개인정보와 심사
 
 1. 개인정보 매니페스트(`PrivacyInfo.xcprivacy`)에 이메일 주소(`EmailAddress`)와 고객 지원(`CustomerSupport`)을 더했다. 둘 다 사용자와 연결됨, 추적 아님, 용도 앱 기능이다. 피드백과 함께 가는 진단 값이 이메일과 묶일 수 있어 기타 진단 데이터(`OtherDiagnosticData`)를 사용자와 연결됨으로 바꿨다. App Store Connect 라벨 값은 [analytics.md](analytics.md)의 "App Store Connect 개인정보 라벨"에 있다.
-2. 소개 사이트 처리방침에 "Mac app feedback" 절을 네 언어로 더했다(2026-11-30, eolla-intro PR #3, 시행일 12월 1일 그대로). 받는 것, 보관 기간, 이메일 지우는 때, AWS 서울 리전, Atlassian과 Slack 위탁과 국외 이전, 지우기 요청을 적었고 배포된 페이지에서 확인했다. 1.1.0 제출 전에 머지한다([app-review.md](app-review.md)의 1.1.0 심사 점검).
+2. 소개 사이트 처리방침에 "Mac app feedback" 절을 네 언어로 더했다(2026-11-30, eolla-intro PR #3, 시행일 12월 1일 그대로). 받는 것, 보관 기간, 이메일 지우는 때, AWS 서울 리전, Atlassian과 Slack 위탁과 국외 이전, 지우기 요청을 적었고 배포된 페이지에서 확인했다. 같은 날 `develop`에 머지했다([app-review.md](app-review.md)의 1.1.0 심사 점검).
 3. 심사 메모 7번에 피드백과 이메일 선택을 적었다([app-review.md](app-review.md)).
 4. 바깥 네트워크 권한(`ENABLE_OUTGOING_NETWORK_CONNECTIONS`)은 이미 켜져 있어 entitlement는 바꾸지 않았다. 해시나 암호화를 직접 하지 않아 수출 규정 신고(`ITSAppUsesNonExemptEncryption = NO`)도 그대로다.
 
@@ -83,7 +83,7 @@
 
 ## 다음에 할 것
 
-1. 1.1.0 제출(2026-12-01): PR #79(EOLLA-208에서 211, `docs/architecture.md` 충돌)를 정리해 `develop`에 머지하고, `develop`에서 `stage`로 올려 TestFlight에서 위 4번을 확인한다. 제출할 때 심사 메모 7번(피드백)을 넣는다([app-review.md](app-review.md)의 심사 메모 초안).
+1. 1.1.0 제출(2026-12-01): PR #79(EOLLA-208에서 211)는 2026-11-30에 `develop`에 머지했고, 2026-12-01에 `develop`을 `stage`에 올렸다(PR #90). TestFlight에서 위 4번을 확인한다. 제출할 때 심사 메모 7번(피드백)을 넣는다([app-review.md](app-review.md)의 심사 메모 초안).
 2. Slack 웹훅 교체: 지금 웹훅 주소가 대화 기록에 노출되었다. Slack 앱 설정에서 새로 만들고 `eolla-server/docs/deploy.md`의 피드백 보기 절 명령으로 SSM 값을 바꾼 뒤 배포한다.
 3. GitHub Actions: 조직 결제 문제로 아직 한 번도 돌지 않았다. 풀리면 `eolla-server` Actions에서 Re-run all jobs로 첫 자동 배포를 확인하고, 권한이 빠졌으면 `infra/github-actions.yaml`에 더한다. 그때까지 서버 배포는 사용자 Mac에서 `npm run deploy`로 한다.
 4. AWS 로그인: 지금 루트 계정으로 배포했다. 관리자 권한의 IAM 사용자나 IAM Identity Center 사용자를 만들어 쓴다.

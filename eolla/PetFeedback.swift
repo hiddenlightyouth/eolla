@@ -125,7 +125,6 @@ enum PetFeedback {
         sections.append(Section(id: "pets", title: "펫 수", fields: [
             ("raising", "키우는 펫", .number(Double(store.raisingCount))),
             ("grown", "다 자란 펫", .number(Double(grown))),
-            ("waiting", "기다리는 펫", .number(Double(store.waitingPets.count))),
         ]))
         let preferences = store.habitat.preferences
         sections.append(Section(id: "settings", title: "설정", fields: [

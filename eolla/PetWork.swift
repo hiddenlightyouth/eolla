@@ -22,6 +22,12 @@ struct TypingMeter {
         lastKeyAt.map { now - $0 } ?? .infinity
     }
 
+    // 모아 둔 기록을 버린다. 펫이 알이거나 숨어 있어 세지 않는 동안 부른다(EOLLA-249).
+    mutating func reset() {
+        samples.removeAll()
+        lastKeyAt = nil
+    }
+
     mutating func sample(_ count: UInt32, at now: Double) {
         if let previous = samples.last?.count, count != previous { lastKeyAt = now }
         samples.append((now, count))

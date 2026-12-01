@@ -133,8 +133,8 @@ struct SavedHabitat: Codable, Equatable {
     var resting: [PetRecord]?
     // 문 앞에 찾아와 기다리는 알 하나. 나온 친구가 꼬마, 어른이 될 때 찾아오고, 받을 때까지 사라지지 않는다.
     var doorEgg: PetRecord?
-    // 자리를 기다리는 펫. 두 Mac이 서로 모르는 채 각각 펫을 받아 iCloud로 합쳤을 때 자라는 펫이 셋을 넘으면,
-    // 가장 많이 자란 셋만 자리에 두고 나머지는 여기서 기다린다. 자리가 나면 많이 자란 순서로 들어간다(2026-11-18 사용자 결정).
+    // 예전 대기 칸. 두 Mac의 기록을 합쳐 자라는 펫이 셋을 넘으면 나머지가 여기서 기다렸다(2026-11-18).
+    // 2026-12-01부터 넘친 펫은 지운다(EOLLA-45). 옛 기록을 읽어 merged가 정리하도록 읽기만 하고, 합친 결과에서는 늘 비운다.
     var waiting: [PetRecord]?
     // "재설정하기"를 누른 시각. iCloud를 합칠 때 그 전에 데려온 친구를 되살리지 않는다.
     var resetAt: Date?
@@ -380,14 +380,12 @@ final class PetStore: ObservableObject {
         for index in habitat.collection.indices where (habitat.collection[index].name ?? "").isEmpty { habitat.collection[index].name = Self.randomNames.randomElement() }
         // 다 자란 펫을 데리고 나온 기록과 도감 기록이 겹친 이전 데이터를 정리한다(normalized).
         habitat = Self.normalized(habitat)
-        admitWaiting()
         ensureDoorEgg()
         // 부화 단계가 생기기 전에 분양받은 알도 아직 30분이 안 됐다면 눌러서 깨우도록 맞춘다.
-        // 나온 펫만 맞추던 것을 쉬는 펫, 자리를 기다리는 펫, 문 앞 알에도 맞춘다(2026-11-20).
+        // 나온 펫만 맞추던 것을 쉬는 펫과 문 앞 알에도 맞춘다(2026-11-20).
         func settleEgg(_ pet: inout PetRecord) { if pet.hatched == nil, pet.activeSeconds < PetRecord.hatchSeconds { pet.hatched = false } }
         if habitat.current != nil { settleEgg(&habitat.current!) }
         for index in (habitat.resting ?? []).indices { settleEgg(&habitat.resting![index]) }
-        for index in (habitat.waiting ?? []).indices { settleEgg(&habitat.waiting![index]) }
         if habitat.doorEgg != nil { settleEgg(&habitat.doorEgg!) }
         if let cloud, canPersist {
             cloudObserver = NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: cloud, queue: .main) { [weak self] note in
@@ -481,21 +479,12 @@ final class PetStore: ObservableObject {
     var raisingCount: Int { (current.map { $0.isGrown ? 0 : 1 } ?? 0) + resting.count }
     // 새 친구를 하나 더 들일 자리가 있는지. 나온 친구가 어른이면 도감으로 가므로 자리를 차지하지 않는다.
     var hasRoom: Bool { raisingCount < Self.raisingLimit && !cloudLoading }
-    // 자리를 기다리는 펫. 내 펫 화면에 흐리게 보이고 누를 수 없다.
-    var waitingPets: [PetRecord] { habitat.waiting ?? [] }
     // iCloud를 켰는데 이 Mac이 아직 기록을 한 번도 받지 못했다(새 Mac). 다른 Mac의 펫을 모르는 채 알을 받으면 자리가 셋을 넘으므로 그동안 알 받기를 막는다.
     // 10분이 지나면(cloudReady) 기록이 없는 것으로 보고 푼다.
     var cloudLoading: Bool { cloudSync && cloud != nil && !cloudReady && current != nil }
     // 알을 받을 수 없을 때 버튼 대신 보일 말.
     var noRoomMessage: String {
         cloudLoading ? String(localized: "iCloud에서 펫을 불러오는 중이에요") : String(localized: "자라는 펫이 이미 3마리예요")
-    }
-    // 자리가 나면 기다리던 펫을 많이 자란 순서로 우리 집에 들인다.
-    private func admitWaiting() {
-        guard var waiting = habitat.waiting, !waiting.isEmpty else { return }
-        waiting.sort { $0.activeSeconds > $1.activeSeconds }
-        while raisingCount < Self.raisingLimit, !waiting.isEmpty { habitat.resting = resting + [waiting.removeFirst()] }
-        habitat.waiting = waiting.isEmpty ? nil : waiting
     }
 
     // 펫 바꾸기(docs/feature-friends.md 5절). 다 자란 펫도 언제든 다시 데리고 나온다. 나와 있는 동안은 collection에서 빠져 한 곳에만 있다.
@@ -507,7 +496,7 @@ final class PetStore: ObservableObject {
     // 도감에 오른 펫: 종이 드러난(알이 아닌) 모든 내 펫. 나온 펫이 먼저, 그다음 최근에 나온 순서다(EOLLA-26).
     // 전에는 도감 화면이 다 자란 펫만 따로 골라 아기와 꼬마가 내 펫에만 보였다.
     var dexPets: [PetRecord] {
-        ([current].compactMap { $0 } + (resting + waitingPets + grownPets).sorted(by: Self.recent)).filter { $0.stage.revealsSpecies }
+        ([current].compactMap { $0 } + (resting + grownPets).sorted(by: Self.recent)).filter { $0.stage.revealsSpecies }
     }
     // 이 펫을 지금 데리고 나올 수 있는지. 쉬는 펫이거나 아는 종의 다 자란 펫이어야 한다.
     func canBringOut(_ id: UUID) -> Bool {
@@ -809,12 +798,10 @@ final class PetStore: ObservableObject {
     }
 
     // 뽑기에서 만난 종으로 치는 것. 새 알 확률 화면도 같은 값으로 지금 확률을 보여 준다.
-    // 자리를 기다리는 펫(waiting)도 넣는다. 빠져 있어서 기다리는 펫과 같은 종이 또 나올 수 있었다.
     var metSpecies: Set<String> {
         var met = Set(habitat.collection.map(\.species))
         if let pet = current { met.insert(pet.species) }
         for pet in resting { met.insert(pet.species) }
-        for pet in waitingPets { met.insert(pet.species) }
         if let egg = doorEgg { met.insert(egg.species) }
         return met
     }
@@ -890,6 +877,11 @@ final class PetStore: ObservableObject {
         var pet = pet
         pet.lastOutAt = Date()
         habitat.current = pet
+        // 산 품종을 받아 자리가 꽉 차면 기다리던 문 앞 알은 지나간다(EOLLA-45).
+        if raisingCount >= Self.raisingLimit, let egg = habitat.doorEgg {
+            habitat.doorEgg = nil
+            markRemoved([egg.id])
+        }
         habitat.preferences.visible = true
         habitat.updatedAt = Date()
         save()
@@ -944,8 +936,10 @@ final class PetStore: ObservableObject {
     }
 
     // 나온 친구가 꼬마, 어른이 되는 순간 문 앞에 알 하나가 찾아온다. 이미 기다리는 알이 있으면 쌓지 않고 지나간다.
+    // 자리가 꽉 차 있어도 지나가고 나중에 다시 주지 않는다(EOLLA-45). 전에는 꽉 차도 찾아와 내 펫에 받을 수 없는 알 카드가 보였다.
+    // 어른이 되는 순간에는 나온 펫이 이미 자리에서 빠져 있어 알이 온다. 그래서 다 채운 뒤에는 어른 한 마리마다 알 하나다.
     private func eggVisits(from before: Double, to after: Double) {
-        guard habitat.doorEgg == nil, current?.hatched != false else { return }
+        guard habitat.doorEgg == nil, current?.hatched != false, raisingCount < Self.raisingLimit else { return }
         let crossed = [PetStage.little.start, PetStage.grown.start].contains { before < $0 && after >= $0 }
         guard crossed else { return }
         makeDoorEgg()
@@ -1433,8 +1427,6 @@ final class PetStore: ObservableObject {
                 // 꼬마나 어른이 되는 순간 바탕화면에서도 반짝임을 퍼뜨린다. 예전에는 모델만 바뀌고 끝났다.
                 if pet.stage != .egg { celebration += 1 }
             }
-            // 나온 펫이 어른이 되면 자리 하나가 비므로 기다리던 펫이 들어온다.
-            if updated.isGrown, !pet.isGrown { admitWaiting() }
             if pet.activeSeconds < PetRecord.hatchSeconds, updated.activeSeconds >= PetRecord.hatchSeconds, updated.hatched == false { track("egg_ready", petParameters(updated)) }
         }
         pendingCare = 0
@@ -1633,13 +1625,27 @@ final class PetStore: ObservableObject {
         if result.current == nil, !raising.isEmpty { result.current = raising.removeFirst() }
         let room = raisingLimit - (result.current?.isGrown == false ? 1 : 0)
         result.resting = Array(raising.prefix(room))
-        result.waiting = raising.count > room ? Array(raising.dropFirst(room)) : nil
+        // 두 Mac이 서로 모른 채 받은 펫을 합쳐 자라는 펫이 셋을 넘으면 많이 자란 셋만 남기고 나머지는 지운다(EOLLA-45, 사용자 결정 2026-12-01).
+        // 전에는 대기 칸(waiting)에 흐리게 두어 자라는 펫이 넷 보였다. 옛 기록의 대기 칸 펫도 불러올 때(normalized) 여기서 같이 정리된다.
+        var dropped = raising.dropFirst(room).map(\.id)
+        result.waiting = nil
         result.collection = records.values.filter(\.isGrown).sorted {
             if $0.adoptedAt != $1.adoptedAt { return $0.adoptedAt < $1.adoptedAt }
             return $0.id.uuidString < $1.id.uuidString
         }
         result.doorEgg = result.current == nil ? nil : [preferred.doorEgg, other.doorEgg].compactMap { $0 }.first {
             !ownedIDs.contains($0.id) && retained($0)
+        }
+        // 자리가 꽉 찼으면 문 앞 알은 지나간다(EOLLA-45). 예전 버전이 남긴 기록과 합친 결과도 같다.
+        let raisingCount = (result.current?.isGrown == false ? 1 : 0) + (result.resting?.count ?? 0)
+        if let egg = result.doorEgg, raisingCount >= raisingLimit {
+            result.doorEgg = nil
+            dropped.append(egg.id)
+        }
+        // 지운 펫과 지나간 알의 ID를 남겨, 아직 가진 다른 Mac과 다시 합쳐도 되살아나지 않게 한다.
+        if !dropped.isEmpty {
+            result.removedPetIDs = removed.union(dropped).sorted { $0.uuidString < $1.uuidString }
+            result.legacyResetAt = cutoff
         }
         return result
     }
@@ -1710,24 +1716,33 @@ final class PetStore: ObservableObject {
     }
 
     // 맥북 규칙(TypingMeter의 숫자). 1초마다 부른다.
-    // 밤, 졸거나 잘 때, 들려 있을 때, 먹는 중, 알, 숨긴 동안에는 꺼내지 않고, 꺼내 둔 맥북도 넣는다.
+    // 밤, 졸거나 잘 때, 들려 있을 때, 먹는 중, 알, 숨긴 동안에는 꺼내지 않고, 꺼내 둔 맥북도 넣는다. 알과 숨긴 동안에는 키 횟수도 읽지 않는다.
     private func updateWork(_ now: Double) {
         // 설정에서 같이 일하기를 끄면 키 횟수를 읽지 않고 맥북도 넣는다.
         guard habitat.preferences.workAlong != false else {
             if work != nil { work = nil }
             return
         }
-        typing.sample(TypingMeter.keyCount, at: now)
-        let hour = Calendar.current.component(.hour, from: Date())
-        let calm: Set<PetMood> = [.idle, .happy, .warm, .rainy, .snowy, .cold]
-        var able = current.map { $0.stage != .egg } == true && !hatching && isVisible && meal == nil
-            && calm.contains(mood) && !(hour >= 23 || hour < 6) && Date() >= napUntil && !petting
-        let quiet = typing.quietSeconds(at: now)
-        var next: PetWork?
         if let forced = debugWork, current.map({ $0.stage != .egg }) == true {
             if work != forced { work = forced }
             return
         }
+        // 알, 부화 중, 숨긴 동안, 펫이 없을 때는 노트북이 나올 수 없으므로 키 횟수를 읽지 않고 모아 둔 기록도 버린다(EOLLA-249).
+        // 전에는 이때도 1초마다 읽어 3분치를 두었는데, 화면에 아무 표시가 없는 측정이라 App Store 심사 지침 2.5.14에 걸릴 수 있었다.
+        guard current.map({ $0.stage != .egg }) == true, !hatching, isVisible else {
+            typing.reset()
+            if work != nil {
+                workRestUntil = now + TypingMeter.restAfterClose
+                work = nil
+            }
+            return
+        }
+        typing.sample(TypingMeter.keyCount, at: now)
+        let hour = Calendar.current.component(.hour, from: Date())
+        let calm: Set<PetMood> = [.idle, .happy, .warm, .rainy, .snowy, .cold]
+        var able = meal == nil && calm.contains(mood) && !(hour >= 23 || hour < 6) && Date() >= napUntil && !petting
+        let quiet = typing.quietSeconds(at: now)
+        var next: PetWork?
         if work == nil {
             guard able, now >= workRestUntil, typing.keys(in: TypingMeter.window) >= TypingMeter.startKeys else { return }
             workStarted = now
@@ -1884,11 +1899,10 @@ final class PetStore: ObservableObject {
     }
 
     // 개발하며 생긴 펫을 지운다(디버그 창 관리자 탭). 나와 있는 펫은 지우지 않는다. 사용자 화면에는 지우는 기능이 없다(펫은 사라지지 않는다, EOLLA-35).
-    // 지운 ID를 남긴다. 전에는 남기지 않아 iCloud로 다른 Mac의 기록과 합치면 되살아났고, 대기 칸(waiting)의 펫은 지우지 못했다(2026-11-30).
+    // 지운 ID를 남긴다. 전에는 남기지 않아 iCloud로 다른 Mac의 기록과 합치면 되살아났다(2026-11-30).
     func debugRemovePet(_ id: UUID) {
         guard canPersist, current?.id != id else { return }
         habitat.resting = resting.filter { $0.id != id }
-        habitat.waiting = waitingPets.contains { $0.id == id } ? waitingPets.filter { $0.id != id } : habitat.waiting
         habitat.collection.removeAll { $0.id == id }
         markRemoved([id])
         habitat.updatedAt = Date()

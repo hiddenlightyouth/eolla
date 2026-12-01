@@ -2,7 +2,7 @@
 
 App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남은 일, 심사 메모 초안이다. 새 기능이 아래 "새 기능을 만들 때 지킬 것"에 걸리면 같은 작업 안에서 이 문서를 고친다.
 
-> 마지막 갱신: 2026-11-30, 1.1.0 심사(12월 1일 제출 예정)에 맞춰 eolla-intro `feat/EOLLA-185-remove-places` 브랜치의 처리방침 시행일을 2026년 12월 1일로 바꾸고, 재설정이 모든 펫 기록을 지우는 것(EOLLA-181)을 데이터 삭제 절에 적고, 이전 처리방침(2026-11-24, 2026-11-27 시행)을 `/privacy/<시행일>/`에서 볼 수 있게 했다("1.1.0 심사 점검 때 같이 할 것" 2번). 같은 날 eolla-intro PR #2로 `develop`에 머지했고, https://eolla.hidly.dev/privacy/ 에 "Effective December 1, 2026"이 보이고 장소 문장(familiar places, Nominatim)이 없으며 `/ko/privacy/2026-11-27/`이 열리는 것을 확인했다("1.1.0 심사 점검 때 같이 할 것" 1번에서 3번 끝). 그 전: 2026-11-27, 장소 기억하기를 지워(EOLLA-185) 심사 메모 5번을 날씨에만 위치를 쓴다는 말로 바꿨다. 소개 사이트의 처리방침은 1.0과 어긋나지 않게 1.1.0 심사 점검 때 바꾼다("1.1.0 심사 점검 때 같이 할 것"). 위치 권한, 사용 이유 문구, 개인정보 매니페스트의 대략적인 위치(분석 용도)는 그대로다. 그 전: 2026-11-24, 1.0 (34)가 5.1.1(iv)(위치 권한 앞 화면의 "Allow Access" 버튼)와 5.2.5(부제의 Mac)로 반려되어 고쳤다(EOLLA-38). 같은 작업에서 전체를 다시 점검해 사용 통계를 고르기 전 꺼짐으로(5.1.1(ii)), 함께 일하기 설명(2.5.14), 거절 뒤 안내 문구를 고쳤다(고친 것 10번에서 13번). 같은 날 다시 점검: 사용 통계를 고르기 전에도 실행할 때마다 App Store 거래 정보를 묻던 것(고친 것 14번), 소개 사이트 처리방침 배포 확인(남은 일 4번), Firebase 패키지의 광고 식별자 모듈 확인(남은 일 8번, 문제없음). 그 전: 2026-11-18, 출시 전 다시 점검(고친 것 8, 9번. 빌드한 Info.plist, 매니페스트, 권한 API, 숨은 기능, 번역 누락, 상점 노출을 다시 봤다). 같은 날: 1.0을 앱 내 구입 없이 내기로 해(사용자 결정, 승인이 늦어서) 심사 메모에서 구입 문장을 빼고 앱 내 구입 항목을 "1.1에서 할 것"으로 옮겼다. 상점 스위치(`BreedShop.enabled`)는 코드 상수라 원격으로 켜지지 않는다(고친 것 7번). 같은 날: 무료 알의 유료 품종 3%와 전체 해금 묶음을 반영(문제없음 4번). 그 전: 2026-11-17, 처음 작성. 코드, 빌드한 Info.plist, 개인정보 매니페스트, 소개 사이트의 개인정보 처리방침을 보고 점검했다.
+> 마지막 갱신: 2026-12-01, 1.1.0 심사 점검(EOLLA-248). 1.1.0도 앱 내 구입 없이 내기로 해(사용자 결정) "1.1에서 할 것"을 "구입 버전에서 할 것"으로 바꿨다. 소개 사이트에 문의 메일이 빠져 처리방침의 피드백 지우기 안내가 가리킬 주소가 없던 것(고친 것 15번)과 처리방침이 옛 피드백 화면 이름을 쓰던 것(고친 것 16번)을 고쳤다. 심사 메모 1번에 사용 통계 단계를 넣고, 지원 URL과 심사 빌드의 "받은 곳" 표시를 남은 일에 적었다. Release 빌드, entitlement, 매니페스트, 피드백 서버, 처리방침 네 언어를 다시 봤다(문제없음 14번). 그 전: 2026-11-30, 1.1.0 심사(12월 1일 제출 예정)에 맞춰 eolla-intro `feat/EOLLA-185-remove-places` 브랜치의 처리방침 시행일을 2026년 12월 1일로 바꾸고, 재설정이 모든 펫 기록을 지우는 것(EOLLA-181)을 데이터 삭제 절에 적고, 이전 처리방침(2026-11-24, 2026-11-27 시행)을 `/privacy/<시행일>/`에서 볼 수 있게 했다("1.1.0 심사 점검 때 같이 할 것" 2번). 같은 날 eolla-intro PR #2로 `develop`에 머지했고, https://eolla.hidly.dev/privacy/ 에 "Effective December 1, 2026"이 보이고 장소 문장(familiar places, Nominatim)이 없으며 `/ko/privacy/2026-11-27/`이 열리는 것을 확인했다("1.1.0 심사 점검 때 같이 할 것" 1번에서 3번 끝). 그 전: 2026-11-27, 장소 기억하기를 지워(EOLLA-185) 심사 메모 5번을 날씨에만 위치를 쓴다는 말로 바꿨다. 소개 사이트의 처리방침은 1.0과 어긋나지 않게 1.1.0 심사 점검 때 바꾼다("1.1.0 심사 점검 때 같이 할 것"). 위치 권한, 사용 이유 문구, 개인정보 매니페스트의 대략적인 위치(분석 용도)는 그대로다. 그 전: 2026-11-24, 1.0 (34)가 5.1.1(iv)(위치 권한 앞 화면의 "Allow Access" 버튼)와 5.2.5(부제의 Mac)로 반려되어 고쳤다(EOLLA-38). 같은 작업에서 전체를 다시 점검해 사용 통계를 고르기 전 꺼짐으로(5.1.1(ii)), 함께 일하기 설명(2.5.14), 거절 뒤 안내 문구를 고쳤다(고친 것 10번에서 13번). 같은 날 다시 점검: 사용 통계를 고르기 전에도 실행할 때마다 App Store 거래 정보를 묻던 것(고친 것 14번), 소개 사이트 처리방침 배포 확인(남은 일 4번), Firebase 패키지의 광고 식별자 모듈 확인(남은 일 8번, 문제없음). 그 전: 2026-11-18, 출시 전 다시 점검(고친 것 8, 9번. 빌드한 Info.plist, 매니페스트, 권한 API, 숨은 기능, 번역 누락, 상점 노출을 다시 봤다). 같은 날: 1.0을 앱 내 구입 없이 내기로 해(사용자 결정, 승인이 늦어서) 심사 메모에서 구입 문장을 빼고 앱 내 구입 항목을 "1.1에서 할 것"으로 옮겼다. 상점 스위치(`BreedShop.enabled`)는 코드 상수라 원격으로 켜지지 않는다(고친 것 7번). 같은 날: 무료 알의 유료 품종 3%와 전체 해금 묶음을 반영(문제없음 4번). 그 전: 2026-11-17, 처음 작성. 코드, 빌드한 Info.plist, 개인정보 매니페스트, 소개 사이트의 개인정보 처리방침을 보고 점검했다.
 
 ## 고친 것
 
@@ -18,20 +18,24 @@ App Store 심사에서 반려될 수 있는 곳을 찾아 고친 기록과 남�
 | 7 | 1.0은 앱 내 구입 없이 낸다. 상품이 없는 채로 상점이 보이면 "상점을 불러오지 못했어요"만 떠 2.1(완성도)로 반려된다 | 2.1, 2.3.1 | 상점 스위치 `BreedShop.enabled = false`(코드 상수)로 상점 버튼, 설정의 구매 복원, 도감 유료 칸의 상점 링크를 숨기고 StoreKit을 시작하지 않는다. 원격으로 켜는 방식은 숨은 기능으로 보일 수 있어 쓰지 않았다. 개발 빌드에서만 디버그 창 토글로 켜 볼 수 있다 |
 | 10 | 1.0 (34) 반려(2026-11-24): 위치 권한 시스템 창 앞의 안내 카드 버튼이 "권한 허용하기"(Allow Access)라 허용을 권한다고 봤다 | 5.1.1(iv) | 버튼을 "계속"(Continue)으로, 안내를 "날씨와 장소에 반응하는 데 대략적인 위치를 써요. 시스템 창이 보이지 않으면 계속을 눌러 다시 띄울 수 있어요."로 바꿨다. 거절 뒤에는 "위치 설정 열기"로 시스템 설정만 연다. 네 언어 번역과 Windows판도 같이 바꿨다(EOLLA-38) |
 | 11 | 사용 통계가 저장된 선택이 없으면 켜짐이라 동의 전에 Firebase로 보냈다 | 5.1.1(ii) | 고르기 전에는 꺼짐이다. 온보딩에 "사용 통계를 보낼까요?" 단계(보내지 않기와 보내기를 같은 모양으로, 기본 단축키 없이)를 넣고, 켜기 전에는 `FirebaseApp.configure()`도 부르지 않는다(`PetAnalytics.begin`). 설정 설명에서 권하는 말투를 뺐다 |
-| 12 | 함께 일하기가 시스템 전체의 키 입력 횟수를 세는데 설정에 설명이 없었다 | 2.5.14 | 설정 줄에 "타이핑하는 동안 펫도 노트북을 꺼내 같이 일합니다."를 넣고, 그 밑 "개인 정보 보호에 관하여"(i 표시)를 누르면 "키를 누른 횟수만 세며, 어떤 키를 눌렀는지는 읽지도 보내지도 않습니다."를 보여 준다. 기본 켜짐은 그대로다(펫이 노트북을 꺼내는 모습이 측정 중이라는 표시다) |
+| 12 | 함께 일하기가 시스템 전체의 키 입력 횟수를 세는데 설정에 설명이 없었다 | 2.5.14 | 설정 줄에 "타이핑하는 동안 펫도 노트북을 꺼내 같이 일합니다."를 넣고, 그 밑 "개인 정보 보호에 관하여"(i 표시)를 누르면 "키를 누른 횟수만 세며, 어떤 키를 눌렀는지는 읽지도 보내지도 않습니다."를 보여 준다. 기본 켜짐은 그대로다(펫이 노트북을 꺼내는 모습이 측정 중이라는 표시다). 2026-12-01(EOLLA-249): 노트북이 나올 수 없는 알, 부화 중, 숨김, 펫 없음 동안에는 횟수를 읽지 않고 모아 둔 기록도 버린다. 메뉴 막대 메뉴에 "함께 일하기" 체크 항목을 두어 켜져 있는지 늘 보이고 바로 끌 수 있다 |
 | 13 | 거절한 뒤의 안내가 "켜 주세요", "허용해 주세요"처럼 부탁하는 말이었고 알림 거절에는 설정으로 가는 길이 없었다 | 5.1.1(iv) | "날씨와 장소에 반응하려면 ... 켤 수 있어요"처럼 알려 주는 말로 바꾸고(위치, 알림, 로그인 항목), 알림 거절 문구 아래에 "알림 설정 열기"를 두었다(`PetCareNotifications.openSettings`) |
 | 14 | 사용 통계를 고르기 전에도 실행할 때마다 TestFlight 여부를 보려고 App Store 거래 정보(`AppTransaction.shared`)를 물었다. 쓰는 곳은 사용 통계의 배포 경로 표시뿐이다 | 5.1.1 | 실행할 때의 확인을 빼고, 사용 통계를 켠 사람만 `PetAnalytics.begin`에서 확인한다 |
+| 15 | 소개 사이트의 처리방침, 약관, 바닥에 문의 메일이 없었다(Cloudflare 빌드에 `VITE_CONTACT_EMAIL`이 없음). 처리방침은 피드백을 지우려면 "이 페이지 아래의 주소"로 연락하라고 안내한다 | 5.1.1(i) | eolla-intro의 문의 메일 기본값을 yuns@hidly.dev로 두었다(EOLLA-247, PR #6). 2026-12-01에 처리방침 네 언어와 약관에 주소가 보이는 것을 확인했다 |
+| 16 | 처리방침 피드백 절이 옛 화면 이름 "Send app information"(한국어 "앱 정보 전송")을 가리켰다. 앱은 EOLLA-228부터 "Information sent with your feedback"("함께 전송되는 정보")이다 | 5.1.1 | 네 언어를 앱 번역과 같게 고쳤다(EOLLA-248, eolla-intro PR #7). 시행일 당일이라 12월 1일 그대로다 |
 
 ## 남은 일
 
-1. 1.0 버전 페이지의 "앱 내 구입 및 구독" 칸에서 상품을 고르지 않는다(사용자). 1.0은 앱 내 구입 없이 낸다.
+1. 1.0과 1.1.0 버전 페이지의 "앱 내 구입 및 구독" 칸에서 상품을 고르지 않는다(사용자). 둘 다 앱 내 구입 없이 낸다(1.1.0은 사용자 결정, 2026-12-01).
 2. App Store Connect 개인정보 라벨 입력: 2026-11-30 완료(EOLLA-213, 에이전트가 사용자 로그인으로 입력하고 게시). 그 전까지 게시된 라벨은 "Data Not Collected"였다(1.0이 사용 통계를 켜면 보내는 것과 어긋났다). 지금은 [analytics.md](analytics.md)의 아홉 가지가 게시되어 있다.
-3. App Store Connect 메타데이터의 개인정보 처리방침 URL에 https://eolla.hidly.dev/privacy/ 를 넣는다. 지원 URL도 넣는다(사용자).
+3. App Store Connect 메타데이터의 개인정보 처리방침 URL에 https://eolla.hidly.dev/privacy/ 를 넣는다. 지원 URL은 https://eolla.hidly.dev/ 를 넣는다(사용자). `/support/` 페이지는 없다(404, 2026-12-01 확인).
 4. 소개 사이트 배포 확인: Cloudflare는 eolla-intro의 `develop`을 배포한다(작업 브랜치 PR의 미리보기 빌드는 실패로 표시되지만 `develop` 배포는 된다, 2026-11-24 확인). 2026-11-24에 "Effective November 24, 2026"과 사용 통계 "off until you choose"가 실제 페이지에 보이는 것을 확인했다. 처리방침을 고치면 제출 전에 다시 확인한다.
 5. 실기 확인: 새 Mac 계정(또는 앱 데이터를 지운 상태)에서 온보딩의 자동 실행 단계가 보이는지, "직접 열게요"를 고르면 로그인 항목에 없는지, "자동으로 시작"을 고르면 시스템 설정의 로그인 항목에 Eolla가 생기는지 본다.
 6. 심사 메모를 아래 초안으로 넣는다.
 7. 1.0 (34) 반려 대응(EOLLA-38, 사용자): App Store Connect, 앱 정보의 부제 다섯 언어에서 Mac을 뺐다(2026-11-24 완료, 한국어 "화면 구석에서 함께 일하는 나만의 친구", 영어 "Your cozy desktop work buddy", 일본어 "画面の隅っこで、いっしょに働く相棒", 중국어 간체 "屏幕角落里,陪你一起打工的小伙伴", 번체 "螢幕角落裡,陪你一起上班的小夥伴"). 설명의 "opens a tiny MacBook"는 "laptop"으로 바꿨다. 빌드 37로 2026-11-24에 다시 제출했다(심사 대기). 제출 뒤 설명과 프로모션 텍스트 다섯 언어에 남은 Mac도 모두 뺐다. "your Mac"은 "your screen", "your computer"로, 한국어는 "화면", "컴퓨터"로, 일본어는 "パソコン"으로, 중국어는 "电脑", "電腦"로 바꿨고, "Designed to fit your Mac" 같은 소제목은 "Light and out of your way"처럼 Mac 없이 고쳤다. Dock, iCloud, 메뉴 막대 같은 기능 이름은 그대로 둔다.
 8. Firebase 패키지 제품(선택, 사용자 결정): 지금 연결한 `FirebaseAnalytics`(13.2.0)는 광고 식별자 지원(`GoogleAppMeasurementIdentitySupport`)과 Google 광고 전환 측정(`GoogleAdsOnDeviceConversion`) 모듈을 같이 넣는다. 2026-11-24에 빌드한 앱의 세 Firebase 프레임워크를 봤을 때 AdSupport와 AppTrackingTransparency를 연결하지 않고 광고 식별자 API 이름도 없었다. 앱은 추적 허용(ATT)을 묻지 않고 광고 개인화 신호도 끈다(`AllowAdPersonalizationSignals`). 그래서 지금은 반려 사유로 보지 않는다. 더 깔끔하게 하려면 Xcode에서 패키지 제품을 `FirebaseAnalyticsCore`(광고 식별자 없는 판, `import FirebaseAnalytics`는 그대로)로 바꿀 수 있다.
+9. 심사 빌드의 피드백 화면 "받은 곳": 심사 빌드도 영수증이 샌드박스라 피드백 화면의 함께 전송되는 정보에 `testflight`가 보인다(`PetFeedback.context`, `DebugAccess.receiptIsTestFlight`). 진단 값이라 반려 가능성은 낮다고 보고 1.1.0은 그대로 낸다. 베타라는 말(2.2)로 문제 삼으면 화면에 보이는 값을 바꾸고 서버 `channel` 값과 맞춘다.
+10. 1.1.0 TestFlight에서 피드백을 하나 보내 서버(`api.eolla.hidly.dev`)와 Jira에 도착하는지 본다. 2026-12-01에 `/health`가 응답하는 것은 확인했다.
 
 ## 심사 메모 초안
 
@@ -40,13 +44,13 @@ App Store Connect의 앱 심사 정보, 메모에 영어로 넣는다. 기능이
 ```
 Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desktop.
 
-1. On first launch an onboarding window appears: tap the egg, choose iCloud backup or This Mac only, choose whether Eolla starts at login (off unless you pick Start Automatically), then name the pet.
+1. On first launch an onboarding window appears: tap the egg, choose iCloud backup or This Mac only, choose whether Eolla starts at login (off unless you pick Start Automatically), choose whether to send anonymous usage statistics (off unless you pick Send), then name the pet.
 2. After that, the pet appears in the lower corner of the desktop. Click the menu bar icon and choose Open Eolla for the main window, which has My Pets, Collection and Settings. Quit is in the same menu (Cmd+Q).
-3. This version has no in-app purchases. Some breeds can rarely hatch from free eggs (3%). All odds are shown via View egg odds at the bottom of Collection.
+3. This version has no in-app purchases. Some breeds can rarely hatch from free eggs (3%). All odds are shown under About the Odds at the top right of Collection.
 4. "Work together" (Settings, on by default, explained in the row) counts only how many keys were pressed, using the system's cumulative key-down counter (CGEventSource.counterForEventType). It never reads which keys and asks for no Input Monitoring or Accessibility permission.
 5. Location is requested as approximate only, and only for reacting to the weather (WeatherKit). The location is not stored.
 6. Anonymous usage statistics (Firebase Analytics) are off until the user chooses Send in onboarding or turns them on in Settings, Privacy. Firebase is not configured before that. The privacy policy is linked in Settings, Privacy.
-7. Send Feedback (Settings, Feedback, or the menu bar) sends the message only when the user clicks Send, together with the app and macOS versions, computer model, the current pet's state and main settings. Everything that is sent is listed under "Information sent with it" before sending. An email address is sent only if the user checks "Email me when it's resolved", and is used only to reply.
+7. Send Feedback (Settings, Feedback, or the menu bar) sends the message only when the user clicks Send, together with the app and macOS versions, computer model, the current pet's state and main settings. Everything that is sent is listed under "Information sent with your feedback" before sending. An email address is sent only if the user checks "Email me when it's resolved", and is used only to reply.
 ```
 
 ## 반려 회신 초안 (1.0, EOLLA-38)
@@ -68,35 +72,38 @@ We also made anonymous usage statistics opt-in. Nothing is collected until the u
 1. 샌드박스와 Hardened Runtime이 켜져 있고, 쓰는 권한은 바깥 네트워크와 위치뿐이다. 피드백 서버(`api.eolla.hidly.dev`, EOLLA-213)도 바깥 네트워크 권한으로 보낸다. 임시 예외 entitlement가 없다.
 2. 비공개 API(선택자 문자열 호출, `dlopen`, CGS 함수, 밑줄 키)를 쓰지 않는다.
 3. 1.0에는 앱 내 구입이 없다. 상점 화면과 구매 복원은 숨겨져 있고 StoreKit을 시작하지 않는다(고친 것 7번).
-4. 무료 알에서는 3% 확률로 특별한 품종(1.1에서 파는 품종)이 나온다(2026-11-18). 알은 사는 것이 아니라서 확률 공개(3.1.1의 구매하는 무작위 아이템) 대상은 아니지만 도감 제목 줄 오른쪽 위 "확률에 관하여" 화면(`PetOddsView`)에 모든 확률을 공개한다: 특별한 품종 3%(품종마다 0.33%), 금빛 특별 무늬 5%. 털색은 그 종의 실제 털색만 나온다(판타지 색은 EOLLA-159에서 없앰). 1.1에서는 산 품종에도 특별 무늬가 무작위로 붙으므로 상점에도 이 확률을 보여야 한다(3.1.1).
+4. 무료 알에서는 3% 확률로 특별한 품종(구입 버전에서 팔 품종)이 나온다(2026-11-18). 알은 사는 것이 아니라서 확률 공개(3.1.1의 구매하는 무작위 아이템) 대상은 아니지만 도감 제목 줄 오른쪽 위 "확률에 관하여" 화면(`PetOddsView`)에 모든 확률을 공개한다: 특별한 품종 3%(품종마다 0.33%), 금빛 특별 무늬 5%. 털색은 그 종의 실제 털색만 나온다(판타지 색은 EOLLA-159에서 없앰). 구입 버전에서는 산 품종에도 특별 무늬가 무작위로 붙으므로 상점에도 이 확률을 보여야 한다(3.1.1).
 5. 업데이트는 App Store로만 한다(`AppUpdate`, 번들 ID만 보내는 공개 조회 API). 스스로 내려받아 설치하지 않는다(2.4.5(vii)). 새 버전 시스템 알림(EOLLA-234)은 이 앱의 업데이트만 알리고 홍보나 다른 앱 안내는 넣지 않는다. 같은 버전은 7일에 한 번만 알리고 설정의 "업데이트 알림"으로 끌 수 있다(4.5.4). 알림 권한은 돌봄 알림에서 받은 것을 쓰고 새로 묻지 않는다.
 6. Apple 날씨 출처 표시와 법적 고지 링크가 설정에 있다.
 7. 위치 권한 문구(`NSLocationUsageDescription`, `NSLocationWhenInUseUsageDescription`)가 한국어, 영어, 일본어, 중국어 간체로 있다. 알림과 위치 권한은 펫이 생긴 뒤에 묻는다.
 8. 암호화 신고 `ITSAppUsesNonExemptEncryption`이 NO다(HTTPS만 쓴다).
 9. 첫 실행에는 보통 앱처럼 온보딩 창이 뜨고, 메뉴 막대 메뉴에 종료(Cmd+Q)가 있다.
-10. 키 입력은 횟수만 센다(`PetWork`). 권한을 묻지 않으므로 키로거로 보일 일은 없지만 심사 메모에 적는다.
+10. 키 입력은 횟수만 센다(`PetWork`). 권한을 묻지 않으므로 키로거로 보일 일은 없지만 심사 메모에 적는다. 펫이 화면에 없어 노트북이 나올 수 없는 동안(알, 부화 중, 숨김)에는 세지 않고, 메뉴 막대에 켜짐 표시와 끄기를 둔다(2.5.14, EOLLA-249). 새 측정을 더할 때도 화면에 표시가 없는 동안은 읽지 않는다.
 11. 앱 화면에 다른 플랫폼(Windows 등), 베타, TestFlight, "곧 나옴" 같은 말이 없다(2.3.10, 2.1). 번역이 빠진 문구는 화면에 쓰이지 않는 것뿐이다(2026-11-18 점검).
 12. 마우스 위치는 전역 이벤트 감시(`NSEvent.addGlobalMonitorForEvents`, 마우스 이동과 끌기만)로 읽는다. 손쉬운 사용이나 입력 모니터링 권한이 필요 없다. 배터리는 IOKit 전원 정보(`IOPSCopyPowerSourcesInfo`), 발열은 `ProcessInfo.thermalState`로 읽는다. 둘 다 공개 API이고 권한이 없다.
-13. `PrivacyInfo.xcprivacy`에 구입 내역(PurchaseHistory)이 남아 있다. 1.0은 구입이 없어 실제로 보내지 않지만 1.1에서 다시 쓰고, 신고를 넉넉히 하는 것은 반려 사유가 아니다. App Store Connect 라벨과 같게 둔다.
+13. `PrivacyInfo.xcprivacy`에 구입 내역(PurchaseHistory)이 남아 있다. 1.0과 1.1.0은 구입이 없어 실제로 보내지 않지만 구입 버전에서 다시 쓰고, 신고를 넉넉히 하는 것은 반려 사유가 아니다. App Store Connect 라벨과 같게 둔다.
+14. 1.1.0 심사 점검(2026-12-01): Release 빌드가 성공하고, 빌드한 Info.plist에 위치 사용 이유 두 키, `ITSAppUsesNonExemptEncryption` NO, `LSUIElement`가 있다. 바이너리에 개발용 서버 주소(`EOLLA_API_BASE`)가 없고 디버그 창은 열 길이 없다. entitlement는 샌드박스, 바깥 네트워크, 위치, WeatherKit, iCloud 키 값 저장소, 키체인뿐이다. 매니페스트의 이메일, 고객 지원, 기타 진단(사용자와 연결됨)이 11월 30일 게시한 라벨과 같다. 위치는 `kCLLocationAccuracyReduced`로만 받는다. 재설정이 지우는 범위와 업데이트 확인에 보내는 값이 처리방침과 같다. 처리방침 네 언어가 12월 1일 시행이고 장소 문장이 없으며 피드백 절이 있다. 화면 문구는 네 언어가 모두 있다.
 
-## 1.1에서 할 것 (앱 내 구입)
+## 구입 버전에서 할 것 (앱 내 구입)
 
-1. 인앱 구입 상품 등록(사용자 대기 중): 유료 앱 계약과 상품 10개(품종 9, 전체 해금 1)를 등록하기 전에 제출하면 상점에 가격이 안 뜨고 "상점을 불러오지 못했어요"만 보여 2.1(완성도)로 반려된다. 순서와 상점을 다시 켜는 법(`BreedShop.enabled = true`)은 [app-store-connect-iap.md](app-store-connect-iap.md). 상품은 1.1 버전과 함께 심사에 올린다.
+1.1.0도 앱 내 구입 없이 낸다(사용자 결정, 2026-12-01. 유료 앱 계약과 상품이 준비되지 않았다). 아래는 앱 내 구입을 처음 넣는 버전(구입 버전, 번호는 그때 정한다)에서 한다.
+
+1. 인앱 구입 상품 등록(사용자 대기 중): 유료 앱 계약과 상품 10개(품종 9, 전체 해금 1)를 등록하기 전에 제출하면 상점에 가격이 안 뜨고 "상점을 불러오지 못했어요"만 보여 2.1(완성도)로 반려된다. 순서와 상점을 다시 켜는 법(`BreedShop.enabled = true`)은 [app-store-connect-iap.md](app-store-connect-iap.md). 상품은 구입 버전과 함께 심사에 올린다.
 2. 다시 확인할 것: 가격은 StoreKit의 `displayPrice`로만 보인다. 구매 복원이 설정과 상점 두 곳에 있다. 유료 품종은 골라서 사는 비소모성 상품이라 돈을 내고 사는 것은 무작위가 아니다. 지금 있는 아홉 품종을 한 번에 여는 전체 해금 묶음(`dev.hidly.eolla.breed.all`)도 비소모성 상품이다.
-3. 1.1 심사 메모의 2번 문장에 Shop을 다시 넣고, 3번을 구입 안내로 바꾼다.
+3. 구입 버전 심사 메모의 2번 문장에 Shop을 다시 넣고, 3번을 구입 안내로 바꾼다.
 
    "3. In-app purchases: open Shop from the main window, click the price button on a breed, then adopt its egg from the same card. Restore Purchases is in Shop and Settings. The Shop also offers one non-consumable that unlocks all nine current breeds. Eggs are free and never purchased: a free egg has a 3% chance to hatch a breed that is also sold, and the odds are shown at the bottom of Collection. Purchases are never randomized."
 
 ## 1.1.0 심사 점검 때 같이 할 것 (EOLLA-185)
 
-1.1.0 심사 점검을 요청받으면 위 "1.1에서 할 것"과 함께 아래를 한다(사용자 결정, 2026-11-27).
+1.1.0 심사 점검을 요청받으면 아래를 한다(사용자 결정, 2026-11-27). 2026-12-01 점검에서 1.1.0은 앱 내 구입 없이 내기로 해 위 "구입 버전에서 할 것"은 하지 않았다.
 
-1. 소개 사이트의 장소 기억하기 문구 지우기: eolla-intro의 `feat/EOLLA-185-remove-places` 브랜치에 네 언어의 개인정보 처리방침, 위치 질문, "낯선 곳에서는 조금 낯을 가려요" 카드를 날씨 전용으로 고친 변경이 있다. App Store에 있는 1.0에는 장소 기억하기가 아직 있어서 사이트를 먼저 바꾸면 처리방침이 실제 앱과 어긋난다. 그래서 1.1.0 심사 점검 때 이 브랜치를 `develop`으로 PR을 올려 머지한다(승인 규칙은 AGENTS.md Git 절 2번).
+1. 소개 사이트의 장소 기억하기 문구 지우기: eolla-intro의 `feat/EOLLA-185-remove-places` 브랜치에 네 언어의 개인정보 처리방침, 위치 질문, "낯선 곳에서는 조금 낯을 가려요" 카드를 날씨 전용으로 고친 변경이 있다. App Store에 있는 1.0에는 장소 기억하기가 아직 있어서 사이트를 먼저 바꾸면 처리방침이 실제 앱과 어긋난다. 그래서 1.1.0 심사 점검 때 이 브랜치를 `develop`으로 PR을 올려 머지한다(승인 규칙은 AGENTS.md Git 절 2번). 2026-11-30에 eolla-intro PR #2로 `develop`에 머지해 끝냈다.
 2. 머지 전에 브랜치를 최신 `develop`과 합쳐 충돌을 풀고, 처리방침의 시행일(Effective)을 머지하는 날로 바꾼다. 2026-11-30에 시행일을 심사 제출일인 2026년 12월 1일로 바꾸고(사용자 결정), 데이터 삭제 절을 1.1의 재설정(모든 펫 기록 삭제, EOLLA-181)에 맞추고, 바뀌기 전 방침(2026-11-24, 2026-11-27 시행)을 처리방침 위쪽 시행일 목록에서 고를 수 있게 남겼다. 그때 브랜치는 `develop`보다 앞서 있기만 해 충돌이 없었다. 12월 1일보다 늦게 머지하면 시행일을 머지하는 날로 다시 고친다. 그 사이 처리방침이 다른 이유로 바뀌었다면 장소 문장(familiar places, Saved Places, Nominatim, 동네 이름)이 다시 들어가지 않았는지 네 언어 모두 본다.
 3. 배포 뒤 https://eolla.hidly.dev/privacy/ 에서 장소 관련 문장이 사라지고 날씨와 대략적인 위치 문장은 남아 있는지 확인한다(남은 일 4번과 같은 방법).
 4. 앱 쪽은 이미 고쳤다: 위치 사용 이유 문구, 심사 메모 초안 5번, README Privacy. App Store Connect 개인정보 라벨의 대략적인 위치(분석 용도)는 그대로 둔다(Firebase가 IP로 대략적인 위치를 얻기 때문, [analytics.md](analytics.md)).
-6. 피드백 보내기(EOLLA-213): 처리방침에 피드백 절을 더한다(2026-11-30 완료: eolla-intro PR #3을 `develop`에 머지했고 https://eolla.hidly.dev/privacy/ 네 언어에 "Mac app feedback" 절이 보이는 것을 확인했다. App Store Connect 라벨도 같은 날 게시했다. 남은 것은 TestFlight 확인). 받는 것(의견, 함께 보내는 진단 값, 고른 사람만 이메일), 쓰는 곳(문제 찾기, 결과 안내), 보관 기간(피드백은 기한 없이, 이메일은 결과를 알리면 바로, 늦어도 90일. 사용자 결정 2026-11-30), 처리 위치(AWS 서울 리전. CloudFront가 요청을 사용자와 가까운 곳에서 받아 넘기지만 저장은 서울에만 한다), 처리 위탁(Atlassian의 Jira에 의견과 진단 값을 이슈로 옮기고, Slack에 의견 앞부분과 진단 값을 알린다. 이메일은 둘 다 옮기지 않는다. 두 회사의 저장 위치에 따라 국외 이전으로 적는다), 지우기 요청 방법을 네 언어로 쓴다. 시행일이 12월 1일이므로 그날 안에 머지하면 시행일은 그대로 둔다. App Store Connect 개인정보 라벨에 이메일 주소와 고객 지원(사용자와 연결됨, 앱 기능)을 더하고 기타 진단 데이터를 사용자와 연결됨으로 바꾼다([analytics.md](analytics.md)). 서버(`api.eolla.hidly.dev`)가 배포되어 실제로 받는지 TestFlight에서 확인한다(배포 전이면 2.1 완성도 반려 위험).
 5. Windows판이 1.1.0보다 먼저 나가면 그동안 처리방침이 Windows판에 없는 장소 기능까지 적고 있게 된다. 실제보다 많이 적는 쪽이라 문제는 없고, 위 1번 머지로 함께 맞춘다.
+6. 피드백 보내기(EOLLA-213): 처리방침에 피드백 절을 더한다(2026-11-30 완료: eolla-intro PR #3을 `develop`에 머지했고 https://eolla.hidly.dev/privacy/ 네 언어에 "Mac app feedback" 절이 보이는 것을 확인했다. App Store Connect 라벨도 같은 날 게시했다. 남은 것은 TestFlight 확인). 받는 것(의견, 함께 보내는 진단 값, 고른 사람만 이메일), 쓰는 곳(문제 찾기, 결과 안내), 보관 기간(피드백은 기한 없이, 이메일은 결과를 알리면 바로, 늦어도 90일. 사용자 결정 2026-11-30), 처리 위치(AWS 서울 리전. CloudFront가 요청을 사용자와 가까운 곳에서 받아 넘기지만 저장은 서울에만 한다), 처리 위탁(Atlassian의 Jira에 의견과 진단 값을 이슈로 옮기고, Slack에 의견 앞부분과 진단 값을 알린다. 이메일은 둘 다 옮기지 않는다. 두 회사의 저장 위치에 따라 국외 이전으로 적는다), 지우기 요청 방법을 네 언어로 쓴다. 시행일이 12월 1일이므로 그날 안에 머지하면 시행일은 그대로 둔다. App Store Connect 개인정보 라벨에 이메일 주소와 고객 지원(사용자와 연결됨, 앱 기능)을 더하고 기타 진단 데이터를 사용자와 연결됨으로 바꾼다([analytics.md](analytics.md)). 서버(`api.eolla.hidly.dev`)가 배포되어 실제로 받는지 TestFlight에서 확인한다(배포 전이면 2.1 완성도 반려 위험).
 
 ## 새 기능을 만들 때 지킬 것
 
