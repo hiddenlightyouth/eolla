@@ -33,7 +33,7 @@
             "zh-Hans": "深橘色"
           },
           "coat": {
-            "body": "D49A62",
+            "body": "C9864A",
             "belly": "F1E7DA"
           }
         },
@@ -46,7 +46,7 @@
             "zh-Hans": "奶油色"
           },
           "coat": {
-            "body": "E2BC8E",
+            "body": "E6C79C",
             "belly": "F5EEE3"
           }
         },
@@ -59,7 +59,7 @@
             "zh-Hans": "杏色"
           },
           "coat": {
-            "body": "DCAA7C",
+            "body": "DBA772",
             "belly": "F3EADF"
           }
         }
@@ -202,7 +202,7 @@
             "zh-Hans": "深蓝色"
           },
           "coat": {
-            "body": "77838F"
+            "body": "66727E"
           }
         },
         {
@@ -214,7 +214,7 @@
             "zh-Hans": "银蓝色"
           },
           "coat": {
-            "body": "A9B2BB"
+            "body": "B4BCC4"
           }
         }
       ]
@@ -266,7 +266,7 @@
             "zh-Hans": "银色"
           },
           "coat": {
-            "body": "D3D3D8",
+            "body": "B9BAC0",
             "belly": "F7F7F8"
           }
         },
@@ -362,7 +362,7 @@
           "coat": {
             "body": "EFE4D3",
             "belly": "FCFAF6",
-            "stripe": "5E473A",
+            "stripe": "3E2E26",
             "mark": "A58A75"
           }
         },
@@ -392,7 +392,7 @@
           "coat": {
             "body": "F1E7D7",
             "belly": "FCF9F3",
-            "stripe": "8A6A52",
+            "stripe": "9A7458",
             "mark": "BBA08A"
           }
         }

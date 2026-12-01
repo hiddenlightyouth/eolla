@@ -1,3 +1,4 @@
+import AppKit
 import CoreLocation
 import Foundation
 import Combine
@@ -412,6 +413,28 @@ struct PetStateChecks {
             }
         }
         precondition(PetContent.resolveColor(species: "cheese", "ember") != "ember", "예전 주황도 실제 털색으로")
+        // 같은 종의 털색끼리는 흰 털 보정을 거친 칠한 색으로 CIELAB 거리 12 이상 달라야 한다(EOLLA-255, docs/eolla-rules.md 7-3).
+        // 비숑 세 색이 보정에 걸려 한 색으로 보였다. 포인트와 얼룩 품종(랙돌, 점박이)은 몸색이 같아도 무늬 색이 다르면 된다. 원래 흰 품종은 뺀다.
+        func lab(_ c: NSColor) -> [CGFloat] {
+            let c = c.usingColorSpace(.sRGB)!
+            let lin = { (v: CGFloat) in v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            let (r, g, b) = (lin(c.redComponent), lin(c.greenComponent), lin(c.blueComponent))
+            let f = { (t: CGFloat) in t > 0.008856 ? pow(t, 1.0 / 3) : 7.787 * t + 16.0 / 116 }
+            let x: CGFloat = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047)
+            let y: CGFloat = f(0.2126 * r + 0.7152 * g + 0.0722 * b)
+            let z: CGFloat = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883)
+            return [116 * y - 16, 500 * (x - y), 200 * (y - z)]
+        }
+        func distance(_ a: NSColor, _ b: NSColor) -> CGFloat { zip(lab(a), lab(b)).map { ($0 - $1) * ($0 - $1) }.reduce(0, +).squareRoot() }
+        for family in PetContent.allFamilies {
+            for species in family.species where !["snow", "baekgu"].contains(species.id) {
+                let tints = (species.colors ?? []).map { PetTint("\(species.id)/\($0.id)") }
+                for i in tints.indices { for j in tints.indices where j > i {
+                    let gap = max(distance(tints[i].body, tints[j].body), distance(tints[i].stripe, tints[j].stripe), distance(tints[i].color(slot: "mark"), tints[j].color(slot: "mark")))
+                    precondition(gap >= 12, "\(species.id) 털색 \(species.colors![i].id)와 \(species.colors![j].id)가 너무 비슷함(\(Int(gap)))")
+                } }
+            }
+        }
         // 이미 판타지 색을 가진 펫: 나온 펫, 쉬는 펫, 기다리는 펫, 다 자란 펫, 문 앞 알 모두 읽을 때 실제 털색으로 바뀐다.
         var fantasyPets = SavedHabitat()
         fantasyPets.current = PetRecord(species: "cheese", color: "iris", family: "cat")
