@@ -586,7 +586,7 @@ struct PetStateChecks {
             local.removePersistentDomain(forName: suite); source.removePersistentDomain(forName: suite + ".src")
         }
         print("Passed: cloud upload guard")
-        // EOLLA-39: 종 카드에서 털색 넘기기. 털색 순서, 같은 색은 입양한 순서이고, 끝에서 처음으로 이어서 돈다. 예전 판타지 색도 실제 털색 자리에 든다.
+        // EOLLA-39: 종 카드에서 털색 넘기기. 털색 순서, 같은 색은 입양한 순서이고, 같은 색 동그라미를 다시 누르면 끝에서 처음으로 이어서 돈다. 예전 판타지 색도 실제 털색 자리에 든다.
         do {
             let old = Date(timeIntervalSince1970: 100), new = Date(timeIntervalSince1970: 200)
             let apricot = PetRecord(species: "cheese", color: "apricot", adoptedAt: old, family: "cat")

@@ -63,7 +63,7 @@ struct PetMyPetsView: View {
                         Text("어른이 된 펫은 여기에 품종마다 모여요. 언제든 다시 바탕화면에 표시할 수 있어요.")
                             .petFont(13).foregroundStyle(HabitatStyle.muted)
                     } else {
-                        // 종마다 카드 하나. 같은 종의 다른 색 펫은 카드 안 털색 동그라미와 꺾쇠로 넘겨 본다(EOLLA-39).
+                        // 종마다 카드 하나. 같은 종의 다른 색 펫은 카드 안 털색 동그라미로 넘겨 본다(EOLLA-39).
                         // 전에는 펫마다 카드를 두고 종마다 제목을 달아, 어른이 많으면 끝없이 길었다.
                         LazyVGrid(columns: columns, spacing: 16) {
                             ForEach(Array(Self.bySpecies(grown).enumerated()), id: \.element.species) { index, group in
@@ -244,7 +244,7 @@ struct PetSwitchCard: View {
     }
 }
 
-// 어른 종 카드(EOLLA-39). 같은 종의 어른을 한 카드에 모으고, 털색 동그라미와 그림 양옆 꺾쇠로 다른 색 펫을 넘겨 본다.
+// 어른 종 카드(EOLLA-39). 같은 종의 어른을 한 카드에 모으고, 털색 동그라미로 다른 색 펫을 넘겨 본다.
 // 카드를 누르면 지금 보이는 펫이 바로 나온다(EOLLA-204의 바로 나오기 그대로). 보던 펫이 사라지면(합치기, 재설정) 가장 최근에 나온 펫으로 돌아간다.
 struct PetSpeciesCard: View {
     // PetCoats.ordered 순서. 비어 있지 않다.
@@ -255,7 +255,6 @@ struct PetSpeciesCard: View {
     let calm: Bool
     let bringOut: (UUID) -> Void
     @State private var chosen: UUID?
-    @State private var hovering = false
 
     var body: some View {
         let shown = pets.first { $0.id == chosen } ?? pets.first { $0.id == recent } ?? pets[0]
@@ -264,13 +263,6 @@ struct PetSpeciesCard: View {
                       footer: !colors.isEmpty ? AnyView(PetCoatPicker(colors: colors, pets: pets, shown: shown.id, calm: calm) { chosen = $0 }) : nil) {
             bringOut(shown.id)
         }
-        .overlay(alignment: .top) {
-            if pets.count > 1 {
-                PetCoatArrows(visible: hovering) { delta in chosen = PetCoats.step(pets, from: shown.id, by: delta) }
-                    .frame(height: 180)
-            }
-        }
-        .onHover { hovering = $0 }
     }
 }
 

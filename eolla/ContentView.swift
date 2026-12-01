@@ -1183,7 +1183,7 @@ struct PetFamilyHeading: View {
 
 // 도감의 칸 하나. 만난 친구는 그림으로, 미발견 종은 그림자와 물음표로 남긴다.
 // 포인터를 올리면 살짝 커진다. 움직임 줄이기(calm)에서는 멈춰 있다.
-// 이 종의 다른 색 펫은 이름 아래 털색 동그라미와 그림 양옆 꺾쇠로 넘겨 본다(EOLLA-39). 만난 색만 보이고 그림은 그 펫의 진짜 단계다.
+// 이 종의 다른 색 펫은 이름 아래 털색 동그라미로 넘겨 본다(EOLLA-39). 만난 색만 보이고 그림은 그 펫의 진짜 단계다.
 private struct SpeciesCard: View {
     let number: Int
     let speciesName: String
@@ -1198,7 +1198,7 @@ private struct SpeciesCard: View {
     var shop: (() -> Void)? = nil
     @State private var hovering = false
     @State private var pulse = false
-    // 털색 동그라미나 꺾쇠로 고른 펫. 그 펫이 사라지면(합치기, 재설정) 맨 앞 펫으로 돌아간다.
+    // 털색 동그라미로 고른 펫. 그 펫이 사라지면(합치기, 재설정) 맨 앞 펫으로 돌아간다.
     @State private var chosen: UUID?
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 18, style: .continuous) }
@@ -1224,11 +1224,6 @@ private struct SpeciesCard: View {
                 }
             }
             .frame(height: 200)
-            .overlay {
-                if pets.count > 1 {
-                    PetCoatArrows(visible: hovering) { delta in if let pet { chosen = PetCoats.step(ordered, from: pet.id, by: delta) } }
-                }
-            }
             .overlay(alignment: .topLeading) {
                 Text(verbatim: String(format: "No. %02d", number)).petFont(12, .medium).monospacedDigit()
                     .foregroundStyle(HabitatStyle.muted).padding(.horizontal, 14).padding(.vertical, 13)

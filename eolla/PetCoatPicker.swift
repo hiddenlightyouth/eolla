@@ -2,13 +2,13 @@ import SwiftUI
 
 // 종 카드 하나에서 같은 종의 다른 색 펫을 넘겨 보는 부품(EOLLA-39). 도감 칸과 내 펫의 어른 카드가 함께 쓴다.
 // 새 창을 열지 않고 카드 안에서 바꾼다(사용자 결정, 2026-12-01). 색마다 카드를 두면 어른이 많아질 때 내 펫이 끝없이 길어졌다(어른 58마리면 창 열두 개 높이).
-// 이름 아래 털색 동그라미를 누르면 그 색 펫이 보이고, 그림 양옆 꺾쇠는 끝에서 처음으로 이어서 돈다(사용자 요청: 원처럼 계속 돌기).
+// 이름 아래 털색 동그라미를 누르면 그 색 펫이 보인다. 그림 양옆 꺾쇠도 두었지만 동그라미만으로 충분해 뺐다(사용자 결정, 2026-12-01).
 // 가진 적 없는 색은 빈 테두리이고 누를 수 없다. 미리 보여 주지 않는다(사용자 결정).
 enum PetCoats {
     // 펫의 실제 털색. 예전 판타지 색은 그 종의 털색으로 옮겨 센다.
     static func coat(_ pet: PetRecord) -> String { PetContent.resolveColor(species: pet.species, pet.color) }
 
-    // 넘겨 보는 순서: 종의 털색 순서, 같은 색이면 입양한 순서다. 순서가 정해져 있어야 꺾쇠로 돌 때 자리가 뛰지 않는다.
+    // 넘겨 보는 순서: 종의 털색 순서, 같은 색이면 입양한 순서다. 같은 색 펫을 차례로 볼 때도 이 순서다.
     static func ordered(_ pets: [PetRecord]) -> [PetRecord] {
         guard let first = pets.first else { return [] }
         let order = Dictionary((PetContent.species(first.species)?.colors ?? []).enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -83,35 +83,6 @@ struct PetCoatPicker: View {
         .animation(calm ? nil : .easeOut(duration: 0.2), value: current)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("색상 \(met.count)/\(colors.count)"))
-    }
-}
-
-// 그림 양옆의 꺾쇠. 포인터가 카드 위에 있을 때만 보인다. 보이지 않을 때는 눌리지 않아 카드 클릭을 막지 않는다.
-// VoiceOver와 음성 명령은 털색 동그라미로 고르므로 꺾쇠는 숨긴다.
-struct PetCoatArrows: View {
-    let visible: Bool
-    let step: (Int) -> Void
-
-    var body: some View {
-        HStack {
-            arrow("chevron.left", "이전 색상") { step(-1) }
-            Spacer(minLength: 0)
-            arrow("chevron.right", "다음 색상") { step(1) }
-        }
-        .padding(.horizontal, 10)
-        .opacity(visible ? 1 : 0)
-        .allowsHitTesting(visible)
-        .animation(.easeOut(duration: 0.15), value: visible)
-        .accessibilityHidden(true)
-    }
-
-    private func arrow(_ symbol: String, _ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(HabitatStyle.ink)
-                .frame(width: 26, height: 26).contentShape(Circle())
-        }
-        .buttonStyle(.plain).petPointer().petGlass(in: Circle())
-        .help(Text(title))
     }
 }
 
