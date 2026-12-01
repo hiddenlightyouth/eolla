@@ -8,6 +8,7 @@ import SwiftUI
 // 아래 카드는 입양한 순서로 두어 펫을 바꿔도 자리가 그대로이고 "사용 중" 표시만 옮겨 간다.
 // 문 앞 알("사용 가능")과 빈 자리("비어 있음")도 카드로 보여 자리 셋 규칙이 눈에 보이게 한다. 나와 있는 펫이 자라는 중이면 자리 하나를 차지한다.
 // 다 자란 펫은 자리를 차지하지 않아 몇 마리든 모이므로 종마다 묶어 보인다(사용자 요청, 2026-11-17). 종 순서는 도감과 같다.
+// 종마다 카드 하나에 모으고 다른 색 펫은 카드 안에서 넘겨 본다(PetSpeciesCard, EOLLA-39).
 // 도감은 만난 종의 기록이고, 이 화면은 내 펫 목록이다.
 struct PetMyPetsView: View {
     @EnvironmentObject private var store: PetStore
@@ -42,7 +43,7 @@ struct PetMyPetsView: View {
                         LazyVGrid(columns: columns, spacing: 16) {
                             // 어른이면 카드 안 아래쪽에 모습 고르기. 고르면 바로 바탕화면에 그 모습으로 보이고 펫마다 저장된다.
                             PetSwitchCard(pet: current, out: true, order: 0, calm: store.reducedMotion,
-                                          footer: current.isGrown ? AnyView(PetLookPicker(pet: current, calm: store.reducedMotion) { store.setLook($0, id: current.id) }) : nil) {}
+                                          footer: current.isGrown ? AnyView(PetLookPicker(pet: current, calm: store.reducedMotion) { store.setLook($0, id: current.id) }) : nil, showsLook: false) {}
                         }
                     }
                 }
@@ -62,31 +63,22 @@ struct PetMyPetsView: View {
                         Text("어른이 된 펫은 여기에 품종마다 모여요. 언제든 다시 바탕화면에 표시할 수 있어요.")
                             .petFont(13).foregroundStyle(HabitatStyle.muted)
                     } else {
-                        VStack(alignment: .leading, spacing: 28) {
-                            ForEach(Self.bySpecies(grown), id: \.species) { group in
-                                VStack(alignment: .leading, spacing: 12) {
-                                    speciesHeading(group.species, count: group.pets.count)
-                                    LazyVGrid(columns: columns, spacing: 16) {
-                                        ForEach(Array(group.pets.enumerated()), id: \.element.id) { index, pet in card(pet, order: 1 + raising.count + index) }
-                                    }
+                        // 종마다 카드 하나. 같은 종의 다른 색 펫은 카드 안 털색 동그라미와 꺾쇠로 넘겨 본다(EOLLA-39).
+                        // 전에는 펫마다 카드를 두고 종마다 제목을 달아, 어른이 많으면 끝없이 길었다.
+                        LazyVGrid(columns: columns, spacing: 16) {
+                            ForEach(Array(Self.bySpecies(grown).enumerated()), id: \.element.species) { index, group in
+                                // 처음 보이는 펫은 그 종에서 가장 최근에 나온 펫이다(PetStore.allPets 순서).
+                                let recent = store.allPets.first { $0.species == group.species }?.id ?? group.pets[0].id
+                                PetSpeciesCard(pets: PetCoats.ordered(group.pets), recent: recent, currentID: current?.id,
+                                               order: 1 + raising.count + index, calm: store.reducedMotion) { id in
+                                    store.bringOut(id: id, source: "my_pets")
                                 }
                             }
                         }
-                        .padding(.top, 8)
                     }
                 }
             }
         }
-    }
-
-    // 성장 완료 안의 종 묶음 제목. 큰 묶음 제목보다 한 단계 작게 둔다.
-    private func speciesHeading(_ species: String, count: Int) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(verbatim: PetContent.species(species).map { PetContent.localized($0.name) } ?? species).petFont(14, .semibold)
-            Text(verbatim: "\(count)").petFont(12.5, .medium).monospacedDigit().foregroundStyle(HabitatStyle.muted)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
     }
 
     private func heading(_ title: LocalizedStringKey, count: Text?) -> some View {
@@ -152,6 +144,8 @@ struct PetSwitchCard: View {
     var waiting = false
     // 카드 안 아래쪽에 붙이는 것. 현재 펫이 어른이면 모습 고르기다(EOLLA-204). 카드를 누르는 버튼 밖에 두어 그 안의 버튼이 따로 눌린다.
     var footer: AnyView? = nil
+    // 그림 왼쪽 아래 "아기 모습", "꼬마 모습" 표시. 모습 고르기가 붙은 현재 펫 카드는 고르기가 같은 것을 보여 끈다.
+    var showsLook = true
     let bringOut: () -> Void
     @State private var hovering = false
 
@@ -201,8 +195,7 @@ struct PetSwitchCard: View {
                         }
                         // 어른이 아기나 꼬마 모습을 고르면 그림이 그 모습이라, 글("종, 어른")과 어긋나 보이지 않게 고른 모습을 적는다(EOLLA-204).
                         .overlay(alignment: .bottomLeading) {
-                            // 모습 고르기가 붙은 카드는 그 고르기가 같은 것을 보여 표시를 두지 않는다.
-                            if let look, footer == nil { PetCardBadge(title: look, color: HabitatStyle.secondary) }
+                            if let look, showsLook { PetCardBadge(title: look, color: HabitatStyle.secondary) }
                         }
                     VStack(spacing: 5) {
                         HStack(spacing: 4) {
@@ -247,6 +240,36 @@ struct PetSwitchCard: View {
         // 나와 있는 펫은 눌러도 아무 일이 없다. 막아 두면 카드가 흐려져서 대신 동작에서 거른다.
         .scaleEffect(hovering && tappable && !calm ? 1.025 : 1)
         .animation(.easeOut(duration: 0.2), value: hovering)
+        .onHover { hovering = $0 }
+    }
+}
+
+// 어른 종 카드(EOLLA-39). 같은 종의 어른을 한 카드에 모으고, 털색 동그라미와 그림 양옆 꺾쇠로 다른 색 펫을 넘겨 본다.
+// 카드를 누르면 지금 보이는 펫이 바로 나온다(EOLLA-204의 바로 나오기 그대로). 보던 펫이 사라지면(합치기, 재설정) 가장 최근에 나온 펫으로 돌아간다.
+struct PetSpeciesCard: View {
+    // PetCoats.ordered 순서. 비어 있지 않다.
+    let pets: [PetRecord]
+    let recent: UUID
+    let currentID: UUID?
+    let order: Int
+    let calm: Bool
+    let bringOut: (UUID) -> Void
+    @State private var chosen: UUID?
+    @State private var hovering = false
+
+    var body: some View {
+        let shown = pets.first { $0.id == chosen } ?? pets.first { $0.id == recent } ?? pets[0]
+        let colors = PetContent.species(shown.species)?.colors ?? []
+        PetSwitchCard(pet: shown, out: currentID == shown.id, order: order, calm: calm,
+                      footer: !colors.isEmpty ? AnyView(PetCoatPicker(colors: colors, pets: pets, shown: shown.id, calm: calm) { chosen = $0 }) : nil) {
+            bringOut(shown.id)
+        }
+        .overlay(alignment: .top) {
+            if pets.count > 1 {
+                PetCoatArrows(visible: hovering) { delta in chosen = PetCoats.step(pets, from: shown.id, by: delta) }
+                    .frame(height: 180)
+            }
+        }
         .onHover { hovering = $0 }
     }
 }
