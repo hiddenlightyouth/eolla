@@ -29,6 +29,7 @@
 20. [docs/github-release.md](docs/github-release.md): GitHub 릴리스 (원칙, 버전 규칙, 태그와 제목, 순서, 노트 틀, 기록). 사용자가 릴리스를 요청할 때만 이 순서로 `main`의 버전을 릴리스한다
 21. [docs/feature-feedback.md](docs/feature-feedback.md): 피드백 보내기 (결정한 것, 사용 흐름, 함께 보내는 정보, 코드, 개인정보와 심사, 검증). 서버는 별도 저장소 `../eolla-server`(Lambda Web Functions)에 있고 요청 형식의 원본은 그 저장소의 `docs/api.md`다
 22. [docs/feature-pet-look.md](docs/feature-pet-look.md): 어른 펫의 모습 고르기 (정한 것, 사용 흐름, 코드, 저장과 다른 버전, 번역, 검증)
+23. [docs/feature-coat-browsing.md](docs/feature-coat-browsing.md): 종 카드에서 색 넘겨 보기 (정한 것, 코드, 저장과 다른 버전, 손쉬운 사용과 번역, 검증)
 
 ## 문서 갱신 (필수)
 

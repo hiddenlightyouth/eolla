@@ -586,6 +586,20 @@ struct PetStateChecks {
             local.removePersistentDomain(forName: suite); source.removePersistentDomain(forName: suite + ".src")
         }
         print("Passed: cloud upload guard")
+        // EOLLA-39: 종 카드에서 털색 넘기기. 털색 순서, 같은 색은 입양한 순서이고, 같은 색 동그라미를 다시 누르면 끝에서 처음으로 이어서 돈다. 예전 판타지 색도 실제 털색 자리에 든다.
+        do {
+            let old = Date(timeIntervalSince1970: 100), new = Date(timeIntervalSince1970: 200)
+            let apricot = PetRecord(species: "cheese", color: "apricot", adoptedAt: old, family: "cat")
+            let gingerNew = PetRecord(species: "cheese", color: "ginger", adoptedAt: new, family: "cat")
+            let gingerOld = PetRecord(species: "cheese", color: "ginger", adoptedAt: old, family: "cat")
+            let ordered = PetCoats.ordered([apricot, gingerNew, gingerOld])
+            precondition(ordered.map(\.id) == [gingerOld.id, gingerNew.id, apricot.id], "털색 순서, 같은 색은 입양한 순서")
+            precondition(PetCoats.step(ordered, from: apricot.id, by: 1) == gingerOld.id && PetCoats.step(ordered, from: gingerOld.id, by: -1) == apricot.id, "끝에서 처음으로 이어서 돈다")
+            precondition(PetCoats.step(ordered, from: UUID(), by: 1) == gingerNew.id, "사라진 펫에서는 맨 앞 다음으로")
+            let fantasy = PetRecord(species: "cheese", color: "blue", family: "cat")
+            precondition(["ginger", "cream", "apricot"].contains(PetCoats.coat(fantasy)), "예전 판타지 색은 실제 털색으로 센다")
+        }
+        print("Passed: coat browsing")
         print("Passed: family data, deferred growth, feeding, weather, removed places data, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, friends at home and door egg, friend swap state, cloud merge of friends, chosen adoption, cloud consent, corrupt data preservation, hidden turtle, pet switching")
     }
 }
