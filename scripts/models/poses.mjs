@@ -39,13 +39,14 @@ export function walkPose(sp, sit, hold = false) {
   }
   // 네 발 포유류(고양이, 강아지)는 걸을 때도 앉았을 때의 귀여운 비율을 지킨다(docs/eolla-rules.md 3절).
   // 앉은 몸통 크기를 따르면 몸이 머리의 1.5배로 길고 납작해져 판자처럼 보였다(사용자 의견, 2026-11-14).
-  // 몸통 길이는 단계별로 정하고(머리보다 조금만 길게), 높이를 키워 콩 모양으로 만든다. 긴 몸이 특징인 품종만 두 칸 더 길다.
+  // 몸통 길이는 단계별로 정하고, 높이를 두어 콩 모양으로 만든다. 긴 몸이 특징인 품종만 두 칸 더 길다.
+  // 머리 길이쯤이던 몸통(6, 7, 9칸)은 비스듬히 걸을 때 세로로 길고 가로로 짧은 상자처럼 보여 길고 낮게 바꿨다(2026-12-01, EOLLA-212).
   const mammal = !!o.paws
   if (mammal) {
-    bodyLen = ({ baby: 6, little: 7, grown: 9 }[sp.stage] ?? 9) + (o.shortLegs || o.longBody ? 2 : 0)
+    bodyLen = ({ baby: 9, little: 9, grown: 12 }[sp.stage] ?? 12) + (o.shortLegs || o.longBody ? 2 : 0)
     // 높이와 폭도 머리에 맞춘다. 앉은 몸통이 넓은 품종(웰시코기)은 그대로 따르면 머리보다 큰 상자가 됐다.
-    // 꼬마와 아기는 한 칸 더 도톰하다. 큰 머리 밑에 얇게 깔려 보였다(2026-11-14).
-    bodyH = Math.round(headH * 0.8) + (sp.stage === 'grown' ? 0 : 1)
+    // 꼬마는 한 칸 더 도톰하다. 큰 머리 밑에 얇게 깔려 보였다(2026-11-14). 아기는 세로로 길어 보여 어른과 같게 했다(2026-12-01).
+    bodyH = Math.round(headH * 0.65) + (sp.stage === 'little' ? 1 : 0)
     // 폭은 머리 폭의 0.42배까지. 0.32배로 좁혀 봤더니 비스듬히(66도) 걷는 모습에서 몸이 얇은 판처럼 보였다(2026-11-16 사용자 의견).
     // 사다리 타듯 오를 때만 앱이 몸통을 좁힌다(PetScene climbing).
     half = Math.min(half, Math.round(headW * 0.42))
@@ -53,10 +54,11 @@ export function walkPose(sp, sit, hold = false) {
     if (sp.stage === 'grown' && !o.shortLegs) legH += 1
   }
   // 들림 자세(hold): 걷기 몸을 세워 매달면 몸이 앉은 키의 1.5배로 늘어나 상자처럼 보였다(2026-11-22, 디자인 점검).
-  // 몸통을 앉은 키만큼으로 줄인다.
-  if (hold) bodyLen = Math.max(4, Math.round(bodyLen * (mammal ? 0.65 : 0.7)))
+  // 몸통을 앉은 키만큼으로 줄인다. 걷는 몸통이 길어져 비율은 0.6배다(2026-12-01).
+  if (hold) bodyLen = Math.max(4, Math.round(bodyLen * (mammal ? 0.6 : 0.7)))
   // 들림은 몸통을 머리 폭의 0.3배까지 좁혀 머리 아래로 어깨선이 보이게 한다. 몸이 머리만큼 넓으면 세웠을 때 얼굴과 몸이 한 덩어리로 보였다(2026-11-22, 사용자 점검).
-  if (hold) half = Math.min(half, Math.max(2, Math.round(headW * 0.3)))
+  // 0.3배는 몸이 너무 작아 대두로 보여 0.4배로 넓혔다(2026-12-01, EOLLA-212).
+  if (hold) half = Math.min(half, Math.max(2, Math.round(headW * 0.4)))
   const y0 = legH, y1 = legH + bodyH - 1
   const z1 = 1, z0 = z1 - bodyLen + 1
   const b = builder()
