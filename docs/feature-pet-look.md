@@ -26,7 +26,7 @@
 
 | 파일 | 하는 일 |
 | --- | --- |
-| `eolla/PetStore.swift` | `PetRecord.look`(글자 "baby", "little", 비우면 어른)과 `lookChangedAt`. `shownStage`(보이는 단계, 어른이고 고를 수 있는 모습일 때만 고른 단계), `looks`(아기, 꼬마, 어른), `modelID`가 `shownStage`를 쓰고 `modelID(for:)`로 다른 단계 그림도 만든다. `sceneKey`(펫 id와 보이는 단계). `PetStore.setLook(_:id:)`, `mergedRecord`의 모습 합치기, 인사말(`greetingLines`)과 다 자란 순간(`growthMoment`)이 보이는 단계를 본다 |
+| `eolla/PetStore.swift` | `PetRecord.look`(글자 "baby", "little", 비우면 어른)과 `lookChangedAt`. `shownStage`(보이는 단계, 어른이고 고를 수 있는 모습일 때만 고른 단계), `looks`(아기, 꼬마, 어른), `modelID`가 `shownStage`를 쓰고 `modelID(for:)`로 다른 단계 그림도 만든다. `sceneKey`(펫 id와 고른 모습. 진짜 단계와 같으면 비워 부화와 성장에는 바뀌지 않는다). `PetStore.setLook(_:id:)`, `mergedRecord`의 모습 합치기, 인사말(`greetingLines`)과 다 자란 순간(`growthMoment`)이 보이는 단계를 본다 |
 | `eolla/PetMyPetsView.swift` | 카드를 클릭하면 바로 데리고 나온다(`bringOut`). 현재 펫이 어른이면 카드 안 아래쪽(`PetSwitchCard.footer`, 카드를 누르는 버튼 밖)에 모습 고르기(`PetLookPicker`, 고른 칸 알약은 트랙 뒤 하나를 칸 위치로 옮기고 움직임 줄이기에서는 바로 옮김). 현재 펫 카드 그림은 `PetPortrait(blend: true)`로 겹쳐 바꾼다. VoiceOver 이름의 "아기 모습", "꼬마 모습"(`PetSwitchCard.lookLabel`) |
 | `eolla/LivingPetView.swift` | `PetPortrait.blend`: 그림이 바뀌면 새 그림이 나올 때까지 앞 그림을 두고 겹쳐 바꾼다. 내 펫 카드만 켜고 상점은 끈다(겹친 그림이 잔상처럼 보였다, 2026-11-18) |
 | `eolla/PetScene.swift` | `PetSceneView.petKey`(전에는 `petID`). 펫이나 모습이 바뀌면 `switchPet` 연출 |

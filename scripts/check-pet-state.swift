@@ -326,6 +326,11 @@ struct PetStateChecks {
         precondition(futureRecord.shownStage == .grown, "나중 버전의 모습 값도 읽힘")
         var young = PetRecord(species: "gecko", family: "lizard"); young.hatched = true; young.activeSeconds = PetStage.little.start; young.look = "baby"
         precondition(young.shownStage == .little, "어른이 아니면 고른 모습을 쓰지 않음")
+        // 알이 깨거나 단계가 올라도 장면 키는 그대로다. 바뀌면 펫 바꾸기 연출이 부화와 성장 연출을 덮는다.
+        var growing = PetRecord(species: "gecko", family: "lizard"); growing.hatched = false
+        let growingKey = growing.sceneKey
+        growing.hatched = true
+        for seconds in [0, PetStage.little.start, PetStage.grown.start] { growing.activeSeconds = seconds; precondition(growing.sceneKey == growingKey, "부화와 성장에는 장면 키가 그대로") }
         let lookPet = grownPet()
         store.habitat.collection.append(lookPet)
         let lookKey = lookPet.sceneKey
@@ -672,6 +677,15 @@ struct PetStateChecks {
                 let again = PetStore.merged(local: grownUp, remote: macA, preferCloud: false)
                 precondition(!again.ownedPets.contains { $0.id == macA.resting![1].id }, "자리가 나도 지운 넘친 펫은 되살아나지 않음")
             }
+            // 새 Mac에서 받은 알이 나와 있어도 다른 Mac에서 오래 키운 셋을 밀어내지 않는다. 나온 펫이 남으면 계속 나와 있다.
+            var newMac = SavedHabitat(); newMac.current = resting(0); newMac.updatedAt = Date().addingTimeInterval(60)
+            for preferCloud in [false, true] {
+                let joined = PetStore.merged(local: newMac, remote: macA, preferCloud: preferCloud)
+                let kept = Set(([joined.current].compactMap { $0 } + (joined.resting ?? [])).map(\.id))
+                precondition(kept == Set([macA.current!.id] + macA.resting!.map(\.id)) && joined.removedPetIDs?.contains(newMac.current!.id) == true, "새 Mac의 알이 오래 키운 펫을 밀어내지 않음")
+            }
+            let shownStays = PetStore.merged(local: macB, remote: macA, preferCloud: false)
+            precondition(shownStays.current?.id == macB.current?.id, "남은 나온 펫은 그대로 나와 있음")
             // 예전 버전이 대기 칸에 펫을 남긴 기록은 불러올 때 자리가 꽉 찼으면 지운다.
             var legacy = SavedHabitat(); legacy.current = resting(5000); legacy.resting = [resting(4000), resting(3000)]; legacy.waiting = [resting(2000)]
             slots.set(try JSONEncoder().encode(legacy), forKey: "eolla.habitat.v1")

@@ -57,8 +57,9 @@ struct PetRecord: Codable, Equatable, Identifiable {
     // 단계와 종에 맞는 모델 이름은 종족 데이터가 정한다.
     var modelID: String { modelID(for: shownStage) }
     func modelID(for stage: PetStage) -> String { PetContent.family(family)?.modelID(stage: stage, species: species) ?? stage.rawValue }
-    // 장면이 펫 바꾸기 연출을 할지 가리는 값. 다른 펫이 나오거나 같은 펫의 모습이 바뀌면 달라진다(PetSceneView.petKey).
-    var sceneKey: String { "\(id.uuidString)/\(shownStage.rawValue)" }
+    // 장면이 펫 바꾸기 연출을 할지 가리는 값. 다른 펫이 나오거나 어른이 모습을 고르면 달라진다(PetSceneView.petKey).
+    // 진짜 단계는 넣지 않는다. 넣었더니 알이 깨거나 단계가 오를 때도 바꾸기 연출(popIn)이 부화 연출과 성장 카메라 전환을 덮었다(EOLLA-257, 2026-12-01).
+    var sceneKey: String { "\(id.uuidString)/\(shownStage == stage ? "" : shownStage.rawValue)" }
     // 다음 단계의 모델 이름. 다 자랐으면 nil이다. 바탕화면 장면이 미리 풀어 두어 알이 깨거나 자라는 순간 멈칫하지 않는다(EOLLA-42).
     var nextModelID: String? {
         guard let next = PetStage.allCases.first(where: { $0 > stage }) else { return nil }
@@ -1611,16 +1612,25 @@ final class PetStore: ObservableObject {
         if result.current == nil, preferred.resetAt == nil, let fallback = other.current {
             result.current = records.removeValue(forKey: fallback.id)
         }
-        var raising = records.values.filter { !$0.isGrown }.sorted {
+        // 나온 펫도 자라는 중이면 자리 다툼에 같이 넣는다. 먼저 남겨 두었더니 새 Mac에서 받은 알이 다른 Mac에서 오래 키운 펫을 밀어내 지웠다(EOLLA-257, 2026-12-01).
+        var shownID: UUID?
+        if let shown = result.current, !shown.isGrown {
+            records[shown.id] = shown
+            shownID = shown.id
+            result.current = nil
+        }
+        let ranked = records.values.filter { !$0.isGrown }.sorted {
             if $0.activeSeconds != $1.activeSeconds { return $0.activeSeconds > $1.activeSeconds }
             return $0.id.uuidString < $1.id.uuidString
         }
-        if result.current == nil, !raising.isEmpty { result.current = raising.removeFirst() }
-        let room = raisingLimit - (result.current?.isGrown == false ? 1 : 0)
-        result.resting = Array(raising.prefix(room))
         // 두 Mac이 서로 모른 채 받은 펫을 합쳐 자라는 펫이 셋을 넘으면 많이 자란 셋만 남기고 나머지는 지운다(EOLLA-45, 사용자 결정 2026-12-01).
         // 전에는 대기 칸(waiting)에 흐리게 두어 자라는 펫이 넷 보였다. 옛 기록의 대기 칸 펫도 불러올 때(normalized) 여기서 같이 정리된다.
-        var dropped = raising.dropFirst(room).map(\.id)
+        var raising = Array(ranked.prefix(raisingLimit))
+        if result.current == nil, !raising.isEmpty {
+            result.current = raising.remove(at: raising.firstIndex { $0.id == shownID } ?? 0)
+        }
+        result.resting = raising
+        var dropped = ranked.dropFirst(raisingLimit).map(\.id)
         result.waiting = nil
         result.collection = records.values.filter(\.isGrown).sorted {
             if $0.adoptedAt != $1.adoptedAt { return $0.adoptedAt < $1.adoptedAt }
