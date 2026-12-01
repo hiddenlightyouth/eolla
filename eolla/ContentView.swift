@@ -1204,7 +1204,8 @@ private struct SpeciesCard: View {
             ZStack {
                 if let pet {
                     // 도감은 고른 모습이 아니라 진짜 단계 모습이다(EOLLA-204).
-                    PetPortrait(modelID: pet.modelID(for: pet.stage), color: pet.sceneColor, rare: pet.isRare, order: order, blend: true)
+                    // 기본 0.82로는 옆 칸의 실루엣보다 너무 커 보여 0.7로 줄인다. 실루엣만큼 작게는 하지 않는다(사용자 요청, 2026-12-01, EOLLA-254).
+                    PetPortrait(modelID: pet.modelID(for: pet.stage), color: pet.sceneColor, rare: pet.isRare, fill: 0.7, order: order, blend: true)
                 } else {
                     Circle().fill(RadialGradient(colors: [.white.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 62))
                         .frame(width: 124, height: 124).offset(y: 6)
