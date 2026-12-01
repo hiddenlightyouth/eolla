@@ -75,6 +75,8 @@ struct PetPortrait: View {
     var fill: CGFloat? = 0.82
     // 칸의 순서. 처음 그릴 때 한 프레임에 몰리지 않게 조금씩 늦춘다.
     var order = 0
+    // 그림이 바뀔 때 새 그림이 나올 때까지 앞 그림을 두고 겹쳐 바꾼다(내 펫의 모습 고르기). 상점은 겹친 그림이 잔상처럼 보여(2026-11-18) 끈다.
+    var blend = false
     @State private var rendered: (key: String, image: NSImage)?
 
     // 재생성할 수 있는 그림은 메모리 압박 때 버린다. 비용은 레티나 RGBA 픽셀 기준이다.
@@ -101,22 +103,33 @@ struct PetPortrait: View {
     }
 
     var body: some View {
+        // blend면 같은 칸에서 그림이 바뀔 때 새 그림이 나올 때까지 앞 그림을 두고, 둘을 겹쳐 바꾼다.
+        // 끄면 앞 그림을 바로 지우고 새 그림을 띄운다. 내 펫 카드에서는 그 사이 칸이 비어 깜빡였다(2026-12-01).
+        let fresh = rendered?.key == key ? rendered : nil
+        let cached = Self.cache.object(forKey: key as NSString).map { (key: key, image: $0) }
+        let shown = blend ? (rendered ?? cached) : (fresh ?? cached)
         ZStack {
-            if let image = (rendered?.key == key ? rendered?.image : nil) ?? Self.cache.object(forKey: key as NSString) {
-                Image(nsImage: image).resizable().interpolation(.high).scaledToFit().transition(.opacity)
+            if let shown {
+                Image(nsImage: shown.image).resizable().interpolation(.high).scaledToFit()
+                    .id(blend ? shown.key : "")
+                    .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: key) {
+            let changing = blend && rendered != nil
             if let cached = Self.cache.object(forKey: key as NSString) {
-                rendered = (key, cached)
+                withAnimation(changing ? .easeInOut(duration: 0.28) : nil) { rendered = (key, cached) }
                 return
             }
-            rendered = nil
-            try? await Task.sleep(for: .seconds(0.24 + Double(order) * 0.03))
-            guard !Task.isCancelled else { return }
+            if !blend { rendered = nil }
+            // 처음 그릴 때는 칸 순서대로 늦춘다. blend로 바뀔 때는 바로 그린다.
+            if !changing {
+                try? await Task.sleep(for: .seconds(0.24 + Double(order) * 0.03))
+                guard !Task.isCancelled else { return }
+            }
             let drawn = Self.draw(modelID: modelID, color: color, rare: rare, silhouette: silhouette, fill: fill)
-            withAnimation(.easeOut(duration: 0.2)) { rendered = (key, drawn) }
+            withAnimation(changing ? .easeInOut(duration: 0.28) : .easeOut(duration: 0.2)) { rendered = (key, drawn) }
         }
     }
 

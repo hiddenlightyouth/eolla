@@ -193,7 +193,7 @@ struct PetSwitchCard: View {
         VStack(spacing: 0) {
             Button(action: { if tappable { bringOut() } }) {
                 VStack(spacing: 0) {
-                    PetPortrait(modelID: pet.modelID, color: pet.sceneColor, rare: pet.isRare, order: order)
+                    PetPortrait(modelID: pet.modelID, color: pet.sceneColor, rare: pet.isRare, order: order, blend: true)
                         .frame(height: 180)
                         .overlay(alignment: .topTrailing) {
                             if out { PetCardBadge(title: "사용 중") }
@@ -252,35 +252,35 @@ struct PetSwitchCard: View {
 }
 
 // 어른의 모습 고르기(EOLLA-204). Apple 에어팟 설정의 듣기 모드처럼 긴 알약 트랙 안에 아기, 꼬마, 어른 그림을 두고,
-// 고른 칸에 검은 알약이 미끄러져 옮겨 간다. 단계 이름은 트랙 아래에 둔다(윤환 참고 화면, 2026-12-01). 현재 펫 카드 안 아래쪽에 단다.
-// 그림은 단계마다 높이를 달리하고(32, 39, 46) 바닥을 맞춰 자람이 보인다. 고르지 않은 그림은 색을 두고 흐리게만 한다(흑백은 고장 난 것처럼 보였다).
+// 고른 칸에 알약이 미끄러져 옮겨 간다. 단계 이름은 트랙 아래에 둔다(윤환 참고 화면, 2026-12-01). 현재 펫 카드 안 아래쪽에 단다.
+// 그림은 단계마다 높이를 달리하고(32, 39, 46) 바닥을 맞춰 자람이 보인다. 고르지 않은 그림은 색을 두고 조금 작고 흐리게만 한다(흑백은 고장 난 것처럼 보였다).
+// 트랙과 알약은 카드와 같은 반투명 흰색으로 칠해 카드 위에 떠 보이지 않게 한다. 처음의 짙은 회색 트랙과 검은 알약은 카드 위에 따로 붙인 것처럼 보였다(윤환 의견, 2026-12-01).
+// 알약은 칸마다 따로 두지 않고 트랙 뒤에 하나만 두어 고른 칸 위치로 옮긴다. 칸마다 matchedGeometryEffect로 두었을 때는 옮겨 가는 동안 앞뒤 알약이 겹쳐 흐려 보였다.
 // 고르면 바로 저장하고 바탕화면에 그 모습이 보인다(PetStore.setLook). 다시 고르기 전까지 그대로다.
 struct PetLookPicker: View {
     let pet: PetRecord
     var calm = false
     let choose: (PetStage) -> Void
-    @Namespace private var thumb
 
     private static func height(_ look: PetStage) -> CGFloat { look == .baby ? 32 : look == .little ? 39 : 46 }
+    private static let inset: CGFloat = 4
+    private static let motion = Animation.spring(response: 0.42, dampingFraction: 0.86)
 
     var body: some View {
         let chosen = pet.shownStage
+        let looks = PetRecord.looks
+        let index = CGFloat(looks.firstIndex(of: chosen) ?? looks.count - 1)
         VStack(spacing: 10) {
             HStack(spacing: 0) {
-                ForEach(PetRecord.looks, id: \.self) { look in
+                ForEach(looks, id: \.self) { look in
                     let selected = chosen == look
-                    Button {
-                        withAnimation(calm ? nil : .spring(response: 0.36, dampingFraction: 0.84)) { choose(look) }
-                    } label: {
+                    Button { choose(look) } label: {
                         PetPortrait(modelID: pet.modelID(for: look), color: pet.sceneColor, rare: pet.isRare, fill: 0.95)
                             .frame(width: Self.height(look) * 2, height: Self.height(look))
+                            .scaleEffect(selected || calm ? 1 : 0.92, anchor: .bottom)
+                            .opacity(selected ? 1 : 0.7)
                             .frame(maxWidth: .infinity).frame(height: 50, alignment: .bottom)
-                            .opacity(selected ? 1 : 0.75)
                             .frame(height: 60)
-                            .background {
-                                // 테두리나 그림자 없이 채우기만 한다. 테두리(strokeBorder)는 칸 경계에 세로 줄이 비쳤다(2026-12-01 캡처로 확인).
-                                if selected { Capsule().fill(.black.opacity(0.55)).matchedGeometryEffect(id: "thumb", in: thumb) }
-                            }
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain).petPointer()
@@ -288,20 +288,34 @@ struct PetLookPicker: View {
                     .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                 }
             }
-            .padding(4)
-            // 카드 바탕이 비치게 반투명으로 깐다. 불투명 회색은 카드 위에 따로 붙인 것처럼 보였다(윤환 의견, 2026-12-01).
-            .background(Capsule().fill(.white.opacity(0.06)))
+            .background(alignment: .leading) {
+                // 고른 칸 알약. 칸 너비는 트랙을 셋으로 나눈 값이다.
+                GeometryReader { proxy in
+                    let width = proxy.size.width / CGFloat(looks.count)
+                    Capsule()
+                        .fill(LinearGradient(colors: [.white.opacity(0.2), .white.opacity(0.11)], startPoint: .top, endPoint: .bottom))
+                        .overlay { Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.03)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+                        .shadow(color: .black.opacity(0.22), radius: 6, y: 2)
+                        .frame(width: width, height: proxy.size.height)
+                        .offset(x: width * index)
+                }
+            }
+            .padding(Self.inset)
+            // 트랙은 카드보다 살짝 어둡게 파인 홈처럼 채우기만 한다. 트랙 테두리는 양끝에 세로 줄이 비쳤다(2026-12-01 캡처).
+            .background(Capsule().fill(.black.opacity(0.2)))
             // 이름은 트랙 아래에 칸마다 둔다. VoiceOver는 위 버튼이 같은 이름을 읽으므로 숨긴다.
             HStack(spacing: 0) {
-                ForEach(PetRecord.looks, id: \.self) { look in
-                    Text(verbatim: look.title).petFont(14, chosen == look ? .semibold : .medium)
+                ForEach(looks, id: \.self) { look in
+                    Text(verbatim: look.title).petFont(14, .semibold)
                         .foregroundStyle(chosen == look ? HabitatStyle.ink : HabitatStyle.muted)
                         .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, Self.inset)
             .accessibilityHidden(true)
         }
+        // 고른 칸이 바뀌면 알약, 그림 크기, 글자 색이 같은 용수철로 함께 움직인다. 움직임 줄이기에서는 바로 바뀐다.
+        .animation(calm ? nil : Self.motion, value: chosen)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("모습"))
     }
