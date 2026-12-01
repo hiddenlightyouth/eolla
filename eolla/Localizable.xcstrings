@@ -6287,34 +6287,6 @@
         }
       }
     },
-    "아직 못 만난 색상" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Color not found yet"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "まだ出会っていない色"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아직 못 만난 색상"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚未遇到的颜色"
-          }
-        }
-      }
-    },
     "아직 안 자요?" : {
       "localizations" : {
         "en" : {
@@ -7852,6 +7824,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "做得好！"
+          }
+        }
+      }
+    },
+    "잠긴 색상" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked color"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック中の色"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠긴 색상"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未解锁的颜色"
           }
         }
       }

@@ -183,6 +183,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         Self.shared = self
+        // 포인터 설명(.help)이 macOS 기본값으로는 너무 늦게 떠서 0.3초로 줄인다(EOLLA-254). 첫 설명이 뜨기 전에 등록해야 한다.
+        UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": 300])
         PetCareNotifications.shared.attach()
         // 펫이 없는 첫 실행에는 온보딩 창이 뜨므로 보통 앱처럼 시작한다.
         if store.current == nil { NSApp.setActivationPolicy(.regular) }
