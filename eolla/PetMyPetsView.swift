@@ -279,7 +279,7 @@ struct PetLookPicker: View {
                             .frame(height: 60)
                             .background {
                                 // 테두리나 그림자 없이 채우기만 한다. 테두리(strokeBorder)는 칸 경계에 세로 줄이 비쳤다(2026-12-01 캡처로 확인).
-                                if selected { Capsule().fill(.black).matchedGeometryEffect(id: "thumb", in: thumb) }
+                                if selected { Capsule().fill(.black.opacity(0.55)).matchedGeometryEffect(id: "thumb", in: thumb) }
                             }
                             .contentShape(Capsule())
                     }
@@ -289,7 +289,8 @@ struct PetLookPicker: View {
                 }
             }
             .padding(4)
-            .background(Capsule().fill(Color(white: 0.17)))
+            // 카드 바탕이 비치게 반투명으로 깐다. 불투명 회색은 카드 위에 따로 붙인 것처럼 보였다(윤환 의견, 2026-12-01).
+            .background(Capsule().fill(.white.opacity(0.06)))
             // 이름은 트랙 아래에 칸마다 둔다. VoiceOver는 위 버튼이 같은 이름을 읽으므로 숨긴다.
             HStack(spacing: 0) {
                 ForEach(PetRecord.looks, id: \.self) { look in
