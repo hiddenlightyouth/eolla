@@ -1,3 +1,4 @@
+import AppKit
 import CoreLocation
 import Foundation
 import Combine
@@ -94,8 +95,12 @@ struct PetStateChecks {
         precondition(store.current?.activeSeconds == PetRecord.hatchSeconds, "기다리는 동안 시간 정지")
         store.greet()
         precondition(store.hatching && store.eggPhase == .hatching && !store.greeting, "누르면 부화 시작")
+        // 깨는 동안 들면 다 깬 뒤에도 들린 채로 버둥댄다(EOLLA-212).
+        store.hold(true)
         try await Task.sleep(for: .seconds(2))
         precondition(!store.hatching && store.current?.hatched == true && store.current?.stage == .baby, "부화 후 아기")
+        precondition(store.mood == .held, "깨는 동안 들면 부화가 끝나도 들림 유지: \(store.mood)")
+        store.hold(false)
         precondition(PetStore(defaults: defaults, startTimer: false).current?.hatched == true, "부화 상태 저장")
         // 4초 안에 다시 누르면 반응이 점점 작아진다: 폴짝(기분 .happy), 갸웃, 깜빡이며 돌아앉기.
         store.greet()
@@ -149,6 +154,8 @@ struct PetStateChecks {
         store.addGrowth(5)
         store.save()
         precondition(store.doorEgg != nil && store.raisingCount == 1, "꼬마가 되면 문 앞에 알")
+        // 첫 화면 알약과 메뉴 막대 느낌표는 같은 조건이다(EOLLA-251).
+        precondition(store.menuBarNewEgg, "알이 오면 메뉴 막대 느낌표")
         let firstDoor = store.doorEgg!.id
         store.habitat.current?.activeSeconds = PetStage.grown.start - 1
         store.addGrowth(5)
@@ -159,6 +166,7 @@ struct PetStateChecks {
         let walker = store.current!.id
         store.takeDoorEgg()
         precondition(store.current?.id == firstDoor && store.resting.map(\.id) == [walker] && store.doorEgg == nil && store.raisingCount == 2, "문 앞 알 데려오기")
+        precondition(!store.menuBarNewEgg, "알을 받으면 메뉴 막대 느낌표 사라짐")
         // 우리 집 친구와 바꾸기. 나온 친구만 자란다.
         let restingBefore = store.resting.first!.activeSeconds
         store.bringOutResting(walker)
@@ -169,6 +177,7 @@ struct PetStateChecks {
         store.habitat.resting = (store.resting) + [PetRecord(species: "gecko", family: "lizard")]
         store.habitat.doorEgg = PetRecord(species: "frilled", family: "lizard")
         precondition(store.raisingCount == 3 && !store.hasRoom, "자리 셋")
+        precondition(!store.menuBarNewEgg, "받을 수 없는 알은 메뉴 막대 느낌표 없음")
         store.takeDoorEgg()
         precondition(store.doorEgg != nil && store.current?.id == walker, "꽉 차면 데려오지 않음")
         // 저장하고 다시 읽어도 우리 집이 남는다. 꽉 찬 채 남은 문 앞 알은 불러올 때 지나간다(EOLLA-45).
@@ -404,6 +413,28 @@ struct PetStateChecks {
             }
         }
         precondition(PetContent.resolveColor(species: "cheese", "ember") != "ember", "예전 주황도 실제 털색으로")
+        // 같은 종의 털색끼리는 흰 털 보정을 거친 칠한 색으로 CIELAB 거리 12 이상 달라야 한다(EOLLA-255, docs/eolla-rules.md 7-3).
+        // 비숑 세 색이 보정에 걸려 한 색으로 보였다. 포인트와 얼룩 품종(랙돌, 점박이)은 몸색이 같아도 무늬 색이 다르면 된다. 원래 흰 품종은 뺀다.
+        func lab(_ c: NSColor) -> [CGFloat] {
+            let c = c.usingColorSpace(.sRGB)!
+            let lin = { (v: CGFloat) in v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            let (r, g, b) = (lin(c.redComponent), lin(c.greenComponent), lin(c.blueComponent))
+            let f = { (t: CGFloat) in t > 0.008856 ? pow(t, 1.0 / 3) : 7.787 * t + 16.0 / 116 }
+            let x: CGFloat = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047)
+            let y: CGFloat = f(0.2126 * r + 0.7152 * g + 0.0722 * b)
+            let z: CGFloat = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883)
+            return [116 * y - 16, 500 * (x - y), 200 * (y - z)]
+        }
+        func distance(_ a: NSColor, _ b: NSColor) -> CGFloat { zip(lab(a), lab(b)).map { ($0 - $1) * ($0 - $1) }.reduce(0, +).squareRoot() }
+        for family in PetContent.allFamilies {
+            for species in family.species where !["snow", "baekgu"].contains(species.id) {
+                let tints = (species.colors ?? []).map { PetTint("\(species.id)/\($0.id)") }
+                for i in tints.indices { for j in tints.indices where j > i {
+                    let gap = max(distance(tints[i].body, tints[j].body), distance(tints[i].stripe, tints[j].stripe), distance(tints[i].color(slot: "mark"), tints[j].color(slot: "mark")))
+                    precondition(gap >= 12, "\(species.id) 털색 \(species.colors![i].id)와 \(species.colors![j].id)가 너무 비슷함(\(Int(gap)))")
+                } }
+            }
+        }
         // 이미 판타지 색을 가진 펫: 나온 펫, 쉬는 펫, 기다리는 펫, 다 자란 펫, 문 앞 알 모두 읽을 때 실제 털색으로 바뀐다.
         var fantasyPets = SavedHabitat()
         fantasyPets.current = PetRecord(species: "cheese", color: "iris", family: "cat")
@@ -440,6 +471,11 @@ struct PetStateChecks {
         store.hold(true)
         store.hold(false)
         precondition(store.meal == nil, "끌면 먹기를 멈춤")
+        // 들고 있는 동안 화면 잠금 해제 반기기가 와도 들린 채로 버둥댄다. 기쁨으로 바뀌면 앉은 모델이 끌려다녔다(EOLLA-212).
+        store.hold(true)
+        store.welcomeBack()
+        precondition(store.mood == .held, "들린 동안 반기기가 들림을 덮지 않음: \(store.mood)")
+        store.hold(false)
         store.feed("water", side: 1)
         precondition(store.meal == nil && store.mealResting && !store.canFeed, "끌어서 멈춰도 먹이를 준 뒤 5초 안에는 다시 주지 못함")
         store.feed("bone", side: 1)

@@ -74,8 +74,8 @@ struct PetCoatPicker: View {
                 }
                 .buttonStyle(.plain).petPointer()
                 .disabled(mine.isEmpty)
-                .help(mine.isEmpty ? Text("아직 못 만난 색상") : Text(verbatim: ([name] + notes).joined(separator: PetContent.listSeparator)))
-                .accessibilityLabel(mine.isEmpty ? Text("아직 못 만난 색상") : Text(verbatim: name))
+                .help(mine.isEmpty ? Text("잠긴 색상") : Text(verbatim: ([name] + notes).joined(separator: PetContent.listSeparator)))
+                .accessibilityLabel(mine.isEmpty ? Text("잠긴 색상") : Text(verbatim: name))
                 .accessibilityValue(Text(verbatim: notes.joined(separator: PetContent.listSeparator)))
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }

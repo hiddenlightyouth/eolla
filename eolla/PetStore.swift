@@ -610,19 +610,6 @@ final class PetStore: ObservableObject {
         return "\(name)\(hasBatchim(name) ? "은" : "는") \(species)\(hasBatchim(species) ? "이었어요" : "였어요")!"
     }
 
-    // 다 자란 뒤 새 알 칸의 두 줄. 제목은 알이 도착했다고만 알리고, 설명에 지금 펫 이름을 넣어 어디로 가는지 말한다(사용자 결정, 2026-11-18).
-    // 한국어는 이름의 받침에 맞춰 조사를 고른다(콩떡이는, 구름은). 이름이 없으면 "현재 펫"으로 부른다.
-    static func newEggLines(name: String) -> (title: String, detail: String) {
-        let name = name.isEmpty ? String(localized: "현재 펫") : name
-        switch AppLanguage.running {
-        case .ja: return ("あれ？新しいタマゴが届きました！", "新しいタマゴを受け取ると、今いっしょにいる\(name)はマイペットに大切に預けられ、すぐに新しいタマゴを育てます。")
-        case .zhHans: return ("咦？新的蛋到了！", "领取新的蛋后，现在陪着你的\(name)会被安全地保存在“我的宠物”里，并立刻开始培育新的蛋。")
-        case .ko: break
-        default: return ("Oh? A new egg has arrived!", "Get the new egg and \(name) will be kept safe in My Pets while you start raising the new egg right away.")
-        }
-        return ("어라? 새 알이 도착했어요!", "새 알을 주우면, 현재 함께하고 있는 \(name)\(hasBatchim(name) ? "은" : "는") 내 펫 탭에 안전하게 보관되며, 줍는 즉시 새로운 알을 키워요.")
-    }
-
     static func hasBatchim(_ word: String) -> Bool {
         guard let last = word.unicodeScalars.last?.value, (0xAC00...0xD7A3).contains(last) else { return false }
         return (last - 0xAC00) % 28 != 0
@@ -650,6 +637,8 @@ final class PetStore: ObservableObject {
         if isEggWaiting { return .eggReady }
         return mood == .asleep ? .asleep : .egg
     }
+    // 메뉴 막대 알의 느낌표(EOLLA-251). 관리 창 첫 화면의 새 알 알약과 같은 조건이라, 알을 받거나 알이 지나가면 함께 사라진다.
+    var menuBarNewEgg: Bool { doorEgg != nil && hasRoom }
     // 인사하거나 먹이를 먹을 때마다 늘어난다. 메뉴 막대 알이 이 값을 보고 폴짝 한 번 뛴다. 화면에 그리는 값이 아니라 @Published가 아니다.
     private(set) var menuBarHops = 0
     var name: String { current?.name ?? "" }
@@ -1195,8 +1184,9 @@ final class PetStore: ObservableObject {
     }
 
     // 말풍선에 한 줄을 띄우고 잠깐 기뻐한다. 인사, 잠금 해제, 충전이 같이 쓴다.
+    // 들린 동안은 반기지 않는다. 기쁨으로 바뀌면 버둥대던 펫이 앉은 모습으로 끌려다녔다(EOLLA-212).
     private func cheer(_ lines: [String]) {
-        guard current != nil, isVisible, !hatching, meal == nil else { return }
+        guard current != nil, isVisible, !hatching, meal == nil, mood != .held else { return }
         menuBarHops += 1
         reactionUntil = Date().addingTimeInterval(2)
         mood = .happy
@@ -1382,8 +1372,11 @@ final class PetStore: ObservableObject {
             self.habitat.current?.hatchedAt = Date()
             self.habitat.updatedAt = Date()
             self.track("pet_hatched", self.petParameters(self.current))
-            self.reactionUntil = Date().addingTimeInterval(1.5)
-            self.mood = .happy
+            // 깨는 동안 알을 들었으면 들린 채로 둔다. 기뻐하기가 들림을 덮으면 1.5초 뒤 앉은 모습으로 끌려다녔다(EOLLA-212).
+            if self.mood != .held {
+                self.reactionUntil = Date().addingTimeInterval(1.5)
+                self.mood = .happy
+            }
             self.save()
         }
     }

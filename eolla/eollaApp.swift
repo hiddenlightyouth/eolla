@@ -70,12 +70,17 @@ private struct MenuBarLabel: View {
     @State private var cap: CGFloat = 1
     // 숨기기와 보이기 전환 동안 그릴 아이콘. 전환이 끝나면 nil로 돌아간다.
     @State private var transition: MenuBarIcon?
+    // 새 알 느낌표. 아이콘 종류처럼 바뀔 때만 다시 그린다.
+    @State private var newEgg: Bool?
     @State private var hops = 0
     @State private var player: Task<Void, Never>?
 
     var body: some View {
         let shown = icon ?? store.menuBarIcon
-        Image(nsImage: (transition ?? shown).image(tilt: tilt, lift: lift, cap: cap)).accessibilityLabel(Text(shown.accessibilityLabel))
+        let mark = newEgg ?? store.menuBarNewEgg
+        // VoiceOver는 상태 뒤에 "새 알이 도착했어요"를 붙여 읽는다.
+        let label = mark ? shown.accessibilityLabel + PetContent.listSeparator + String(localized: "새 알이 도착했어요") : shown.accessibilityLabel
+        Image(nsImage: (transition ?? shown).image(tilt: tilt, lift: lift, cap: cap, newEgg: mark)).accessibilityLabel(Text(verbatim: label))
             .onAppear {
                 delegate.openHome = { openWindow(id: "home") }
                 // 알림을 눌러 앱이 켜지면 창 열기가 준비되기 전에 요청이 올 수 있다. 미뤄 둔 요청을 여기서 연다.
@@ -85,6 +90,7 @@ private struct MenuBarLabel: View {
             // objectWillChange는 값이 바뀌기 전에 오므로 다음 차례에 읽는다.
             .onReceive(store.objectWillChange.receive(on: RunLoop.main)) { _ in
                 let next = store.menuBarIcon
+                if store.menuBarNewEgg != mark { newEgg = store.menuBarNewEgg }
                 if next != shown {
                     // 숨길 때는 알이 열려 빈 껍데기가 되고, 다시 보이면 뚜껑이 닫힌 뒤 폴짝 뛴다.
                     if next == .away, shown != .away { change(to: next, through: .leave) } else if shown == .away, next != .away { change(to: next, through: .comeBack) } else { icon = next }
@@ -177,6 +183,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         Self.shared = self
+        // 포인터 설명(.help)이 macOS 기본값으로는 너무 늦게 떠서 0.3초로 줄인다(EOLLA-254). 첫 설명이 뜨기 전에 등록해야 한다.
+        UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": 300])
         PetCareNotifications.shared.attach()
         // 펫이 없는 첫 실행에는 온보딩 창이 뜨므로 보통 앱처럼 시작한다.
         if store.current == nil { NSApp.setActivationPolicy(.regular) }

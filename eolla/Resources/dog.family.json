@@ -47,7 +47,7 @@
             "zh-Hans": "深金黄"
           },
           "coat": {
-            "body": "C08A55",
+            "body": "BC8450",
             "belly": "EEDFCB",
             "mark": "93643A"
           }
@@ -61,7 +61,7 @@
             "zh-Hans": "浅金黄"
           },
           "coat": {
-            "body": "E0C9A4",
+            "body": "E3CFAE",
             "belly": "F5EEE2",
             "mark": "C1A57C"
           }
@@ -195,7 +195,7 @@
             "zh-Hans": "奶油色"
           },
           "coat": {
-            "body": "F4E9D4",
+            "body": "E4CB9E",
             "belly": "FCF8F0"
           }
         },
@@ -208,7 +208,7 @@
             "zh-Hans": "杏色"
           },
           "coat": {
-            "body": "F1DCC2",
+            "body": "DCAE7A",
             "belly": "FBF3E8"
           }
         }
@@ -433,7 +433,7 @@
             "zh-Hans": "奶油色"
           },
           "coat": {
-            "body": "F0DDB4",
+            "body": "E8CC98",
             "belly": "FBF3E2"
           }
         },
