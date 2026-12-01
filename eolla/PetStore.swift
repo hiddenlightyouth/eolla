@@ -637,6 +637,8 @@ final class PetStore: ObservableObject {
         if isEggWaiting { return .eggReady }
         return mood == .asleep ? .asleep : .egg
     }
+    // 메뉴 막대 알의 느낌표(EOLLA-251). 관리 창 첫 화면의 새 알 알약과 같은 조건이라, 알을 받거나 알이 지나가면 함께 사라진다.
+    var menuBarNewEgg: Bool { doorEgg != nil && hasRoom }
     // 인사하거나 먹이를 먹을 때마다 늘어난다. 메뉴 막대 알이 이 값을 보고 폴짝 한 번 뛴다. 화면에 그리는 값이 아니라 @Published가 아니다.
     private(set) var menuBarHops = 0
     var name: String { current?.name ?? "" }

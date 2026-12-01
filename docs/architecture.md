@@ -2,7 +2,7 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-01. 새 알 알림(EOLLA-251). 관리 창 첫 화면의 새 알 칸을 왼쪽 아래에서 오른쪽 위 버튼 줄 아래의 유리 알약으로 옮기고, 문구를 "새 알이 도착했어요"와 알 받기만 남겼다(`newEggNotice`). 긴 설명을 만들던 `PetStore.newEggLines`는 지웠다.
+> 마지막 갱신 2026-12-01. 새 알 알림(EOLLA-251). 관리 창 첫 화면의 새 알 칸을 왼쪽 아래에서 오른쪽 위 버튼 줄 아래의 유리 알약으로 옮기고, 문구를 "새 알이 도착했어요"와 알 받기만 남겼다(`newEggNotice`). 긴 설명을 만들던 `PetStore.newEggLines`는 지웠다. 같은 조건(`PetStore.menuBarNewEgg`)으로 메뉴 막대 알 오른쪽 위에 느낌표를 띄워 관리 창을 열기 전에도 알이 온 것을 알린다(숨긴 동안의 빈 알껍데기에는 없음). 알을 받거나 알이 지나가면 사라지고, 새로 저장하는 값은 없어 저장 형식과 iCloud는 그대로다.
 
 > 이전 갱신 2026-12-01. 내 펫 칸 정리(EOLLA-45). 자리가 꽉 차면 새 알이 오지 않고, 기다리던 문 앞 알도 지나간다(`eggVisits`, `bringOut`, `merged`). 내 펫의 새 알 카드는 첫 화면처럼 자리가 있을 때만 보이고 "자리가 없어요" 문구는 지웠다. iCloud 합치기로 자라는 펫이 셋을 넘으면 많이 자란 셋만 남기고 나머지는 지운다(`merged`, 지운 ID는 `removedPetIDs`). 대기 칸과 흐린 "대기 중" 카드, 피드백의 "기다리는 펫"을 없앴고, 옛 기록의 `waiting`은 불러올 때 같은 규칙으로 정리한다.
 
@@ -62,7 +62,7 @@
 | `eolla/PetContent.swift` | 종족 데이터 읽기(`PetFamily`, 유료 품종 `product`, 식성 `diet`, 개발자 전용 숨긴 종족 `hidden`: `families`는 보이는 종족만, `allFamilies`는 전부), 음식 데이터(`PetFood`), 성장 단계(`PetStage`), 종 뽑기와 종 이름, 분류 이름 |
 | `eolla/PetWeather.swift` | WeatherKit 현재 날씨 받기(`WeatherWatcher`), 날씨 분류(`PetWeather`), 위치 권한 상태(`LocationAccess`) |
 | `eolla/PetUI.swift` | 화면 공통 부품: 펫 무대 바탕(`PetStageBackground`), 도감과 상점 칸의 오른쪽 위 표시(`PetCardBadge`, 12pt), 폭죽(`PetFireworks`, 기본은 세 군데 44조각씩, `light`는 가운데 14조각. Canvas를 `drawingGroup`으로 Metal에서 그린다), 주요 버튼(`PetPrimaryButton`, 글자는 한 줄이고 `padding`을 주면 글자 길이만큼 넓어질 수 있다), 보조 버튼(`PetSoftButton`), 돌보기 줄(`PetCareRow`), 단계별 펫 크기(`stageFill`). 무채색이고 색은 펫에게만 있다 |
-| `eolla/MenuBarIcon.swift` | 메뉴 막대 알 아이콘(보통, 금 간 알, 숨긴 동안의 빈 알껍데기, 자는 동안의 z)을 18pt 벡터로 그리는 템플릿 이미지와 VoiceOver 설명. 가끔 하는 움직임(`MenuBarMotion`: 데굴, 움찔, 폴짝)과 숨기기, 보이기 전환(윗부분이 날아가고 다시 닫힘)의 장면 목록 |
+| `eolla/MenuBarIcon.swift` | 메뉴 막대 알 아이콘(보통, 금 간 알, 숨긴 동안의 빈 알껍데기, 자는 동안의 z, 새 알이 와 있으면 오른쪽 위 느낌표. 빈 알껍데기에는 없음, `PetStore.menuBarNewEgg`, EOLLA-251)을 18pt 벡터로 그리는 템플릿 이미지와 VoiceOver 설명. 가끔 하는 움직임(`MenuBarMotion`: 데굴, 움찔, 폴짝)과 숨기기, 보이기 전환(윗부분이 날아가고 다시 닫힘)의 장면 목록 |
 | `eolla/PetBattery.swift` | 배터리 읽기(IOKit 전원 정보, 권한 없음). 내장 배터리의 잔량과 전원 연결. 데스크톱 Mac은 없음 |
 | `eolla/LaunchAtLogin.swift` | 로그인 시 자동 실행 등록과 해제(`SMAppService.mainApp`), 시스템 상태 읽기와 로그인 항목 설정 열기 |
 | `eolla/AppLanguage.swift` | 앱 언어 고르기(시스템 설정 따르기, 한국어, English, 日本語, 简体中文). 이 앱의 `AppleLanguages`에 저장하고 다시 열어 적용. `running`이 지금 화면 언어이고 rawValue가 콘텐츠 JSON의 언어 키다 |
