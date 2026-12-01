@@ -30,6 +30,7 @@
 21. [docs/feature-feedback.md](docs/feature-feedback.md): 피드백 보내기 (결정한 것, 사용 흐름, 함께 보내는 정보, 코드, 개인정보와 심사, 검증). 서버는 별도 저장소 `../eolla-server`(Lambda Web Functions)에 있고 요청 형식의 원본은 그 저장소의 `docs/api.md`다
 22. [docs/feature-pet-look.md](docs/feature-pet-look.md): 어른 펫의 모습 고르기 (정한 것, 사용 흐름, 코드, 저장과 다른 버전, 번역, 검증)
 23. [docs/feature-coat-browsing.md](docs/feature-coat-browsing.md): 종 카드에서 색 넘겨 보기 (정한 것, 코드, 저장과 다른 버전, 손쉬운 사용과 번역, 검증)
+24. [docs/jira.md](docs/jira.md): Jira 운영 (세 스페이스 EOLLA, FB, MK, 상태, 라벨, 이슈 만들기, 피드백 처리, 스프린트 바꾸기, 에이전트가 쓰는 id와 방법, 기록). Jira 이슈, 라벨, 스프린트, 스페이스 설정을 다루기 전에 읽는다
 
 ## 문서 갱신 (필수)
 
