@@ -54,8 +54,9 @@
 3. 새 이슈는 세 스페이스 모두 지금 진행 중인 스프린트에 넣는다. 스프린트 밖 이슈는 보드에 보이지 않는다. 백로그에 두는 것은 이번 스프린트에 하지 않기로 한 것뿐이다.
 4. 담당자는 그 일을 할 사람이다. 에이전트가 만들면 요청한 사람을 담당자로 한다.
 5. 제목과 설명은 만든 사람의 것이다. 다른 사람이 만든 이슈의 제목과 설명은 고치지 않고 계획, 진행, 결과는 댓글로 남긴다.
-6. 개발 작업은 이슈를 먼저 만들고 그 키로 브랜치를 딴다. 브랜치, 커밋, PR 규칙은 [github-convention.md](github-convention.md)와 [commit-convention.md](commit-convention.md)에 있다.
-7. 작업한 내용은 그 이슈에 댓글로 남긴다. Jira 설정을 바꾼 일도 이슈를 만들어 기록한다(라벨 `Jira`).
+6. 시작 날짜(`customfield_10015`)는 일을 시작한 날이다. `진행 중`으로 옮길 때 그날(한국 날짜)을 넣는다. 만들면서 바로 시작하면 만들 때 넣는다. FB는 피드백을 받은 날이며 앱에서 온 것은 서버가 넣는다. 끝낼 날이 정해져 있으면 기한(`duedate`)도 넣는다.
+7. 개발 작업은 이슈를 먼저 만들고 그 키로 브랜치를 딴다. 브랜치, 커밋, PR 규칙은 [github-convention.md](github-convention.md)와 [commit-convention.md](commit-convention.md)에 있다.
+8. 작업한 내용은 그 이슈에 댓글로 남긴다. Jira 설정을 바꾼 일도 이슈를 만들어 기록한다(라벨 `Jira`).
 
 ## 피드백 처리
 
@@ -136,9 +137,11 @@ MCP로는 `executeDestructive`의 `manageJiraSprint`(create, addIssues, close, s
 
 서버가 피드백을 만드는 스페이스, 종류, 스프린트를 찾는 보드는 `eolla-server`의 `src/config.ts`(`jiraDefaults`)와 `template.yaml`(`JIRA_PROJECT`, `JIRA_ISSUE_TYPE_ID`, `JIRA_BOARD_ID`)에 있다. 바꾸면 둘을 같이 고치고 배포한다.
 
-### 스프린트 필드
+### 필드 id
 
-스프린트는 `customfield_10020`이다.
+1. 스프린트: `customfield_10020`
+2. 시작 날짜: `customfield_10015`(`YYYY-MM-DD`)
+3. 기한: `duedate`
 
 ### 해 보고 안 것
 
@@ -159,4 +162,4 @@ MCP로는 `executeDestructive`의 `manageJiraSprint`(create, addIssues, close, s
 
 ### 설정 바꾼 기록
 
-1. 2026-12-02(EOLLA-259, EOLLA-260): FB와 MK를 만들고 피드백과 마케팅 이슈를 옮겼다. 세 스페이스의 상태와 보드 열을 맞추고 FB와 MK에 백로그와 스프린트를 켰다. 라벨을 "어디" 기준으로 정리하고 `Feedback`, `FeatureRequest`, `Marketing`을 뺐다. 시험 피드백 EOLLA-216~227, 231, 258과 FB-1을 지웠다. 피드백이던 EOLLA-35는 FB-11(취소)로 옮겼다. 서버가 새 피드백을 FB 진행 중 스프린트에 넣게 했다(스프린트를 켠 뒤 FB-12가 보드에 보이지 않아서). 앱에서 온 피드백(`InApp`)과 직접 들은 피드백(`Direct`)을 라벨로 나눴다. 옮겨 온 FB-2~11은 `Direct`, FB-12는 `InApp`이다.
+1. 2026-12-02(EOLLA-259, EOLLA-260): FB와 MK를 만들고 피드백과 마케팅 이슈를 옮겼다. 세 스페이스의 상태와 보드 열을 맞추고 FB와 MK에 백로그와 스프린트를 켰다. 라벨을 "어디" 기준으로 정리하고 `Feedback`, `FeatureRequest`, `Marketing`을 뺐다. 시험 피드백 EOLLA-216~227, 231, 258과 FB-1을 지웠다. 피드백이던 EOLLA-35는 FB-11(취소)로 옮겼다. 서버가 새 피드백을 FB 진행 중 스프린트에 넣게 했다(스프린트를 켠 뒤 FB-12가 보드에 보이지 않아서). 앱에서 온 피드백(`InApp`)과 직접 들은 피드백(`Direct`)을 라벨로 나눴다. 옮겨 온 FB-2~11은 `Direct`, FB-12는 `InApp`이다. 비어 있던 시작 날짜를 세 스페이스 223개 이슈에 채웠다. 처음 `진행 중`이 된 날을 넣었고, 그 기록이 없는 끝난 이슈는 만든 날, FB는 받은 날을 넣었다. 아직 시작하지 않았거나 시작 없이 취소한 이슈는 비워 뒀다. 서버가 앱 피드백에 받은 날을 시작 날짜로 넣게 했다.
