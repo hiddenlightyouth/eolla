@@ -890,6 +890,11 @@ final class PetStore: ObservableObject {
         var pet = pet
         pet.lastOutAt = Date()
         habitat.current = pet
+        // 산 품종을 받아 자리가 꽉 차면 기다리던 문 앞 알은 지나간다(EOLLA-45).
+        if raisingCount >= Self.raisingLimit, let egg = habitat.doorEgg {
+            habitat.doorEgg = nil
+            markRemoved([egg.id])
+        }
         habitat.preferences.visible = true
         habitat.updatedAt = Date()
         save()
@@ -944,8 +949,10 @@ final class PetStore: ObservableObject {
     }
 
     // 나온 친구가 꼬마, 어른이 되는 순간 문 앞에 알 하나가 찾아온다. 이미 기다리는 알이 있으면 쌓지 않고 지나간다.
+    // 자리가 꽉 차 있어도 지나가고 나중에 다시 주지 않는다(EOLLA-45). 전에는 꽉 차도 찾아와 내 펫에 받을 수 없는 알 카드가 보였다.
+    // 어른이 되는 순간에는 나온 펫이 이미 자리에서 빠져 있어 알이 온다. 그래서 다 채운 뒤에는 어른 한 마리마다 알 하나다.
     private func eggVisits(from before: Double, to after: Double) {
-        guard habitat.doorEgg == nil, current?.hatched != false else { return }
+        guard habitat.doorEgg == nil, current?.hatched != false, raisingCount < Self.raisingLimit else { return }
         let crossed = [PetStage.little.start, PetStage.grown.start].contains { before < $0 && after >= $0 }
         guard crossed else { return }
         makeDoorEgg()
@@ -1640,6 +1647,14 @@ final class PetStore: ObservableObject {
         }
         result.doorEgg = result.current == nil ? nil : [preferred.doorEgg, other.doorEgg].compactMap { $0 }.first {
             !ownedIDs.contains($0.id) && retained($0)
+        }
+        // 자리가 꽉 찼으면 문 앞 알은 지나간다(EOLLA-45). 예전 버전이 남긴 기록과 합친 결과도 같다.
+        // ID를 남겨 이 알을 아직 가진 다른 Mac과 합쳐도 나중에 돌아오지 않는다.
+        let raisingCount = (result.current?.isGrown == false ? 1 : 0) + (result.resting?.count ?? 0)
+        if let egg = result.doorEgg, raisingCount >= raisingLimit {
+            result.doorEgg = nil
+            result.removedPetIDs = removed.union([egg.id]).sorted { $0.uuidString < $1.uuidString }
+            result.legacyResetAt = cutoff
         }
         return result
     }

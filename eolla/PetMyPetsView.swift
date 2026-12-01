@@ -51,7 +51,8 @@ struct PetMyPetsView: View {
                     heading("성장 중", count: Text("\(store.raisingCount)/\(PetStore.raisingLimit)"))
                     LazyVGrid(columns: columns, spacing: 16) {
                         ForEach(Array(raising.enumerated()), id: \.element.id) { index, pet in card(pet, order: 1 + index) }
-                        if let egg = store.doorEgg { eggCard(egg) }
+                        // 새 알 카드는 첫 화면처럼 자리가 있을 때만 보인다(EOLLA-45). 전에는 꽉 차도 "자리가 없어요"로 보였다.
+                        if let egg = store.doorEgg, store.hasRoom { eggCard(egg) }
                         ForEach(0..<empty, id: \.self) { _ in emptyCard }
                         // 두 Mac 기록을 합쳐 자리가 넘친 펫. 흐리게 보이고 누를 수 없다. 자리가 나면 저절로 들어온다.
                         ForEach(Array(store.waitingPets.enumerated()), id: \.element.id) { index, pet in waitingCard(pet, order: 1 + raising.count + index) }
@@ -105,11 +106,10 @@ struct PetMyPetsView: View {
             VStack(spacing: 8) {
                 Text("새 알이 도착했어요").petFont(15, .semibold).lineLimit(1)
                 Button { store.takeDoorEgg() } label: {
-                    Text(store.hasRoom ? "알 받기" : "자리가 없어요").petFont(12.5, .medium)
+                    Text("알 받기").petFont(12.5, .medium)
                         .padding(.horizontal, 14).frame(height: 30).contentShape(Capsule())
                 }
                 .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
-                .disabled(!store.hasRoom).opacity(store.hasRoom ? 1 : 0.5)
             }
             .frame(height: 78, alignment: .top).padding(.top, 10)
         }

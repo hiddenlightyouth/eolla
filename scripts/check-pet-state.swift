@@ -171,10 +171,10 @@ struct PetStateChecks {
         precondition(store.raisingCount == 3 && !store.hasRoom, "자리 셋")
         store.takeDoorEgg()
         precondition(store.doorEgg != nil && store.current?.id == walker, "꽉 차면 데려오지 않음")
-        // 저장하고 다시 읽어도 우리 집과 문 앞 알이 남는다.
+        // 저장하고 다시 읽어도 우리 집이 남는다. 꽉 찬 채 남은 문 앞 알은 불러올 때 지나간다(EOLLA-45).
         store.save()
         let reloaded = PetStore(defaults: defaults, startTimer: false)
-        precondition(reloaded.resting.count == 2 && reloaded.doorEgg != nil, "우리 집과 문 앞 알 저장")
+        precondition(reloaded.resting.count == 2 && reloaded.doorEgg == nil, "우리 집 저장, 꽉 찬 채 남은 문 앞 알은 지나감")
         // 친구를 바꾸면 앞 친구의 순간 상태(깨는 연출, 먹던 것, 배부름)는 넘어가지 않는다.
         store.hatching = true
         store.bringOutResting(store.resting[0].id)
@@ -232,7 +232,8 @@ struct PetStateChecks {
         var theirs = SavedHabitat()
         theirs.current = raising(2000, "frilled"); theirs.updatedAt = Date().addingTimeInterval(60)
         let newer = PetStore.merged(local: mine, remote: theirs, preferCloud: false)
-        precondition(newer.current?.id == theirs.current?.id && Set((newer.resting ?? []).map(\.id)) == [mine.current!.id, mine.resting![0].id] && newer.doorEgg?.id == mine.doorEgg?.id, "다른 Mac의 친구가 최신이어도 이 Mac의 친구를 잃지 않음")
+        precondition(newer.current?.id == theirs.current?.id && Set((newer.resting ?? []).map(\.id)) == [mine.current!.id, mine.resting![0].id], "다른 Mac의 친구가 최신이어도 이 Mac의 친구를 잃지 않음")
+        precondition(newer.doorEgg == nil, "합쳐서 자리가 차면 문 앞 알은 지나감(EOLLA-45)")
         var oldVersion = mine
         oldVersion.resting = nil; oldVersion.doorEgg = nil; oldVersion.updatedAt = Date().addingTimeInterval(60)
         let fromOld = PetStore.merged(local: mine, remote: oldVersion, preferCloud: false)
@@ -600,6 +601,35 @@ struct PetStateChecks {
             precondition(["ginger", "cream", "apricot"].contains(PetCoats.coat(fantasy)), "예전 판타지 색은 실제 털색으로 센다")
         }
         print("Passed: coat browsing")
+        // EOLLA-45: 자리가 꽉 차면 새 알은 오지 않고 나중에 다시 주지도 않는다. 꼬마가 되어도 오지 않고, 어른이 되면 자리가 비어 온다.
+        do {
+            let suite = "eolla.checks.full-slots"
+            let slots = UserDefaults(suiteName: suite)!; slots.removePersistentDomain(forName: suite)
+            let full = PetStore(defaults: slots, startTimer: false)
+            full.adopt(species: "gecko", name: "가득")
+            full.habitat.current?.hatched = true
+            full.habitat.current?.activeSeconds = PetStage.little.start - 1
+            func resting(_ seconds: Double) -> PetRecord { var pet = PetRecord(species: "frilled", family: "lizard"); pet.hatched = true; pet.activeSeconds = seconds; return pet }
+            full.habitat.resting = [resting(100), resting(200)]
+            precondition(full.raisingCount == 3, "자리 셋이 참")
+            full.addGrowth(5); full.save()
+            precondition(full.doorEgg == nil, "꽉 차면 꼬마가 되어도 알이 오지 않음")
+            full.habitat.current?.activeSeconds = PetStage.grown.start - 1
+            full.addGrowth(5); full.save()
+            precondition(full.doorEgg != nil && full.raisingCount == 2, "어른이 되면 자리가 비어 알이 옴")
+            // 문 앞 알이 기다리는 동안 다른 길로 자리가 차면 그 알은 지나가고, 그 알을 아직 가진 기록과 합쳐도 돌아오지 않는다.
+            let passing = full.doorEgg!
+            var filled = full.habitat; filled.resting = [resting(100), resting(200), resting(300)]
+            let afterFill = PetStore.normalized(filled)
+            precondition(afterFill.doorEgg == nil && afterFill.removedPetIDs?.contains(passing.id) == true, "꽉 차면 문 앞 알은 지나가고 ID를 남김")
+            var roomy = afterFill; roomy.resting = [resting(100)]; roomy.updatedAt = Date().addingTimeInterval(60)
+            var stale = full.habitat; stale.updatedAt = Date()
+            for preferCloud in [false, true] {
+                precondition(PetStore.merged(local: stale, remote: roomy, preferCloud: preferCloud).doorEgg?.id != passing.id, "지나간 문 앞 알은 자리가 나도 돌아오지 않음")
+            }
+            slots.removePersistentDomain(forName: suite)
+        }
+        print("Passed: full slots")
         print("Passed: family data, deferred growth, feeding, weather, removed places data, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, friends at home and door egg, friend swap state, cloud merge of friends, chosen adoption, cloud consent, corrupt data preservation, hidden turtle, pet switching")
     }
 }
