@@ -30,7 +30,7 @@ final class DebugAccess: ObservableObject {
 
     // Mac 앱의 App Store 영수증에는 받은 경로가 적혀 있다. TestFlight는 "ProductionSandbox", App Store는 "Production"이다.
     // macOS TestFlight에서 AppTransaction 환경이 sandbox로 오지 않아(빌드 17에서 확인) 영수증을 먼저 본다.
-    private static var receiptIsTestFlight: Bool {
+    static var receiptIsTestFlight: Bool {
         guard let url = Bundle.main.appStoreReceiptURL, let data = try? Data(contentsOf: url) else { return false }
         return data.range(of: Data("ProductionSandbox".utf8)) != nil
     }
@@ -79,7 +79,6 @@ private enum DebugStyle {
         case .rainy: Color(red: 0.45, green: 0.7, blue: 1)
         case .snowy: Color(red: 0.85, green: 0.92, blue: 1)
         case .cold: Color(red: 0.5, green: 0.85, blue: 0.9)
-        case .shy: Color(red: 0.8, green: 0.7, blue: 1)
         }
     }
 }
@@ -206,6 +205,8 @@ struct DebugPanelView: View {
                 pill("쓰다듬기") { store.debugPet() }
                 pill("메뉴 막대 폴짝") { store.debugHop() }
                 pill("잠금 해제") { store.welcomeBack() }
+                pill("튜토리얼") { store.debugGuide() }
+                pill("튜토리얼 기록 지우기") { store.debugForgetGuide() }
             }
             group("기분") {
                 ForEach(PetMood.allCases, id: \.self) { mood in
@@ -245,9 +246,8 @@ struct DebugPanelView: View {
                          tint: store.weather == weather ? DebugStyle.accent : HabitatStyle.ink) { store.debugWeather(weather) }
                 }
             }
-            // 위치 권한: 설정 화면의 권한 안내를 실제 권한을 바꾸지 않고 본다. 날씨와 익숙한 곳을 켠 뒤에 쓴다.
-            group("장소와 권한") {
-                pill("낯선 곳") { store.debugShy() }
+            // 위치 권한: 설정 화면의 권한 안내를 실제 권한을 바꾸지 않고 본다. 날씨를 켠 뒤에 쓴다.
+            group("위치 권한") {
                 pill("권한 대기") { store.debugLocation(.asking) }
                 pill("권한 거절") { store.debugLocation(.denied) }
                 pill("받기 실패") { store.debugLocation(.failed) }
@@ -336,7 +336,7 @@ struct DebugPanelView: View {
         }
     }
 
-    // 성장 막대: 다섯 단계를 같은 폭으로 나누고 단계 안의 진행을 채운다. 단계를 누르면 그 시작으로 옮긴다.
+    // 성장 막대: 네 단계(PetStage)를 같은 폭으로 나누고 단계 안의 진행을 채운다. 단계를 누르면 그 시작으로 옮긴다.
     private var growth: some View {
         let age = store.current?.activeSeconds ?? 0
         let stages = PetStore.stageStarts

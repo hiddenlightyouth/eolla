@@ -33,19 +33,48 @@ struct PetRecord: Codable, Equatable, Identifiable {
     // 사용자가 눌러 알을 깬 때. 함께한 시간은 여기서부터 센다. 알일 때는 시간이 흐르지 않는다(사용자 결정, 2026-11-18).
     // 이 값이 생기기 전에 깬 펫(nil)은 데려온 때부터 센다.
     var hatchedAt: Date?
+    // 어른이 된 펫이 바탕화면과 관리 창에 보일 모습("baby", "little"). 비우면 어른 모습이다. 내 펫에서 고른다(EOLLA-204).
+    // 진짜 단계(stage)는 그대로라 성장, 알이 오는 때, 자리, 도감, 통계는 바뀌지 않는다.
+    // PetStage가 아니라 글자로 둔다. 나중 버전이 새 값을 써도 이 버전이 기록 전체를 손상으로 읽지 않고 어른 모습으로 둔다.
+    var look: String?
+    // 모습을 고른 때. 이름(renamedAt)처럼 iCloud로 합칠 때 나중에 고른 쪽을 따른다. 이 필드를 모르는 이전 버전 앱이 빼고 올려도
+    // 시각이 없는 쪽이 지므로 고른 모습이 남는다.
+    var lookChangedAt: Date?
 
     static let hatchSeconds = PetStage.baby.start
     // 다 자란 알이 사용자를 기다리는 중. 이때는 성장 시간을 더하지 않는다.
     var isEggWaiting: Bool { hatched == false && activeSeconds >= Self.hatchSeconds }
 
     var stage: PetStage { hatched == false ? .egg : PetStage(activeSeconds: activeSeconds) }
+    // 보이는 단계. 어른이 고른 모습(look)이 아기나 꼬마면 그 단계이고, 아니면 진짜 단계다(EOLLA-204).
+    // 모델, 무대 크기, 인사말이 이 값을 쓴다. 성장 규칙과 기록은 stage를 쓴다.
+    var shownStage: PetStage {
+        guard isGrown, let chosen = look.flatMap(PetStage.init(rawValue:)), Self.looks.contains(chosen) else { return stage }
+        return chosen
+    }
+    // 어른이 고를 수 있는 모습. 알은 모든 종이 같은 모델이고 누르면 깨는 동작과 부딪혀 뺐다(사용자 결정, 2026-11-30).
+    static let looks: [PetStage] = [.baby, .little, .grown]
     // 단계와 종에 맞는 모델 이름은 종족 데이터가 정한다.
-    var modelID: String { PetContent.family(family)?.modelID(stage: stage, species: species) ?? stage.rawValue }
+    var modelID: String { modelID(for: shownStage) }
+    func modelID(for stage: PetStage) -> String { PetContent.family(family)?.modelID(stage: stage, species: species) ?? stage.rawValue }
+    // 장면이 펫 바꾸기 연출을 할지 가리는 값. 다른 펫이 나오거나 어른이 모습을 고르면 달라진다(PetSceneView.petKey).
+    // 진짜 단계는 넣지 않는다. 넣었더니 알이 깨거나 단계가 오를 때도 바꾸기 연출(popIn)이 부화 연출과 성장 카메라 전환을 덮었다(EOLLA-257, 2026-12-01).
+    var sceneKey: String { "\(id.uuidString)/\(shownStage == stage ? "" : shownStage.rawValue)" }
+    // 다음 단계의 모델 이름. 다 자랐으면 nil이다. 바탕화면 장면이 미리 풀어 두어 알이 깨거나 자라는 순간 멈칫하지 않는다(EOLLA-42).
+    var nextModelID: String? {
+        guard let next = PetStage.allCases.first(where: { $0 > stage }) else { return nil }
+        return PetContent.family(family)?.modelID(stage: next, species: species) ?? next.rawValue
+    }
     var isGrown: Bool { activeSeconds >= PetStage.grown.start }
     // 장면에 칠할 색 이름("종/털색"). 상점에서 산 품종의 알은 금빛 별이 붙는다("paid:" 앞머리). 무료 알에서 나온 유료 품종은 붙지 않는다.
     var sceneColor: String {
-        let name = PetContent.species(species)?.colors == nil ? color : "\(species)/\(color)"
+        let name = Self.paintName(species: species, color: color)
         return stage == .egg && PetContent.species(species)?.paid == true && lucky != true ? PetTint.paidEgg(name) : name
+    }
+    // 종과 털색으로 장면에 칠할 이름. 털색 목록이 있는 종이면 "종/털색", 없으면 털색 그대로다.
+    // 온보딩의 알도 이 이름으로 칠해야 받은 뒤의 알과 색이 같다(EOLLA-208).
+    static func paintName(species: String, color: String) -> String {
+        PetContent.species(species)?.colors == nil ? color : "\(species)/\(color)"
     }
     // 종족 데이터에 있는 종인지. 저장 데이터를 읽을 때 손상 여부를 가린다.
     var isKnownSpecies: Bool { PetContent.family(family)?.contains(species) == true }
@@ -71,8 +100,6 @@ struct PetPreferences: Codable, Equatable {
     var cloudSync: Bool?
     // 날씨에 반응하기. nil은 켜짐이다(사용자 결정, 2026-11-14). 펫을 맞이한 뒤 위치 권한을 묻는다.
     var weather: Bool?
-    // 위치 기억하기(PetPlaces.swift). nil은 켜짐이다.
-    var places: Bool?
     // 같이 일하기(맥북 보기, PetWork.swift). nil은 켜짐이다. 끄면 키를 누른 횟수도 읽지 않는다.
     var workAlong: Bool?
     // 화면 공유와 녹화에서 펫 숨기기. nil은 꺼짐이며 사용자가 저장한 선택은 유지한다.
@@ -81,6 +108,21 @@ struct PetPreferences: Codable, Equatable {
     var careReminders: Bool?
     var snackReminderHours: Int?
     var waterReminderHours: Int?
+    // 펫 다루는 법 튜토리얼(PetGuideView)을 본 적이 있는지. 건너뛰거나 창을 닫아도 본 것으로 친다(EOLLA-46).
+    // nil은 아직 못 봤다는 뜻이라, 이 필드가 없던 버전에서 업데이트한 사람도 알이 아니면 한 번 뜬다.
+    // iCloud를 합칠 때 설정은 이 Mac의 것을 남기므로(merged) 이 Mac에 남는 기록이다.
+    var guideSeen: Bool?
+}
+
+// 튜토리얼이 시작된 곳. 사용 통계 guide_begin의 source로 보낸다.
+enum PetGuideSource: String { case hatch, launch, replay, debug }
+
+// 튜토리얼 단계가 기다리는 실제 조작. 저장소가 그 조작을 처리할 때 알린다(PetStore.guideEvent).
+enum PetGuideAction { case greet, pet }
+
+struct PetGuideEvent: Equatable {
+    let action: PetGuideAction
+    let id: Int
 }
 
 struct SavedHabitat: Codable, Equatable {
@@ -92,8 +134,8 @@ struct SavedHabitat: Codable, Equatable {
     var resting: [PetRecord]?
     // 문 앞에 찾아와 기다리는 알 하나. 나온 친구가 꼬마, 어른이 될 때 찾아오고, 받을 때까지 사라지지 않는다.
     var doorEgg: PetRecord?
-    // 자리를 기다리는 펫. 두 Mac이 서로 모르는 채 각각 펫을 받아 iCloud로 합쳤을 때 자라는 펫이 셋을 넘으면,
-    // 가장 많이 자란 셋만 자리에 두고 나머지는 여기서 기다린다. 자리가 나면 많이 자란 순서로 들어간다(2026-11-18 사용자 결정).
+    // 예전 대기 칸. 두 Mac의 기록을 합쳐 자라는 펫이 셋을 넘으면 나머지가 여기서 기다렸다(2026-11-18).
+    // 2026-12-01부터 넘친 펫은 지운다(EOLLA-45). 옛 기록을 읽어 merged가 정리하도록 읽기만 하고, 합친 결과에서는 늘 비운다.
     var waiting: [PetRecord]?
     // "재설정하기"를 누른 시각. iCloud를 합칠 때 그 전에 데려온 친구를 되살리지 않는다.
     var resetAt: Date?
@@ -113,8 +155,7 @@ struct SavedHabitat: Codable, Equatable {
 enum PetMood: String, CaseIterable {
     // sleepy는 앉아서 꾸벅 조는 모습, asleep은 C자로 웅크려 푹 자는 모습이다.
     // rainy, snowy, cold는 바깥 날씨 반응이다. 바깥이 더우면 컴퓨터 발열과 같은 warm을 쓴다.
-    // shy는 처음 온 곳에서 두리번거리며 낯가리는 모습이다.
-    case idle, happy, sleepy, asleep, warm, held, rainy, snowy, cold, shy
+    case idle, happy, sleepy, asleep, warm, held, rainy, snowy, cold
 
     // 평소처럼 둘러보고 돌아다니는 기분. 비, 눈, 추위에도 가만히 굳어 있지 않고 움직인다(사용자 요청, 2026-11-14).
     var roams: Bool { self == .idle || self == .rainy || self == .snowy || self == .cold }
@@ -220,8 +261,8 @@ final class PetStore: ObservableObject {
     @Published private(set) var renderRest = false
     @Published private(set) var power: PetPower = .plugged
     private var lastBatteryCheck = -10.0
-    private var lockedAt: Date?
-    private var sessionLocked = false
+    private var lockedAt: Date? { didSet { updateOutsideRest() } }
+    private var sessionLocked = false { didSet { updateOutsideRest() } }
     // 맥북 보기(PetWork.swift). nil이면 맥북이 없다. 일하는 동안은 돌아다니지 않고 낮잠도 미룬다.
     @Published private(set) var work: PetWork?
     private var typing = TypingMeter()
@@ -246,17 +287,13 @@ final class PetStore: ObservableObject {
     @Published private(set) var weather: PetWeather?
     @Published private(set) var weatherAccess: LocationAccess = .off
     private var weatherWatcher: WeatherWatcher?
-    // 익숙한 곳. 칸별 머문 시간은 이 Mac에만 따로 저장한다(iCloud에 올리지 않음).
-    @Published private(set) var place: String?
-    @Published private(set) var placeAccess: LocationAccess = .off
-    @Published private(set) var places = PlaceBook()
-    private var placeWatcher: PlaceWatcher?
-    private var shyUntil = Date.distantPast
-    private static let placesKey = "eolla.places.v1"
-    static let shySeconds: TimeInterval = 900
+    // 지운 장소 기억하기(EOLLA-185)가 이 Mac에 남긴 칸별 머문 시간. 위치 기록이 남지 않게 실행할 때마다 지운다(없으면 그냥 지나간다).
+    private static let removedPlacesKey = "eolla.places.v1"
     private let defaults: UserDefaults
     private var lastLocalData: Data?
     private var lastPersistedHabitat: SavedHabitat?
+    // 사용 통계에 마지막으로 설정 확인을 맡긴 때의 설정. 같으면 저장할 때 다시 맡기지 않는다(EOLLA-188).
+    private var analyticsPreferences: PetPreferences?
     private var timer: Timer?
     // 실제 앱에서 도는 저장소인지. 검증 프로그램과 미리보기에서는 위치와 알림 권한을 건드리지 않는다.
     private var live = false
@@ -280,7 +317,6 @@ final class PetStore: ObservableObject {
     private var careRequest: Task<Void, Never>?
     private var lastCareAttempt = -60.0
     private var lockObservers: [NSObjectProtocol] = []
-    private var pendingPlace = 0.0
     private static let milestones: [Double] = [900, 1500] + PetStage.allCases.map(\.start) + [PetStage.grown.start + 1800]
     private var lastSave = ProcessInfo.processInfo.systemUptime
     private var reactionUntil = Date.distantPast
@@ -288,7 +324,7 @@ final class PetStore: ObservableObject {
     private var napFrom = Date.distantPast
     private var napUntil = Date.distantPast
     private var nextNap = Date().addingTimeInterval(.random(in: 1500...2700))
-    private var sleeping = false
+    private var sleeping = false { didSet { updateOutsideRest() } }
     private var observers: [NSObjectProtocol] = []
     private var canPersist = true
     private static let key = "eolla.habitat.v1"
@@ -313,6 +349,14 @@ final class PetStore: ObservableObject {
     private var cloudObserver: NSObjectProtocol?
     private var lastCloudSave = ProcessInfo.processInfo.systemUptime
     var desktop: DesktopPetController?
+    // 관리 창을 여는 길. AppDelegate가 넣는다(showHome). 튜토리얼을 띄울 때 창이 닫혀 있으면 연다.
+    var showHome: ((String) -> Void)?
+    // 튜토리얼(PetGuideView). 도는 동안 값이 있고, 그동안 바탕화면 펫은 잠깐 숨는다(visible 설정은 그대로다).
+    @Published private(set) var guide: PetGuideSource?
+    // 튜토리얼 단계가 기다리는 조작(인사, 쓰다듬기)이 일어날 때마다 번호를 올려 알린다.
+    @Published private(set) var guideEvent: PetGuideEvent?
+    // 튜토리얼을 띄울 조건이 처음 맞은 때. 켜자마자 바로 덮지 않고 조금 뒤에 띄운다.
+    private var guideDueSince: Date?
 
     init(defaults: UserDefaults = .standard, cloud: NSUbiquitousKeyValueStore? = nil, startTimer: Bool = true) {
         self.defaults = defaults
@@ -337,14 +381,12 @@ final class PetStore: ObservableObject {
         for index in habitat.collection.indices where (habitat.collection[index].name ?? "").isEmpty { habitat.collection[index].name = Self.randomNames.randomElement() }
         // 다 자란 펫을 데리고 나온 기록과 도감 기록이 겹친 이전 데이터를 정리한다(normalized).
         habitat = Self.normalized(habitat)
-        admitWaiting()
         ensureDoorEgg()
         // 부화 단계가 생기기 전에 분양받은 알도 아직 30분이 안 됐다면 눌러서 깨우도록 맞춘다.
-        // 나온 펫만 맞추던 것을 쉬는 펫, 자리를 기다리는 펫, 문 앞 알에도 맞춘다(2026-11-20).
+        // 나온 펫만 맞추던 것을 쉬는 펫과 문 앞 알에도 맞춘다(2026-11-20).
         func settleEgg(_ pet: inout PetRecord) { if pet.hatched == nil, pet.activeSeconds < PetRecord.hatchSeconds { pet.hatched = false } }
         if habitat.current != nil { settleEgg(&habitat.current!) }
         for index in (habitat.resting ?? []).indices { settleEgg(&habitat.resting![index]) }
-        for index in (habitat.waiting ?? []).indices { settleEgg(&habitat.waiting![index]) }
         if habitat.doorEgg != nil { settleEgg(&habitat.doorEgg!) }
         if let cloud, canPersist {
             cloudObserver = NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: cloud, queue: .main) { [weak self] note in
@@ -368,7 +410,7 @@ final class PetStore: ObservableObject {
             cloud.synchronize()
             mergeCloud(preferCloud: false)
         }
-        if let data = defaults.data(forKey: Self.placesKey), let book = try? JSONDecoder().decode(PlaceBook.self, from: data) { places = book }
+        defaults.removeObject(forKey: Self.removedPlacesKey)
         guard startTimer else { return }
         live = true
         if !canPersist { track("storage_read_failed") }
@@ -438,21 +480,12 @@ final class PetStore: ObservableObject {
     var raisingCount: Int { (current.map { $0.isGrown ? 0 : 1 } ?? 0) + resting.count }
     // 새 친구를 하나 더 들일 자리가 있는지. 나온 친구가 어른이면 도감으로 가므로 자리를 차지하지 않는다.
     var hasRoom: Bool { raisingCount < Self.raisingLimit && !cloudLoading }
-    // 자리를 기다리는 펫. 내 펫 화면에 흐리게 보이고 누를 수 없다.
-    var waitingPets: [PetRecord] { habitat.waiting ?? [] }
     // iCloud를 켰는데 이 Mac이 아직 기록을 한 번도 받지 못했다(새 Mac). 다른 Mac의 펫을 모르는 채 알을 받으면 자리가 셋을 넘으므로 그동안 알 받기를 막는다.
     // 10분이 지나면(cloudReady) 기록이 없는 것으로 보고 푼다.
     var cloudLoading: Bool { cloudSync && cloud != nil && !cloudReady && current != nil }
     // 알을 받을 수 없을 때 버튼 대신 보일 말.
     var noRoomMessage: String {
         cloudLoading ? String(localized: "iCloud에서 펫을 불러오는 중이에요") : String(localized: "자라는 펫이 이미 3마리예요")
-    }
-    // 자리가 나면 기다리던 펫을 많이 자란 순서로 우리 집에 들인다.
-    private func admitWaiting() {
-        guard var waiting = habitat.waiting, !waiting.isEmpty else { return }
-        waiting.sort { $0.activeSeconds > $1.activeSeconds }
-        while raisingCount < Self.raisingLimit, !waiting.isEmpty { habitat.resting = resting + [waiting.removeFirst()] }
-        habitat.waiting = waiting.isEmpty ? nil : waiting
     }
 
     // 펫 바꾸기(docs/feature-friends.md 5절). 다 자란 펫도 언제든 다시 데리고 나온다. 나와 있는 동안은 collection에서 빠져 한 곳에만 있다.
@@ -461,6 +494,11 @@ final class PetStore: ObservableObject {
     private static func recent(_ a: PetRecord, _ b: PetRecord) -> Bool { (a.lastOutAt ?? a.adoptedAt) > (b.lastOutAt ?? b.adoptedAt) }
     // 내 펫 화면 순서: 나온 펫, 쉬는 펫, 다 자란 펫(각각 최근에 나온 순서).
     var allPets: [PetRecord] { [current].compactMap { $0 } + resting.sorted(by: Self.recent) + grownPets.sorted(by: Self.recent) }
+    // 도감에 오른 펫: 종이 드러난(알이 아닌) 모든 내 펫. 나온 펫이 먼저, 그다음 최근에 나온 순서다(EOLLA-26).
+    // 전에는 도감 화면이 다 자란 펫만 따로 골라 아기와 꼬마가 내 펫에만 보였다.
+    var dexPets: [PetRecord] {
+        ([current].compactMap { $0 } + (resting + grownPets).sorted(by: Self.recent)).filter { $0.stage.revealsSpecies }
+    }
     // 이 펫을 지금 데리고 나올 수 있는지. 쉬는 펫이거나 아는 종의 다 자란 펫이어야 한다.
     func canBringOut(_ id: UUID) -> Bool {
         guard canPersist, current?.id != id else { return false }
@@ -469,9 +507,9 @@ final class PetStore: ObservableObject {
     }
     var sceneColor: String { current?.sceneColor ?? PetPalette.defaultID }
     // 지금 모습을 펫이 직접 말하듯 전하는 한 줄(관리 화면). 나이, 단계, 남은 시간은 말하지 않는다(기획안).
-    // 말투는 해요체다. 명사로 끝나는 딱딱한 표현("조는 중", "낯선 곳") 대신 펫이 하는 말로 쓴다(사용자 결정, 2026-11-14).
+    // 말투는 해요체다. 명사로 끝나는 딱딱한 표현("조는 중") 대신 펫이 하는 말로 쓴다(사용자 결정, 2026-11-14).
     var statusLine: String {
-        guard current != nil else { return String(localized: "새 알을 기다려요") }
+        guard current != nil else { return String(localized: "대기 중") }
         if !isVisible { return String(localized: "잠깐 숨어서 쉬고 있어요") }
         if hatching { return String(localized: "지금 나가고 있어요!") }
         if let phase = eggPhase {
@@ -500,7 +538,6 @@ final class PetStore: ObservableObject {
         case .rainy: return String(localized: "밖에 비가 와요")
         case .snowy: return String(localized: "눈이 와요! 신나요!")
         case .cold: return String(localized: "으으, 오늘 좀 추워요")
-        case .shy: return String(localized: "여기는 처음이라 조금 낯설어요")
         case .idle: break
         }
         // 게이지가 20% 아래로 떨어지면 먼저 말한다.
@@ -514,50 +551,49 @@ final class PetStore: ObservableObject {
         return Self.idleLine(at: Date())
     }
 
-    // 관리 화면 이름 밑의 짧은 상태 표시. 문장 대신 기호와 짧은 낱말 몇 개로 지금 모습을 보여 준다(사용자 결정, 2026-11-17).
+    // 관리 화면 이름 밑의 상태 표시. 펫이 하는 짧은 말 한 줄로 지금 모습을 보여 준다(사용자 문구, 2026-11-27, EOLLA-155. 전에는 "졸림" 같은 짧은 낱말을 여러 개 이었다).
     // 첫째는 지금 하는 일이나 기분, 그 뒤는 배고픔과 목마름이다. 문장(statusLine)은 VoiceOver 알림과 디버그 창에 남는다.
     var statusTags: [PetStatusTag] {
-        guard let pet = current else { return [] }
-        if !isVisible { return [.init("eye.slash", String(localized: "숨어 있음"))] }
-        if hatching { return [.init("sparkles", String(localized: "부화 중"), bright: true)] }
+        guard current != nil else { return [] }
+        if !isVisible { return [.init("eye.slash", String(localized: "집사님의 집중을 돕는 중"))] }
+        if hatching { return [.init("sparkles", String(localized: "세상에 한 발짝 내디뎌 보는 중"), bright: true)] }
         if let phase = eggPhase {
             switch phase {
-            case .ready: return [.init("hand.tap", String(localized: "깨워 주세요"), bright: true)]
-            case .cracked, .cracking: return [.init("waveform.path", String(localized: "곧 부화"))]
-            default: return [.init("hourglass", String(localized: "알 속에서 자라는 중"))]
+            case .ready: return [.init("hand.tap", String(localized: "이제 집사님을 만날 준비가 다 되었어요!"), bright: true)]
+            case .cracked, .cracking: return [.init("waveform.path", String(localized: "집사님은 어떤 모습일까요?"))]
+            default: return [.init("hourglass", String(localized: "알 속에 생명체가 감지됨"))]
             }
         }
         var tags: [PetStatusTag] = []
         if meal != nil {
-            tags.append(isDrinking ? .init("drop.fill", String(localized: "마시는 중")) : .init("fork.knife", String(localized: "먹는 중")))
+            tags.append(isDrinking ? .init("drop.fill", String(localized: "물 마시는 중")) : .init("fork.knife", String(localized: "간식 먹는 중")))
         } else if petting {
-            tags.append(.init("hand.raised.fill", String(localized: "쓰다듬는 중")))
+            tags.append(.init("hand.raised.fill", String(localized: "집사님이 저를 사랑하나 봐요!")))
         } else if growthMoment != nil, mood == .idle || mood == .happy {
-            tags.append(.init("sparkles", String(localized: "다 자람"), bright: true))
-            if let species = PetContent.family(pet.family)?.speciesName(pet.species) { tags.append(.init("pawprint.fill", species, bright: true)) }
+            tags.append(.init("sparkles", String(localized: "저도 이제 어른이 되었어요!"), bright: true))
         } else {
             switch mood {
-            case .happy: tags.append(.init("face.smiling", String(localized: "기분 최고")))
+            case .happy: tags.append(.init("face.smiling", String(localized: "야호! 기분이 너무 좋아요!")))
             case .sleepy:
-                if battery?.isLow == true { tags.append(.init("battery.25percent", String(localized: "배터리 부족"))) }
-                tags.append(.init("powersleep", String(localized: "졸림")))
-            case .asleep: tags.append(.init("moon.zzz.fill", String(localized: "자는 중")))
-            case .warm: tags.append(.init("thermometer.sun.fill", weather == .hot ? String(localized: "더운 날") : String(localized: "Mac이 뜨거움")))
-            case .held: tags.append(.init("hand.raised.fingers.spread", String(localized: "들려 있음")))
-            case .rainy: tags.append(.init("cloud.rain.fill", String(localized: "비 오는 날")))
-            case .snowy: tags.append(.init("snowflake", String(localized: "눈 오는 날")))
-            case .cold: tags.append(.init("thermometer.snowflake", String(localized: "추운 날")))
-            case .shy: tags.append(.init("questionmark.circle", String(localized: "낯선 곳")))
+                if battery?.isLow == true { tags.append(.init("battery.25percent", String(localized: "체력이 방전될 위기"))) }
+                tags.append(.init("powersleep", String(localized: "졸려요…")))
+            case .asleep: tags.append(.init("moon.zzz.fill", String(localized: "쿨쿨")))
+            case .warm: tags.append(.init("thermometer.sun.fill", weather == .hot ? String(localized: "밖이 너무 더워요!") : String(localized: "집사님, Mac이 너무 뜨거워요!")))
+            case .held: tags.append(.init("hand.raised.fingers.spread", String(localized: "집사에게 끌려가는 중")))
+            case .rainy: tags.append(.init("cloud.rain.fill", String(localized: "밖에 비가 오고 있어요")))
+            case .snowy: tags.append(.init("snowflake", String(localized: "밖에 눈이 오고 있어요")))
+            case .cold: tags.append(.init("thermometer.snowflake", String(localized: "밖이 너무 추워요!")))
             case .idle: break
             }
         }
-        if fullnessPercent <= Self.needPercent { tags.append(.init("fork.knife", String(localized: "배고픔"))) }
-        if hydrationPercent <= Self.needPercent { tags.append(.init("drop", String(localized: "목마름"))) }
+        if fullnessPercent <= Self.needPercent { tags.append(.init("fork.knife", String(localized: "집사님, 너무 배고파요"))) }
+        if hydrationPercent <= Self.needPercent { tags.append(.init("drop", String(localized: "집사님, 너무 목말라요"))) }
         if tags.isEmpty {
             let petted = pettedAt.map { Date().timeIntervalSince($0) < 600 } == true
-            tags.append(petted ? .init("heart.fill", String(localized: "기분 좋음")) : .init("leaf", String(localized: "편안함")))
+            tags.append(petted ? .init("heart.fill", String(localized: "히히! 집사님이 저를 사랑하나 봐요!")) : .init("leaf", String(localized: "오늘은 무슨 일이 생길까요?")))
         }
-        return tags
+        // 여러 개가 겹쳐도 맨 앞 하나만 보인다(사용자 결정, 2026-11-27: 너무 많이 뜬다). 순서가 곧 우선순위다.
+        return Array(tags.prefix(1))
     }
 
     // 종이 드러나는 한 줄. 한국어는 이름과 종 이름의 받침에 맞춰 조사를 고른다(구름은, 턱수염도마뱀이었어요).
@@ -575,20 +611,7 @@ final class PetStore: ObservableObject {
         return "\(name)\(hasBatchim(name) ? "은" : "는") \(species)\(hasBatchim(species) ? "이었어요" : "였어요")!"
     }
 
-    // 다 자란 뒤 새 알 칸의 두 줄. 제목은 알이 도착했다고만 알리고, 설명에 지금 펫 이름을 넣어 어디로 가는지 말한다(사용자 결정, 2026-11-18).
-    // 한국어는 이름의 받침에 맞춰 조사를 고른다(콩떡이는, 구름은). 이름이 없으면 "현재 펫"으로 부른다.
-    static func newEggLines(name: String) -> (title: String, detail: String) {
-        let name = name.isEmpty ? String(localized: "현재 펫") : name
-        switch AppLanguage.running {
-        case .ja: return ("あれ？新しいタマゴが届きました！", "新しいタマゴを受け取ると、今いっしょにいる\(name)はマイペットに大切に預けられ、すぐに新しいタマゴを育てます！")
-        case .zhHans: return ("咦？新的蛋到了！", "领取新的蛋后，现在陪着你的\(name)会被安全地保存在“我的宠物”里，并立刻开始培育新的蛋！")
-        case .ko: break
-        default: return ("Oh? A new egg has arrived!", "Get the new egg and \(name) will be kept safe in My Pets while you start raising the new egg right away!")
-        }
-        return ("어라? 새 알이 도착했어요!", "새 알을 주우면, 현재 함께하고 있는 \(name)\(hasBatchim(name) ? "은" : "는") 내 펫 탭에 안전하게 보관되며, 줍는 즉시 새로운 알을 키워요!")
-    }
-
-    private static func hasBatchim(_ word: String) -> Bool {
+    static func hasBatchim(_ word: String) -> Bool {
         guard let last = word.unicodeScalars.last?.value, (0xAC00...0xD7A3).contains(last) else { return false }
         return (last - 0xAC00) % 28 != 0
     }
@@ -615,6 +638,8 @@ final class PetStore: ObservableObject {
         if isEggWaiting { return .eggReady }
         return mood == .asleep ? .asleep : .egg
     }
+    // 메뉴 막대 알의 느낌표(EOLLA-251). 관리 창 첫 화면의 새 알 알약과 같은 조건이라, 알을 받거나 알이 지나가면 함께 사라진다.
+    var menuBarNewEgg: Bool { doorEgg != nil && hasRoom }
     // 인사하거나 먹이를 먹을 때마다 늘어난다. 메뉴 막대 알이 이 값을 보고 폴짝 한 번 뛴다. 화면에 그리는 값이 아니라 @Published가 아니다.
     private(set) var menuBarHops = 0
     var name: String { current?.name ?? "" }
@@ -644,13 +669,13 @@ final class PetStore: ObservableObject {
             : String(localized: "함께한 지 \(days)일 \(remainder)시간")
     }
     @Published private(set) var cloudSyncFailed = false
-    @Published private(set) var cloudStatus: LocalizedStringKey = "자동으로 백업합니다"
+    @Published private(set) var cloudStatus: LocalizedStringKey = "자동으로 동기화합니다"
 
     func syncCloudNow() {
         guard cloudSync, canPersist else { return }
         guard let cloud else {
             cloudSyncFailed = true
-            cloudStatus = "동기화를 요청하지 못했어요"
+            cloudStatus = "동기화를 요청하지 못했습니다"
             return
         }
         guard FileManager.default.ubiquityIdentityToken != nil else {
@@ -662,7 +687,7 @@ final class PetStore: ObservableObject {
         save()
         cloudSyncFailed = !cloud.synchronize()
         if cloudBlocked { return }
-        cloudStatus = cloudSyncFailed ? "동기화를 요청하지 못했어요" : cloudReady ? "동기화를 요청함" : "iCloud에서 기록을 받는 중이에요"
+        cloudStatus = cloudSyncFailed ? "동기화를 요청하지 못했습니다" : cloudReady ? "동기화를 요청함" : "iCloud에서 기록을 받는 중입니다"
     }
     var snackReminderHours: Int { [2, 4, 6, 8].contains(habitat.preferences.snackReminderHours ?? 4) ? habitat.preferences.snackReminderHours ?? 4 : 4 }
     var waterReminderHours: Int { [1, 2, 4, 6].contains(habitat.preferences.waterReminderHours ?? 2) ? habitat.preferences.waterReminderHours ?? 2 : 2 }
@@ -701,11 +726,10 @@ final class PetStore: ObservableObject {
         if next != craving { craving = next }
     }
 
-    // 기본으로 켜 둔 바깥 기능을 시작한다: 날씨, 위치 기억하기, 돌봄 알림. 권한을 아직 답하지 않았으면 이때 묻는다.
+    // 기본으로 켜 둔 바깥 기능을 시작한다: 날씨, 돌봄 알림. 권한을 아직 답하지 않았으면 이때 묻는다.
     private func startOutside() {
         guard live else { return }
         if habitat.preferences.weather != false { startWeather() }
-        if habitat.preferences.places != false { startPlaces() }
         if habitat.preferences.careReminders != false {
             Task { await PetCareNotifications.shared.authorizeIfNeeded() }
         }
@@ -742,6 +766,10 @@ final class PetStore: ObservableObject {
 
     var cloudSync: Bool { habitat.preferences.cloudSync == true }
     var isVisible: Bool { habitat.preferences.visible }
+    // 바탕화면 펫이 실제로 떠 있는지. 튜토리얼 동안은 숨겨 둔다(visible 설정은 그대로다).
+    var desktopShown: Bool { isVisible && guide == nil }
+    // 펫이 어딘가에 보이는지. 튜토리얼 동안은 관리 창 카드에 보이므로 숨겨 둔 펫도 먹이고 쓰다듬을 수 있다.
+    var petShown: Bool { isVisible || guide != nil }
     var reducedMotion: Bool { habitat.preferences.reducedMotion || Self.systemReducesMotion }
     // 시스템 설정의 동작 줄이기. 바탕화면 펫이 매 프레임 묻기 때문에 값을 기억해 두고, 시스템 설정이 바뀔 때만 다시 읽는다.
     // 전에는 바꿔도 다른 변화가 생길 때까지 펫이 알아채지 못했다. 이제 바뀌는 즉시 화면을 다시 맞춘다.
@@ -760,12 +788,10 @@ final class PetStore: ObservableObject {
     }
 
     // 뽑기에서 만난 종으로 치는 것. 새 알 확률 화면도 같은 값으로 지금 확률을 보여 준다.
-    // 자리를 기다리는 펫(waiting)도 넣는다. 빠져 있어서 기다리는 펫과 같은 종이 또 나올 수 있었다.
     var metSpecies: Set<String> {
         var met = Set(habitat.collection.map(\.species))
         if let pet = current { met.insert(pet.species) }
         for pet in resting { met.insert(pet.species) }
-        for pet in waitingPets { met.insert(pet.species) }
         if let egg = doorEgg { met.insert(egg.species) }
         return met
     }
@@ -831,7 +857,7 @@ final class PetStore: ObservableObject {
         if var old = current {
             // 이름을 다 지운 채 바꾸면 빈 이름으로 남지 않게 무작위 이름을 준다.
             if (old.name ?? "").trimmingCharacters(in: .whitespaces).isEmpty { old.name = Self.randomNames.randomElement() }
-            // 다 자란 순간(30분)이 끝나기 전에 도감으로 가면, 나중에 다시 데리고 나왔을 때 "다 자람"이 또 나오지 않게 그 순간을 마친 것으로 둔다.
+            // 다 자란 순간(30분)이 끝나기 전에 도감으로 가면, 나중에 다시 데리고 나왔을 때 "저도 이제 어른이 되었어요!"가 또 나오지 않게 그 순간을 마친 것으로 둔다.
             if old.isGrown { old.activeSeconds = max(old.activeSeconds, PetStage.grown.start + Self.growthMomentSeconds) }
             if old.isGrown { habitat.collection.append(old) } else { habitat.resting = resting + [old] }
         }
@@ -841,6 +867,11 @@ final class PetStore: ObservableObject {
         var pet = pet
         pet.lastOutAt = Date()
         habitat.current = pet
+        // 산 품종을 받아 자리가 꽉 차면 기다리던 문 앞 알은 지나간다(EOLLA-45).
+        if raisingCount >= Self.raisingLimit, let egg = habitat.doorEgg {
+            habitat.doorEgg = nil
+            markRemoved([egg.id])
+        }
         habitat.preferences.visible = true
         habitat.updatedAt = Date()
         save()
@@ -869,9 +900,36 @@ final class PetStore: ObservableObject {
 
     func bringOutResting(_ id: UUID) { bringOut(id: id, source: "menu") }
 
+    // 어른 펫의 모습을 고른다(EOLLA-204). 나와 있는 펫이면 바로 바뀌고(바꾸는 연출), 아니면 다음에 나올 때 그 모습이다.
+    // 다시 고르기 전까지 그대로다. 어른이 아니거나 고를 수 없는 단계면 하지 않는다.
+    func setLook(_ stage: PetStage, id: UUID) {
+        guard canPersist, PetRecord.looks.contains(stage) else { return }
+        let look = stage == .grown ? nil : stage.rawValue
+        func change(_ pet: inout PetRecord) -> Bool {
+            guard pet.id == id, pet.isGrown, pet.shownStage != stage else { return false }
+            pet.look = look
+            pet.lookChangedAt = Date()
+            track("pet_look_changed", petParameters(pet).merging(["look": stage.rawValue, "out": current?.id == id]) { $1 })
+            return true
+        }
+        var changed = false
+        if var pet = habitat.current, change(&pet) { habitat.current = pet; changed = true }
+        // 기록을 복사해 고친 뒤 되돌려 넣는다. 저장소 안의 기록을 inout으로 넘기면 change 안의 current 읽기와 겹쳐 접근 충돌이 난다.
+        if let index = habitat.collection.firstIndex(where: { $0.id == id }) {
+            var pet = habitat.collection[index]
+            if change(&pet) { habitat.collection[index] = pet; changed = true }
+        }
+        guard changed else { return }
+        habitat.updatedAt = Date()
+        save()
+        desktop?.sync()
+    }
+
     // 나온 친구가 꼬마, 어른이 되는 순간 문 앞에 알 하나가 찾아온다. 이미 기다리는 알이 있으면 쌓지 않고 지나간다.
+    // 자리가 꽉 차 있어도 지나가고 나중에 다시 주지 않는다(EOLLA-45). 전에는 꽉 차도 찾아와 내 펫에 받을 수 없는 알 카드가 보였다.
+    // 어른이 되는 순간에는 나온 펫이 이미 자리에서 빠져 있어 알이 온다. 그래서 다 채운 뒤에는 어른 한 마리마다 알 하나다.
     private func eggVisits(from before: Double, to after: Double) {
-        guard habitat.doorEgg == nil, current?.hatched != false else { return }
+        guard habitat.doorEgg == nil, current?.hatched != false, raisingCount < Self.raisingLimit else { return }
         let crossed = [PetStage.little.start, PetStage.grown.start].contains { before < $0 && after >= $0 }
         guard crossed else { return }
         makeDoorEgg()
@@ -892,21 +950,20 @@ final class PetStore: ObservableObject {
         track("door_egg_arrived", ["egg_species": species, "has_room": hasRoom])
     }
 
-    // 현재 친구를 보관하지 않고 지운다. 첫 화면으로 돌아가 다시 분양받는다.
+    // 설정의 "재설정". 이 Mac과 iCloud 백업의 펫 기록을 모두 지우고 첫 화면으로 돌아간다(EOLLA-181).
+    // 다 자란 펫과 도감, 문 앞 알, 기억한 위치까지 지운다. 전에는 다 자란 펫이 남아 "모두 지운다"는 이름과 달랐다.
+    // 크기, 알림, 백업 같은 설정과 동의는 남겨 첫 만남에서 다시 묻지 않는다. 산 품종은 App Store 구입이라 그대로 남는다.
     func abandon() {
         guard canPersist, current != nil else { return }
         track("pet_reset", petParameters(current).merging(["resting": resting.count, "grown_pets": habitat.collection.count, "door_egg": doorEgg != nil]) { $1 })
         pendingGrowth = 0
         pendingCare = 0
         clearPetInteraction()
-        habitat.legacyResetAt = habitat.resetCutoff
-        let removed = habitat.ownedPets.filter { !$0.isGrown } + [doorEgg].compactMap { $0 }
-        habitat.removedPetIDs = Set((habitat.removedPetIDs ?? []) + removed.map(\.id)).sorted { $0.uuidString < $1.uuidString }
-        // 데리고 나와 있던 다 자란 펫은 사라지지 않고 도감 기록으로 돌아간다(펫은 사라지지 않는다, docs/feature-friends.md 5절).
-        if let pet = current, pet.isGrown, !habitat.collection.contains(where: { $0.id == pet.id }) { habitat.collection.append(pet) }
+        markRemoved((habitat.ownedPets + [doorEgg].compactMap { $0 }).map(\.id))
         habitat.current = nil
         habitat.resting = nil
         habitat.waiting = nil
+        habitat.collection = []
         habitat.doorEgg = nil
         habitat.resetAt = Date()
         habitat.preferences.positionX = nil
@@ -921,7 +978,7 @@ final class PetStore: ObservableObject {
         guard canPersist else { return }
         habitat.preferences.cloudSync = on
         cloudSyncFailed = false
-        cloudStatus = "자동으로 백업합니다"
+        cloudStatus = "자동으로 동기화합니다"
         if on {
             resetCloudWait()
             cloud?.synchronize()
@@ -954,6 +1011,12 @@ final class PetStore: ObservableObject {
         if on { startWeather() } else { weatherWatcher?.stop(); weatherWatcher = nil }
     }
 
+    // 화면이 잠겼거나 꺼졌거나 시스템이 잠든 동안은 아무도 펫을 보지 않으므로 날씨를 받지 않는다(최적화, EOLLA-41).
+    // 그동안 건너뛴 차례가 있으면 풀리는 즉시 받는다. 자리만 비운 경우는 돌아왔을 때 반응이 늦지 않도록 그대로 받는다.
+    private func updateOutsideRest() {
+        weatherWatcher?.resting = sessionLocked || lockedAt != nil || sleeping
+    }
+
     private func startWeather() {
         if weatherWatcher == nil {
             weatherWatcher = WeatherWatcher { [weak self] weather, access in
@@ -963,76 +1026,18 @@ final class PetStore: ObservableObject {
                 self?.weatherAccess = access
             }
         }
+        updateOutsideRest()
         weatherWatcher?.start()
-    }
-
-    // 익숙한 곳 알아보기를 켜고 끈다. 끄면 지금 칸만 잊고, 기록은 forgetPlaces로 지운다.
-    func setPlaces(_ on: Bool) {
-        habitat.preferences.places = on
-        save(toCloud: false)
-        if on { startPlaces() } else { placeWatcher?.stop(); placeWatcher = nil; shyUntil = .distantPast }
     }
 
     // 설정의 위치 권한 버튼. 거절했으면 시스템 설정의 위치 서비스를 열고, 아직 답하지 않았으면 시스템 창을 다시 띄운다.
     // 날씨 받기에 실패했을 때의 다시 시도도 같은 길이다.
     func requestLocation() {
-        if weatherAccess == .denied || placeAccess == .denied {
+        if weatherAccess == .denied {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")!)
             return
         }
         weatherWatcher?.retry()
-        placeWatcher?.retry()
-    }
-
-    // 설정의 "저장된 위치" 목록. 오래 머문 곳부터, 아직 저장하지 않은 지금 칸의 시간까지 더해 보여 준다.
-    var savedPlaces: [SavedPlace] {
-        var seconds = places.seconds
-        if pendingPlace > 0, let place { seconds[place, default: 0] += pendingPlace }
-        return seconds
-            .map { SavedPlace(id: $0.key, seconds: $0.value, here: $0.key == place, familiar: $0.value >= PlaceBook.familiarSeconds) }
-            .sorted { $0.seconds == $1.seconds ? $0.id < $1.id : $0.seconds > $1.seconds }
-    }
-
-    // 저장된 위치 목록을 열었을 때. 칸 이름은 보내지 않고 기억한 칸 수만 남긴다.
-    func viewedPlaces() {
-        track("places_viewed", ["known_places": places.seconds.count])
-    }
-
-    func forgetPlaces() {
-        pendingPlace = 0
-        places = PlaceBook()
-        defaults.removeObject(forKey: Self.placesKey)
-        shyUntil = .distantPast
-    }
-
-    private func startPlaces() {
-        if placeWatcher == nil {
-            placeWatcher = PlaceWatcher { [weak self] cell, access in
-                if let self, access != self.placeAccess { self.track("location_access", ["feature": "places", "access": "\(access)"]) }
-                self?.placeAccess = access
-                if let cell { self?.arrive(at: cell) } else { self?.place = nil }
-            }
-        }
-        placeWatcher?.start()
-    }
-
-    // 칸이 바뀌었을 때(앱을 켠 직후 포함). 낯선 곳이면 15분 동안 낯가리고, 다른 곳에 있다가 익숙한 곳으로 돌아오면 반긴다.
-    func arrive(at cell: String) {
-        if place != cell { flushGrowth() }
-        let previous = place
-        place = cell
-        guard previous != cell, places.hasHome else { return }
-        if !places.isFamiliar(cell) {
-            shyUntil = Date().addingTimeInterval(Self.shySeconds)
-            // 칸 이름(대략적인 위치)은 보내지 않는다. 낯선 곳에 갔다는 사실과 기억한 칸 수만 남긴다.
-            track("place_strange", ["known_places": places.seconds.count])
-        } else if previous != nil {
-            track("place_returned", ["known_places": places.seconds.count])
-            shyUntil = .distantPast
-            celebration += 1
-            reactionUntil = Date().addingTimeInterval(2)
-            mood = .happy
-        }
     }
 
     func updatePreferences(_ change: (inout PetPreferences) -> Void) {
@@ -1072,7 +1077,7 @@ final class PetStore: ObservableObject {
     // 자라는 순간(어른이 되어 종이 드러난 뒤 30분). 메뉴 막대가 이 순간을 크게 받아 준다.
     static let growthMomentSeconds: Double = 1800
     var growthMoment: PetStage? {
-        guard let pet = current, pet.stage == .grown, pet.activeSeconds - pet.stage.start < Self.growthMomentSeconds else { return nil }
+        guard let pet = current, pet.stage == .grown, pet.shownStage == .grown, pet.activeSeconds - pet.stage.start < Self.growthMomentSeconds else { return nil }
         return pet.stage
     }
 
@@ -1083,7 +1088,7 @@ final class PetStore: ObservableObject {
 
     // 지금 먹이를 줄 수 있는지. 먹는 중, 먹다가 들려 쉬는 중, 들려 있을 때, 깨어나는 중, 숨어 있을 때는 줄 수 없다.
     // 숨어 있으면 먹는 모습이 어디에도 보이지 않아 빼 두었다(2026-11-19, 사용자 점검. Windows PetStore.CanFeed와 같다).
-    var canFeed: Bool { meal == nil && !mealResting && mood != .held && !hatching && isVisible && current != nil }
+    var canFeed: Bool { meal == nil && !mealResting && mood != .held && !hatching && petShown && current != nil }
 
     // 먹다가 들려 연출이 끊겨도, 먹기가 원래 끝났을 때(먹이를 준 뒤 mealLength초)까지는 다음 먹이를 줄 수 없다.
     // 들었다 놓으면 바로 또 줄 수 있어서, 물처럼 횟수 제한이 없는 먹이로 게이지를 한 번에 채울 수 있었다(2026-11-22, 사용자 점검. Windows PetStore.MealResting과 같다).
@@ -1157,7 +1162,7 @@ final class PetStore: ObservableObject {
 
     // 관리 창이나 메뉴 막대에서 연출이 끝난 경우. 바탕화면 펫이 보이면 바탕화면이 끝을 알린다(걸어가는 만큼 더 길다).
     func finishMealOffDesktop(_ id: Int) {
-        if !isVisible { finishMeal(id) }
+        if !desktopShown { finishMeal(id) }
     }
 
     func greet() {
@@ -1165,6 +1170,7 @@ final class PetStore: ObservableObject {
         if current?.isEggWaiting == true { hatch(); return }
         guard meal == nil else { return }
         track("pet_greeted", ["stage": current?.stage.rawValue ?? "none", "mood": mood.rawValue])
+        noteGuide(.greet)
         let now = Date()
         greetLevel = current?.stage != .egg && now.timeIntervalSince(greetedAt) < 4 ? min(greetLevel + 1, 2) : 0
         greetedAt = now
@@ -1172,14 +1178,16 @@ final class PetStore: ObservableObject {
         menuBarHops += 1
         reactionUntil = Date().addingTimeInterval(2)
         mood = .happy
-        let lines = Self.greetingLines(stage: current?.stage, at: Date())
+        // 인사말은 보이는 모습을 따른다. 아기 모습을 고른 어른은 아기 말을 한다(EOLLA-204).
+        let lines = Self.greetingLines(stage: current?.shownStage, at: Date())
         greetingLine = lines.filter { $0 != greetingLine }.randomElement() ?? lines[0]
         greeting = true
     }
 
     // 말풍선에 한 줄을 띄우고 잠깐 기뻐한다. 인사, 잠금 해제, 충전이 같이 쓴다.
+    // 들린 동안은 반기지 않는다. 기쁨으로 바뀌면 버둥대던 펫이 앉은 모습으로 끌려다녔다(EOLLA-212).
     private func cheer(_ lines: [String]) {
-        guard current != nil, isVisible, !hatching, meal == nil else { return }
+        guard current != nil, isVisible, !hatching, meal == nil, mood != .held else { return }
         menuBarHops += 1
         reactionUntil = Date().addingTimeInterval(2)
         mood = .happy
@@ -1193,7 +1201,7 @@ final class PetStore: ObservableObject {
         if pet.stage == .egg { cheer([String(localized: "톡."), String(localized: "…톡톡")]); return }
         var lines = [String(localized: "다녀왔어요?"), String(localized: "기다렸어요"), String(localized: "어서 와요")]
         let hour = Calendar.current.component(.hour, from: Date())
-        if (6..<11).contains(hour) { lines.append(String(localized: "좋은 아침!")) }
+        if (6..<11).contains(hour) { lines.append(String(localized: "좋은 아침이에요!")) }
         cheer(lines)
     }
 
@@ -1217,7 +1225,7 @@ final class PetStore: ObservableObject {
         lastBatteryCheck = now
         let next = PetBattery.read()
         if let next, let previous = battery, !previous.onPower, next.onPower, current?.stage != .egg {
-            cheer([String(localized: "힘이 나요!"), String(localized: "충전이다!")])
+            cheer([String(localized: "힘이 나요!"), "\u{26A1}\u{FE0F}"])
         }
         if next != battery { battery = next }
     }
@@ -1226,7 +1234,7 @@ final class PetStore: ObservableObject {
     // 1.6초 안에 방향을 세 번 바꾸면 쓰다듬는 중이 되고, 문지르기를 0.9초 멈추면 끝나며 기뻐한다.
     // 바탕화면은 펫 표면 위에서만(DesktopPetController), 메뉴 막대와 관리 창은 무대 위에서 커서 위치를 넘긴다.
     func rub(x: CGFloat) {
-        guard current != nil, isVisible, !hatching, meal == nil, mood != .held else { return }
+        guard current != nil, petShown, !hatching, meal == nil, mood != .held else { return }
         let now = ProcessInfo.processInfo.systemUptime
         if now - lastRubAt > 0.5 { rubLastX = nil; rubDirection = 0; rubTurns.removeAll() }
         lastRubAt = now
@@ -1251,13 +1259,85 @@ final class PetStore: ObservableObject {
             try? await Task.sleep(for: .seconds(0.5))
             guard let self, self.petting else { return }
             guard ProcessInfo.processInfo.systemUptime - self.lastRubAt >= 0.9 else { self.finishPettingLater(); return }
-            self.petting = false
-            self.pettedAt = Date()
-            self.track("pet_petted", ["stage": self.current?.stage.rawValue ?? "none"])
-            self.menuBarHops += 1
-            self.reactionUntil = Date().addingTimeInterval(1.5)
-            self.mood = .happy
+            self.finishPetting(react: true)
         }
+    }
+
+    // 쓰다듬기를 마친다. 다 받고 끝나면 폴짝 기뻐하고(react), 받는 도중에 들리면 기뻐하지 않고 들린 채로 둔다.
+    // 문지르기를 멈추고 1초 안에 집어 들면 들린 뒤에 기뻐하기가 와서 버둥거림이 앉은 자세로 바뀌었다(EOLLA-205).
+    private func finishPetting(react: Bool) {
+        petting = false
+        pettedAt = Date()
+        track("pet_petted", ["stage": current?.stage.rawValue ?? "none"])
+        noteGuide(.pet)
+        guard react else { return }
+        menuBarHops += 1
+        reactionUntil = Date().addingTimeInterval(1.5)
+        mood = .happy
+    }
+
+    // 펫 다루는 법 튜토리얼(PetGuideView, EOLLA-46). 쓰다듬기처럼 해 보지 않으면 모르는 조작을 관리 창에서 한 번 알려 준다.
+    // 알이 아닌 펫이 있고 아직 본 적이 없으면 띄운다. 알이 깨는 순간과, 이 기능이 생긴 버전으로 업데이트한 뒤 처음 켤 때 여기에 걸린다.
+    var guideDue: Bool {
+        live && canPersist && guide == nil && habitat.preferences.guideSeen != true
+            && current.map { $0.stage != .egg } == true && !hatching
+    }
+
+    // 1초마다 부른다(tick). 켜자마자 덮지 않고 1.5초 뒤에, 막 깨어난 아기는 깨는 연출과 종이 드러나는 줄을 본 뒤(4.5초)에 띄운다.
+    private func checkGuide() {
+        guard guideDue else { guideDueSince = nil; return }
+        let now = Date()
+        let since = guideDueSince ?? now
+        guideDueSince = since
+        if let hatchedAt = current?.hatchedAt, now.timeIntervalSince(hatchedAt) < 15 {
+            if now.timeIntervalSince(hatchedAt) >= 4.5 { beginGuide(.hatch) }
+        } else if now.timeIntervalSince(since) >= 1.5 {
+            beginGuide(.launch)
+        }
+    }
+
+    // 관리 창을 열고(닫혀 있으면) 튜토리얼을 덮는다. 펼쳐 둔 화면은 닫고, 바탕화면 펫은 끝날 때까지 숨긴다.
+    func beginGuide(_ source: PetGuideSource) {
+        guard guide == nil, current.map({ $0.stage != .egg }) == true, !hatching else { return }
+        guideDueSince = nil
+        homePage = nil
+        greeting = false
+        guide = source
+        track("guide_begin", ["source": source.rawValue, "stage": current?.stage.rawValue ?? "none"])
+        desktop?.sync()
+        showHome?("guide")
+    }
+
+    // 끝까지 했든 건너뛰었든(창을 닫아도) 본 것으로 남긴다. step은 끝난 단계 번호, reason은 건너뛴 길(button, escape, closed)이다.
+    func endGuide(finished: Bool, step: Int, reason: String = "button") {
+        guard guide != nil else { return }
+        guide = nil
+        if finished { track("guide_complete") } else { track("guide_skip", ["step": step, "reason": reason]) }
+        if habitat.preferences.guideSeen != true {
+            habitat.preferences.guideSeen = true
+            save(toCloud: false)
+        }
+        desktop?.sync()
+    }
+
+    // 단계 하나를 마쳤을 때. by는 실제로 해 봤는지(action), 다음 버튼으로 넘겼는지(button)다.
+    func trackGuideStep(_ step: Int, name: String, by: String) {
+        track("guide_step", ["step": step, "name": name, "by": by])
+    }
+
+    // 단계를 마쳐 칭찬할 때 폴짝 기뻐한다. 인사로 마친 단계는 이미 기뻐하고 있다.
+    // 들린 채로 쓰다듬기 단계를 마치면 기뻐하지 않는다. 들린 동안 기뻐하면 버둥대던 자세가 앉은 자세로 바뀐다(EOLLA-205).
+    func guideHop() {
+        guard guide != nil, meal == nil, mood != .happy, mood != .held else { return }
+        reactionUntil = Date().addingTimeInterval(1.5)
+        mood = .happy
+    }
+
+    private var guideEvents = 0
+    private func noteGuide(_ action: PetGuideAction) {
+        guard guide != nil else { return }
+        guideEvents += 1
+        guideEvent = PetGuideEvent(action: action, id: guideEvents)
     }
 
     // 펫이 직접 하는 짧은 말. 단계와 시간대마다 몇 줄씩 섞어서 누를 때마다 다르게 들린다.
@@ -1271,7 +1351,7 @@ final class PetStore: ObservableObject {
             var lines = [String(localized: "헤헤"), String(localized: "왔어요?"), String(localized: "여기 있어요!"),
                          String(localized: "심심했어요"), String(localized: "반가워요"), String(localized: "꼬리 봐요")]
             let hour = Calendar.current.component(.hour, from: date)
-            if (6..<11).contains(hour) { lines.append(String(localized: "좋은 아침!")) }
+            if (6..<11).contains(hour) { lines.append(String(localized: "좋은 아침이에요!")) }
             if hour >= 23 || hour < 5 { lines.append(String(localized: "아직 안 자요?")) }
             return lines
         }
@@ -1293,14 +1373,18 @@ final class PetStore: ObservableObject {
             self.habitat.current?.hatchedAt = Date()
             self.habitat.updatedAt = Date()
             self.track("pet_hatched", self.petParameters(self.current))
-            self.reactionUntil = Date().addingTimeInterval(1.5)
-            self.mood = .happy
+            // 깨는 동안 알을 들었으면 들린 채로 둔다. 기뻐하기가 들림을 덮으면 1.5초 뒤 앉은 모습으로 끌려다녔다(EOLLA-212).
+            if self.mood != .held {
+                self.reactionUntil = Date().addingTimeInterval(1.5)
+                self.mood = .happy
+            }
             self.save()
         }
     }
 
     func hold(_ held: Bool) {
         if held, mood != .held { track("pet_picked_up", ["stage": current?.stage.rawValue ?? "none"]) }
+        if held, petting { finishPetting(react: false) }
         if held, let meal { finishMeal(meal.id); restAfterMeal() }
         reactionUntil = held ? .distantFuture : Date().addingTimeInterval(1)
         mood = held ? .held : .happy
@@ -1337,19 +1421,21 @@ final class PetStore: ObservableObject {
                 // 꼬마나 어른이 되는 순간 바탕화면에서도 반짝임을 퍼뜨린다. 예전에는 모델만 바뀌고 끝났다.
                 if pet.stage != .egg { celebration += 1 }
             }
-            // 나온 펫이 어른이 되면 자리 하나가 비므로 기다리던 펫이 들어온다.
-            if updated.isGrown, !pet.isGrown { admitWaiting() }
             if pet.activeSeconds < PetRecord.hatchSeconds, updated.activeSeconds >= PetRecord.hatchSeconds, updated.hatched == false { track("egg_ready", petParameters(updated)) }
         }
         pendingCare = 0
         pendingGrowth = 0
-        if pendingPlace > 0, let place { places.add(pendingPlace, at: place) }
-        pendingPlace = 0
     }
 
     func save(toCloud: Bool = true) {
         flushGrowth()
-        if live { PetAnalytics.shared.preferencesMayHaveChanged() }
+        // 설정이 바뀌었을 때만 사용 통계에 2초 뒤 확인을 맡긴다(EOLLA-188). 전에는 1분마다 도는 자동 저장마다 맡겨서,
+        // 설정을 그대로 두어도 1분마다 사용자 속성을 두 번(이것과 PetAnalytics.sample) 다시 계산했다.
+        // 펫 단계, 종족, 펫 수와 설정 밖의 값(로그인 시 자동 실행, 앱 언어)은 sample이 1분마다 맞춘다.
+        if live, habitat.preferences != analyticsPreferences {
+            analyticsPreferences = habitat.preferences
+            PetAnalytics.shared.preferencesMayHaveChanged()
+        }
         guard canPersist else { return }
         if let data = defaults.data(forKey: Self.key), data != lastLocalData {
             guard let disk = try? JSONDecoder().decode(SavedHabitat.self, from: data),
@@ -1435,7 +1521,7 @@ final class PetStore: ObservableObject {
                 // 새 버전 앱의 기록은 덮지 않는다. 이 Mac의 기록은 그대로 두고 올리기만 멈춘다.
                 if !cloudBlocked { track("cloud_record_unreadable", ["reason": "newer"]) }
                 cloudBlocked = true
-                cloudStatus = "다른 Mac에 더 새로운 버전의 기록이 있어요. 앱을 업데이트하면 다시 백업해요"
+                cloudStatus = "다른 Mac에 더 새로운 버전의 기록이 있습니다. 앱을 업데이트하면 다시 동기화합니다"
             } else if defaults.data(forKey: Self.cloudBrokenKey) != data {
                 // 깨진 기록은 원본을 이 Mac에 보관해 두고, 다음 저장 때 이 Mac의 기록으로 덮는다.
                 defaults.set(data, forKey: Self.cloudBrokenKey)
@@ -1443,7 +1529,7 @@ final class PetStore: ObservableObject {
             }
             return
         }
-        if cloudBlocked { cloudBlocked = false; cloudStatus = "자동으로 백업합니다" }
+        if cloudBlocked { cloudBlocked = false; cloudStatus = "자동으로 동기화합니다" }
         // 원격과 같은 내용이면 다시 올리지 않는다.
         lastCloudData = data
         applyMerged(remote, preferRemote: preferCloud)
@@ -1474,6 +1560,12 @@ final class PetStore: ObservableObject {
         merged.lucky = mine.lucky ?? theirs.lucky
         // 두 Mac에서 따로 깼다면 먼저 깬 때를 남긴다.
         if let hatchedAt = [mine.hatchedAt, theirs.hatchedAt].compactMap({ $0 }).min() { merged.hatchedAt = hatchedAt }
+        // 모습은 나중에 고른 쪽을 따른다(EOLLA-204). 이 필드를 모르는 이전 버전 앱을 거친 기록은 시각이 없어 진다.
+        if mine.lookChangedAt != theirs.lookChangedAt {
+            let chosen = (mine.lookChangedAt ?? .distantPast) > (theirs.lookChangedAt ?? .distantPast) ? mine : theirs
+            merged.look = chosen.look
+            merged.lookChangedAt = chosen.lookChangedAt
+        }
         return merged
     }
 
@@ -1499,8 +1591,10 @@ final class PetStore: ObservableObject {
             result.removedPetIDs = removed.sorted { $0.uuidString < $1.uuidString }
             result.legacyResetAt = cutoff
         }
+        // 재설정으로 지운 ID는 다 자란 펫이어도 되살리지 않는다(EOLLA-181). 예전 재설정은 다 자란 펫을 남겼고 그 ID를 적지 않았으므로,
+        // 예전 초기화 시각(cutoff)보다 먼저 데려온 다 자란 펫은 계속 남는다.
         func retained(_ pet: PetRecord) -> Bool {
-            pet.isGrown || (!removed.contains(pet.id) && pet.adoptedAt > (cutoff ?? .distantPast))
+            !removed.contains(pet.id) && (pet.isGrown || pet.adoptedAt > (cutoff ?? .distantPast))
         }
 
         // 소유 기록을 먼저 모두 합친 뒤 자리를 정한다. 같은 ID의 미수령 알은 후보에서 빠진다.
@@ -1518,20 +1612,43 @@ final class PetStore: ObservableObject {
         if result.current == nil, preferred.resetAt == nil, let fallback = other.current {
             result.current = records.removeValue(forKey: fallback.id)
         }
-        var raising = records.values.filter { !$0.isGrown }.sorted {
+        // 나온 펫도 자라는 중이면 자리 다툼에 같이 넣는다. 먼저 남겨 두었더니 새 Mac에서 받은 알이 다른 Mac에서 오래 키운 펫을 밀어내 지웠다(EOLLA-257, 2026-12-01).
+        var shownID: UUID?
+        if let shown = result.current, !shown.isGrown {
+            records[shown.id] = shown
+            shownID = shown.id
+            result.current = nil
+        }
+        let ranked = records.values.filter { !$0.isGrown }.sorted {
             if $0.activeSeconds != $1.activeSeconds { return $0.activeSeconds > $1.activeSeconds }
             return $0.id.uuidString < $1.id.uuidString
         }
-        if result.current == nil, !raising.isEmpty { result.current = raising.removeFirst() }
-        let room = raisingLimit - (result.current?.isGrown == false ? 1 : 0)
-        result.resting = Array(raising.prefix(room))
-        result.waiting = raising.count > room ? Array(raising.dropFirst(room)) : nil
+        // 두 Mac이 서로 모른 채 받은 펫을 합쳐 자라는 펫이 셋을 넘으면 많이 자란 셋만 남기고 나머지는 지운다(EOLLA-45, 사용자 결정 2026-12-01).
+        // 전에는 대기 칸(waiting)에 흐리게 두어 자라는 펫이 넷 보였다. 옛 기록의 대기 칸 펫도 불러올 때(normalized) 여기서 같이 정리된다.
+        var raising = Array(ranked.prefix(raisingLimit))
+        if result.current == nil, !raising.isEmpty {
+            result.current = raising.remove(at: raising.firstIndex { $0.id == shownID } ?? 0)
+        }
+        result.resting = raising
+        var dropped = ranked.dropFirst(raisingLimit).map(\.id)
+        result.waiting = nil
         result.collection = records.values.filter(\.isGrown).sorted {
             if $0.adoptedAt != $1.adoptedAt { return $0.adoptedAt < $1.adoptedAt }
             return $0.id.uuidString < $1.id.uuidString
         }
         result.doorEgg = result.current == nil ? nil : [preferred.doorEgg, other.doorEgg].compactMap { $0 }.first {
             !ownedIDs.contains($0.id) && retained($0)
+        }
+        // 자리가 꽉 찼으면 문 앞 알은 지나간다(EOLLA-45). 예전 버전이 남긴 기록과 합친 결과도 같다.
+        let raisingCount = (result.current?.isGrown == false ? 1 : 0) + (result.resting?.count ?? 0)
+        if let egg = result.doorEgg, raisingCount >= raisingLimit {
+            result.doorEgg = nil
+            dropped.append(egg.id)
+        }
+        // 지운 펫과 지나간 알의 ID를 남겨, 아직 가진 다른 Mac과 다시 합쳐도 되살아나지 않게 한다.
+        if !dropped.isEmpty {
+            result.removedPetIDs = removed.union(dropped).sorted { $0.uuidString < $1.uuidString }
+            result.legacyResetAt = cutoff
         }
         return result
     }
@@ -1542,12 +1659,12 @@ final class PetStore: ObservableObject {
         lastTick = now
         if !sleeping, !sessionLocked, lockedAt == nil, current?.stage != .egg, current != nil { pendingCare += elapsed }
         refreshCraving()
+        checkGuide()
         checkCareReminder(now)
         // 성장 멈춤은 디버그 창을 열 수 있는 빌드에서만 듣는다. App Store판으로 바꿔 깔면 평소처럼 자란다.
         let growing = !(debugHoldGrowth && DebugAccess.shared.allowed)
         if growing, !sleeping, let pet = current, !pet.isEggWaiting {
             pendingGrowth += elapsed
-            if place != nil { pendingPlace += elapsed }
             var seconds = pet.activeSeconds + pendingGrowth
             if pet.hatched == false { seconds = min(seconds, PetRecord.hatchSeconds) }
             // 알의 금, 부화 대기, 단계, 자라는 순간처럼 화면이 달라지는 경계를 넘을 때만 바로 옮긴다.
@@ -1563,12 +1680,12 @@ final class PetStore: ObservableObject {
             let thermal = ProcessInfo.processInfo.thermalState
             // 사용자가 컴퓨터를 쓰는 동안은 밤에도 깨어 있다. 입력이 3분 없으면 꾸벅 졸고 10분 없으면 웅크려 푹 잔다.
             // 밤(23시부터 6시)에는 더 빨리 잠든다: 1분이면 졸고 3분이면 푹 잔다.
-            // 순서: 컴퓨터 발열, 잠, 낯선 곳, 바깥 날씨. 날씨 반응은 깨어 있을 때만 보인다.
+            // 순서: 컴퓨터 발열, 잠, 바깥 날씨. 날씨 반응은 깨어 있을 때만 보인다.
             let night = hour >= 23 || hour < 6
             // 배터리가 낮으면(전원 없이 15% 이하) 깨어 있어도 꾸벅 존다.
             var next: PetMood = (thermal == .serious || thermal == .critical) ? .warm
                 : idle > (night ? 180 : 600) ? .asleep
-                : idle > (night ? 60 : 180) || battery?.isLow == true ? .sleepy : Date() < shyUntil ? .shy : Self.mood(for: weather)
+                : idle > (night ? 60 : 180) || battery?.isLow == true ? .sleepy : Self.mood(for: weather)
             // 낮잠. 깨어 있을 차례이고 알이 아닐 때만 든다. 처음 20초는 꾸벅 졸다가 웅크려 푹 잔다.
             let date = Date()
             let awake = next != .warm && next != .asleep && next != .sleepy
@@ -1597,30 +1714,38 @@ final class PetStore: ObservableObject {
         // 5분이면 Mac이 깨어 있는 내내 하루 최대 288번 올렸다. 중요한 순간은 따로 바로 올리므로 늘려도 잃는 것이 거의 없다(출시 전 점검, 2026-11-18).
         if now - lastSave >= 60 {
             save(toCloud: now - lastCloudSave >= 900)
-            savePlaces()
             lastSave = now
         }
     }
 
     // 맥북 규칙(TypingMeter의 숫자). 1초마다 부른다.
-    // 밤, 졸거나 잘 때, 들려 있을 때, 낯선 곳, 먹는 중, 알, 숨긴 동안에는 꺼내지 않고, 꺼내 둔 맥북도 넣는다.
+    // 밤, 졸거나 잘 때, 들려 있을 때, 먹는 중, 알, 숨긴 동안에는 꺼내지 않고, 꺼내 둔 맥북도 넣는다. 알과 숨긴 동안에는 키 횟수도 읽지 않는다.
     private func updateWork(_ now: Double) {
         // 설정에서 같이 일하기를 끄면 키 횟수를 읽지 않고 맥북도 넣는다.
         guard habitat.preferences.workAlong != false else {
             if work != nil { work = nil }
             return
         }
-        typing.sample(TypingMeter.keyCount, at: now)
-        let hour = Calendar.current.component(.hour, from: Date())
-        let calm: Set<PetMood> = [.idle, .happy, .warm, .rainy, .snowy, .cold]
-        var able = current.map { $0.stage != .egg } == true && !hatching && isVisible && meal == nil
-            && calm.contains(mood) && !(hour >= 23 || hour < 6) && Date() >= napUntil && !petting
-        let quiet = typing.quietSeconds(at: now)
-        var next: PetWork?
         if let forced = debugWork, current.map({ $0.stage != .egg }) == true {
             if work != forced { work = forced }
             return
         }
+        // 알, 부화 중, 숨긴 동안, 펫이 없을 때는 노트북이 나올 수 없으므로 키 횟수를 읽지 않고 모아 둔 기록도 버린다(EOLLA-249).
+        // 전에는 이때도 1초마다 읽어 3분치를 두었는데, 화면에 아무 표시가 없는 측정이라 App Store 심사 지침 2.5.14에 걸릴 수 있었다.
+        guard current.map({ $0.stage != .egg }) == true, !hatching, isVisible else {
+            typing.reset()
+            if work != nil {
+                workRestUntil = now + TypingMeter.restAfterClose
+                work = nil
+            }
+            return
+        }
+        typing.sample(TypingMeter.keyCount, at: now)
+        let hour = Calendar.current.component(.hour, from: Date())
+        let calm: Set<PetMood> = [.idle, .happy, .warm, .rainy, .snowy, .cold]
+        var able = meal == nil && calm.contains(mood) && !(hour >= 23 || hour < 6) && Date() >= napUntil && !petting
+        let quiet = typing.quietSeconds(at: now)
+        var next: PetWork?
         if work == nil {
             guard able, now >= workRestUntil, typing.keys(in: TypingMeter.window) >= TypingMeter.startKeys else { return }
             workStarted = now
@@ -1679,7 +1804,6 @@ final class PetStore: ObservableObject {
         lockObservers.removeAll()
         desktop?.stop()
         weatherWatcher?.stop()
-        placeWatcher?.stop()
         timer?.invalidate()
         timer = nil
         for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
@@ -1687,11 +1811,6 @@ final class PetStore: ObservableObject {
         if let cloudObserver { NotificationCenter.default.removeObserver(cloudObserver) }
         cloudObserver = nil
         save()
-        savePlaces()
-    }
-
-    private func savePlaces() {
-        if place != nil, canPersist, let data = try? JSONEncoder().encode(places) { defaults.set(data, forKey: Self.placesKey) }
     }
 
     // 디버그 패널(Cmd+D) 전용. 개발 빌드와 TestFlight에서만 열린다(DebugAccess).
@@ -1725,7 +1844,7 @@ final class PetStore: ObservableObject {
         return [
             "model: \(modelID)", "species: \(pet?.species ?? "-")", "rare: \(pet?.isRare ?? false)",
             "activeSeconds: \(Int(pet?.activeSeconds ?? 0))", "hatched: \(pet?.hatched.map(String.init) ?? "nil")",
-            "eggPhase: \(eggPhase?.rawValue ?? "-")", "mood: \(mood.rawValue)", "walking: \(walking)", "place: \(place.map { places.isFamiliar($0) ? "familiar" : "new" } ?? "-") (\(places.seconds.count) cells)", "weather: \(weather?.rawValue ?? "-") (\(String(describing: weatherAccess)))", "meal: \(meal.map { "\($0.food) \($0.reaction.rawValue)" } ?? "-")", "work: \(work?.rawValue ?? "-") (keys/min \(typing.keys(in: 60)))", "petting: \(petting)", "battery: \(battery.map { "\($0.level)% \($0.onPower ? "power" : "battery")" } ?? "-")",
+            "eggPhase: \(eggPhase?.rawValue ?? "-")", "mood: \(mood.rawValue)", "walking: \(walking)", "weather: \(weather?.rawValue ?? "-") (\(String(describing: weatherAccess)))", "meal: \(meal.map { "\($0.food) \($0.reaction.rawValue)" } ?? "-")", "work: \(work?.rawValue ?? "-") (keys/min \(typing.keys(in: 60)))", "petting: \(petting)", "battery: \(battery.map { "\($0.level)% \($0.onPower ? "power" : "battery")" } ?? "-")",
             "meals: \(pet?.meals?.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ") ?? "-")", "color: \(color)",
             "thermal: \(ProcessInfo.processInfo.thermalState.rawValue)", "reducedMotion: \(reducedMotion)"
         ].joined(separator: "\n")
@@ -1762,6 +1881,13 @@ final class PetStore: ObservableObject {
 
     func debugCelebrate() { celebration += 1 }
 
+    // 튜토리얼(디버그 창 동작 탭). 띄우기는 본 기록과 상관없이 바로 띄우고, 기록 지우기는 다음 1.5초 뒤에 저절로 뜨게 한다.
+    func debugGuide() { beginGuide(.debug) }
+    func debugForgetGuide() {
+        habitat.preferences.guideSeen = nil
+        save(toCloud: false)
+    }
+
     // 관리자(디버그 창 "관리자" 칸): 지금 친구의 종을 바로 바꾼다. 유료 품종도 사지 않고 고를 수 있다.
     // 성장 시간, 이름은 그대로 두고, 색은 새 종의 색으로 맞춘다. 개발 빌드와 TestFlight에서만 쓴다.
     func debugSetSpecies(_ id: String) {
@@ -1775,16 +1901,25 @@ final class PetStore: ObservableObject {
         desktop?.sync()
     }
 
-    // 관리자: 문 앞에 알을 바로 부른다(이미 있으면 새 알로 바꾼다).
-    // 개발하며 생긴 펫을 지운다(디버그 창 관리자 탭). 나와 있는 펫은 지우지 않는다. 사용자 화면에는 지우는 기능이 없다(펫은 사라지지 않는다).
+    // 개발하며 생긴 펫을 지운다(디버그 창 관리자 탭). 나와 있는 펫은 지우지 않는다. 사용자 화면에는 지우는 기능이 없다(펫은 사라지지 않는다, EOLLA-35).
+    // 지운 ID를 남긴다. 전에는 남기지 않아 iCloud로 다른 Mac의 기록과 합치면 되살아났다(2026-11-30).
     func debugRemovePet(_ id: UUID) {
         guard canPersist, current?.id != id else { return }
         habitat.resting = resting.filter { $0.id != id }
         habitat.collection.removeAll { $0.id == id }
+        markRemoved([id])
         habitat.updatedAt = Date()
         save()
     }
 
+    // 지운 펫의 ID를 남겨 다른 Mac의 기록과 합칠 때 되살아나지 않게 한다(merged의 retained). 재설정과 디버그 펫 지우기가 같이 쓴다.
+    // removedPetIDs가 처음 생기면 예전 재설정 기준이 resetAt에서 legacyResetAt으로 넘어가므로(resetCutoff), 먼저 지금 기준을 옮겨 둔다.
+    private func markRemoved(_ ids: [UUID]) {
+        habitat.legacyResetAt = habitat.resetCutoff
+        habitat.removedPetIDs = Set((habitat.removedPetIDs ?? []) + ids).sorted { $0.uuidString < $1.uuidString }
+    }
+
+    // 관리자: 문 앞에 알을 바로 부른다(이미 있으면 새 알로 바꾼다).
     func debugDoorEgg() {
         let species = drawSpecies()
         habitat.doorEgg = PetRecord(species: species, color: PetContent.randomColor(species: species), name: Self.randomNames.randomElement(), family: PetContent.family(of: species)?.id ?? PetContent.defaultFamily)
@@ -1812,10 +1947,12 @@ final class PetStore: ObservableObject {
     // 배터리 상태를 흉내 낸다. 다음 배터리 읽기(5초 뒤)가 오면 실제 값으로 돌아간다.
     func debugBattery(level: Int, onPower: Bool) {
         let next = PetBattery.Reading(level: level, onPower: onPower)
-        if let previous = battery, !previous.onPower, onPower { cheer([String(localized: "힘이 나요!"), String(localized: "충전이다!")]) }
+        let plugged = battery.map { !$0.onPower && onPower } == true
         battery = next
         lastBatteryCheck = ProcessInfo.processInfo.systemUptime + 25
         reactionUntil = .distantPast
+        // 반기기는 기분을 되돌린 뒤에 건다. 앞에서 걸면 바로 뒤의 reactionUntil이 지워 말풍선이 뜨지 않았다(2026-11-30 VM 점검).
+        if plugged { cheer([String(localized: "힘이 나요!"), "\u{26A1}\u{FE0F}"]) }
         tick()
     }
 
@@ -1845,13 +1982,6 @@ final class PetStore: ObservableObject {
         }
     }
 
-    // 낯선 곳에 막 온 것처럼 낯가린다. 다시 누르면 끝낸다.
-    func debugShy() {
-        shyUntil = Date() < shyUntil ? .distantPast : Date().addingTimeInterval(Self.shySeconds)
-        reactionUntil = .distantPast
-        tick()
-    }
-
     // 바깥 날씨를 바꾼다. 다음 날씨 받기(30분마다)가 오면 실제 날씨로 돌아간다.
     func debugWeather(_ next: PetWeather?) {
         weather = next
@@ -1862,7 +1992,6 @@ final class PetStore: ObservableObject {
     // 설정 화면의 위치 권한 안내를 실제 권한과 상관없이 바꿔 본다. 다음 위치 받기가 오면 실제 상태로 돌아간다.
     func debugLocation(_ access: LocationAccess) {
         weatherAccess = access
-        placeAccess = access
     }
 
     // 돌봄 게이지를 원하는 값으로 맞춘다. nil은 그대로 둔다.
@@ -1911,9 +2040,9 @@ final class PetStore: ObservableObject {
         habitat.current?.hatchedAt?.addTimeInterval(-seconds)
     }
 
-    // 저장된 선택을 지워 날씨, 위치 기억하기, 돌봄 알림, 함께 일하기를 기본값(켜짐)으로 되돌린다.
+    // 저장된 선택을 지워 날씨, 돌봄 알림, 함께 일하기를 기본값(켜짐)으로 되돌린다.
     func debugResetDefaults() {
-        updatePreferences { $0.weather = nil; $0.places = nil; $0.careReminders = nil; $0.workAlong = nil }
+        updatePreferences { $0.weather = nil; $0.careReminders = nil; $0.workAlong = nil }
         startOutside()
     }
 

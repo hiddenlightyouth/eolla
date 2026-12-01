@@ -70,12 +70,17 @@ private struct MenuBarLabel: View {
     @State private var cap: CGFloat = 1
     // 숨기기와 보이기 전환 동안 그릴 아이콘. 전환이 끝나면 nil로 돌아간다.
     @State private var transition: MenuBarIcon?
+    // 새 알 느낌표. 아이콘 종류처럼 바뀔 때만 다시 그린다.
+    @State private var newEgg: Bool?
     @State private var hops = 0
     @State private var player: Task<Void, Never>?
 
     var body: some View {
         let shown = icon ?? store.menuBarIcon
-        Image(nsImage: (transition ?? shown).image(tilt: tilt, lift: lift, cap: cap)).accessibilityLabel(Text(shown.accessibilityLabel))
+        let mark = newEgg ?? store.menuBarNewEgg
+        // VoiceOver는 상태 뒤에 "새 알이 도착했어요"를 붙여 읽는다.
+        let label = mark ? shown.accessibilityLabel + PetContent.listSeparator + String(localized: "새 알이 도착했어요") : shown.accessibilityLabel
+        Image(nsImage: (transition ?? shown).image(tilt: tilt, lift: lift, cap: cap, newEgg: mark)).accessibilityLabel(Text(verbatim: label))
             .onAppear {
                 delegate.openHome = { openWindow(id: "home") }
                 // 알림을 눌러 앱이 켜지면 창 열기가 준비되기 전에 요청이 올 수 있다. 미뤄 둔 요청을 여기서 연다.
@@ -85,6 +90,7 @@ private struct MenuBarLabel: View {
             // objectWillChange는 값이 바뀌기 전에 오므로 다음 차례에 읽는다.
             .onReceive(store.objectWillChange.receive(on: RunLoop.main)) { _ in
                 let next = store.menuBarIcon
+                if store.menuBarNewEgg != mark { newEgg = store.menuBarNewEgg }
                 if next != shown {
                     // 숨길 때는 알이 열려 빈 껍데기가 되고, 다시 보이면 뚜껑이 닫힌 뒤 폴짝 뛴다.
                     if next == .away, shown != .away { change(to: next, through: .leave) } else if shown == .away, next != .away { change(to: next, through: .comeBack) } else { icon = next }
@@ -177,6 +183,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         Self.shared = self
+        // 포인터 설명(.help)이 macOS 기본값으로는 너무 늦게 떠서 0.3초로 줄인다(EOLLA-254). 첫 설명이 뜨기 전에 등록해야 한다.
+        UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": 300])
         PetCareNotifications.shared.attach()
         // 펫이 없는 첫 실행에는 온보딩 창이 뜨므로 보통 앱처럼 시작한다.
         if store.current == nil { NSApp.setActivationPolicy(.regular) }
@@ -194,8 +202,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 상점이 꺼져 있으면(1.0) StoreKit을 시작하지 않는다(BreedShop.enabled).
         if BreedShop.shared.isOpen { BreedShop.shared.start() }
         AppUpdate.shared.start()
+        // 지난번에 못 보낸 피드백이 있으면 이어서 보낸다(낙관적 처리, EOLLA-213).
+        PetFeedbackOutbox.shared.start()
         // TestFlight 여부(DebugAccess.check)는 사용 통계의 배포 경로 표시에만 쓰므로 사용 통계를 켠 사람만 PetAnalytics.begin에서 확인한다.
         // 고르기 전에 실행할 때마다 App Store 거래 정보(AppTransaction)를 묻지 않는다(EOLLA-38 재점검).
+        // 튜토리얼(PetGuideView)이 뜰 때 관리 창이 닫혀 있으면 연다.
+        store.showHome = { [weak self] source in self?.showHome(from: source) }
         let desktop = DesktopPetController(store: store)
         store.desktop = desktop
         desktop.sync()
@@ -237,6 +249,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
     }
 
+    // 메뉴 막대의 "피드백 보내기". 관리 창의 다른 화면 위에 피드백 화면을 펼친다.
+    func showFeedback() {
+        store.homePage = .feedback
+        showHome(from: "feedback")
+    }
+
     func closeWindows() {
         for window in NSApp.windows where isAppWindow(window) { window.close() }
     }
@@ -263,7 +281,7 @@ struct PetMenuView: View {
     var body: some View {
         // App Store에 새 버전이 있으면 맨 위에 알린다(AppUpdate).
         if let version = update.available {
-            Button("새 버전 \(version) 업데이트") { menuAction("update"); update.openStore() }
+            Button("새 버전 \(version) 업데이트") { menuAction("update"); update.openStore(from: "menu_bar") }
             Divider()
         }
         Button("Eolla 열기") { AppDelegate.shared?.showHome() }
@@ -272,16 +290,27 @@ struct PetMenuView: View {
             menuAction(store.isVisible ? "hide" : "show")
             store.updatePreferences { $0.visible.toggle() }
         }.disabled(store.current == nil)
-        Menu("간식 주기") {
-            ForEach(store.foods(.snack)) { food in
-                Button(food.localizedName) { menuAction("snack"); store.feed(food.id) }
+        // 줄 수 없을 때(알, 먹는 중, 숨김 등)는 꺼진 버튼으로 둔다. 메뉴 막대 메뉴에서는 Menu에 건 .disabled가 먹지 않아
+        // 켜진 채로 빈 하위 메뉴가 열렸다(EOLLA-209, Tahoe 26.6.2 VM). 물 주기(Button)는 제대로 꺼졌다.
+        let snacks = store.foods(.snack)
+        if snacks.isEmpty || !store.canFeed {
+            Button("간식 주기") {}.disabled(true)
+        } else {
+            Menu("간식 주기") {
+                ForEach(snacks) { food in
+                    Button(food.localizedName) { menuAction("snack"); store.feed(food.id) }
+                }
             }
-        }.disabled(store.foods(.snack).isEmpty || !store.canFeed)
+        }
         Button("물 주기") {
             menuAction("water")
             if let water = store.foods(.drink).first { store.feed(water.id) }
         }.disabled(store.foods(.drink).isEmpty || !store.canFeed)
         // 펫 바꾸기는 메뉴 막대에 두지 않고 관리 창의 "내 펫" 화면에서만 한다. 새 알은 관리 창 첫 화면의 알 도착 칸이 알린다(2026-11-17 사용자 결정).
+        Divider()
+        // 피드백 보내기(EOLLA-213). 관리 창을 열고 피드백 화면을 펼친다. 펫이 없는 첫 실행(온보딩)에는 막는다.
+        Button("피드백 보내기") { menuAction("feedback"); AppDelegate.shared?.showFeedback() }
+            .disabled(store.current == nil)
         Divider()
         Button("종료") { menuAction("quit"); NSApp.terminate(nil) }.keyboardShortcut("q")
     }
@@ -310,8 +339,10 @@ struct PetLabView: View {
             Text("펫 작업실").font(.title2)
             Text("실제 펫의 성장과 저장 데이터에는 영향을 주지 않아요.").font(.caption).foregroundStyle(.secondary)
             PetSceneView(modelID: model, color: color, mood: mood, reducedMotion: reduced, rare: rare, egg: egg).frame(height: 350)
-                .overlay(alignment: .top) {
-                    if model == "egg" && egg == .ready { EggCallBubble(reducedMotion: reduced).padding(.top, 24) }
+                .overlay {
+                    GeometryReader { geometry in
+                        if model == "egg" && egg == .ready { EggCallBubble(reducedMotion: reduced, area: geometry.size, top: 24) }
+                    }
                 }
             if model == "egg" {
                 // 부화를 다시 보려면 다른 단계를 골랐다가 hatching을 고른다.

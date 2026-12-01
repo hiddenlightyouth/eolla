@@ -7,20 +7,26 @@ import AppKit
 // 2. eggReady: 부화를 기다리는 알. 위쪽을 가로지르는 금이 간다
 // 3. away: 펫을 숨긴 동안. 위가 깨져 열린 빈 알껍데기라 "펫이 나가 있음"으로 읽힌다(피드백 13번)
 // 4. asleep: 펫이 자는 동안. 무늬 점 하나를 빼고 오른쪽 위에 작은 z를 띄운다
+// 새 알(문 앞 알)이 와 있으면 알을 조금 줄여 왼쪽 아래로 두고 오른쪽 위에 느낌표를 띄운다(EOLLA-251, 사용자 결정 2026-12-01).
+// 관리 창을 열기 전에도 알이 온 것을 알게 한다. 자는 동안은 z 대신 느낌표다. 숨긴 동안(빈 알껍데기)은 띄우지 않는다.
 enum MenuBarIcon: String {
     case egg, eggReady, away, asleep
 
     var image: NSImage { image(tilt: 0, lift: 0) }
 
+    // 느낌표를 실제로 그리는지. 빈 알껍데기에는 붙이지 않는다.
+    private func showsNewEgg(_ newEgg: Bool) -> Bool { newEgg && self != .away }
+
     // tilt는 기본 기울기(8도)에 더하는 각도(도), lift는 위로 뜬 높이(pt)다. 움직임(MenuBarMotion)이 장면마다 부른다.
     // cap은 빈 알껍데기(away)에서 깨진 윗부분이 떠난 정도다. 0이면 아직 붙어 있고(금 간 알), 1이면 다 날아가 없다.
     // 같은 모습은 한 번만 그리고 기억해 둔다. 움직이는 동안 매 장면 새로 그리지 않는다.
-    func image(tilt: CGFloat, lift: CGFloat, cap: CGFloat = 1) -> NSImage {
-        let key = "\(rawValue) \(Int((tilt * 10).rounded())) \(Int((lift * 10).rounded())) \(Int((cap * 20).rounded()))"
+    func image(tilt: CGFloat, lift: CGFloat, cap: CGFloat = 1, newEgg: Bool = false) -> NSImage {
+        let mark = showsNewEgg(newEgg)
+        let key = "\(rawValue) \(mark) \(Int((tilt * 10).rounded())) \(Int((lift * 10).rounded())) \(Int((cap * 20).rounded()))"
         if let cached = Self.cache[key] { return cached }
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
             NSColor.black.set()
-            self.draw(tilt: tilt, lift: lift, cap: cap)
+            self.draw(tilt: tilt, lift: lift, cap: cap, newEgg: mark)
             return true
         }
         image.isTemplate = true
@@ -48,9 +54,15 @@ enum MenuBarIcon: String {
         path.stroke()
     }
 
-    private func draw(tilt: CGFloat, lift: CGFloat, cap: CGFloat) {
-        // z는 기울이지 않고 제자리에 둔다. 알이 흔들려도 글자는 떨지 않는다.
-        if self == .asleep {
+    private func draw(tilt: CGFloat, lift: CGFloat, cap: CGFloat, newEgg: Bool) {
+        // 느낌표와 z는 기울이지 않고 제자리에 둔다. 알이 흔들려도 글자는 떨지 않는다.
+        if newEgg {
+            let bar = NSBezierPath()
+            bar.move(to: NSPoint(x: 15.6, y: 16.9))
+            bar.line(to: NSPoint(x: 15.6, y: 13.0))
+            Self.stroke(bar, width: 1.7)
+            NSBezierPath(ovalIn: NSRect(x: 14.75, y: 10.2, width: 1.7, height: 1.7)).fill()
+        } else if self == .asleep {
             let z = NSBezierPath()
             z.move(to: NSPoint(x: 13.4, y: 16.6))
             z.line(to: NSPoint(x: 16.4, y: 16.6))
@@ -59,10 +71,10 @@ enum MenuBarIcon: String {
             Self.stroke(z, width: 1.1)
         }
         // 바닥 가운데를 축으로 기울인다. 알이 바닥에 놓인 채 데굴 흔들리는 느낌이 난다.
-        // 자는 알은 z가 들어갈 자리를 비우도록 조금 작게 왼쪽 아래로 둔다.
+        // 자는 알과 새 알이 온 알은 z나 느낌표가 들어갈 자리를 비우도록 조금 작게 왼쪽 아래로 둔다.
         let transform = NSAffineTransform()
         transform.translateX(by: 0, yBy: lift)
-        if self == .asleep {
+        if self == .asleep || newEgg {
             transform.translateX(by: -0.6, yBy: 0)
             transform.translateX(by: 9, yBy: 1.6)
             transform.scale(by: 0.88)

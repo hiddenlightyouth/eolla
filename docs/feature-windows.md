@@ -1,7 +1,12 @@
 # Windows판 기획
 
 > 2026-11-16, 사용자와 나눈 대화를 정리했다. 기술 구성은 에이전트 제안이고, 결정한 것 절만 사용자가 정했다.
+> 2026-11-27, 장소 기억하기(익숙한 곳, 낯가림, 저장된 위치 목록, Nominatim 동네 이름, `places.json`)를 macOS와 같이 지웠다(EOLLA-185). Windows판은 켤 때 남은 `places.json`을 지운다. 날씨 반응과 위치는 그대로다.
 > 2026-11-19, 첫 Windows판 코드를 별도 저장소 `eolla-windows`(로컬 `../eolla-windows`)에 만들었다. GitHub Actions의 Windows 러너에서 빌드하고 켜서 화면을 찍는 것까지 확인했고, 실제 PC에서 손으로 조작해 보지는 않았다(아래 구현 상태와 "Windows에 아직 반영되지 않은 변경" 표).
+
+> 2026-12-01, macOS에 먼저 들어간 재설정(EOLLA-235), 판타지 털색 없앰(EOLLA-236), 쓰다듬다 들기(EOLLA-237), 짧은 동작 프레임(EOLLA-238), 상태 한 줄과 내 펫 자리와 용어(EOLLA-239), 이름 바깥 클릭 저장과 12자와 트레이 먹이 줄(EOLLA-240), 피드백 보내기(EOLLA-242)를 Windows에 옮기고 아래 미반영 표에서 지웠다. 11월 25일 이전 줄(튜토리얼, 압축 모델, 잠 모델, 도감, 카드 둘째 줄, 민수님 펫 디자인)은 2026-11-27 따라잡기(EOLLA-164, EOLLA-166)에서 이미 옮겨 함께 지웠다. 남은 것은 걸을 때 멈칫 측정(EOLLA-206)과 실제 PC 손 확인이다. 피드백을 받는 서버는 번체(`zh-Hant`)도 받는다(EOLLA-241).
+
+> 2026-11-27, 자거나 조는 펫을 쓰다듬는 동안 바탕화면 하트는 초당 최대 60장, 절전 모드에서는 최대 30장으로 그린다.
 
 ## 한 줄 요약
 
@@ -15,19 +20,19 @@ Windows판은 C# (.NET) 네이티브 앱으로 따로 만들고, 펫 모델과 �
 | --- | --- | --- |
 | 리소스(종족, 모델, 색, 음식 JSON, Pretendard) | `eolla-windows/Resources`. 이 저장소의 `eolla/Resources`를 `scripts/sync-resources.sh`(또는 `.ps1`)로 복사한다 | 만듦 |
 | 펫 그리기 | Direct3D 11(Vortice). macOS `PetSceneController`의 노드 구조, 부위와 피벗, 색 공식(`PetTint`), 조명, 카메라 구도를 숫자 그대로 옮겼다 | 만듦, Windows 러너와 Mac 확인용 CPU 렌더러에서 그림 확인 |
-| 움직임 | 숨쉬기, 깜빡임, 스스로 고르는 시선, 돌아서기와 거울상, 걷기(실제 속도에 맞춘 걸음 박자, 반대쪽 출발 때 먼저 돌아서기, 앞 기울기), 달리기, 매달리기, 헤엄, 잠, 졸음, 자다 깨면 기지개, 쓰다듬기, 하품과 혀, 추위 떨림, 낯가림, 품종 버릇, 꼬리 떨어지기, 알의 금과 움찔과 흔들림, 부화, 등장, 펫 바꾸기, 단계 오를 때 반짝임. 관리 창 무대는 보이지 않거나 다른 앱을 쓰는 동안 장면 갱신을 통째로 건너뛰어, macOS에서 고친 멈춘 무대의 앞 모델 겹침(EOLLA-30)이 생기지 않는다 | 만듦 |
+| 움직임 | 숨쉬기, 깜빡임, 스스로 고르는 시선, 돌아서기와 거울상, 걷기(실제 속도에 맞춘 걸음 박자, 반대쪽 출발 때 먼저 돌아서기, 앞 기울기), 달리기, 매달리기, 헤엄, 잠, 졸음, 자다 깨면 기지개, 쓰다듬기, 하품과 혀, 추위 떨림, 품종 버릇, 꼬리 떨어지기, 알의 금과 움찔과 흔들림, 부화, 등장, 펫 바꾸기, 단계 오를 때 반짝임. 관리 창 무대는 보이지 않거나 다른 앱을 쓰는 동안 장면 갱신을 통째로 건너뛰어, macOS에서 고친 멈춘 무대의 앞 모델 겹침(EOLLA-30)이 생기지 않는다 | 만듦 |
 | 바탕화면 펫 창 | 레이어드 창 + `UpdateLayeredWindow`, 픽셀 알파로 클릭 통과, 끌기, 클릭 인사, 오른쪽 클릭 메뉴, 머리 위 말풍선 | 만듦, 투명하게 뜨는 것은 Windows 러너에서 확인, 마우스 조작은 확인 필요 |
 | 돌아다니기 | macOS `DesktopPetController`의 숫자(옆 110, 위아래 55, 초당 45와 110과 28)를 화면 픽셀로 옮김 | 만듦 |
 | 성장과 저장 | `%LOCALAPPDATA%\Eolla\habitat.json`. macOS `SavedHabitat`과 바이트까지 같은 JSON(Swift `JSONEncoder`로 만든 기록으로 테스트) | 만듦 |
 | 반응 | 유휴 시간(`GetLastInputInfo`), 배터리(`GetSystemPowerStatus`), 발열 대신 CPU 사용률, 화면 잠금, 화면 꺼짐(macOS `screensDidSleep` 대신 `GUID_CONSOLE_DISPLAY_STATE`, 2026-11-24), 시스템 잠자기 | 만듦 |
 | 날씨 반응 | 비, 눈, 추위, 더위와 비와 눈 효과. WeatherKit 대신 MET Norway, 위치는 `Windows.Devices.Geolocation` | 만듦(2026-11-21), 실제 PC 확인 필요 |
-| 익숙한 곳과 낯선 곳 | 3km 칸, 3시간이면 익숙한 곳, 낯선 곳 15분 낯가림, 귀가 반김, 저장된 위치 목록(동네 이름은 OpenStreetMap Nominatim), 기억한 장소 지우기. `%LOCALAPPDATA%\Eolla\places.json` | 만듦(2026-11-21), 실제 PC 확인 필요 |
 | 함께 일하기 | 키 누른 횟수(Raw Input)와 블록 노트북. 따라 치기, 빨리 치기, 생각, 기지개, 쉬기 | 만듦(2026-11-21), 실제 PC 확인 필요 |
 | 그리기 쉬기와 전원 | 잠금, 화면 꺼짐, 깊은 잠에서 그리기 멈춤(비나 눈이 내리면 깊은 잠에도 그린다), 배터리와 절전 모드(또는 발열)에서 덜 그리기. 그리기 박자는 고해상도 대기 타이머로 맞춘다(기본 해상도의 `Thread.Sleep`은 30장을 21장쯤으로 떨어뜨렸다, EOLLA-25) | 만듦(2026-11-21), 고침(2026-11-24) |
 | 먹이와 돌봄 게이지 | 오른쪽 클릭, 트레이, 홈에서 먹이. 배부름 거절, 좋아하는 음식, 열 칸 게이지, 시무룩한 눈물, 먹이와 물 생각 풍선 | 만듦 |
 | 트레이 | 메뉴 막대 대신 알림 영역 아이콘과 메뉴. macOS의 알 그림 네 가지와 흔들림, 숨김과 등장, 반김 동작을 프레임별 아이콘으로 표시한다 | 만듦 |
 | 관리 창 | WinUI 3. 첫 만남, 홈, 내 펫, 도감, 새 알 확률, 설정 | 만듦, 페이지마다 그려지는 것은 Windows 러너에서 확인, 조작은 확인 필요 |
 | 화면 언어 | 한국어, 영어, 일본어, 중국어 간체, 중국어 번체(시스템 따르기 포함). 일본어와 간체는 macOS 번역을 따른다. 번체는 Windows에만 있다(아래 Windows에만 있는 것) | 만듦 |
+| 피드백 보내기 | macOS와 같은 화면, 같은 API(`platform: "windows"`, `channel: "direct"`), 같은 보낼 줄 규칙(`FeedbackOutbox`). 보낼 줄은 `%LOCALAPPDATA%\Eolla\Feedback\outbox.json`. iCloud 줄은 보내지 않고 시스템 줄은 Windows 버전과 BIOS 기기 모델이다 | 만듦(2026-12-01, EOLLA-242), 실제 PC 확인 필요 |
 | 디버그 창과 점검 기록 | `--debug` 또는 관리 창 Ctrl+Shift+D. `%LOCALAPPDATA%\Eolla\debug.log` | 만듦 |
 | 로그인 시 자동 실행 | 레지스트리 Run 키. 첫 만남과 설정에서 고른 사람만 | 만듦 |
 | 배포 | GitHub Actions에서 x64, ARM64 빌드와 Velopack 배포 파일. `v` 태그를 올리면 eolla-downloads Release에 자동으로 공개하고 사이트 버튼과 앱 업데이트가 그 파일을 쓴다. 서명 없이 낸다(결정한 것 5번) | 만듦 |
@@ -44,7 +49,7 @@ Windows판은 C# (.NET) 네이티브 앱으로 따로 만들고, 펫 모델과 �
 
 ### 왜 따로 만드는가
 
-펫이 이미 데이터다. `eolla/Resources`의 `pet-models.json`, `*.family.json`, `colors.json`, `foods.json`, `food-models.json`에 칸(cell), 부위, 피벗, 슬롯이 모두 들어 있다. Windows판은 이 JSON을 그대로 읽고, 앱 껍데기와 그리기만 새로 쓴다.
+펫이 이미 데이터다. `eolla/Resources`의 `pet-models.json`, `*.family.json`, `foods.json`, `food-models.json`에 칸(cell), 부위, 피벗, 슬롯이 모두 들어 있다. Windows판은 이 JSON을 그대로 읽고, 앱 껍데기와 그리기만 새로 쓴다.
 
 검토했지만 고르지 않은 길은 다음과 같다.
 
@@ -65,8 +70,19 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 
 | 날짜 | 변경 | 이유 | 해야 할 일 |
 | --- | --- | --- | --- |
-| 2026-11-19 | Windows판의 손 조작 확인 | Mac에서는 Windows 앱을 실행할 수 없다. 공통 로직 테스트(Mac과 Windows에서 통과), GitHub Actions Windows 빌드(x64, ARM64), Windows 러너에서 앱을 켜 바탕화면 펫과 관리 창 페이지마다 화면을 찍는 확인까지만 했다. 마우스 조작은 확인하지 못했다 | Windows PC에서 클릭 통과, 끌기, 클릭 인사, 쓰다듬기, 오른쪽 클릭과 트레이 메뉴, 먹이, 여러 모니터와 배율, 로그인 시 자동 실행, Velopack 설치와 업데이트를 확인한다 |
-| 2026-11-22 | 민수님 `feat/pet-design`: 먹이를 준 뒤 5초 다시 주기 막기와 자다 깨서 먹기(`mealResting`, `mealWake`), 고양이와 강아지와 도마뱀 모양(들림 전용 자세 `-hold`, 잠, 걷기, 꼬마 비율, 크림색 흰 털), 움직임(쉴 때 고개 멈춤, 종족별 걸음새, 연달아 누르기, 달리기 확률, 들면 버둥대다 늘어짐, 자다 뒤척임) | macOS 저장소에만 커밋되어 2026-11-24 `develop`에 머지했다. Windows 저장소에는 대응 커밋이 없다 | `scripts/sync-resources.sh`로 `pet-models.json`을 맞추고, 먹이 잠금과 자다 깨서 먹기, 걸음새와 달리기 확률, 들림과 잠 동작을 Windows 장면과 상태에 옮긴다. 민수님 Windows 브랜치 `fix/macos-polish-1120`(Windows `develop`과 충돌)도 함께 정리한다 |
+| 2026-12-01 | 같은 종 털색끼리 구분되게 hex 조정(EOLLA-255): 치즈, 러시안블루, 페르시안, 랙돌, 누렁이, 비숑, 포메라니안 | 라벨이 macOS뿐 | 리소스 동기화로 `cat.family.json`, `dog.family.json` 복사본 맞추기 |
+| 2026-12-01 | 걷기와 들림 비율, 들림이 풀리는 경로(EOLLA-212): 고양이와 강아지의 걷는 몸통을 길고 낮게(아기와 꼬마 9칸, 어른 12칸, 높이 머리의 0.65배, 꼬마만 한 칸 도톰), 들림 몸통을 걷기의 60%와 머리 폭의 0.4배로 바꿔 `pet-models.json`을 다시 만들었다. 들고 있는 동안 화면 잠금 해제나 충전 반기기(`cheer`)와 부화 끝이 기분을 기쁨으로 덮어 앉은 모습으로 끌려다니던 것을 막았다 | Jira 라벨이 macOS뿐이다(AGENTS.md 7번) | 동기화 스크립트로 `Resources/pet-models.json` 복사본 맞추기. `PetStore`의 반기기와 부화 끝에 들림 조건 더하기 |
+| 2026-12-01 | 털색 동그라미 포인터 설명(EOLLA-254): 못 만난 색의 설명을 "아직 못 만난 색상"에서 "잠긴 색상"으로 바꾸고, 앱이 시작할 때 포인터 설명 지연을 0.3초로 줄였다. 도감 칸의 만난 펫 그림을 높이의 82%에서 70%로 줄였다 | Jira 라벨이 macOS뿐이다(AGENTS.md 7번) | `Strings.CoatNotFound`의 네 언어 문구를 "잠긴 색상"(Locked color, ロック中の色, 未解锁的颜色)으로 바꾸기. `HomeWindow.Pets.cs` 툴팁이 늦게 뜨는지 재 보고, 늦으면 `ToolTipService.InitialShowDelay`를 같은 0.3초로. 도감 칸 그림이 실루엣보다 너무 커 보이면 같은 비율로 줄이기 |
+| 2026-12-01 | 새 알 알림(EOLLA-251): 관리 창 첫 화면의 새 알 칸을 왼쪽 아래에서 오른쪽 위 버튼 줄 아래의 유리 알약(알 그림, "새 알이 도착했어요", 알 받기)으로 옮기고 긴 설명을 뺐다. 새 알이 와 있고 자리가 있으면 메뉴 막대 알 오른쪽 위에 느낌표가 뜬다(숨긴 동안의 빈 알껍데기에는 없음) | Jira 라벨이 macOS뿐이다(AGENTS.md 7번) | `HomeWindow.Home.cs`의 새 알 칸을 오른쪽 위 알약으로 옮기고 설명 문구 빼기. 트레이 아이콘에 같은 조건(문 앞 알이 있고 자리가 있음)으로 느낌표 그리기와 툴팁에 "새 알이 도착했어요" 붙이기. 저장 형식은 그대로 |
+| 2026-12-01 | 타자 칠 때 그리는 장 수(EOLLA-250): 노트북으로 타자 치는 동안 바탕화면 펫을 전원 연결 60장, 배터리 40장(120Hz가 아닌 화면은 30장), 저전력 30장으로 그린다. 전에는 쉬는 박자(30, 24, 15장)라 빨리 칠 때 몸 튀기가 끊겼다 | Windows는 이번에 고려하지 않기로 했다(사용자 결정, 2026-12-01). Jira 라벨도 macOS뿐이다 | `PetScene.Motion.cs`의 `DesiredFrameRate`에서 타자 치기와 빨리 치기를 같은 박자로 올린다. Windows 그리기 박자는 최대 60장이라 배터리 40장은 고르게 나뉘는지 보고 정한다 |
+| 2026-12-01 | 함께 일하기 점검(EOLLA-249): 펫이 알이거나 부화 중, 숨긴 동안, 펫이 없을 때는 키 누른 횟수를 읽지 않고 모아 둔 기록도 버린다. 우클릭 메뉴의 약한 참조 경고는 macOS 코드에만 있는 문제다 | Jira 라벨이 macOS뿐이다(AGENTS.md 7번) | Windows판 타이핑 세기에 같은 조건(알, 부화, 숨김, 펫 없음이면 읽지 않고 기록 버림)을 넣는다. 메뉴 막대 체크 항목은 EOLLA-252에서 뺐으니 트레이에도 두지 않는다 |
+| 2026-12-01 | 종 카드에서 색 넘겨 보기(EOLLA-39): 도감 칸과 내 펫 어른 카드의 털색 동그라미를 누르면 같은 종의 다른 색 펫이 보인다. 못 만난 색은 빈 테두리로 누를 수 없고, 같은 색이 여럿이면 수를 적고 다시 누를 때마다 차례로 보이며, 금빛 특별 무늬 펫이 있는 색은 금빛 고리를 두른다. 내 펫 어른은 종마다 카드 하나로 모아 누르면 보이는 펫이 나온다 | Jira 라벨이 macOS뿐이다(AGENTS.md 7번) | `HomeWindow`의 도감 칸과 내 펫 어른 묶음에 같은 부품(넘겨 보는 순서: 털색 순서와 입양 순서). 저장 형식은 그대로 |
+| 2026-12-01 | 내 펫 칸 정리(EOLLA-45): 자리가 꽉 차면 새 알이 오지 않고, 기다리던 문 앞 알도 자리가 차면 지나간다(지나간 알과 지운 펫의 ID는 `removedPetIDs`). 내 펫의 새 알 카드는 자리가 있을 때만 보인다. 합쳐서 자라는 펫이 셋을 넘으면 많이 자란 셋만 남기고 나머지를 지우며, 대기 칸과 "대기 중" 카드, 피드백의 `waiting`을 없앴다 | Jira 라벨이 macOS뿐이다(AGENTS.md 7번) | `PetStore.Pets.cs`의 알 방문에 자리 조건, 펫을 데리고 나올 때와 불러올 때 꽉 차면 문 앞 알 지우기, 대기 칸 들이기(`RaisingLimit` 아래 반복)와 대기 펫을 지우기로 바꾸기. `HomeWindow.Pets.cs`의 새 알 카드는 자리가 있을 때만, 대기 카드 빼기. 피드백의 `waiting` 빼기. 저장 형식은 그대로(`waiting`은 읽기만) |
+| 2026-12-01 | EOLLA-257: iCloud 합치기에서 나와 있는 자라는 펫도 많이 자란 셋을 고르는 데 같이 넣는다(새 Mac의 알이 오래 키운 펫을 밀어내 지우던 것). 장면 키에 진짜 단계를 넣지 않아 부화와 성장 때 펫 바꾸기 연출이 나오지 않는다 | Jira 라벨이 macOS뿐이다(AGENTS.md 7번) | 위 EOLLA-45 반영 때 `PetStore.Pets.cs` 합치기에서 나온 펫도 순위에 넣기. 모습 고르기(EOLLA-204)를 옮길 때 장면 키는 고른 모습만 쓰기 |
+| 2026-12-01 | 어른 펫의 모습 고르기(EOLLA-204): 내 펫의 현재 펫이 어른이면 카드 안 아래쪽에 에어팟 듣기 모드 모양의 모습 고르기(고르면 바로 보임), 다른 어른 카드의 VoiceOver 이름에 "아기 모습", "꼬마 모습"(카드 그림 위 표시는 EOLLA-253에서 뺐다), 상점 알 받기 확인 창의 안내 문장 삭제, 고른 모습을 `PetRecord.look`과 `lookChangedAt`으로 저장, 모델과 무대 크기와 인사말만 보이는 단계(`shownStage`)를 따름, 모습이 바뀌면 펫 바꾸기 연출. 같은 날 디버그 펫 지우기가 지운 ID를 `removedPetIDs`에 남김 | Jira 라벨이 macOS뿐이다(AGENTS.md 7번) | Core `PetRecord`에 `look`, `lookChangedAt`(JSON 이름 같게, 비우면 쓰지 않음)과 `ShownStage`를 더하고 모델 이름, 크기, 인사말을 그 값으로. `HomeWindow.Pets`의 현재 펫 카드에 모습 고르기, 카드 접근성 이름의 모습. 상점 확인 창 문장 삭제. 디버그 펫 지우기도 `RemovedPetIDs`에 남긴다 |
+| 2026-12-01 | App Store 새 버전 알림(EOLLA-234): 시스템 알림, 같은 버전은 7일에 한 번, 설정 "업데이트 알림" 토글, 위쪽 버튼 글자 "업데이트 준비됨"과 금빛 빛줄기가 도는 테두리 | Jira 이슈 라벨이 macOS뿐이다(Windows 제외, 사용자 결정) | Windows판 업데이트 방식(exe 배포)에 맞춰 같은 7일 간격 알림과 반짝이는 버튼을 둘지 정한다 |
+| 2026-11-30 | 걸을 때 멈칫(EOLLA-206): macOS는 창을 정수 pt로 옮기고 남는 소수 자리만큼 장면 안에서 펫을 옮겨 그린다(`DesktopPetController.walkNudge`) | Jira 이슈 라벨이 macOS뿐이다 | Windows에서 걷는 동안 창 위치가 정수 픽셀이나 DIP로 맞춰져 같은 멈칫이 생기는지 측정하고, 생기면 같은 방식으로 남는 자리를 장면에서 옮긴다 |
+| 2026-11-19 | Windows판의 손 조작 확인 | Mac에서는 Windows 앱을 실행할 수 없다. 공통 로직 테스트(Mac과 Windows에서 통과), GitHub Actions Windows 빌드(x64, ARM64), Windows 러너에서 앱을 켜 바탕화면 펫과 관리 창 페이지마다 화면을 찍는 확인까지만 했다. 마우스 조작은 확인하지 못했다 | Windows PC에서 클릭 통과, 끌기, 클릭 인사, 쓰다듬기, 오른쪽 클릭과 트레이 메뉴, 먹이, 여러 모니터와 배율, 로그인 시 자동 실행, Velopack 설치와 업데이트를 확인한다. 2026-12-01에 옮긴 것도 같이 본다: 재설정 확인 창과 다시 켠 뒤 빈 도감(EOLLA-235), 판타지 색 펫의 털색 옮기기(EOLLA-236), 쓰다듬다 들기(EOLLA-237), 전원 상태별 짧은 동작 프레임(EOLLA-238), 홈 상태 한 줄과 내 펫 자리(EOLLA-239), 이름 IME 입력과 바깥 클릭 저장과 트레이 먹이 줄(EOLLA-240), 피드백 화면과 실제 전송과 다시 켠 뒤 다시 보내기(EOLLA-242), 크기 초기화 슬라이더(EOLLA-243) |
 
 ### macOS 기능을 Windows에서 바꾼 방식
 
@@ -81,8 +97,6 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 | `thermalState` 발열 | 직접 대응하는 API가 없어 CPU 사용률(PDH)로 대신한다 |
 | `CLLocationManager`(대략적인 위치) | `Windows.Devices.Geolocation.Geolocator`(`DesiredAccuracyInMeters` 3000). 권한은 Windows 설정의 개인 정보 및 보안, 위치에서 정한다. 거절이면 설정의 "위치 설정 열기"가 `ms-settings:privacy-location`을 열고, 관리 창으로 돌아오면 다시 묻는다 |
 | WeatherKit | MET Norway Locationforecast 2.0(`api.met.no`, 2026-11-21). WeatherKit REST는 서명 키를 앱에 넣을 수 없어 서버가 필요하다. Open-Meteo는 무료 사용이 비상업 용도로 묶여 있어(Eolla는 유료 품종을 판다) 고르지 않았다. MET Norway는 키 없이 상업 이용이 되고 CC BY 4.0이라 설정에 "날씨 데이터: MET Norway"와 이용 조건 링크를 보인다(Apple 날씨 표시 자리). 날씨 기호 이름(`lightrainshowers_day`, `heavysnow` 등)을 macOS와 같은 낱말 규칙으로 나눈다. 좌표는 소수 둘째 자리로 줄여 보내고, 앱을 알리는 User-Agent만 붙인다 |
-| `CLGeocoder`(저장된 위치의 동네 이름) | OpenStreetMap Nominatim 역지오코딩(ODbL). 사용 규칙대로 목록을 열었을 때만 하나씩 1초에 한 번보다 드물게 묻고, 목록 아래에 "© OpenStreetMap 기여자"를 보인다. 이름은 저장하지 않는다. 주소 칸은 state, city(town, village), borough(city_district, suburb)를 macOS의 administrativeArea, locality, subLocality 자리에 쓴다. 번체 화면도 큰 지역부터 띄어 쓴다 |
-| `UserDefaults` 익숙한 곳(`eolla.places.v1`) | `%LOCALAPPDATA%\Eolla\places.json`(같은 JSON) |
 | iCloud 보관 | 없음. `%LOCALAPPDATA%\Eolla\habitat.json`에 로컬로만 저장한다. 저장 JSON 형식은 macOS와 바이트까지 같게 맞춰 나중에 동기화할 여지를 남긴다. macOS에서 온 `cloudSync` 같은 값은 지우지 않고 그대로 다시 쓴다 |
 | `SMAppService` 로그인 항목 | 레지스트리 `Run` 키 (MSIX를 쓰지 않으므로) |
 | 관리 창 화면(SwiftUI, Liquid Glass) | WinUI 3로 같은 배치와 숫자(여백, 글자 크기, 버튼 높이, 색)를 옮겼다. Windows에는 유리 효과가 없어 macOS 15의 모습(흰색 옅은 바탕과 테두리 캡슐)을 쓴다(사용자 결정, 2026-11-20). SF Symbols 대신 비슷한 모양의 선 그림을 쓰고, 한국어 Pretendard는 굵기마다 그 굵기의 파일을 쓴다. macOS는 한국어 밖에서 시스템 글꼴(SF, 히라기노, 핑팡)을 쓰지만 Windows 기본 글꼴(Segoe, Yu Gothic, YaHei)은 결이 달라, 영어는 Pretendard, 일본어는 Pretendard JP, 중국어는 Noto Sans SC와 TC를 앱에 담았다(사용자 요청, 2026-11-21). 오른쪽 위에 Windows 창 단추가 있어 홈의 버튼 줄은 macOS보다 24 아래(위에서 44)에 놓는다 창 뒤 데스크톱을 흐리게 비치는 바탕(HabitatBackdrop)은 macOS의 투명도 줄이기 모습처럼 불투명한 흑연색이다. Windows 홈 무대는 모델을 바꿀 때 부화와 펫 교체 연출이 시작되기 전의 몸 크기를 기억한다. 창 크기가 바뀌어도 이 크기를 기준으로 카메라 구도를 계산한다. |
@@ -95,6 +109,8 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 | Firebase 사용 통계 | Windows 설치판은 소개 사이트 Worker를 통해 GA4 웹 스트림에 사용 시간을 비롯한 이벤트를 보낸다. 설정의 개인정보에서 끌 수 있다. macOS는 Firebase SDK를 쓴다 |
 | 상점(StoreKit) | 없음(결정한 것 2번). 무료 알에서 3%로 나오는 유료 품종은 macOS와 같이 나온다 |
 | 노트북 화면 빛(`PetLaptop`의 방향광, 펫만 비춤) | 없음. Windows 렌더러는 macOS와 같은 고정 조명 셋만 쓴다. 대신 화면 면을 조명 없이 밝은 색으로 그려 켜진 화면으로 보이게 했다 |
+
+macOS에서 끌 때 펫 화면을 두 번째 창으로 옮기는 처리(EOLLA-162, 창 정렬 앱이 펫을 창으로 보던 문제)는 Windows에 넣지 않는다. Windows판은 `SetCapture`와 `SetWindowPos`로 직접 옮겨 Aero Snap과 FancyZones가 보는 시스템 이동 루프를 타지 않기 때문이다.
 
 ### 서명
 
@@ -133,7 +149,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 
 ### 위치: eolla-intro 사이트
 
-eolla-intro는 이미 Cloudflare Workers의 정적 자산으로 배포된다. `wrangler.jsonc`에 Worker 스크립트(`main`)를 붙이면 `/api/*`는 코드가 처리하고 나머지는 지금처럼 정적 페이지로 나간다. 구매 목록은 Cloudflare D1에 둔다. 별도 서버를 띄우지 않는다. 사이트의 three.js 펫 그리기(`src/pet/scene.ts`)로 품종 미리 보기도 바로 만들 수 있다.
+eolla-intro는 이미 Cloudflare Workers의 정적 자산으로 배포되고, `wrangler.jsonc`의 Worker 스크립트(`main`, `worker/downloads.js`)가 Windows 다운로드(`/download/windows/`)와 사용 통계 중계(`/collect`)를 처리한다. 같은 Worker에 `/api/*`를 더하면 코드가 처리하고 나머지는 지금처럼 정적 페이지로 나간다. 구매 목록은 Cloudflare D1에 둔다. 별도 서버를 띄우지 않는다. 사이트의 three.js 펫 그리기(`src/pet/scene.ts`)로 품종 미리 보기도 바로 만들 수 있다.
 
 API 코드는 사이트 안의 `worker/` 같은 폴더로 나눈다. 따로 저장소를 두는 방법도 있지만 혼자 개발하는 지금 규모에서는 나누지 않는다.
 
@@ -153,7 +169,7 @@ API 코드는 사이트 안의 `worker/` 같은 폴더로 나눈다. 따로 저�
 1. 묶음이나 패스 판매: "고양이 품종 전부" 같은 묶음을 3,900원에서 9,900원 사이로 판다. 수수료 비중이 10%에서 20% 수준이 된다. 개인으로 전 세계에 판다면 이쪽을 권한다.
 2. 국내 결제 대행사(토스페이먼츠, 포트원): 고정 수수료가 없어 소액에 유리하지만 사업자등록과 통신판매업 신고가 필요하고, 해외 결제와 세금은 따로 처리해야 한다.
 
-스토어를 열 때 사이트의 개인정보 처리방침(이메일 수집)과 이용약관(환불 규정)도 고친다. 사이트가 영어 한 가지라 결제 페이지의 한국어 지원도 정한다.
+스토어를 열 때 사이트의 개인정보 처리방침(이메일 수집)과 이용약관(환불 규정)도 고친다. 사이트는 영어, 한국어, 일본어, 중국어 간체 네 언어라(2026-11-18) 결제 페이지도 같은 언어로 낼지 정한다.
 
 ## Windows에만 있는 것
 

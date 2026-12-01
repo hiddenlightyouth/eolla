@@ -1,10 +1,19 @@
 import AppKit
+import SceneKit
 import SwiftUI
 
 @MainActor
 final class DesktopPetController {
     private let store: PetStore
     private var panel: NSPanel?
+    // 끌어 옮기기를 받는 두 창(EOLLA-162). macOS 타일링과 Rectangle 같은 창 정렬 앱은 마우스를 누른 창을 기억했다가
+    // 버튼을 쥔 채 그 창이 움직이면 사용자가 창을 끄는 것으로 보고, 화면 가장자리에서 맞출 자리를 보여 주거나 창을 맞췄다.
+    // 그래서 끌기가 시작되면 펫 화면을 같은 자리의 다른 창으로 옮겨 그 창을 움직이고, 누르기를 받은 창은 빈 채로 제자리에 둔다.
+    // 놓으면 빈 창을 내리고 다음 끌기 때 다시 쓴다.
+    private var spare: NSPanel?
+    private var pressedPanel: NSPanel?
+    // 펫 화면이 옮겨 간 뒤에는 끌기와 놓기 이벤트가 누른 창(빈 창)으로 가므로 앱 안에서 직접 받는다.
+    private var dragMonitor: Any?
     private var screenObserver: NSObjectProtocol?
     private weak var sceneView: PetSCNView?
     private var routingTimer: Timer?
@@ -85,15 +94,21 @@ final class DesktopPetController {
         if over, mouseMoved { store.rub(x: mousePoint.x) }
     }
 
-    // 돌아다니는 동안 창은 화면 픽셀이 실제로 바뀔 때만 옮긴다. 120Hz 화면에서 초당 45pt로 걸으면 프레임마다 0.4pt라,
-    // 매 프레임 옮기면 절반 넘게 같은 픽셀에 창을 다시 놓으며 메인 스레드와 창 서버만 바쁘다(출시 전 점검, 2026-11-17).
-    private var lastWalkOrigin: NSPoint?
+    // 돌아다니는 동안 창은 자리가 실제로 바뀔 때만 옮긴다. 매 프레임 같은 자리에 다시 놓으면 메인 스레드와 창 서버만 바쁘다(출시 전 점검, 2026-11-17).
+    // 창은 정수 pt에만 놓인다. 레티나에서 0.5pt를 주어도 창 서버가 정수로 맞춰, 초당 45pt(60Hz에서 프레임마다 0.75pt)로 걸으면
+    // 1, 1, 1, 0pt처럼 네 프레임에 한 번 멈칫했다(EOLLA-206, 화면 캡처로 측정). 창은 정수 pt로 옮기고 남는 소수는 장면 안에서 옮긴다(walkNudge).
+    private var walkNudgeAt: (origin: NSPoint, x: CGFloat)?
     private func moveWhileWalking(_ panel: NSPanel, to point: NSPoint) {
-        let pixel = panel.backingScaleFactor
-        let snapped = NSPoint(x: (point.x * pixel).rounded() / pixel, y: (point.y * pixel).rounded() / pixel)
-        guard snapped != lastWalkOrigin || panel.frame.origin != snapped else { return }
-        lastWalkOrigin = snapped
+        let snapped = NSPoint(x: point.x.rounded(), y: point.y.rounded())
         if panel.frame.origin != snapped { panel.setFrameOrigin(snapped) }
+        walkNudgeAt = (panel.frame.origin, point.x - panel.frame.origin.x)
+    }
+
+    // 걷는 자리와 창 자리의 차이(pt, 1보다 작다). 장면이 펫을 그만큼 옆으로 옮겨 그린다(PetSceneController.tick).
+    // 끌기나 화면 맞추기처럼 다른 일로 창이 옮겨지면 0이 된다.
+    var walkNudge: CGFloat {
+        guard let panel, let nudge = walkNudgeAt, panel.frame.origin == nudge.origin else { return 0 }
+        return nudge.x
     }
 
     private func startMouseRouting() {
@@ -271,6 +286,7 @@ final class DesktopPetController {
         if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
         mouseMonitor = nil
         if isDragging { store.hold(false) }
+        settleHandOff()
         pressOrigin = nil
         pressMouse = nil
         isDragging = false
@@ -298,7 +314,11 @@ final class DesktopPetController {
         let dx = mouse.x - initial.x
         let dy = mouse.y - initial.y
         guard isDragging || hypot(dx, dy) >= 4 else { return }
-        if !isDragging { isDragging = true; store.hold(true) }
+        if !isDragging {
+            isDragging = true
+            handOff()
+            store.hold(true)
+        }
         move(to: NSPoint(x: origin.x + dx, y: origin.y + dy), finish: false)
     }
 
@@ -312,6 +332,7 @@ final class DesktopPetController {
         pressOrigin = nil
         pressMouse = nil
         isDragging = false
+        settleHandOff()
         if dropped {
             // 내려앉는 동안에는 표면을 다시 보지 않는다. 커서는 그대로 펫 위에 있으므로 입력만 계속 받는다.
             // 놓는 순간의 표면 판정은 장면을 잠가서 내려앉는 첫 프레임을 늦췄다.
@@ -360,7 +381,8 @@ final class DesktopPetController {
     }
 
     func sync() {
-        guard store.current != nil, store.isVisible else {
+        // 튜토리얼 동안은 관리 창 카드에 펫이 나오므로 바탕화면 펫을 잠깐 숨긴다(PetStore.desktopShown).
+        guard store.current != nil, store.desktopShown else {
             stopMouseRouting()
             stopWandering()
             panel?.orderOut(nil)
@@ -368,17 +390,7 @@ final class DesktopPetController {
         }
         let size = NSSize(width: 220 * store.habitat.preferences.size, height: 180 * store.habitat.preferences.size)
         if panel == nil {
-            let window = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-            window.ignoresMouseEvents = true
-            window.isOpaque = false
-            window.backgroundColor = .clear
-            window.hasShadow = false
-            window.level = .floating
-            // 전체 화면 공간에는 따라 들어가지 않는다.
-            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenNone]
-            window.hidesOnDeactivate = false
-            window.isReleasedWhenClosed = false
-            window.isMovableByWindowBackground = false
+            let window = Self.makePanel(size: size)
             // 창 크기는 설정의 크기 배율로 직접 정한다. 호스팅 뷰가 내용 크기에 맞춘 제약을 창에 걸지 않게 한다.
             // 걸어 두면 크기를 바꿀 때 제약 갱신이 되풀이될 수 있다.
             let hosting = NSHostingView(rootView: DesktopPetView(store: store, motion: store.motion, controller: self))
@@ -389,7 +401,9 @@ final class DesktopPetController {
         guard let panel else { return }
         // 화면 공유와 녹화에서 숨기기(설정, 기본 꺼짐). 켜면 다른 앱이 이 창을 화면 캡처에 넣지 못한다.
         let hidden = store.habitat.preferences.hideInShares == true
-        if (panel.sharingType == .none) != hidden { panel.sharingType = hidden ? .none : .readOnly }
+        for window in [panel, spare].compactMap({ $0 }) where (window.sharingType == .none) != hidden {
+            window.sharingType = hidden ? .none : .readOnly
+        }
         let frame = NSRect(origin: placed(size: size), size: size)
         if panel.frame != frame {
             // 슬라이더를 끄는 이벤트 안에서 불리므로 바로 그리지 않고 다음 화면 갱신에 맡긴다.
@@ -400,6 +414,82 @@ final class DesktopPetController {
         startMouseRouting()
         if store.reducedMotion { stopWandering() } else { startWandering() }
         refreshMouseRouting(force: true)
+    }
+
+    private static func makePanel(size: NSSize) -> NSPanel {
+        let window = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.ignoresMouseEvents = true
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.level = .floating
+        // 전체 화면 공간에는 따라 들어가지 않는다.
+        // 바탕화면처럼 제자리에 둔다(stationary). 없으면 "배경화면을 클릭하여 데스크탑 보기"(Sonoma 이후, Tahoe 기본)와 Mission Control이
+        // 다른 창처럼 펫을 화면 밖으로 치웠다. 바탕화면을 보려고 누르면 바탕화면에 사는 펫이 사라졌다(EOLLA-210, Tahoe 26.6.2 VM).
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenNone, .stationary]
+        window.hidesOnDeactivate = false
+        window.isReleasedWhenClosed = false
+        window.isMovableByWindowBackground = false
+        return window
+    }
+
+    // 끌기가 시작될 때 펫 화면을 같은 자리의 다른 창으로 옮긴다(EOLLA-162, 이유는 spare 설명).
+    // 새 창을 먼저 띄운 뒤 같은 이벤트 안에서 내용을 옮기므로 두 창의 변화가 한 화면 갱신에 함께 반영된다.
+    // 새 창에 먼저 넣어야 뷰가 창 없는 상태를 거치지 않는다. 누른 창을 먼저 비우면 그 사이에 장면이 멈췄다가 다시 돌았다
+    // (PetSCNView.refreshPlaying, 작은 AppKit 프로그램으로 콜백 순서를 확인).
+    private func handOff() {
+        guard pressedPanel == nil, let from = panel, let content = from.contentView else { return }
+        let to = spare ?? Self.makePanel(size: from.frame.size)
+        spare = nil
+        to.sharingType = from.sharingType
+        to.setFrame(from.frame, display: false)
+        to.ignoresMouseEvents = false
+        to.orderFrontRegardless()
+        // 장면 뷰는 새 창에서 첫 프레임을 그리기 전까지 한 프레임 비어 보였다(화면 녹화로 확인). 옮기기 직전 모습을 누른 창에
+        // 그림으로 남겨 그 틈을 덮고, 새 창에서 두 프레임을 그린 뒤 지운다. 그리기가 멈춰 있어도 0.25초 뒤에는 지운다.
+        // 움직임 줄이기처럼 매 프레임 그리지 않을 때는 그린 횟수로는 너무 일찍 지워 한 프레임 비었다(화면 녹화로 확인).
+        // 이때는 들린 자세도 앉은 모습 그대로라 겹쳐도 티가 나지 않으므로 0.08초 뒤에 지운다.
+        let holder = NSView()
+        var ghost: NSImageView?
+        if let sceneView, sceneView.window === from {
+            let image = NSImageView(frame: sceneView.convert(sceneView.bounds, to: nil))
+            image.image = sceneView.snapshot()
+            image.imageScaling = .scaleAxesIndependently
+            image.setAccessibilityElement(false)
+            holder.addSubview(image)
+            ghost = image
+        }
+        to.contentView = content
+        from.contentView = holder
+        if let ghost {
+            let clear: () -> Void = { [weak ghost] in ghost?.removeFromSuperview() }
+            if let sceneView, sceneView.isPlaying {
+                sceneView.afterFrames(2, clear)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: clear)
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08, execute: clear)
+            }
+        }
+        pressedPanel = from
+        panel = to
+        dragMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) { [weak self] event in
+            let up = event.type == .leftMouseUp
+            MainActor.assumeIsolated {
+                if up { self?.endPress() } else { self?.drag(to: NSEvent.mouseLocation) }
+            }
+            return event
+        }
+    }
+
+    // 놓은 뒤 빈 창을 내린다. 빈 창은 움직이지 않았으므로 놓는 순간 창 정렬 앱이 맞출 창이 없다.
+    private func settleHandOff() {
+        if let dragMonitor { NSEvent.removeMonitor(dragMonitor) }
+        dragMonitor = nil
+        guard let old = pressedPanel else { return }
+        pressedPanel = nil
+        old.orderOut(nil)
+        old.ignoresMouseEvents = true
+        spare = old
     }
 
     // 창은 펫보다 넓어서(양옆이 투명한 여백) 창 전체를 화면 안에 가두면 펫이 화면 끝까지 가지 못한다.
@@ -468,15 +558,14 @@ struct DesktopPetView: View {
     }
 
     var body: some View {
-        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, petID: store.current?.id, meal: store.meal, work: store.work, petting: store.petting, paused: store.renderRest, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats, greets: store.greets, greetLevel: store.greetLevel, power: store.power)
+        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, petKey: store.current?.sceneKey, meal: store.meal, work: store.work, petting: store.petting, paused: store.renderRest, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats, greets: store.greets, greetLevel: store.greetLevel, power: store.power, upcoming: store.current?.nextModelID)
             // 디버그: 투명 창의 테두리. 이 사각형 안이라도 펫 표면이 아니면 클릭은 뒤 앱으로 지나간다.
             .overlay { if showBounds { Rectangle().stroke(.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])).allowsHitTesting(false) } }
             .overlay {
                 GeometryReader { geometry in
                     if store.isEggWaiting {
-                        EggCallBubble(reducedMotion: store.reducedMotion)
+                        EggCallBubble(reducedMotion: store.reducedMotion, area: geometry.size, top: max(0, geometry.size.height * PetSceneController.headroom(modelID: "egg") - 40))
                             .frame(maxWidth: .infinity)
-                            .offset(y: max(0, geometry.size.height * PetSceneController.headroom(modelID: "egg") - 40))
                             .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
                     } else if store.greeting {
                         // 말풍선(높이 약 32)을 머리 바로 위에 둔다. 인사할 때 뛰는 높이만큼 틈을 남긴다.
@@ -505,15 +594,18 @@ struct DesktopPetView: View {
 // 담백하게: 색은 쓰지 않는다. 그림자는 바탕화면에서 떠 보일 만큼만 아주 옅게.
 struct SpeechBubble: View {
     let text: String
+    // 펫 아래에 띄울 때는 꼬리가 위를 향한다(튜토리얼).
+    var tailUp = false
 
     var body: some View {
         VStack(spacing: -1) {
+            if tailUp { BubbleTail().fill(Color.white).frame(width: 10, height: 6).rotationEffect(.degrees(180)) }
             Text(text)
                 .petFont(12.5, .semibold)
                 .foregroundStyle(Color.black.opacity(0.82))
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            BubbleTail().fill(Color.white).frame(width: 10, height: 6)
+            if !tailUp { BubbleTail().fill(Color.white).frame(width: 10, height: 6) }
         }
         .compositingGroup()
         .shadow(color: .black.opacity(0.18), radius: 4, y: 1)
@@ -522,18 +614,102 @@ struct SpeechBubble: View {
 }
 
 // 다 자란 알이 머리 위에 띄우는 느낌표. 누르면 깨어난다는 신호다. 입력은 받지 않는다.
+// 위아래로 3pt 오르내리는 움직임(0.8초 easeInOut, 왕복 반복)은 Core Animation이 렌더 서버에서 돌린다(최적화, EOLLA-41).
+// SwiftUI의 repeatForever는 알이 기다리는 내내 앱이 매 프레임 화면을 다시 계산해 CPU를 약 3% 썼고, 이 방식은 0%다.
+// 곡선, 길이, 거리는 예전 SwiftUI 애니메이션(.offset(y: 1)에서 -2까지)과 같다.
+// 레이아웃 자리는 보이지 않는 말풍선이 잡고, 실제 말풍선은 놓일 곳(area) 전체 크기의 층에 예전과 같은 배치로 그린다.
+// 말풍선만 담은 층을 띄우면 AppKit이 층의 위치를 정수 pt로 맞춰 꼬리가 0.25pt 어긋났다. 전체 크기 층은 원점이 0이라 그대로다.
+// 예전 것과 나란히 띄워 찍어 보니 멈춘 상태와 나타나는 전환은 픽셀까지 같았다. 흔들리는 동안은 둘 다 픽셀 사이까지
+// 부드럽게 옮겨 그리고, 같은 순간끼리 맞대면 가장자리 몇 픽셀의 밝기만 조금 다르다(255단계 중 대부분 8 이하).
 struct EggCallBubble: View {
     var reducedMotion = false
-    @State private var bob = false
+    // 말풍선을 놓는 곳의 크기와, 그 위에서 말풍선 윗변까지의 거리.
+    var area: CGSize
+    var top: CGFloat
 
     var body: some View {
-        SpeechBubble(text: "!")
-        .offset(y: bob ? -2 : 1)
-        .onAppear {
-            guard !reducedMotion else { return }
-            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { bob = true }
-        }
-        .accessibilityHidden(true)
+        SpeechBubble(text: "!").hidden()
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .topLeading) {
+                BobbingLayer(animated: !reducedMotion) {
+                    SpeechBubble(text: "!").offset(y: 1)
+                        .frame(maxWidth: .infinity)
+                        .offset(y: top)
+                        .frame(width: area.width, height: area.height, alignment: .topLeading)
+                }
+                .frame(width: area.width, height: area.height)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+// 안의 SwiftUI 내용을 층 애니메이션으로 위아래로 흔든다. 누름과 손쉬운 사용은 받지 않고 뒤로 넘긴다.
+private struct BobbingLayer<Content: View>: NSViewRepresentable {
+    var animated: Bool
+    @ViewBuilder var content: Content
+
+    func makeNSView(context: Context) -> BobbingView<Content> {
+        BobbingView(rootView: content, animated: animated)
+    }
+
+    func updateNSView(_ view: BobbingView<Content>, context: Context) {
+        view.hosting.rootView = content
+        view.animated = animated
+    }
+}
+
+private final class InertHostingView<Content: View>: NSHostingView<Content> {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func isAccessibilityElement() -> Bool { false }
+    override func accessibilityChildren() -> [Any]? { [] }
+}
+
+private final class BobbingView<Content: View>: NSView {
+    private static var key: String { "eggBob" }
+    let hosting: InertHostingView<Content>
+    var animated: Bool { didSet { if animated != oldValue { refresh() } } }
+
+    init(rootView: Content, animated: Bool) {
+        hosting = InertHostingView(rootView: rootView)
+        self.animated = animated
+        super.init(frame: .zero)
+        wantsLayer = true
+        hosting.wantsLayer = true
+        addSubview(hosting)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func isAccessibilityElement() -> Bool { false }
+    override func accessibilityChildren() -> [Any]? { [] }
+
+    override func layout() {
+        super.layout()
+        hosting.frame = bounds
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        refresh()
+    }
+
+    private func refresh() {
+        guard let layer = hosting.layer else { return }
+        guard animated, window != nil else { layer.removeAnimation(forKey: Self.key); return }
+        guard layer.animation(forKey: Self.key) == nil else { return }
+        // 화면에서 3pt 위로 올라갔다 내려온다. 이 뷰는 뒤집히지 않은 좌표라 위가 양수다.
+        let bob = CABasicAnimation(keyPath: "transform.translation.y")
+        bob.fromValue = 0
+        bob.toValue = isFlipped ? -3 : 3
+        bob.duration = 0.8
+        bob.autoreverses = true
+        bob.repeatCount = .infinity
+        // SwiftUI의 .easeInOut과 같은 곡선이다.
+        bob.timingFunction = CAMediaTimingFunction(controlPoints: 0.42, 0, 0.58, 1)
+        bob.isRemovedOnCompletion = false
+        layer.add(bob, forKey: Self.key)
     }
 }
 
@@ -548,7 +724,9 @@ private struct BubbleTail: Shape {
     }
 }
 
-#Preview("느낌표") { EggCallBubble().padding(30) }
+#Preview("느낌표") {
+    GeometryReader { geometry in EggCallBubble(area: geometry.size, top: 30) }.frame(width: 120, height: 90)
+}
 
 #Preview {
     let store = PetStore(startTimer: false)
