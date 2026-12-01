@@ -50,7 +50,7 @@
 | 앱 | `platform`, `version`, `build`, `channel` | `macos`, 버전, 빌드 번호, `app_store`, `testflight`, `debug`. 배포 경로는 영수증만 본다(App Store 거래 정보를 묻지 않음, 심사 점검 고친 것 14번) |
 | 시스템 | `os`, `model`, `arch`, `language` | macOS 버전(`15.5.0`), 기기 모델 식별자(`sysctl hw.model`, 예: `Mac15,3`), `arm64` 또는 `x86_64`, 시스템 첫 언어 |
 | 지금 펫 | `species`, `family`, `color`, `stage`, `activeHours`, `hunger`, `thirst`, `mood`, `rare`, `lucky`, `hatched` | 펫이 없으면 `null` |
-| 펫 수 | `raising`, `grown`, `waiting` | 키우는 펫, 다 자란 펫, 기다리는 펫 |
+| 펫 수 | `raising`, `grown` | 키우는 펫, 다 자란 펫. 기다리는 펫(`waiting`)은 대기 칸을 없애며 뺐다(EOLLA-45). 서버는 없는 키를 건너뛴다 |
 | 설정 | `visible`, `size`, `reducedMotion`, `weather`, `workAlong`, `cloudSync`, `careReminders`, `launchAtLogin` | 참거짓, 크기는 퍼센트 |
 | 그 밖 | `message`, `email`, `locale` | 의견, 고른 사람만 이메일, 앱 화면 언어(`ko`, `en`, `ja`, `zh-Hans`) |
 

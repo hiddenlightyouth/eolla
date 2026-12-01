@@ -289,20 +289,17 @@ struct PetStateChecks {
         var broken = store.habitat
         broken.resting = [PetRecord(species: "unknown", family: "lizard")]
         precondition(!PetStore.isValid(broken) && PetStore.isValid(store.habitat), "우리 집 손상 데이터")
-        // 디버그 펫 지우기는 지운 ID를 남겨, 지우기 전 기록이 남은 다른 Mac과 합쳐도 되살아나지 않는다(EOLLA-35). 대기 칸 펫도 지운다.
+        // 디버그 펫 지우기는 지운 ID를 남겨, 지우기 전 기록이 남은 다른 Mac과 합쳐도 되살아나지 않는다(EOLLA-35).
         let debugGrown = grownPet()
-        var debugWaiting = PetRecord(species: "gecko", family: "lizard"); debugWaiting.hatched = true; debugWaiting.activeSeconds = PetStage.baby.start
         store.habitat.collection.append(debugGrown)
-        store.habitat.waiting = [debugWaiting]
         var beforeRemove = store.habitat; beforeRemove.updatedAt = Date().addingTimeInterval(-60)
         let oldCutoff = store.habitat.resetCutoff
         store.debugRemovePet(debugGrown.id)
-        store.debugRemovePet(debugWaiting.id)
-        precondition(!store.grownPets.contains { $0.id == debugGrown.id } && store.waitingPets.isEmpty, "디버그 펫 지우기는 어른과 대기 펫을 지움")
+        precondition(!store.grownPets.contains { $0.id == debugGrown.id }, "디버그 펫 지우기는 어른을 지움")
         precondition(store.habitat.resetCutoff == oldCutoff, "지운 ID를 처음 남겨도 예전 재설정 기준은 그대로")
         for preferCloud in [false, true] {
             let afterMerge = PetStore.merged(local: store.habitat, remote: beforeRemove, preferCloud: preferCloud)
-            precondition(!afterMerge.ownedPets.contains { $0.id == debugGrown.id || $0.id == debugWaiting.id }, "디버그로 지운 펫은 iCloud 합치기에서 되살아나지 않음")
+            precondition(!afterMerge.ownedPets.contains { $0.id == debugGrown.id }, "디버그로 지운 펫은 iCloud 합치기에서 되살아나지 않음")
         }
         // 어른 펫의 모습 고르기(EOLLA-204). 보이는 모습만 바뀌고 진짜 단계와 기록은 그대로다.
         var styled = grownPet()
@@ -627,6 +624,23 @@ struct PetStateChecks {
             for preferCloud in [false, true] {
                 precondition(PetStore.merged(local: stale, remote: roomy, preferCloud: preferCloud).doorEgg?.id != passing.id, "지나간 문 앞 알은 자리가 나도 돌아오지 않음")
             }
+            // 두 Mac이 서로 모른 채 받은 펫을 합쳐 셋을 넘으면 많이 자란 셋만 남고 나머지는 지워진다. 대기 칸은 늘 비고, 자리가 나도 되살아나지 않는다.
+            var macA = SavedHabitat(); macA.current = resting(5000); macA.resting = [resting(4000), resting(10)]; macA.updatedAt = Date()
+            var macB = SavedHabitat(); macB.current = resting(3000); macB.resting = [resting(20)]; macB.updatedAt = Date().addingTimeInterval(30)
+            for preferCloud in [false, true] {
+                let joined = PetStore.merged(local: macA, remote: macB, preferCloud: preferCloud)
+                let kept = Set(([joined.current].compactMap { $0 } + (joined.resting ?? [])).map(\.activeSeconds))
+                precondition(kept == [5000, 4000, 3000] && joined.waiting == nil, "넘치면 많이 자란 셋만 남고 대기 칸은 비움")
+                precondition(Set(joined.removedPetIDs ?? []).isSuperset(of: [macA.resting![1].id, macB.resting![0].id]), "지운 넘친 펫의 ID를 남김")
+                var grownUp = joined; grownUp.current?.activeSeconds = PetStage.grown.start + 1; grownUp.updatedAt = Date().addingTimeInterval(60)
+                let again = PetStore.merged(local: grownUp, remote: macA, preferCloud: false)
+                precondition(!again.ownedPets.contains { $0.id == macA.resting![1].id }, "자리가 나도 지운 넘친 펫은 되살아나지 않음")
+            }
+            // 예전 버전이 대기 칸에 펫을 남긴 기록은 불러올 때 자리가 꽉 찼으면 지운다.
+            var legacy = SavedHabitat(); legacy.current = resting(5000); legacy.resting = [resting(4000), resting(3000)]; legacy.waiting = [resting(2000)]
+            slots.set(try JSONEncoder().encode(legacy), forKey: "eolla.habitat.v1")
+            let loaded = PetStore(defaults: slots, startTimer: false)
+            precondition(loaded.raisingCount == 3 && loaded.habitat.waiting == nil && !loaded.habitat.ownedPets.contains { $0.id == legacy.waiting![0].id }, "옛 대기 칸 펫은 불러올 때 지움")
             slots.removePersistentDomain(forName: suite)
         }
         print("Passed: full slots")
