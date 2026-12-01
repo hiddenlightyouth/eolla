@@ -1184,8 +1184,9 @@ final class PetStore: ObservableObject {
     }
 
     // 말풍선에 한 줄을 띄우고 잠깐 기뻐한다. 인사, 잠금 해제, 충전이 같이 쓴다.
+    // 들린 동안은 반기지 않는다. 기쁨으로 바뀌면 버둥대던 펫이 앉은 모습으로 끌려다녔다(EOLLA-212).
     private func cheer(_ lines: [String]) {
-        guard current != nil, isVisible, !hatching, meal == nil else { return }
+        guard current != nil, isVisible, !hatching, meal == nil, mood != .held else { return }
         menuBarHops += 1
         reactionUntil = Date().addingTimeInterval(2)
         mood = .happy
@@ -1371,8 +1372,11 @@ final class PetStore: ObservableObject {
             self.habitat.current?.hatchedAt = Date()
             self.habitat.updatedAt = Date()
             self.track("pet_hatched", self.petParameters(self.current))
-            self.reactionUntil = Date().addingTimeInterval(1.5)
-            self.mood = .happy
+            // 깨는 동안 알을 들었으면 들린 채로 둔다. 기뻐하기가 들림을 덮으면 1.5초 뒤 앉은 모습으로 끌려다녔다(EOLLA-212).
+            if self.mood != .held {
+                self.reactionUntil = Date().addingTimeInterval(1.5)
+                self.mood = .happy
+            }
             self.save()
         }
     }

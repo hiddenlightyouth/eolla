@@ -94,8 +94,12 @@ struct PetStateChecks {
         precondition(store.current?.activeSeconds == PetRecord.hatchSeconds, "기다리는 동안 시간 정지")
         store.greet()
         precondition(store.hatching && store.eggPhase == .hatching && !store.greeting, "누르면 부화 시작")
+        // 깨는 동안 들면 다 깬 뒤에도 들린 채로 버둥댄다(EOLLA-212).
+        store.hold(true)
         try await Task.sleep(for: .seconds(2))
         precondition(!store.hatching && store.current?.hatched == true && store.current?.stage == .baby, "부화 후 아기")
+        precondition(store.mood == .held, "깨는 동안 들면 부화가 끝나도 들림 유지: \(store.mood)")
+        store.hold(false)
         precondition(PetStore(defaults: defaults, startTimer: false).current?.hatched == true, "부화 상태 저장")
         // 4초 안에 다시 누르면 반응이 점점 작아진다: 폴짝(기분 .happy), 갸웃, 깜빡이며 돌아앉기.
         store.greet()
@@ -444,6 +448,11 @@ struct PetStateChecks {
         store.hold(true)
         store.hold(false)
         precondition(store.meal == nil, "끌면 먹기를 멈춤")
+        // 들고 있는 동안 화면 잠금 해제 반기기가 와도 들린 채로 버둥댄다. 기쁨으로 바뀌면 앉은 모델이 끌려다녔다(EOLLA-212).
+        store.hold(true)
+        store.welcomeBack()
+        precondition(store.mood == .held, "들린 동안 반기기가 들림을 덮지 않음: \(store.mood)")
+        store.hold(false)
         store.feed("water", side: 1)
         precondition(store.meal == nil && store.mealResting && !store.canFeed, "끌어서 멈춰도 먹이를 준 뒤 5초 안에는 다시 주지 못함")
         store.feed("bone", side: 1)
