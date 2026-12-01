@@ -52,6 +52,9 @@ struct ContentView: View {
                 .overlay(alignment: .topLeading) { identity.frame(width: 420, alignment: .leading).padding(.leading, 40).padding(.top, 52) }
                 .overlay(alignment: .top) { header }
                 .overlay(alignment: .bottomTrailing) { links }
+                .overlay(alignment: .topTrailing) {
+                    if store.doorEgg != nil, store.hasRoom { newEggNotice.padding(.trailing, 40).padding(.top, 72).transition(.opacity) }
+                }
                 // 다른 화면을 펼친 동안에도 펫 장면은 그대로 두고 가리기만 한다(다시 만들면 동작이 처음부터 시작된다).
                 .opacity(page == nil ? 1 : 0).allowsHitTesting(page == nil).accessibilityHidden(page != nil || store.guide != nil)
                 .transition(.opacity)
@@ -231,42 +234,30 @@ struct ContentView: View {
                 .disabled(store.storageMessage != nil)
             }
             .padding(.top, 24)
-            // 새 알이 찾아왔을 때만 보이는 칸. 글자 버튼만으로는 무슨 기능인지 몰라서(사용자 의견, 2026-11-17) 알 그림과 설명이 있는 칸으로 둔다.
-            // 예전에는 펫이 어른이면 알이 오지 않았어도 늘 떠 있어서, 알을 끝없이 받을 수 있는 것처럼 보였다(사용자 결정, 2026-11-20).
-            // 자라는 펫이 셋이라 받을 수 없으면 숨긴다. 알은 내 펫 화면에서 흐리게 기다리다가 자리가 나면 여기 다시 뜬다(사용자 결정, 2026-11-20).
-            if store.doorEgg != nil, store.hasRoom { newEggCard.padding(.top, 20) }
             if let message = store.storageMessage {
                 Text(message).petFont(12).foregroundStyle(HabitatStyle.muted).padding(.top, 12)
             }
         }
     }
 
-    // 새 알이 찾아왔을 때(문 앞 알) 맞이하는 칸. 그 알의 색으로 그리고 takeDoorEgg로 데려온다.
-    // 알림처럼 들리던 "새로운 알이 도착했어요!"를 펫 이름을 넣은 말로 바꾸고, 누르면 확인 없이 바로 데려온다(사용자 결정, 2026-11-17).
-    // 현재 펫은 도감과 내 펫으로 가서 언제든 다시 데리고 나올 수 있어 되돌릴 수 없는 동작이 아니다. 내 펫 화면의 알 카드도 확인 없이 데려온다.
-    // 왼쪽 글 묶음이 좁아 버튼을 옆에 두면 제목이 꺾였다. 버튼을 아래 한 줄로 내린다.
-    private var newEggCard: some View {
-        let egg = store.doorEgg
-        let lines = PetStore.newEggLines(name: store.name)
-        return VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                PetPortrait(modelID: "egg", color: egg?.sceneColor ?? PetPalette.defaultID)
-                    .frame(width: 52, height: 48)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: lines.title).petFont(14, .semibold)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(lines.detail)
-                        .petFont(12).foregroundStyle(HabitatStyle.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
+    // 새 알이 찾아왔을 때(문 앞 알)만 오른쪽 위 버튼 줄 아래에 뜨는 알약. 그 알의 색으로 그리고 takeDoorEgg로 데려온다(EOLLA-251).
+    // 전에는 왼쪽 아래 동작 밑에 제목과 두세 줄 설명이 있는 칸이었는데, 말이 많고 눈에 덜 띈다는 의견으로 제목과 버튼만 남겼다(사용자 결정, 2026-12-01).
+    // 지금 펫이 어디로 가는지는 받은 뒤 내 펫 화면에 보인다. 누르면 확인 없이 바로 데려온다(2026-11-17).
+    // 무대 위로 내려오지 않게 한 줄 높이로 둔다. 세로 카드는 가장 작은 창에서 키 큰 어른(코기, 메인쿤)의 귀와 닿았다.
+    // 자라는 펫이 셋이면 알이 오지 않고(EOLLA-45), 남아 있어도 받을 수 없으니 숨긴다.
+    private var newEggNotice: some View {
+        HStack(spacing: 12) {
+            PetPortrait(modelID: "egg", color: store.doorEgg?.sceneColor ?? PetPalette.defaultID)
+                .frame(width: 46, height: 44)
+                .accessibilityHidden(true)
+            Text("새 알이 도착했어요").petFont(14, .semibold).lineLimit(1)
             // 꼬마일 때 찾아온 알도 받을 수 있게 문 앞 알을 데려오는 길(takeDoorEgg)로 받는다. adopt는 어른일 때만 받는다.
-            PetPrimaryButton(title: "알 받기", height: 32) { store.takeDoorEgg() }
+            PetPrimaryButton(title: "알 받기", height: 30, padding: 16) { store.takeDoorEgg() }.fixedSize()
         }
-        .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 12)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.leading, 10).padding(.trailing, 8).padding(.vertical, 8)
+        .petGlass(in: Capsule())
+        // 무대의 어두운 바탕에서 알약 끝이 묻히지 않게 옅은 테두리를 한 번 더 두른다(사용자 요청, 2026-12-01).
+        .overlay { Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 1) }
         .accessibilityElement(children: .contain)
     }
 
