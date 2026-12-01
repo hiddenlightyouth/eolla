@@ -51,10 +51,9 @@ struct PetMyPetsView: View {
                     heading("성장 중", count: Text("\(store.raisingCount)/\(PetStore.raisingLimit)"))
                     LazyVGrid(columns: columns, spacing: 16) {
                         ForEach(Array(raising.enumerated()), id: \.element.id) { index, pet in card(pet, order: 1 + index) }
-                        if let egg = store.doorEgg { eggCard(egg) }
+                        // 새 알 카드는 첫 화면처럼 자리가 있을 때만 보인다(EOLLA-45). 전에는 꽉 차도 "자리가 없어요"로 보였다.
+                        if let egg = store.doorEgg, store.hasRoom { eggCard(egg) }
                         ForEach(0..<empty, id: \.self) { _ in emptyCard }
-                        // 두 Mac 기록을 합쳐 자리가 넘친 펫. 흐리게 보이고 누를 수 없다. 자리가 나면 저절로 들어온다.
-                        ForEach(Array(store.waitingPets.enumerated()), id: \.element.id) { index, pet in waitingCard(pet, order: 1 + raising.count + index) }
                     }
                 }
                 VStack(alignment: .leading, spacing: 14) {
@@ -105,11 +104,10 @@ struct PetMyPetsView: View {
             VStack(spacing: 8) {
                 Text("새 알이 도착했어요").petFont(15, .semibold).lineLimit(1)
                 Button { store.takeDoorEgg() } label: {
-                    Text(store.hasRoom ? "알 받기" : "자리가 없어요").petFont(12.5, .medium)
+                    Text("알 받기").petFont(12.5, .medium)
                         .padding(.horizontal, 14).frame(height: 30).contentShape(Capsule())
                 }
                 .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
-                .disabled(!store.hasRoom).opacity(store.hasRoom ? 1 : 0.5)
             }
             .frame(height: 78, alignment: .top).padding(.top, 10)
         }
@@ -118,10 +116,6 @@ struct PetMyPetsView: View {
         .overlay { PetSwitchCard.shape.strokeBorder(HabitatStyle.gold.opacity(0.35), lineWidth: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("새 알이 도착했어요, 사용 가능"))
-    }
-
-    private func waitingCard(_ pet: PetRecord, order: Int) -> some View {
-        PetSwitchCard(pet: pet, out: false, order: order, calm: store.reducedMotion, waiting: true) {}
     }
 
     private var emptyCard: some View {
@@ -140,8 +134,6 @@ struct PetSwitchCard: View {
     let out: Bool
     let order: Int
     let calm: Bool
-    // 자리를 기다리는 펫(PetStore.waitingPets). 흐리게 보이고 누를 수 없다.
-    var waiting = false
     // 카드 안 아래쪽에 붙이는 것. 현재 펫이 어른이면 모습 고르기다(EOLLA-204). 카드를 누르는 버튼 밖에 두어 그 안의 버튼이 따로 눌린다.
     var footer: AnyView? = nil
     // 그림 왼쪽 아래 "아기 모습", "꼬마 모습" 표시. 모습 고르기가 붙은 현재 펫 카드는 고르기가 같은 것을 보여 끈다.
@@ -166,7 +158,7 @@ struct PetSwitchCard: View {
     }
 
     // 누를 수 있는지. 나와 있는 펫은 눌러도 아무 일이 없다(모습은 현재 펫 카드 밑에서 고른다).
-    private var tappable: Bool { !waiting && !out }
+    private var tappable: Bool { !out }
 
     static let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
@@ -191,7 +183,6 @@ struct PetSwitchCard: View {
                         .frame(height: 180)
                         .overlay(alignment: .topTrailing) {
                             if out { PetCardBadge(title: "사용 중") }
-                            if waiting { PetCardBadge(title: "대기 중") }
                         }
                         // 어른이 아기나 꼬마 모습을 고르면 그림이 그 모습이라, 글("종, 어른")과 어긋나 보이지 않게 고른 모습을 적는다(EOLLA-204).
                         .overlay(alignment: .bottomLeading) {
@@ -214,14 +205,13 @@ struct PetSwitchCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(waiting)
             // 누르면 데리고 나오는 카드라 손가락 커서를 보인다. 나와 있는 펫은 눌러도 아무 일이 없어 화살표로 둔다.
             .pointerStyle(tappable ? .link : nil)
-            .help(waiting ? Text("자리가 나면 저절로 들어와요") : out ? Text("사용 중") : Text("사용하기"))
+            .help(out ? Text("사용 중") : Text("사용하기"))
             // 카드 하나를 한 번에 읽고, 누르면 데리고 나온다. 아래 모습 고르기는 따로 읽는다.
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: ([pet.name ?? speciesName, kind] + lookLabel + [detail(.now)]).joined(separator: PetContent.listSeparator)))
-            .accessibilityValue(waiting ? Text("대기 중") : out ? Text("사용 중") : Text(""))
+            .accessibilityValue(out ? Text("사용 중") : Text(""))
             .accessibilityHint(tappable ? Text("사용하기") : Text(""))
             .accessibilityAddTraits(.isButton)
             .accessibilityInputLabels([Text(verbatim: pet.name ?? speciesName)])
@@ -236,7 +226,6 @@ struct PetSwitchCard: View {
             Self.shape.strokeBorder(LinearGradient(colors: [edge.opacity(out ? 0.5 : hovering ? 0.32 : 0.18), edge.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
         }
         .contentShape(Self.shape)
-        .opacity(waiting ? 0.45 : 1)
         // 나와 있는 펫은 눌러도 아무 일이 없다. 막아 두면 카드가 흐려져서 대신 동작에서 거른다.
         .scaleEffect(hovering && tappable && !calm ? 1.025 : 1)
         .animation(.easeOut(duration: 0.2), value: hovering)
