@@ -19,6 +19,9 @@
 | 사용 통계 이벤트, 사용자 속성 추가나 변경, 새 사용자 동작 | `analytics.md`의 이벤트 표 (새 동작에는 `PetStore.track`으로 이벤트를 단다) |
 | 의존성, 개인정보 처리(수집, 전송), 공개 기능 목록 변경 | `README.md`의 Features, Privacy, Tech Stack (나중에 공개할 저장소의 첫 화면이다) |
 | 사용자에게 보이는 기능, 펫 동작, 성장, 저장 형식, 리소스 JSON 변경 | `../eolla-windows` 코드도 같이 고쳐 같이 커밋과 푸시하고 `feature-windows.md`의 반영 현황 갱신 (반영 못 하면 "아직 반영되지 않은 변경" 표에 적는다) |
+| 펫 모델, 종 이름, 털색, 앱 아이콘 변경 | `../eolla-intro`에서 `npm run sync:pets`로 사이트의 모델과 이름을 다시 만든다 |
+| 피드백 요청 형식 변경 | `../eolla-server/docs/api.md`를 먼저 고치고 서버 검사와 [feature-feedback.md](feature-feedback.md)를 같이 고친다 |
+| 앱이 보내거나 저장하는 정보 변경 | `../eolla-intro`의 개인정보 처리방침([app-review.md](app-review.md)의 새 기능을 만들 때 지킬 것 2번) |
 | 코드 규칙, 작업 방식 변경 | 이 문서 또는 `AGENTS.md` |
 
 1. 갱신할 때 `architecture.md` 상단의 **마지막 갱신** 줄도 날짜와 한 줄 요약으로 바꾼다.
