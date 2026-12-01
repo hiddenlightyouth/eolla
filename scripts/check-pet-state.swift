@@ -149,6 +149,8 @@ struct PetStateChecks {
         store.addGrowth(5)
         store.save()
         precondition(store.doorEgg != nil && store.raisingCount == 1, "꼬마가 되면 문 앞에 알")
+        // 첫 화면 알약과 메뉴 막대 느낌표는 같은 조건이다(EOLLA-251).
+        precondition(store.menuBarNewEgg, "알이 오면 메뉴 막대 느낌표")
         let firstDoor = store.doorEgg!.id
         store.habitat.current?.activeSeconds = PetStage.grown.start - 1
         store.addGrowth(5)
@@ -159,6 +161,7 @@ struct PetStateChecks {
         let walker = store.current!.id
         store.takeDoorEgg()
         precondition(store.current?.id == firstDoor && store.resting.map(\.id) == [walker] && store.doorEgg == nil && store.raisingCount == 2, "문 앞 알 데려오기")
+        precondition(!store.menuBarNewEgg, "알을 받으면 메뉴 막대 느낌표 사라짐")
         // 우리 집 친구와 바꾸기. 나온 친구만 자란다.
         let restingBefore = store.resting.first!.activeSeconds
         store.bringOutResting(walker)
@@ -169,6 +172,7 @@ struct PetStateChecks {
         store.habitat.resting = (store.resting) + [PetRecord(species: "gecko", family: "lizard")]
         store.habitat.doorEgg = PetRecord(species: "frilled", family: "lizard")
         precondition(store.raisingCount == 3 && !store.hasRoom, "자리 셋")
+        precondition(!store.menuBarNewEgg, "받을 수 없는 알은 메뉴 막대 느낌표 없음")
         store.takeDoorEgg()
         precondition(store.doorEgg != nil && store.current?.id == walker, "꽉 차면 데려오지 않음")
         // 저장하고 다시 읽어도 우리 집이 남는다. 꽉 찬 채 남은 문 앞 알은 불러올 때 지나간다(EOLLA-45).
