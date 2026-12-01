@@ -1705,24 +1705,33 @@ final class PetStore: ObservableObject {
     }
 
     // 맥북 규칙(TypingMeter의 숫자). 1초마다 부른다.
-    // 밤, 졸거나 잘 때, 들려 있을 때, 먹는 중, 알, 숨긴 동안에는 꺼내지 않고, 꺼내 둔 맥북도 넣는다.
+    // 밤, 졸거나 잘 때, 들려 있을 때, 먹는 중, 알, 숨긴 동안에는 꺼내지 않고, 꺼내 둔 맥북도 넣는다. 알과 숨긴 동안에는 키 횟수도 읽지 않는다.
     private func updateWork(_ now: Double) {
         // 설정에서 같이 일하기를 끄면 키 횟수를 읽지 않고 맥북도 넣는다.
         guard habitat.preferences.workAlong != false else {
             if work != nil { work = nil }
             return
         }
-        typing.sample(TypingMeter.keyCount, at: now)
-        let hour = Calendar.current.component(.hour, from: Date())
-        let calm: Set<PetMood> = [.idle, .happy, .warm, .rainy, .snowy, .cold]
-        var able = current.map { $0.stage != .egg } == true && !hatching && isVisible && meal == nil
-            && calm.contains(mood) && !(hour >= 23 || hour < 6) && Date() >= napUntil && !petting
-        let quiet = typing.quietSeconds(at: now)
-        var next: PetWork?
         if let forced = debugWork, current.map({ $0.stage != .egg }) == true {
             if work != forced { work = forced }
             return
         }
+        // 알, 부화 중, 숨긴 동안, 펫이 없을 때는 노트북이 나올 수 없으므로 키 횟수를 읽지 않고 모아 둔 기록도 버린다(EOLLA-249).
+        // 전에는 이때도 1초마다 읽어 3분치를 두었는데, 화면에 아무 표시가 없는 측정이라 App Store 심사 지침 2.5.14에 걸릴 수 있었다.
+        guard current.map({ $0.stage != .egg }) == true, !hatching, isVisible else {
+            typing.reset()
+            if work != nil {
+                workRestUntil = now + TypingMeter.restAfterClose
+                work = nil
+            }
+            return
+        }
+        typing.sample(TypingMeter.keyCount, at: now)
+        let hour = Calendar.current.component(.hour, from: Date())
+        let calm: Set<PetMood> = [.idle, .happy, .warm, .rainy, .snowy, .cold]
+        var able = meal == nil && calm.contains(mood) && !(hour >= 23 || hour < 6) && Date() >= napUntil && !petting
+        let quiet = typing.quietSeconds(at: now)
+        var next: PetWork?
         if work == nil {
             guard able, now >= workRestUntil, typing.keys(in: TypingMeter.window) >= TypingMeter.startKeys else { return }
             workStarted = now
