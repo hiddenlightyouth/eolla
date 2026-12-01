@@ -1091,18 +1091,9 @@ struct PetCollectionView: View {
         let species: PetFamily.Species
         // 이 종의 도감 펫. 나온 펫이 먼저, 그다음 최근에 나온 순서다(PetStore.dexPets).
         let pets: [PetRecord]
-        let together: Bool
         // 도감 전체에서 몇 번째 칸인지. 그림을 그리는 순서다.
         var order = 0
         var id: String { species.id }
-        var shown: PetRecord? { pets.first }
-        var met: Bool { shown != nil }
-        // 털색 점. 종의 실제 털색마다 자리를 두고 만난 색만 칠한다.
-        // 몇 번 만났는지 숫자 대신 모은 털색으로 보여 준다(사용자 의견, 2026-11-17).
-        var coats: [CoatDot] {
-            let met = Set(pets.map { PetContent.resolveColor(species: species.id, $0.color) })
-            return (species.colors ?? []).map { CoatDot(color: $0, met: met.contains($0.id)) }
-        }
     }
 
     // 도감 펫을 종족과 종으로 묶은 것. dexPets는 읽을 때마다 모든 펫을 합쳐 정렬하므로 화면 갱신마다 한 번만 읽는다(EOLLA-186).
@@ -1112,10 +1103,9 @@ struct PetCollectionView: View {
         let species: String
     }
 
-    private func entries(_ family: PetFamily, _ dex: [DexKey: [PetRecord]], current: UUID?) -> [Entry] {
+    private func entries(_ family: PetFamily, _ dex: [DexKey: [PetRecord]]) -> [Entry] {
         family.species.map { species in
-            let pets = dex[DexKey(family: family.id, species: species.id)] ?? []
-            return Entry(species: species, pets: pets, together: pets.first.map { $0.id == current } ?? false)
+            Entry(species: species, pets: dex[DexKey(family: family.id, species: species.id)] ?? [])
         }
     }
 
@@ -1134,9 +1124,8 @@ struct PetCollectionView: View {
         // 종마다 만났는지를 한 번만 모아 칸에 쓴다.
         var count = 0
         let dex = Dictionary(grouping: store.dexPets) { DexKey(family: $0.family ?? PetContent.defaultFamily, species: $0.species) }
-        let current = store.current?.id
         let sections = PetContent.families.map { family in
-            (family: family, list: entries(family, dex, current: current).map { entry -> Entry in
+            (family: family, list: entries(family, dex).map { entry -> Entry in
                 var entry = entry
                 entry.order = count
                 count += 1
@@ -1166,9 +1155,9 @@ struct PetCollectionView: View {
             PetFamilyHeading(family: family)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 3), spacing: 16) {
                 ForEach(Array(list.enumerated()), id: \.element.id) { index, entry in
-                    SpeciesCard(number: index + 1, speciesName: PetContent.localized(entry.species.name), pet: entry.shown,
+                    SpeciesCard(number: index + 1, speciesName: PetContent.localized(entry.species.name), pets: entry.pets,
                                 hiddenModel: family.modelID(stage: .grown, species: entry.species.id),
-                                together: entry.together, coats: entry.coats, calm: store.reducedMotion,
+                                currentID: store.current?.id, colors: entry.species.colors ?? [], calm: store.reducedMotion,
                                 order: entry.order,
                                 // 상점이 꺼져 있으면(1.0) 유료 칸도 아직 만나지 않은 무료 종처럼 그림자와 "???"만 보인다.
                                 shop: entry.species.paid && shop.isOpen ? onShop : nil)
@@ -1192,46 +1181,39 @@ struct PetFamilyHeading: View {
     }
 }
 
-// 도감 칸의 털색 점 하나.
-struct CoatDot: Identifiable {
-    let id: String
-    let name: String
-    let fill: Color
-    let met: Bool
-
-    init(color: PetFamily.Species.Color, met: Bool) {
-        id = color.id
-        name = PetContent.localized(color.name)
-        let value = Int(color.coat["body"] ?? "", radix: 16) ?? 0x808080
-        fill = Color(red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255)
-        self.met = met
-    }
-}
-
 // 도감의 칸 하나. 만난 친구는 그림으로, 미발견 종은 그림자와 물음표로 남긴다.
 // 포인터를 올리면 살짝 커진다. 움직임 줄이기(calm)에서는 멈춰 있다.
+// 이 종의 다른 색 펫은 이름 아래 털색 동그라미와 그림 양옆 꺾쇠로 넘겨 본다(EOLLA-39). 만난 색만 보이고 그림은 그 펫의 진짜 단계다.
 private struct SpeciesCard: View {
     let number: Int
     let speciesName: String
-    let pet: PetRecord?
+    // 이 종의 도감 펫. 나온 펫이 먼저, 그다음 최근에 나온 순서다(PetStore.dexPets). 처음에는 맨 앞 펫이 보인다.
+    let pets: [PetRecord]
     let hiddenModel: String
-    let together: Bool
-    let coats: [CoatDot]
+    let currentID: UUID?
+    let colors: [PetFamily.Species.Color]
     let calm: Bool
     let order: Int
     // 유료 품종 칸에서 상점으로 가는 동작. 무료 종은 nil이다.
     var shop: (() -> Void)? = nil
     @State private var hovering = false
     @State private var pulse = false
+    // 털색 동그라미나 꺾쇠로 고른 펫. 그 펫이 사라지면(합치기, 재설정) 맨 앞 펫으로 돌아간다.
+    @State private var chosen: UUID?
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 18, style: .continuous) }
+    private var ordered: [PetRecord] { PetCoats.ordered(pets) }
+    private var pet: PetRecord? { pets.first { $0.id == chosen } ?? pets.first }
+    private var together: Bool { pet.map { $0.id == currentID } ?? false }
 
     var body: some View {
+        let pet = self.pet
+        let together = self.together
         VStack(spacing: 0) {
             ZStack {
                 if let pet {
                     // 도감은 고른 모습이 아니라 진짜 단계 모습이다(EOLLA-204).
-                    PetPortrait(modelID: pet.modelID(for: pet.stage), color: pet.sceneColor, rare: pet.isRare, order: order)
+                    PetPortrait(modelID: pet.modelID(for: pet.stage), color: pet.sceneColor, rare: pet.isRare, order: order, blend: true)
                 } else {
                     Circle().fill(RadialGradient(colors: [.white.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 62))
                         .frame(width: 124, height: 124).offset(y: 6)
@@ -1242,6 +1224,11 @@ private struct SpeciesCard: View {
                 }
             }
             .frame(height: 200)
+            .overlay {
+                if pets.count > 1 {
+                    PetCoatArrows(visible: hovering) { delta in if let pet { chosen = PetCoats.step(ordered, from: pet.id, by: delta) } }
+                }
+            }
             .overlay(alignment: .topLeading) {
                 Text(verbatim: String(format: "No. %02d", number)).petFont(12, .medium).monospacedDigit()
                     .foregroundStyle(HabitatStyle.muted).padding(.horizontal, 14).padding(.vertical, 13)
@@ -1264,7 +1251,9 @@ private struct SpeciesCard: View {
                     }
                     Text(speciesName).petFont(12.5).foregroundStyle(HabitatStyle.secondary).lineLimit(1)
                     Text(pet.adoptedAt, format: .dateTime.year().month().day()).petFont(12.5).monospacedDigit().foregroundStyle(HabitatStyle.muted)
-                    if !coats.isEmpty { coatDots.padding(.top, 2) }
+                    if !colors.isEmpty {
+                        PetCoatPicker(colors: colors, pets: ordered, shown: pet.id, calm: calm) { chosen = $0 }
+                    }
                 } else if let shop {
                     // 유료 품종은 이름을 숨기지 않는다. 상점에서 모습을 볼 수 있다.
                     Text(speciesName).petFont(15, .semibold).foregroundStyle(HabitatStyle.secondary).lineLimit(1)
@@ -1305,25 +1294,8 @@ private struct SpeciesCard: View {
             // 칸마다 박자를 조금씩 어긋나게 해서 한꺼번에 깜빡이지 않는다.
             withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true).delay(Double(number % 4) * 0.4)) { pulse = true }
         }
-        // 칸 하나를 한 번에 읽는다. 상점 버튼이 있는 칸은 버튼을 따로 누를 수 있게 묶지 않고 담기만 한다.
-        .accessibilityElement(children: shop != nil && pet == nil ? .contain : .combine)
-    }
-
-    // 모은 털색. 만난 색은 그 색으로 채우고, 아직 못 만난 색은 빈 테두리다. 색 이름은 포인터를 올리면 보인다.
-    // 색만으로 알리지 않도록 VoiceOver는 "털색 2/3"과 만난 색 이름을 읽는다.
-    private var coatDots: some View {
-        let met = coats.filter(\.met)
-        return HStack(spacing: 5) {
-            ForEach(coats) { dot in
-                Circle().fill(dot.met ? dot.fill : .clear)
-                    .overlay { Circle().strokeBorder(dot.met ? .white.opacity(0.35) : HabitatStyle.muted, lineWidth: 1) }
-                    .frame(width: 9, height: 9)
-                    .help(dot.met ? dot.name : String(localized: "아직 못 만난 색상"))
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("색상 \(met.count)/\(coats.count)"))
-        .accessibilityValue(Text(verbatim: met.map(\.name).joined(separator: PetContent.listSeparator)))
+        // 그림자 칸은 하나로 읽는다. 상점 버튼이나 털색 동그라미가 있는 칸은 버튼을 따로 누를 수 있게 묶지 않고 담기만 한다.
+        .accessibilityElement(children: pet != nil || shop != nil ? .contain : .combine)
     }
 }
 
