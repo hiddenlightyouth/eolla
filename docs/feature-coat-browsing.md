@@ -20,7 +20,7 @@
 | --- | --- |
 | `eolla/PetCoatPicker.swift` | `PetCoats`(펫의 실제 털색 `coat`, 넘겨 보는 순서 `ordered`: 종의 털색 순서와 입양한 순서, 같은 색 펫을 끝에서 처음으로 잇는 `step`), 털색 동그라미 줄 `PetCoatPicker` |
 | `eolla/ContentView.swift` | 도감 `SpeciesCard`가 그 종의 도감 펫 목록을 받아 고른 펫을 보인다. 그림은 `PetPortrait(blend: true)`로 겹쳐 바뀐다. 예전 털색 점(`CoatDot`, `coatDots`)을 대신한다 |
-| `eolla/PetMyPetsView.swift` | 어른 묶음을 종마다 `PetSpeciesCard` 하나로. 안은 `PetSwitchCard`에 털색 동그라미를 `footer`로 단다. "아기 모습", "꼬마 모습" 표시는 `showsLook`으로 켜고 끈다(현재 펫 카드만 끈다) |
+| `eolla/PetMyPetsView.swift` | 어른 묶음을 종마다 `PetSpeciesCard` 하나로. 안은 `PetSwitchCard`에 털색 동그라미를 `footer`로 단다. 카드 그림의 "아기 모습", "꼬마 모습" 표시는 EOLLA-253에서 뺐다 |
 
 ## 3. 저장과 다른 버전
 

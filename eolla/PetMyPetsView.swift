@@ -43,7 +43,7 @@ struct PetMyPetsView: View {
                         LazyVGrid(columns: columns, spacing: 16) {
                             // 어른이면 카드 안 아래쪽에 모습 고르기. 고르면 바로 바탕화면에 그 모습으로 보이고 펫마다 저장된다.
                             PetSwitchCard(pet: current, out: true, order: 0, calm: store.reducedMotion,
-                                          footer: current.isGrown ? AnyView(PetLookPicker(pet: current, calm: store.reducedMotion) { store.setLook($0, id: current.id) }) : nil, showsLook: false) {}
+                                          footer: current.isGrown ? AnyView(PetLookPicker(pet: current, calm: store.reducedMotion) { store.setLook($0, id: current.id) }) : nil) {}
                         }
                     }
                 }
@@ -136,22 +136,10 @@ struct PetSwitchCard: View {
     let calm: Bool
     // 카드 안 아래쪽에 붙이는 것. 현재 펫이 어른이면 모습 고르기다(EOLLA-204). 카드를 누르는 버튼 밖에 두어 그 안의 버튼이 따로 눌린다.
     var footer: AnyView? = nil
-    // 그림 왼쪽 아래 "아기 모습", "꼬마 모습" 표시. 모습 고르기가 붙은 현재 펫 카드는 고르기가 같은 것을 보여 끈다.
-    var showsLook = true
     let bringOut: () -> Void
     @State private var hovering = false
 
-    // 어른이 고른 모습의 표시("아기 모습", "꼬마 모습"). 어른 모습이면 없다.
-    private var look: LocalizedStringKey? {
-        guard pet.isGrown else { return nil }
-        switch pet.shownStage {
-        case .baby: return "아기 모습"
-        case .little: return "꼬마 모습"
-        default: return nil
-        }
-    }
-
-    // VoiceOver 이름에 넣는 고른 모습.
+    // VoiceOver 이름에 넣는 고른 모습. 그림 위 "아기 모습", "꼬마 모습" 태그는 뺐다(EOLLA-253).
     private var lookLabel: [String] {
         guard pet.isGrown, pet.shownStage != .grown else { return [] }
         return [pet.shownStage == .baby ? String(localized: "아기 모습") : String(localized: "꼬마 모습")]
@@ -183,10 +171,6 @@ struct PetSwitchCard: View {
                         .frame(height: 180)
                         .overlay(alignment: .topTrailing) {
                             if out { PetCardBadge(title: "사용 중") }
-                        }
-                        // 어른이 아기나 꼬마 모습을 고르면 그림이 그 모습이라, 글("종, 어른")과 어긋나 보이지 않게 고른 모습을 적는다(EOLLA-204).
-                        .overlay(alignment: .bottomLeading) {
-                            if let look, showsLook { PetCardBadge(title: look, color: HabitatStyle.secondary) }
                         }
                     VStack(spacing: 5) {
                         HStack(spacing: 4) {
