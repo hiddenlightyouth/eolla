@@ -3018,8 +3018,11 @@ final class PetSCNView: SCNView {
         }
         guard containsPet(at: convert(event.locationInWindow, from: nil)) else { return }
         interaction.trackContextMenu {
-            PetContextMenu(feed: { [weak interaction] in interaction?.feed($0) }, hide: { [weak interaction] in interaction?.hide() })
-                .pop(snacks: interaction.foods(.snack), drink: interaction.foods(.drink).first, canFeed: interaction.canFeed, with: event, for: self)
+            // 메뉴 항목의 target은 약한 참조라 메뉴가 닫힐 때까지 이 객체를 붙잡아 둔다(EOLLA-249, Release 빌드의 컴파일러 경고).
+            let menu = PetContextMenu(feed: { [weak interaction] in interaction?.feed($0) }, hide: { [weak interaction] in interaction?.hide() })
+            withExtendedLifetime(menu) {
+                menu.pop(snacks: interaction.foods(.snack), drink: interaction.foods(.drink).first, canFeed: interaction.canFeed, with: event, for: self)
+            }
         }
     }
 }
@@ -3046,7 +3049,7 @@ final class FrameWatcher: NSObject, SCNSceneRendererDelegate {
 
 // 펫 우클릭 메뉴. 바탕화면 펫과 튜토리얼 카드(PetGuideView)가 같이 쓴다.
 // 먹이: 간식은 이 펫의 종족이 먹는 음식을 하위 메뉴로 펼치고, 물은 바로 준다. 알이면 없고, 먹이를 줄 수 없을 때(PetStore.canFeed)는 꺼진다.
-// 메뉴가 닫힐 때까지 popUpContextMenu가 돌아오지 않으므로 그동안 이 객체가 항목의 대상으로 살아 있다.
+// 메뉴가 닫힐 때까지 popUpContextMenu가 돌아오지 않는다. 항목의 target은 약한 참조라 부르는 쪽이 withExtendedLifetime으로 이 객체를 붙잡아 둔다(EOLLA-249).
 final class PetContextMenu: NSObject {
     private let feed: (String) -> Void
     private let hide: () -> Void

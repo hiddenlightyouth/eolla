@@ -321,8 +321,11 @@ struct PetGuideView: View {
     // 바탕화면 펫과 같은 우클릭 메뉴(PetContextMenu). 간식을 주면 실제로 먹는다. 우클릭 단계에서는 메뉴를 연 것으로 마친다.
     private func openMenu(_ event: NSEvent, for view: NSView) {
         if step == .menu { complete(by: "action") }
-        PetContextMenu(feed: { store.feed($0) }, hide: { store.updatePreferences { $0.visible = false } })
-            .pop(snacks: store.foods(.snack), drink: store.foods(.drink).first, canFeed: store.canFeed, with: event, for: view)
+        // 메뉴 항목의 target은 약한 참조라 메뉴가 닫힐 때까지 이 객체를 붙잡아 둔다(EOLLA-249).
+        let menu = PetContextMenu(feed: { store.feed($0) }, hide: { store.updatePreferences { $0.visible = false } })
+        withExtendedLifetime(menu) {
+            menu.pop(snacks: store.foods(.snack), drink: store.foods(.drink).first, canFeed: store.canFeed, with: event, for: view)
+        }
     }
 
     // 끌어서 옮기기 연출. 커서가 펫을 집어 들고 옆으로 옮겨 내려놓기를 좌우로 되풀이한다. 움직임 줄이기에서는 하지 않는다.

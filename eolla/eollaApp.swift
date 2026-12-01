@@ -298,6 +298,13 @@ struct PetMenuView: View {
             menuAction("water")
             if let water = store.foods(.drink).first { store.feed(water.id) }
         }.disabled(store.foods(.drink).isEmpty || !store.canFeed)
+        // 함께 일하기(키 누른 횟수 세기)가 켜져 있는지 메뉴 막대에서도 체크 표시로 보이고 바로 끌 수 있게 한다(EOLLA-249, App Store 심사 지침 2.5.14).
+        // 설정의 같은 토글과 같은 값이다. 켜져 있어도 알이거나 숨긴 동안에는 세지 않는다(PetStore.updateWork).
+        Toggle("함께 일하기", isOn: Binding(get: { store.habitat.preferences.workAlong != false }, set: { value in
+            menuAction(value ? "work_along_on" : "work_along_off")
+            store.updatePreferences { $0.workAlong = value }
+        }))
+        .disabled(store.current == nil)
         // 펫 바꾸기는 메뉴 막대에 두지 않고 관리 창의 "내 펫" 화면에서만 한다. 새 알은 관리 창 첫 화면의 알 도착 칸이 알린다(2026-11-17 사용자 결정).
         Divider()
         // 피드백 보내기(EOLLA-213). 관리 창을 열고 피드백 화면을 펼친다. 펫이 없는 첫 실행(온보딩)에는 막는다.
