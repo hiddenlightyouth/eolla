@@ -2,7 +2,7 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-01. 털색 동그라미 포인터 설명(EOLLA-254). 포인터 설명(`.help`)이 macOS 기본값으로는 너무 늦게 떠서 앱이 시작할 때 `NSInitialToolTipDelay`를 0.3초로 등록한다(`AppDelegate.applicationWillFinishLaunching`). 앱의 모든 포인터 설명이 같이 빨라진다. 못 만난 털색 동그라미의 포인터 설명과 VoiceOver 이름은 "아직 못 만난 색상"에서 "잠긴 색상"으로 바꿨다. 도감 칸의 만난 펫 그림은 옆 칸 실루엣보다 너무 커 보여 그림 높이의 82%에서 70%로 줄였다(`SpeciesCard`). 자세한 것은 [feature-coat-browsing.md](feature-coat-browsing.md).
+> 마지막 갱신 2026-12-01. 걷기와 들림 비율과 들림이 풀리는 경로(EOLLA-212). 고양이와 강아지의 걷는 몸통을 길고 낮게, 들림 몸통을 넓게 바꿨고, 들고 있는 동안 화면 잠금 해제나 충전 반기기와 부화 끝이 들림을 덮지 않는다. 자세한 것은 [pet-development.md](pet-development.md). 그 전: 털색 동그라미 포인터 설명(EOLLA-254). 포인터 설명(`.help`)이 macOS 기본값으로는 너무 늦게 떠서 앱이 시작할 때 `NSInitialToolTipDelay`를 0.3초로 등록한다(`AppDelegate.applicationWillFinishLaunching`). 앱의 모든 포인터 설명이 같이 빨라진다. 못 만난 털색 동그라미의 포인터 설명과 VoiceOver 이름은 "아직 못 만난 색상"에서 "잠긴 색상"으로 바꿨다. 도감 칸의 만난 펫 그림은 옆 칸 실루엣보다 너무 커 보여 그림 높이의 82%에서 70%로 줄였다(`SpeciesCard`). 자세한 것은 [feature-coat-browsing.md](feature-coat-browsing.md).
 
 > 이전 갱신 2026-12-01. 새 알 알림(EOLLA-251). 관리 창 첫 화면의 새 알 칸을 왼쪽 아래에서 오른쪽 위 버튼 줄 아래의 유리 알약으로 옮기고, 문구를 "새 알이 도착했어요"와 알 받기만 남겼다(`newEggNotice`). 긴 설명을 만들던 `PetStore.newEggLines`는 지웠다. 같은 조건(`PetStore.menuBarNewEgg`)으로 메뉴 막대 알 오른쪽 위에 느낌표를 띄워 관리 창을 열기 전에도 알이 온 것을 알린다(숨긴 동안의 빈 알껍데기에는 없음). 알을 받거나 알이 지나가면 사라지고, 새로 저장하는 값은 없어 저장 형식과 iCloud는 그대로다.
 
