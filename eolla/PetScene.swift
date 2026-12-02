@@ -784,7 +784,7 @@ final class PetSceneController {
     // 다른 화면에 가려진 동안(관리 창에서 설정, 만난 친구들, 도움말을 펼쳤을 때)은 장면의 동작과 프레임 구동을 멈춘다.
     func pause(_ paused: Bool) {
         guard scene.isPaused != paused else { return }
-        if paused { settleTransitions() }
+        if paused { settleTransitions(); settleSwap() }
         scene.isPaused = paused
         link?.isPaused = paused
         driver?.fireDate = paused ? .distantFuture : Date()
@@ -1716,6 +1716,16 @@ final class PetSceneController {
     // 자세 모델이 바뀌는 순간(앉기, 걷기, 잠, 들림) 머리가 한 프레임에 2에서 9칸 튀었다(2026-11-16 측정).
     // 새 모델의 머리를 이전 머리 자리에 맞춰 놓고(swapOffset) 0.2초쯤에 걸쳐 제자리로 미끄러지게 한다.
     private var swapOffset = SCNVector3Zero
+
+    // 남은 머리 이어 주기는 프레임 구동이 줄여 없앤다. 그리기를 멈추기 직전에 남아 있으면 멈춘 동안 그대로 굳는다.
+    // 푹 잠드는 순간 앉은 모델이 잠 모델로 바뀌고 같은 틱에 그리기도 멈춰서(PetStore.renderRest), 자는 펫이 그림자 위로
+    // 7칸 넘게 뜬 채 자고 있었다(EOLLA-261, 실기 재현). 멈출 때 제자리에 내려놓는다.
+    private func settleSwap() {
+        guard swapOffset.x != 0 || swapOffset.y != 0 else { return }
+        swapOffset = SCNVector3Zero
+        sway.position = SCNVector3(walkNudge, raise + lift, 0)
+    }
+
     private func headPoint() -> SCNVector3? {
         guard let head = parts["head"] else { return nil }
         let (lo, hi) = head.presentation.boundingBox
@@ -1756,7 +1766,8 @@ final class PetSceneController {
 
     private func rebuild(_ id: String) {
         fitted = nil
-        let headBefore = driving && !arriving && !switching && id != key ? headPoint() : nil
+        // 멈춘 장면은 presentation이 갱신되지 않아 머리 자리가 마지막으로 그린 때의 값이다. 그 값으로 맞추면 높이가 틀어지므로(EOLLA-261) 이어 주지 않는다.
+        let headBefore = driving && !scene.isPaused && !arriving && !switching && id != key ? headPoint() : nil
         effects.clear(preservingWeather: true)
         shownThought = nil
         // 장면이 멈춰 있으면(관리 창이 뒤에 있거나 가려짐) 오므라드는 동작이 진행되지 않아 앞 모델이 새 모델과 겹친 채 남는다(EOLLA-30). 그때는 바로 지운다.
@@ -2080,6 +2091,8 @@ final class PetSceneController {
     private func resetPose() {
         tuckApplied = 0
         body.removeAllActions()
+        // 폴짝(moveBy)은 몸을 상대 위치로 올렸다 내리므로, 도중에 동작을 지우면 올라간 높이가 그대로 남는다(EOLLA-261). 앉은 몸의 높이는 늘 0이다.
+        body.position.y = 0
         body.eulerAngles = SCNVector3Zero
         body.scale = SCNVector3(1, 1, 1)
         body.removeAllAnimations()
