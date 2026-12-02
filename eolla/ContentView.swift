@@ -884,7 +884,8 @@ struct PetSettingsView: View {
                 }
                 line
                 // App Store 새 버전을 시스템 알림으로 알린다(AppUpdate, EOLLA-234). 끄면 관리 창 위쪽, 메뉴 막대, 이 화면 맨 아래 표시만 남는다.
-                row("업데이트 알림", detail: "App Store에 새 버전이 나오면 알립니다. 같은 버전은 7일에 한 번만 다시 알립니다.") {
+                // 설명 문구는 뺐다(사용자 결정, 2026-12-03, EOLLA-266).
+                row("업데이트 알림") {
                     toggle("업데이트 알림", $update.alertsEnabled)
                 }
             }
