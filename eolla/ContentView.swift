@@ -676,11 +676,12 @@ struct PetSettingsView: View {
     }
 
     // 묶음 카드: 옅은 바탕에 행 사이를 가는 선으로 나눈다.
+    // 안쪽은 왼쪽 정렬이다. 가운데 정렬이던 때는 폭을 채우지 않는 안내 글(알림 거절 안내)이 카드 가운데로 밀려 보였다(EOLLA-267).
     private func card<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).petFont(13, .semibold).foregroundStyle(HabitatStyle.muted).padding(.leading, 6)
                 .accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) { content() }
+            VStack(alignment: .leading, spacing: 0) { content() }
                 .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
     }
