@@ -1718,8 +1718,8 @@ final class PetSceneController {
     private var swapOffset = SCNVector3Zero
 
     // 남은 머리 이어 주기는 프레임 구동이 줄여 없앤다. 그리기를 멈추기 직전에 남아 있으면 멈춘 동안 그대로 굳는다.
-    // 푹 잠드는 순간 앉은 모델이 잠 모델로 바뀌고 같은 틱에 그리기도 멈춰서(PetStore.renderRest), 자는 펫이 그림자 위로
-    // 7칸 넘게 뜬 채 자고 있었다(EOLLA-261, 실기 재현). 멈출 때 제자리에 내려놓는다.
+    // 푹 잠드는 순간 앉은 모델이 잠 모델로 바뀌고 같은 틱에 그리기도 멈춰서(PetStore.renderRest, 화면 자동 끄기가 10분이면
+    // 화면이 꺼지는 순간과 겹친다), 자는 펫이 그림자 위로 7칸 넘게 뜬 채 자고 있었다(EOLLA-261, 실기 재현). 멈출 때 제자리에 내려놓는다.
     private func settleSwap() {
         guard swapOffset.x != 0 || swapOffset.y != 0 else { return }
         swapOffset = SCNVector3Zero
