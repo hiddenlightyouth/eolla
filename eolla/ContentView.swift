@@ -32,6 +32,8 @@ struct ContentView: View {
     @State private var outsideClickMonitor: Any?
     // 피드백 화면을 닫으면 연 곳으로 돌아간다(설정에서 열었으면 설정, 메뉴 막대에서 열었으면 첫 화면).
     @State private var feedbackReturn: PetHomePage?
+    // 관리 창이 화면에 보이는지. 보이지 않는 동안은 유리 효과를 만들지 않는다(petGlass, EOLLA-268).
+    @State private var windowVisible = true
 
     var body: some View {
         ZStack {
@@ -84,6 +86,9 @@ struct ContentView: View {
         // 분양하거나 재설정해 화면이 바뀔 때 천천히 번갈아 나타난다.
         .animation(.easeInOut(duration: 0.9), value: store.current == nil)
         .foregroundStyle(HabitatStyle.ink)
+        // 창이 닫혀 있는 동안 새로 생긴 유리 버튼은 Tahoe 26에서 글자가 뒤집혀 그려졌다(EOLLA-268). 창이 보일 때만 유리 효과를 만든다.
+        .environment(\.petGlassVisible, windowVisible)
+        .background { PetWindowVisibility(visible: $windowVisible) }
         .background { HabitatSurface() }
         .containerBackground(.clear, for: .window)
         .preferredColorScheme(.dark)
