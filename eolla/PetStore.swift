@@ -266,13 +266,10 @@ final class PetStore: ObservableObject {
     // 맥북 보기(PetWork.swift). nil이면 맥북이 없다. 일하는 동안은 돌아다니지 않고 낮잠도 미룬다.
     @Published private(set) var work: PetWork?
     private var typing = TypingMeter()
-    private var workStarted = 0.0
     private var workRestUntil = 0.0
-    private var stretchUntil = 0.0
     // 같이 일하다 잠깐 쉬기(TypingMeter.breakEvery). 사용자가 계속 쳐도 펫은 가끔 손을 멈춘다.
     private var nextBreak = 0.0
     private var breakUntil = 0.0
-    private var breakKind: PetWork = .stretch
     // 지금 먹고 있는 먹이. 먹는 동안은 돌아다니기, 잠, 인사가 끼어들지 않는다.
     @Published private(set) var meal: PetMeal?
     // 배부름 계산용 최근 간식 시각. 저장하지 않는다.
@@ -1761,15 +1758,14 @@ final class PetStore: ObservableObject {
             return
         }
         typing.sample(TypingMeter.keyCount, at: now)
-        let hour = Calendar.current.component(.hour, from: Date())
         let calm: Set<PetMood> = [.idle, .happy, .warm, .rainy, .snowy, .cold]
-        var able = meal == nil && calm.contains(mood) && !(hour >= 23 || hour < 6) && Date() >= napUntil
+        // 밤(23시에서 6시)에도 꺼낸다. 밤에 일하는 사람 옆에서도 같이 친다(FB-21, 2026-12-03 사용자 결정).
+        var able = meal == nil && calm.contains(mood) && Date() >= napUntil
         let quiet = typing.quietSeconds(at: now)
         var next: PetWork?
         if work == nil {
             // 쓰다듬는 중에는 새로 꺼내지 않는다. 이미 꺼낸 맥북은 쓰다듬어도 그대로 둔다(FB-21).
             guard able, !petting, now >= workRestUntil, typing.keys(in: TypingMeter.window) >= TypingMeter.startKeys else { return }
-            workStarted = now
             nextBreak = now + .random(in: TypingMeter.breakEvery)
             next = .typing
         } else {
@@ -1781,20 +1777,13 @@ final class PetStore: ObservableObject {
                 work = nil
                 return
             }
-            if now < stretchUntil {
-                next = .stretch
-            } else if now < breakUntil {
-                next = breakKind
+            if now < breakUntil {
+                next = .thinking
             } else if now >= nextBreak {
-                // 쉬는 동작은 기지개와 화면 보며 갸웃 중 하나다. 같은 동작만 이어지지 않게 번갈아 고른다.
-                breakKind = breakKind == .stretch ? .thinking : .stretch
+                // 쉬는 동작은 화면 보며 갸웃이다. 기지개는 어색해 보여 뺐다(FB-21).
                 breakUntil = now + .random(in: TypingMeter.breakFor)
                 nextBreak = now + .random(in: TypingMeter.breakEvery)
-                next = breakKind
-            } else if now - workStarted >= TypingMeter.stretchEvery {
-                workStarted = now
-                stretchUntil = now + TypingMeter.stretchFor
-                next = .stretch
+                next = .thinking
             } else if quiet >= TypingMeter.thinkAfter {
                 next = .thinking
             } else {

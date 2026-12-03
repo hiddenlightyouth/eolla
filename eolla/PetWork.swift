@@ -4,8 +4,9 @@ import CoreGraphics
 // 맥북 보기(피드백 차순위 2번). 사용자가 타이핑을 이어 가면 펫도 작은 맥북을 꺼내 같이 일한다.
 // 모든 종족이 같이 쓴다. 장면은 부위 이름(몸, 머리, 팔, 눈꺼풀)만 쓰고, 팔이 없는 종족은 고개만 까딱인다.
 enum PetWork: String, CaseIterable {
-    // 따라 치기, 빨리 치기(분당 160타 넘게), 화면 보며 생각(20초 멈춤), 같이 기지개(25분 연속)
-    case typing, fast, thinking, stretch
+    // 따라 치기, 빨리 치기(분당 160타 넘게), 화면 보며 생각(20초 멈춤)
+    // 같이 기지개(25분 연속)는 어색해 보여 뺐다(FB-21, 2026-12-03 사용자 결정).
+    case typing, fast, thinking
 }
 
 // 키보드를 누른 횟수만 센다. 어떤 키인지는 모르고, 권한도 필요 없다(CGEventSource의 누적 횟수).
@@ -45,16 +46,13 @@ struct TypingMeter {
     // 2. 생각: 20초 멈춤
     // 3. 덮기: 3분 멈춤. 다시 꺼내기까지 1분 쉰다
     // 4. 빨리 치기: 최근 30초 동안 키 80번(분당 160타)
-    // 5. 기지개: 25분 연속으로 일하면 5초 동안
-    // 6. 잠깐 쉬기: 사용자가 계속 쳐도 5에서 8분마다 3에서 5초 동안 손을 멈추고 기지개나 화면 보며 갸웃을 한다.
+    // 5. 잠깐 쉬기: 사용자가 계속 쳐도 5에서 8분마다 3에서 5초 동안 손을 멈추고 화면 보며 갸웃을 한다.
     //    같은 동작을 끝없이 되풀이하면 화면 구석에서 기계처럼 보였다(2026-11-19 사용자 결정).
     static let startKeys = 90
     static let thinkAfter: Double = 20
     static let closeAfter: Double = 180
     static let restAfterClose: Double = 60
     static let fastKeys = 80
-    static let stretchEvery: Double = 1500
-    static let stretchFor: Double = 5
     static let breakEvery: ClosedRange<Double> = 300...480
     static let breakFor: ClosedRange<Double> = 3...5
 }

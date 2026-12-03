@@ -222,7 +222,7 @@ struct DebugPanelView: View {
             // 맥북: 타이핑 없이 바로 꺼내 모습마다 본다. "규칙대로"를 누르면 실제 타이핑 규칙으로 돌아간다.
             group("맥북") {
                 ForEach(PetWork.allCases, id: \.self) { work in
-                    pill(["typing": "맥북 치기", "fast": "빨리", "thinking": "생각", "stretch": "기지개"][work.rawValue] ?? work.rawValue,
+                    pill(["typing": "맥북 치기", "fast": "빨리", "thinking": "생각"][work.rawValue] ?? work.rawValue,
                          tint: store.debugWork == work ? DebugStyle.accent : HabitatStyle.ink) { store.debugWork = work }
                 }
                 pill("규칙대로", disabled: store.debugWork == nil) { store.debugWork = nil }
@@ -409,7 +409,7 @@ struct DebugPanelView: View {
             GridRow {
                 let typing = store.debugTyping
                 tile("키 1분") { value("\(typing.minute)타 (3분 \(typing.three))") }
-                tile("맥북") { value(store.work.map { ["typing": "치는 중", "fast": "빨리", "thinking": "생각", "stretch": "기지개"][$0.rawValue] ?? $0.rawValue } ?? (typing.three >= TypingMeter.startKeys ? "곧" : "없음")) }
+                tile("맥북") { value(store.work.map { ["typing": "치는 중", "fast": "빨리", "thinking": "생각"][$0.rawValue] ?? $0.rawValue } ?? (typing.three >= TypingMeter.startKeys ? "곧" : "없음")) }
             }
             GridRow {
                 tile("색") { HStack(spacing: 6) { Circle().fill(Color(nsColor: PetTint(store.sceneColor).body)).frame(width: 10, height: 10); value(store.color) } }

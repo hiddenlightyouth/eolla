@@ -86,7 +86,7 @@
 | `eolla/PetBattery.swift` | 배터리 읽기(IOKit 전원 정보, 권한 없음). 내장 배터리의 잔량과 전원 연결. 데스크톱 Mac은 없음 |
 | `eolla/LaunchAtLogin.swift` | 로그인 시 자동 실행 등록과 해제(`SMAppService.mainApp`), 시스템 상태 읽기와 로그인 항목 설정 열기 |
 | `eolla/AppLanguage.swift` | 앱 언어 고르기(시스템 설정 따르기, 한국어, English, 日本語, 简体中文). 이 앱의 `AppleLanguages`에 저장하고 다시 열어 적용. `running`이 지금 화면 언어이고 rawValue가 콘텐츠 JSON의 언어 키다 |
-| `eolla/PetWork.swift` | 맥북 보기 상태(`PetWork`: 치기, 빨리, 생각, 기지개, 5에서 8분마다 짧게 쉬기)와 키 누른 횟수만 세는 `TypingMeter`(권한 없음, 어떤 키인지 모름), 맥북 규칙의 숫자. 설정의 같이 일하기(`PetPreferences.workAlong`, 기본 켜짐)를 끄면 횟수도 읽지 않는다. 설정 줄에 키 누른 횟수만 센다는 설명이 있다(EOLLA-38) |
+| `eolla/PetWork.swift` | 맥북 보기 상태(`PetWork`: 치기, 빨리, 생각, 5에서 8분마다 짧게 쉬기. 기지개는 FB-21에서 뺐다)와 키 누른 횟수만 세는 `TypingMeter`(권한 없음, 어떤 키인지 모름), 맥북 규칙의 숫자. 설정의 같이 일하기(`PetPreferences.workAlong`, 기본 켜짐)를 끄면 횟수도 읽지 않는다. 설정 줄에 키 누른 횟수만 센다는 설명이 있다(EOLLA-38) |
 | `eolla/PrivacyInfo.xcprivacy` | 개인정보 매니페스트. 추적 없음, 수집 데이터는 제품 상호작용, 구입 내역, 기기 ID, 대략적인 위치(분석 용도)와 충돌, 성능, 기타 진단(앱 기능 용도), 피드백의 이메일 주소와 고객 지원(앱 기능 용도, EOLLA-213). 이메일 주소, 고객 지원, 기타 진단은 사용자와 연결됨(피드백에 남긴 이메일과 묶일 수 있음), 나머지는 연결 안 함. 사유 신고 API 둘(UserDefaults `CA92.1`, 시스템 가동 시간 `35F9.1`) |
 | `eolla/Resources/Fonts/Pretendard-LICENSE.txt` | Pretendard 글꼴의 SIL Open Font License 원문. 앱 번들에 같이 담는다 |
 | `eolla/PetLaptop.swift` | 같이 일할 때 꺼내는 블록 맥북(바닥판, 경첩으로 여닫는 뚜껑, 빛나는 코드 줄, 얼굴을 비추는 화면 빛(방향광. 점광원은 디버그 실행의 Metal 검증에서 멈춰 쓰지 않는다), 뚜껑의 알 스티커) |
