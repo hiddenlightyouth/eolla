@@ -2,7 +2,7 @@
 import AppKit
 import SceneKit
 
-// 맥북 보기 그림. 인자: 출력 폴더, "모델:작업:이름" 여러 개(작업은 typing, fast, thinking, stretch, open).
+// 맥북 보기 그림. 인자: 출력 폴더, "모델:작업:이름" 여러 개(작업은 typing, fast, thinking, open).
 // open은 맥북을 막 꺼낸 순간(뚜껑 열기 전)이다. 바탕화면 구도로 352x254 PNG를 그린다.
 @main
 struct LaptopShots {

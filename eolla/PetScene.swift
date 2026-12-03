@@ -733,11 +733,10 @@ final class PetSceneController {
     private var growing = false
     // 자거나 졸다가 먹이를 받았을 때의 기분. 먹이 연출 앞에 깨어나는 순간을 넣는다(startMeal, Windows PetScene.mealWake와 같다).
     private var mealWake: PetMood?
-    // 맥북 자세로 옮겨 가는 정도(0에서 1)와, 기지개 때문에 눈을 감겨 둔 상태.
+    // 맥북 자세로 옮겨 가는 정도(0에서 1).
     private var workBlend: CGFloat = 0
     // 바탕화면 걸음의 빠르기 비율(DesktopPetController.stridePace). 다른 곳에서는 1이다.
     private var stridePace: CGFloat = 1
-    private var eyesShutForWork = false
     var power: PetPower = .plugged {
         didSet { if oldValue != power { refreshFrameRate() } }
     }
@@ -1241,6 +1240,17 @@ final class PetSceneController {
             head?.eulerAngles.x += (-0.06 - (head?.eulerAngles.x ?? 0)) * min(1, dt * 8)
             body.eulerAngles.z = sin(t * 3.2) * 0.04
             parts["tail"]?.eulerAngles.y = sin(t * 10) * 0.22
+            // 맥북을 하다가 쓰다듬으면 맥북 쪽을 본 채 손을 자판에 얹고 멈춘다(FB-21).
+            if laptop != nil {
+                wantYaw = workSide * modelYaw * 0.35
+                if keySwims {
+                    parts["armL"]?.eulerAngles = SCNVector3(0, Self.flipperFold, 0)
+                    parts["armR"]?.eulerAngles = SCNVector3(0, -Self.flipperFold, 0)
+                } else {
+                    parts["armL"]?.eulerAngles = SCNVector3(-0.7, 0, 0)
+                    parts["armR"]?.eulerAngles = SCNVector3(-0.7, 0, 0)
+                }
+            }
             floatHeart(now)
         } else if let work = liveWork, laptop != nil {
             // 일하는 동안은 정면 쪽으로 돌아 앉는다. 옆으로 많이 돌면 눈이 옆얼굴에 붙어 어색하고 맥북에 몸이 가린다.
@@ -1992,7 +2002,6 @@ final class PetSceneController {
         let before = reduced ? [:] : ["head", "armL", "armR"].reduce(into: [String: SCNVector3]()) { $0[$1] = parts[$1]?.eulerAngles }
         resetPose()
         workBlend = 0
-        eyesShutForWork = false
         defer { settle(from: before) }
         if mood == .sleepy { parts["head"]?.eulerAngles.x = 0.22; body.scale.y = 0.92 }
         // 졸거나 잘 때는 눈을 감고, 깨어 있을 때는 몇 초마다 깜빡인다(눈꺼풀이 0.12초 덮였다 사라진다).
@@ -2637,8 +2646,6 @@ final class PetSceneController {
         let head = parts["head"], armL = parts["armL"], armR = parts["armR"]
         // 맥북을 꺼낸 직후에는 손을 0.3초쯤에 걸쳐 자판으로 가져간다.
         workBlend += (1 - workBlend) * min(1, dt * 8)
-        // 기지개 켤 때만 눈을 감는다. 다른 때는 평소 깜빡임(blink)에 맡긴다. 예전에는 3.7초마다 정확히 깜빡여 기계 같았다.
-        if work == .stretch { parts["eyesClosed"]?.isHidden = false; eyesShutForWork = true } else if eyesShutForWork { parts["eyesClosed"]?.isHidden = true; eyesShutForWork = false }
         switch work {
         case .typing where keySwims, .fast where keySwims:
             // 바다거북: 고개를 숙여 화면을 보고, 옆으로 뻗은 앞 지느러미를 안쪽으로 모아 자판 위에 얹은 채 끝만 번갈아 톡톡 친다.
@@ -2673,11 +2680,6 @@ final class PetSceneController {
             approach(armL, x: 0, z: -0.05)
             approach(armR, x: 0, z: 0.05)
             approach(head, x: -0.04, z: 0.2 + sin(t * 0.8) * 0.03)
-            body.position.y = 0
-        case .stretch:
-            approach(armL, x: 0, z: -1.05)
-            approach(armR, x: 0, z: 1.05)
-            approach(head, x: -0.08, z: 0)
             body.position.y = 0
         }
     }
