@@ -1763,11 +1763,12 @@ final class PetStore: ObservableObject {
         typing.sample(TypingMeter.keyCount, at: now)
         let hour = Calendar.current.component(.hour, from: Date())
         let calm: Set<PetMood> = [.idle, .happy, .warm, .rainy, .snowy, .cold]
-        var able = meal == nil && calm.contains(mood) && !(hour >= 23 || hour < 6) && Date() >= napUntil && !petting
+        var able = meal == nil && calm.contains(mood) && !(hour >= 23 || hour < 6) && Date() >= napUntil
         let quiet = typing.quietSeconds(at: now)
         var next: PetWork?
         if work == nil {
-            guard able, now >= workRestUntil, typing.keys(in: TypingMeter.window) >= TypingMeter.startKeys else { return }
+            // 쓰다듬는 중에는 새로 꺼내지 않는다. 이미 꺼낸 맥북은 쓰다듬어도 그대로 둔다(FB-21).
+            guard able, !petting, now >= workRestUntil, typing.keys(in: TypingMeter.window) >= TypingMeter.startKeys else { return }
             workStarted = now
             nextBreak = now + .random(in: TypingMeter.breakEvery)
             next = .typing

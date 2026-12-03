@@ -1241,6 +1241,17 @@ final class PetSceneController {
             head?.eulerAngles.x += (-0.06 - (head?.eulerAngles.x ?? 0)) * min(1, dt * 8)
             body.eulerAngles.z = sin(t * 3.2) * 0.04
             parts["tail"]?.eulerAngles.y = sin(t * 10) * 0.22
+            // 맥북을 하다가 쓰다듬으면 맥북 쪽을 본 채 손을 자판에 얹고 멈춘다(FB-21).
+            if laptop != nil {
+                wantYaw = workSide * modelYaw * 0.35
+                if keySwims {
+                    parts["armL"]?.eulerAngles = SCNVector3(0, Self.flipperFold, 0)
+                    parts["armR"]?.eulerAngles = SCNVector3(0, -Self.flipperFold, 0)
+                } else {
+                    parts["armL"]?.eulerAngles = SCNVector3(-0.7, 0, 0)
+                    parts["armR"]?.eulerAngles = SCNVector3(-0.7, 0, 0)
+                }
+            }
             floatHeart(now)
         } else if let work = liveWork, laptop != nil {
             // 일하는 동안은 정면 쪽으로 돌아 앉는다. 옆으로 많이 돌면 눈이 옆얼굴에 붙어 어색하고 맥북에 몸이 가린다.
