@@ -1,4 +1,5 @@
 import AppKit
+import SceneKit
 import CoreLocation
 import Foundation
 import Combine
@@ -639,6 +640,17 @@ struct PetStateChecks {
             precondition(["ginger", "cream", "apricot"].contains(PetCoats.coat(fantasy)), "예전 판타지 색은 실제 털색으로 센다")
         }
         print("Passed: coat browsing")
+        // EOLLA-275: 장면을 멈출 때 한 번 나온 효과(반짝임, 하트)는 지우고, 계속되는 상태(날씨, 알 둘레 깜빡임)는 남긴다.
+        do {
+            let effects = PetEffects()
+            effects.weather(.rain, centerX: 0, floor: 0, top: 10, halfWidth: 4, z: 1)
+            effects.twinkle(around: SCNVector3(0, 3, 0), radius: 3)
+            effects.burst(at: SCNVector3(0, 3, 0), count: 6)
+            effects.heart(at: SCNVector3(0, 5, 0))
+            effects.clearBursts()
+            precondition(Set(effects.root.childNodes.compactMap(\.name)) == ["weather", "twinkle"] && effects.root.childNodes.count == 2, "멈출 때 효과 정리")
+        }
+        print("Passed: paused effects")
         // EOLLA-45: 자리가 꽉 차면 새 알은 오지 않고 나중에 다시 주지도 않는다. 꼬마가 되어도 오지 않고, 어른이 되면 자리가 비어 온다.
         do {
             let suite = "eolla.checks.full-slots"

@@ -1761,6 +1761,7 @@ final class PetSceneController {
     // 장면을 멈추기 직전에 부른다. 멈춘 장면에서는 동작이 진행되지 않아, 연출 도중의 모습(줄어드는 앞 모델, 작게 줄인 새 모델, 환한 빛)이
     // 다시 움직일 때까지 그대로 남는다. 관리 창이 뒤에 있을 때 부화하면 알과 아기가 겹친 채 멈춰 보였다(EOLLA-30). 끝난 모습으로 바로 옮긴다.
     private func settleTransitions() {
+        effects.clearBursts()
         let busy = !leaving.isEmpty || body.action(forKey: "arrive") != nil || body.action(forKey: "popIn") != nil
         guard busy else { return }
         for node in leaving { node.removeAllActions(); node.removeFromParentNode() }

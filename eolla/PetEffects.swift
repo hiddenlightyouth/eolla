@@ -38,6 +38,12 @@ final class PetEffects {
         for node in root.childNodes where !preservingWeather || node.name != "weather" { node.removeFromParentNode() }
     }
 
+    // 한 번 나왔다 사라지는 효과(반짝임 터짐, 하트, 거품)만 지운다. 이름 붙은 묶음(날씨, 알 둘레 깜빡임, 생각 풍선)은 계속되는 상태라 남긴다.
+    // 장면을 멈출 때 부른다. 관리 창이 뒤로 가는 순간 퍼지던 반짝임이 공중에 굳어 남았다(EOLLA-275).
+    func clearBursts() {
+        for node in root.childNodes where node.name == nil { node.removeFromParentNode() }
+    }
+
     // 중심에서 사방으로 반짝이가 퍼졌다가 돌며 작아져 사라진다. 분수처럼 위쪽으로 더 퍼진다.
     // inset을 주면 중심에서 그만큼 떨어진 둘레에서 시작해 얼굴을 가리지 않는다.
     func burst(at center: SCNVector3, count: Int, distance: ClosedRange<Float> = 6...11, size: CGFloat = 1, delay: TimeInterval = 0, inset: Float = 0) {
