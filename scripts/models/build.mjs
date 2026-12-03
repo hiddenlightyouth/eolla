@@ -58,7 +58,8 @@ const models = SPECIES.flatMap(sp => {
     pivots: { body: [0, 0, 0], ...held, tail: hold.tailPivot, ...hold.legPivots },
     cells: cellsOf(hold.b)
   }, {
-    id: sp.id + '-walk', name: sp.name, yaw: 1.15, ...(sp.o.tone ? { tone: sp.o.tone } : {}), ...extraOf(sp),
+    // 걷는 도마뱀은 0.85로 고양이와 강아지(1.15)보다 얼굴 쪽으로 더 돌려 둔다. 낮고 긴 몸에서 얼굴이 보이게 한 시안이다(2026-12-03, FB-16).
+    id: sp.id + '-walk', name: sp.name, yaw: sp.o.paws ? 1.15 : 0.85, ...(sp.o.tone ? { tone: sp.o.tone } : {}), ...extraOf(sp),
     pivots: { body: [0, 0, 0], ...moved, tail: walk.tailPivot, ...walk.legPivots },
     cells: cellsOf(walk.b)
   }, {
