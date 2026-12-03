@@ -62,8 +62,12 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
             await refresh()
             return granted
         } catch {
-            failed = true
             PetAnalytics.shared.error("notification_permission", error)
+            // 시스템 창에서 거절해도 오류로 끝나는 때가 있다(Tahoe 26.6.2 VM, EOLLA-267). 그때 실패로만 두면 설정에
+            // "알림을 설정하지 못했습니다"가 떠서, 설정을 다시 열기 전까지 거절 안내(알림 설정 열기)가 보이지 않았다.
+            // 권한을 다시 읽어 거절이면 거절 안내를 보이고, 정말 실패했을 때만 실패로 둔다.
+            await refresh()
+            failed = !denied
             return false
         }
     }

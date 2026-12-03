@@ -2444,10 +2444,14 @@ final class PetSceneController {
                 self.play(self.turn, .moveBy(x: side * distance, y: 0, z: 0, duration: time))
                 guard await pause(time) else { return }
                 self.mealWalking = false
-                self.resetPose()
-                // 걷거나 헤엄치며 떠 있던 몸을 바닥으로 내린다.
+                // 걷거나 헤엄치며 떠 있던 몸을 바닥으로 내린다. resetPose가 몸 높이를 0으로 돌리므로(EOLLA-261) 그 전에 읽어 두고
+                // 그 높이에서 내린다. 전에는 resetPose 뒤에 읽어 늘 0이라 내려앉는 동작 없이 한 프레임에 떨어졌다(EOLLA-269).
                 let floating = self.body.position.y
-                if floating != 0 { self.play(self.body, .moveBy(x: 0, y: -floating, z: 0, duration: 0.12)) }
+                self.resetPose()
+                if floating != 0 {
+                    self.body.position.y = floating
+                    self.play(self.body, .moveBy(x: 0, y: -floating, z: 0, duration: 0.12))
+                }
                 self.blink()
             } else if !reduced {
                 // 걸어갈 수 없는 화면(관리 창, 메뉴 막대)에서는 음식 쪽으로 몸을 기울여 다가간다.

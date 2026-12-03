@@ -85,34 +85,6 @@
         }
       }
     },
-    "App Store에 새 버전이 나오면 알립니다. 같은 버전은 7일에 한 번만 다시 알립니다." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tells you when a new version is on the App Store. Reminds you about the same version at most once every 7 days."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App Storeに新しいバージョンが出たらお知らせします。同じバージョンは7日に1回だけもう一度お知らせします。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App Store에 새 버전이 나오면 알립니다. 같은 버전은 7일에 한 번만 다시 알립니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App Store 有新版本时提醒你。同一版本每 7 天最多再提醒一次。"
-          }
-        }
-      }
-    },
     "1분 뒤에 다시 전송할 수 있습니다" : {
       "localizations" : {
         "en" : {

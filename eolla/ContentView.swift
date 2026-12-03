@@ -32,6 +32,8 @@ struct ContentView: View {
     @State private var outsideClickMonitor: Any?
     // 피드백 화면을 닫으면 연 곳으로 돌아간다(설정에서 열었으면 설정, 메뉴 막대에서 열었으면 첫 화면).
     @State private var feedbackReturn: PetHomePage?
+    // 관리 창이 화면에 보이는지. 보이지 않는 동안은 유리 효과를 만들지 않는다(petGlass, EOLLA-268).
+    @State private var windowVisible = true
 
     var body: some View {
         ZStack {
@@ -84,6 +86,9 @@ struct ContentView: View {
         // 분양하거나 재설정해 화면이 바뀔 때 천천히 번갈아 나타난다.
         .animation(.easeInOut(duration: 0.9), value: store.current == nil)
         .foregroundStyle(HabitatStyle.ink)
+        // 창이 닫혀 있는 동안 새로 생긴 유리 버튼은 Tahoe 26에서 글자가 뒤집혀 그려졌다(EOLLA-268). 창이 보일 때만 유리 효과를 만든다.
+        .environment(\.petGlassVisible, windowVisible)
+        .background { PetWindowVisibility(visible: $windowVisible) }
         .background { HabitatSurface() }
         .containerBackground(.clear, for: .window)
         .preferredColorScheme(.dark)
@@ -676,11 +681,12 @@ struct PetSettingsView: View {
     }
 
     // 묶음 카드: 옅은 바탕에 행 사이를 가는 선으로 나눈다.
+    // 안쪽은 왼쪽 정렬이다. 가운데 정렬이던 때는 폭을 채우지 않는 안내 글(알림 거절 안내)이 카드 가운데로 밀려 보였다(EOLLA-267).
     private func card<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).petFont(13, .semibold).foregroundStyle(HabitatStyle.muted).padding(.leading, 6)
                 .accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) { content() }
+            VStack(alignment: .leading, spacing: 0) { content() }
                 .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
     }
@@ -884,7 +890,8 @@ struct PetSettingsView: View {
                 }
                 line
                 // App Store 새 버전을 시스템 알림으로 알린다(AppUpdate, EOLLA-234). 끄면 관리 창 위쪽, 메뉴 막대, 이 화면 맨 아래 표시만 남는다.
-                row("업데이트 알림", detail: "App Store에 새 버전이 나오면 알립니다. 같은 버전은 7일에 한 번만 다시 알립니다.") {
+                // 설명 문구는 뺐다(사용자 결정, 2026-12-03, EOLLA-266).
+                row("업데이트 알림") {
                     toggle("업데이트 알림", $update.alertsEnabled)
                 }
             }

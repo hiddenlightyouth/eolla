@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 // 메뉴 막대, 관리 창, 시트가 같이 쓰는 화면 부품.
 // 원칙(사용자 결정): 담백하고 단순하게. 화면은 무채색이고 색은 펫에게만 있다. 잘 알려진 데스크톱 펫(RunCat, BongoCat 등)처럼 펫이 주인공이다.
@@ -117,13 +118,76 @@ extension View {
 // 둥근 버튼 바탕. macOS 26 이상은 유리 효과, 15는 유리 효과가 없어서 반투명 재질과 옅은 테두리로 대신한다.
 // 유리 버튼은 하나씩 따로 둔다. GlassEffectContainer로 묶었던 간식과 물 버튼만 글자가 좌우로 뒤집혀 보인 일이 있어(다른 Mac 화면, 2026-11-17)
 // 묶음을 없앴다. 같은 버튼이라도 묶음 밖의 "잠시 숨기기"는 멀쩡했다. 다시 묶지 않는다.
-extension View {
-    @ViewBuilder func petGlass<S: Shape>(in shape: S) -> some View {
-        if #available(macOS 26.0, *) {
-            glassEffect(.regular.interactive(), in: shape)
+// 창이 화면에 보이지 않는 동안(관리 창을 닫았거나 완전히 가려짐)에는 유리 효과를 만들지 않고 반투명 재질로 둔다(EOLLA-268).
+// 관리 창은 닫혀도 화면이 살아 있어 상태가 바뀌면 보이지 않는 채로 버튼이 새로 생긴다. Tahoe 26(26.6.2에서 확인)에서는
+// 그때 만든 유리 버튼의 글자가 위아래로 뒤집혀 그려지고, 창을 다시 열어도 그대로 남았다. 새 알 알약, 바탕화면에서 알을 깨운 뒤의
+// 간식과 물 버튼, 업데이트 버튼에서 확인했다(EOLLA-156의 같은 문제). 창이 다시 보이면 유리 효과를 그때 새로 만들어 바르게 그려진다.
+// 값은 관리 창 맨 바깥(ContentView)이 PetWindowVisibility로 읽어 넣는다. 그 밖의 창과 미리보기는 늘 보이는 것으로 둔다.
+private struct PetGlassVisibleKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    var petGlassVisible: Bool {
+        get { self[PetGlassVisibleKey.self] }
+        set { self[PetGlassVisibleKey.self] = newValue }
+    }
+}
+
+private struct PetGlass<S: Shape>: ViewModifier {
+    let shape: S
+    @Environment(\.petGlassVisible) private var visible
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *), visible {
+            content.glassEffect(.regular.interactive(), in: shape)
         } else {
-            background(.ultraThinMaterial, in: shape).overlay(shape.stroke(.white.opacity(0.12), lineWidth: 1))
+            content.background(.ultraThinMaterial, in: shape).overlay(shape.stroke(.white.opacity(0.12), lineWidth: 1))
         }
+    }
+}
+
+extension View {
+    func petGlass<S: Shape>(in shape: S) -> some View { modifier(PetGlass(shape: shape)) }
+}
+
+// 이 뷰가 놓인 창이 화면에 보이는지(occlusionState) 알려 준다. 관리 창이 유리 효과를 만들어도 되는지 정하는 데 쓴다(EOLLA-268).
+struct PetWindowVisibility: NSViewRepresentable {
+    @Binding var visible: Bool
+
+    func makeNSView(context: Context) -> VisibilityView {
+        let view = VisibilityView()
+        view.onChange = { visible = $0 }
+        return view
+    }
+
+    func updateNSView(_ view: VisibilityView, context: Context) {
+        view.onChange = { visible = $0 }
+    }
+
+    final class VisibilityView: NSView {
+        var onChange: ((Bool) -> Void)?
+        private var observer: NSObjectProtocol?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            observer = nil
+            if let window {
+                observer = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.report() }
+                }
+            }
+            report()
+        }
+
+        // 화면을 그리는 도중에 상태를 바꾸지 않도록 다음 차례에 알린다.
+        private func report() {
+            let shown = window?.occlusionState.contains(.visible) ?? false
+            DispatchQueue.main.async { [weak self] in self?.onChange?(shown) }
+        }
+
+        isolated deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
     }
 }
 
