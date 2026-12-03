@@ -6,25 +6,42 @@
 import { tailLine } from '../shapes.mjs'
 import { mammalEntry, cloud } from '../mammal.mjs'
 
+// 걷는 꼬리의 줄무늬 고리: 뿌리에서부터 측정한 길이 s로 일정한 간격의 고리를 두고, 꼬리 아랫면은 비운다(아래까지 칠하면 벽돌처럼 보였다).
+const ring = (s, up, every, width) => up > -0.7 && s % every < width
+
 export const CAT_BREEDS = [
   // 무료 셋. 모양(무늬)은 품종마다 하나, 색은 종족 파일(cat.family.json)의 털색 몇 가지 중 하나다.
-  { id: 'cheese', name: '치즈 고양이', striped: true, lightTip: true, coat: { nose: 'E09592' } },
-  { id: 'mackerel', name: '고등어 고양이', striped: true, coat: { nose: 'D8918F' } },
-  { id: 'snow', name: '흰 고양이', coat: { nose: 'E8A2A2' } },
+  { id: 'cheese', name: '치즈 고양이', striped: true, lightTip: true,
+    // 걷는 꼬리(FB-17, poses.mjs breedTail): 줄무늬 고리에 끝이 밝고, 물음표처럼 끝이 살짝 등 쪽으로 돈다.
+    walkTail: { reach: 1, rise: 4, curl: 0.4, r: [[0, 1.7], [0.7, 1.5], [1, 1.05]], paint: (t, up, s) => (t > 0.86 ? 'belly' : t > 0.12 && ring(s, up, 2.6, 1) ? 'stripe' : 'body') }, coat: { nose: 'E09592' } },
+  { id: 'mackerel', name: '고등어 고양이', striped: true,
+    // 걷는 꼬리: 촘촘한 고리 줄무늬에 끝이 진하다.
+    walkTail: { reach: 1, rise: 4, curl: 0.4, r: [[0, 1.8], [0.7, 1.6], [1, 1.1]], paint: (t, up, s) => (t > 0.93 ? 'stripe' : t > 0.1 && ring(s, up, 2.2, 1) ? 'stripe' : 'body') }, coat: { nose: 'D8918F' } },
+  { id: 'snow', name: '흰 고양이',
+    // 걷는 꼬리: 무늬 없이 매끈하고 조금 길게 휜다.
+    walkTail: { reach: 1.1, rise: 4.4, curl: 1, r: [[0, 1.45], [1, 1.1]] }, coat: { nose: 'E8A2A2' } },
   // 유료: 러시안블루. 날씬하고 다리가 긴 몸, 크게 선 귀, 무늬 없는 단색, 앞발을 감싼 긴 꼬리.
-  { id: 'russianblue', name: '러시안블루', paid: true, quirk: 'slowblink', shape: { dims: { headX: -1, hw: -1, leg: 1 }, ear: 'tall', tail: 'wrap' },
+  { id: 'russianblue', name: '러시안블루', paid: true,
+    // 걷는 꼬리: 가장 가늘고 길게 휘어 오른다.
+    walkTail: { reach: 1.1, rise: 4.8, curl: 1.3, r: [[0, 1.25], [1, 1]] }, quirk: 'slowblink', shape: { dims: { headX: -1, hw: -1, leg: 1 }, ear: 'tall', tail: 'wrap' },
     coat: { nose: 'D894A0', belly: 'body' } }, // 흰 데 없는 단색이라 배도 몸색
   // 유료: 페르시안. 동그란 얼굴에 코가 눈 가까이 붙은 납작한 얼굴, 털에 묻힌 작은 귀, 얼굴을 감싸는 밝은 털 목도리, 굵은 꼬리.
   // 머리를 옆으로 넓히지 않는다(방석처럼 보였다).
-  { id: 'persian', name: '페르시안', paid: true, quirk: 'puff',
+  { id: 'persian', name: '페르시안', paid: true,
+    // 걷는 꼬리: 짧고 가운데가 부푼 털 깃, 윗면과 끝이 밝다.
+    walkTail: { reach: 0.85, rise: 3.6, curl: 1.5, r: [[0, 1.9], [0.5, 2.6], [1, 1.9]], paint: (t, up) => (t > 0.6 || (t > 0.3 && up > 0.8) ? 'belly' : 'body') }, quirk: 'puff',
     shape: { ear: 'small', face: 'flat', fur: 'long', tail: 'bushy', cloud: { grow: 2.4, growY: 2.2, lift: -1.2, slot: 'belly', tip: 'belly' } },
     coat: { nose: 'E59A98' } },
   // 유료: 메인쿤. 가장 큰 덩치, 귀 끝 긴 털, 사자 같은 갈기, 굵은 줄무늬 꼬리.
-  { id: 'mainecoon', name: '메인쿤', paid: true, quirk: 'sweep', striped: true,
+  { id: 'mainecoon', name: '메인쿤', paid: true,
+    // 걷는 꼬리: 가장 길고 굵은 너구리 꼬리, 넓은 고리 줄무늬에 끝이 진하다.
+    walkTail: { reach: 0.95, rise: 3.8, curl: 0.4, r: [[0, 2.2], [0.55, 2.5], [0.85, 2.2], [1, 1.5]], paint: (t, up, s) => (t > 0.95 ? 'stripe' : t > 0.12 && ring(s, up, 3.2, 0.9) ? 'stripe' : 'body') }, quirk: 'sweep', striped: true,
     shape: { dims: { headX: 1, hw: 1 }, ear: 'tuft', fur: 'long', tail: 'bushy', mane: true },
     coat: { nose: 'D08A88' } },
   // 유료: 랙돌. 크고 폭신한 몸에 귀와 꼬리만 진한 색(포인트), 밝은 가슴 털.
-  { id: 'ragdoll', name: '랙돌', paid: true, quirk: 'flop',
+  { id: 'ragdoll', name: '랙돌', paid: true,
+    // 걷는 꼬리: 굵은 털 깃 전체가 진한 포인트 색이다.
+    walkTail: { reach: 0.8, rise: 3.8, curl: 1.2, r: [[0, 1.9], [0.55, 2.5], [1, 1.8]], paint: () => 'stripe' }, quirk: 'flop',
     shape: { dims: { hw: 1 }, fur: 'long', tail: 'bushy', points: true, cloud: { grow: 1.6, growY: 1.6, tip: 'belly', lift: -1.6 } },
     coat: { nose: 'E59A98' } },
 ]
@@ -41,6 +58,7 @@ function features(size, breed) {
     tailLinePaint: tailPaint,
     tailTipPaint: tailTip,
     tailKind: shape.tail, // 걷기와 잠 자세의 품종 꼬리(poses.mjs)
+    walkTail: breed.walkTail, // 걷는 꼬리 모양(poses.mjs breedTail, FB-17)
     fur: shape.fur,
     longBody: !!shape.mane, // 메인쿤: 걷는 몸이 다른 고양이보다 두 칸 길다(poses.mjs)
     headPaint: (x, y, z, top) => {
