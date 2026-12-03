@@ -1,6 +1,6 @@
 // 앉은 모델에서 다른 자세를 만든다. build.mjs가 종족 모델마다 부른다.
 import { builder } from './voxel.mjs'
-import { tailLine, feet, paw } from './shapes.mjs'
+import { tailLine, roundTail, feet, paw } from './shapes.mjs'
 
 // 원칙(인수인계): 자세가 바뀌어도 크기와 비율은 그대로다. 그래서 머리와 머리 장식은 앉은 모델의 블록을 그대로 옮기고,
 // 몸통, 다리, 꼬리만 머리 크기에 비례해 새로 쌓는다. 종족과 종에 상관없이 같은 함수를 쓴다.
@@ -42,6 +42,9 @@ export function walkPose(sp, sit, hold = false) {
   // 몸통 길이는 단계별로 정하고, 높이를 두어 콩 모양으로 만든다. 긴 몸이 특징인 품종만 두 칸 더 길다.
   // 머리 길이쯤이던 몸통(6, 7, 9칸)은 비스듬히 걸을 때 세로로 길고 가로로 짧은 상자처럼 보여 길고 낮게 바꿨다(2026-12-01, EOLLA-212).
   const mammal = !!o.paws
+  // 고양이와 강아지가 걸을 때(들림 제외)는 머리를 한 칸 들고, 아기와 꼬마는 다리를 한 칸 늘리고, 꼬리를 품종 꼬리(walkTail)로 바꾼다.
+  // 머리가 가슴 높이에 묻히고 다리가 짧으며 꼬리가 기둥처럼 서 있어 기어가는 도마뱀처럼 보였다(FB-17).
+  const tune = mammal && !hold
   if (mammal) {
     bodyLen = ({ baby: 9, little: 9, grown: 12 }[sp.stage] ?? 12) + (o.shortLegs || o.longBody ? 2 : 0)
     // 높이와 폭도 머리에 맞춘다. 앉은 몸통이 넓은 품종(웰시코기)은 그대로 따르면 머리보다 큰 상자가 됐다.
@@ -52,6 +55,7 @@ export function walkPose(sp, sit, hold = false) {
     half = Math.min(half, Math.round(headW * 0.42))
     // 어른은 다리를 한 칸 길게 해 몸이 바닥에 깔려 보이지 않게 한다(짧은 다리 품종은 그대로).
     if (sp.stage === 'grown' && !o.shortLegs) legH += 1
+    if (tune && sp.stage !== 'grown' && !o.shortLegs) legH += 1
   }
   // 들림 자세(hold): 걷기 몸을 세워 매달면 몸이 앉은 키의 1.5배로 늘어나 상자처럼 보였다(2026-11-22, 디자인 점검).
   // 몸통을 앉은 키만큼으로 줄인다. 걷는 몸통이 길어져 비율은 0.6배다(2026-12-01).
@@ -65,7 +69,7 @@ export function walkPose(sp, sit, hold = false) {
 
   // 머리와 장식: 몸통 앞 끝 위로 올린다(원본처럼 머리 아래가 등보다 조금 낮다). 머리 뒤쪽이 몸통 앞부분과 겹쳐 목이 끊겨 보이지 않는다.
   // 포유류는 머리를 한 칸 낮춰 턱이 가슴 높이에 온다. 머리 바닥이 등 높이에 걸치면 몸 위에 얹힌 상자처럼 보였다(2026-11-14).
-  const dy = Math.round(y1 - 1 - H.y0) - (mammal ? 2 : 0)
+  const dy = Math.round(y1 - 1 - H.y0) - (mammal ? 2 : 0) + (tune ? 1 : 0)
   // 포유류는 머리를 한 칸 더 뒤로 놓아 몸통과 겹친다. 앞 끝에 걸쳐만 있으면 뒤에서 볼 때 목이 끊겨 보였다(2026-11-14).
   const dz = Math.round(z1 - 1 - H.z0) - (mammal ? 1 : 0)
   for (const c of sitCells) {
@@ -121,33 +125,50 @@ export function walkPose(sp, sit, hold = false) {
     ;(o.paws ? paw : feet)(b, s * (half - 0.5), lz + 0.5, s, o.pads, part)
   }
 
-  // 꼬리(잡아따 도마뱀의 꼬리를 따름): 몸통 뒤로 뻗었다가 솟아올라 끝이 앞으로 살짝 말린다.
-  // 예전에는 전갈 꼬리처럼 보일까 봐 끝을 꺾지 않았는데, 짧고 밋밋하다는 사용자 의견으로 2026-11-12에 바꿨다. 끝을 등 높이보다 조금만 앞으로 말아 전갈처럼 머리 위로 넘어오지 않게 한다.
-  // 포유류 꼬리는 30%쯤 짧고 몸 가까이 선다. 꼬리가 뒤로 길게 뻗으면 걷는 몸 전체가 길쭉해 보였다(2026-11-14).
-  const back = Math.min(bodyLen * 0.75, headH) * (mammal ? 0.55 : 1.15)
-  // 포유류 꼬리 끝은 등 위로 세 칸까지만 솟는다. 머리 위로 솟으면 안테나처럼 보였고, 머리 아래 끝에 맞추면 몸 뒤에 숨었다(2026-11-22).
-  const top = mammal ? y1 + 3 : y1 + 0.5
-  const w = mammal ? [2, 2] : (o.tailW ?? [2, 1])
-  // 품종 꼬리(tailKind): 'stub'은 엉덩이에 작은 털 뭉치만, 'puff'는 등 위 털 뭉치, 'fan'은 등에 얹은 넓은 부채, 'curl'은 등 위로 동그랗게 말리고, 'pom'은 짧게 서서 끝에 방울이 달린다.
-  if (o.tailKind === 'stub') for (const s of [-1, 1]) b.half(s * 1, y0 + 1.5, z0 - 0.5, [2, 2.2, 1.2], 'belly', 'tail')
-  else if (o.tailKind === 'dog') {
-    // 강아지 기본 꼬리: 엉덩이에서 뒤 위로 짧게 솟아 끝이 살짝 앞으로 휜다(고양이처럼 길게 S자로 솟지 않는다).
-    const L = Math.max(3, Math.round(headH * 0.5))
-    tailLine(b, [[0, y1 - 0.5, z0], [0, y1 + L * 0.5, z0 - L * 0.45], [0, y1 + L * 0.95, z0 - L * 0.5], [0, y1 + L * 1.1, z0 - L * 0.3]], 2, 2, (t) => (t > 0.75 ? 'belly' : 'body'))
-  } else if (o.tailKind === 'puff') b.half(0, y1 + 0.8, z0 + 0.4, [3, 2.6, 3], 'mark', 'tail')
-  else if (o.tailKind === 'fan') tailLine(b, [[0, y1 - 1, z0], [0, y1 + 1.5, z0 - 1], [0, y1 + 2.5, z0 + 1], [0, y1 + 2, z0 + 3]], 4, 4, (t) => (t > 0.5 ? 'stripe' : 'body'))
-  else if (o.tailKind === 'curl') tailLine(b, [[0, y1 - 1, z0], [0, y1 + 1, z0 - 1], [0, y1 + 2.5, z0 + 0.5], [0, y1 + 2, z0 + 2.5], [0, y1 + 1, z0 + 3]], 2, 2, (t) => (t > 0.6 ? 'belly' : 'body'))
-  else if (o.tailKind === 'pom') {
-    tailLine(b, [[0, y1 - 1, z0], [0, y1 + 1, z0 - 1], [0, y1 + 3, z0 - 1.5]], 1, 1, () => 'body')
-    b.half(0, y1 + 4, z0 - 1.6, [2.4, 2.4, 2.4], 'mark', 'tail')
-  } else
-  {
-    // 도마뱀은 뒤로 낮게 끌고, 고양이는 엉덩이에서 비스듬히 올라 머리 아래 높이에서 끝만 살짝 만다(물음표 모양).
-    const path = mammal
-      ? [[0, y0 + 1, z0], [0, y0 + 1.5, z0 - back * 0.45], [0, (y0 + top) / 2, z0 - back * 0.8], [0, top, z0 - back * 0.85], [0, top + 0.6, z0 - back * 0.6]]
-      : [[0, y0 + 1, z0], [0, y0 + 0.8, z0 - back * 0.4], [0, y0 + 1.2, z0 - back * 0.75], [0, y0 + 2, z0 - back]]
-    tailLine(b, path, o.tailKind === 'bushy' ? 3 : w[0], o.tailKind === 'bushy' ? 2 : w[1], o.tailLinePaint)
+  // 예전 꼬리. 들림 자세, 도마뱀, 품종 꼬리가 없는 종은 이 꼬리를 쓰고, 품종 꼬리는 이 꼬리의 뒤 끝을 넘지 않는다.
+  const legacyTail = (b) => {
+    // 꼬리(잡아따 도마뱀의 꼬리를 따름): 몸통 뒤로 뻗었다가 솟아올라 끝이 앞으로 살짝 말린다.
+    // 예전에는 전갈 꼬리처럼 보일까 봐 끝을 꺾지 않았는데, 짧고 밋밋하다는 사용자 의견으로 2026-11-12에 바꿨다. 끝을 등 높이보다 조금만 앞으로 말아 전갈처럼 머리 위로 넘어오지 않게 한다.
+    // 포유류 꼬리는 30%쯤 짧고 몸 가까이 선다. 꼬리가 뒤로 길게 뻗으면 걷는 몸 전체가 길쭉해 보였다(2026-11-14).
+    const back = Math.min(bodyLen * 0.75, headH) * (mammal ? 0.55 : 1.15)
+    // 포유류 꼬리 끝은 등 위로 세 칸까지만 솟는다. 머리 위로 솟으면 안테나처럼 보였고, 머리 아래 끝에 맞추면 몸 뒤에 숨었다(2026-11-22).
+    const top = mammal ? y1 + 3 : y1 + 0.5
+    const w = mammal ? [2, 2] : (o.tailW ?? [2, 1])
+    // 품종 꼬리(tailKind): 'stub'은 엉덩이에 작은 털 뭉치만, 'puff'는 등 위 털 뭉치, 'fan'은 등에 얹은 넓은 부채, 'curl'은 등 위로 동그랗게 말리고, 'pom'은 짧게 서서 끝에 방울이 달린다.
+    if (o.tailKind === 'stub') for (const s of [-1, 1]) b.half(s * 1, y0 + 1.5, z0 - 0.5, [2, 2.2, 1.2], 'belly', 'tail')
+    else if (o.tailKind === 'dog') {
+      // 강아지 기본 꼬리: 엉덩이에서 뒤 위로 짧게 솟아 끝이 살짝 앞으로 휜다(고양이처럼 길게 S자로 솟지 않는다).
+      const L = Math.max(3, Math.round(headH * 0.5))
+      tailLine(b, [[0, y1 - 0.5, z0], [0, y1 + L * 0.5, z0 - L * 0.45], [0, y1 + L * 0.95, z0 - L * 0.5], [0, y1 + L * 1.1, z0 - L * 0.3]], 2, 2, (t) => (t > 0.75 ? 'belly' : 'body'))
+    } else if (o.tailKind === 'puff') b.half(0, y1 + 0.8, z0 + 0.4, [3, 2.6, 3], 'mark', 'tail')
+    else if (o.tailKind === 'fan') tailLine(b, [[0, y1 - 1, z0], [0, y1 + 1.5, z0 - 1], [0, y1 + 2.5, z0 + 1], [0, y1 + 2, z0 + 3]], 4, 4, (t) => (t > 0.5 ? 'stripe' : 'body'))
+    else if (o.tailKind === 'curl') tailLine(b, [[0, y1 - 1, z0], [0, y1 + 1, z0 - 1], [0, y1 + 2.5, z0 + 0.5], [0, y1 + 2, z0 + 2.5], [0, y1 + 1, z0 + 3]], 2, 2, (t) => (t > 0.6 ? 'belly' : 'body'))
+    else if (o.tailKind === 'pom') {
+      tailLine(b, [[0, y1 - 1, z0], [0, y1 + 1, z0 - 1], [0, y1 + 3, z0 - 1.5]], 1, 1, () => 'body')
+      b.half(0, y1 + 4, z0 - 1.6, [2.4, 2.4, 2.4], 'mark', 'tail')
+    } else
+    {
+      // 도마뱀은 뒤로 낮게 끌고, 고양이는 엉덩이에서 비스듬히 올라 머리 아래 높이에서 끝만 살짝 만다(물음표 모양).
+      const path = mammal
+        ? [[0, y0 + 1, z0], [0, y0 + 1.5, z0 - back * 0.45], [0, (y0 + top) / 2, z0 - back * 0.8], [0, top, z0 - back * 0.85], [0, top + 0.6, z0 - back * 0.6]]
+        : [[0, y0 + 1, z0], [0, y0 + 0.8, z0 - back * 0.4], [0, y0 + 1.2, z0 - back * 0.75], [0, y0 + 2, z0 - back]]
+      tailLine(b, path, o.tailKind === 'bushy' ? 3 : w[0], o.tailKind === 'bushy' ? 2 : w[1], o.tailLinePaint)
+    }
   }
+
+  // 품종 꼬리(FB-17). 둥근 관 모양으로 만들고, 뒤 끝은 예전 꼬리의 뒤 끝을 넘지 않게 앞으로 당긴다.
+  // 앱은 걷는 몸 길이로 카메라 배율을 정하므로(PetSceneController.viewScale), 꼬리가 뒤로 길어지면 앉은 모습까지 작아 보인다.
+  const kind = o.walkTail ?? DOG_TAILS[o.tailKind]
+  if (tune && kind) {
+    const old = builder(), nb = builder()
+    legacyTail(old)
+    breedTail(nb, kind, sp.stage, { y1, z0, reach: Math.min(bodyLen * 0.75, headH) * 0.55, paint: o.tailLinePaint })
+    // 앱은 칸 가운데(반 칸 블록 포함)로 길이를 측정한다. 온 칸을 정수만큼 당기고, 그래도 예전 끝보다 뒤에 남는 반 칸 블록은 뺀다.
+    const rear = Math.min(...[...old.cells.values(), ...old.extras].map((c) => c.z))
+    const pull = Math.max(0, Math.ceil(rear - Math.min(...[...nb.cells.values()].map((c) => c.z)) - 1e-6))
+    for (const c of nb.cells.values()) b.put(c.x, c.y, c.z + pull, c.slot, c.part)
+    for (const c of nb.extras) if (c.z + pull >= rear - 1e-6) b.extras.push({ ...c, z: c.z + pull })
+  } else legacyTail(b)
 
   const legPivots = Object.fromEntries(Object.entries(legs).map(([part, [s, lz]]) => [part, [s * (half - 0.5), y0, lz]]))
   const shift = (p) => [p[0], p[1] + dy, p[2] + dz]
@@ -344,4 +365,40 @@ function curlPose(sp, sit) {
   if (o.tailKind === 'pom') b.half(...pts[pts.length - 1].map((v, i) => (i === 1 ? v + 0.6 : v)), [2.4, 2.2, 2.4], 'belly', 'tail')
 
   return { b, shift: (p) => [p[0] + dx, p[1] + dy, p[2] + dz], tailPivot }
+}
+
+// 걷는 꼬리의 모양(FB-17). 길이는 reach(예전 꼬리가 뒤로 뻗던 거리)의 배수, 높이는 등 위 칸, 말림은 끝이 등 쪽으로 돌아오는 정도다.
+// r은 뿌리에서 끝까지의 반지름 [t, r] 목록이다. 아기와 꼬마는 반지름과 높이를 줄인다.
+// 강아지 꼬리 가운데 털 뭉치(puff)와 꼬리 없음(stub)은 예전 그대로 둔다.
+export const DOG_TAILS = {
+  // 누렁이, 흰둥이, 점박이: 엉덩이에서 위로 짧게 솟아 끝이 앞으로 살짝 휜 낫 모양, 끝은 밝다.
+  dog: { reach: 0.55, rise: 4.2, curl: 0.9, r: [[0, 1.6], [1, 1.25]], paint: (t) => (t > 0.8 ? 'belly' : 'body') },
+  // 차우차우: 등 위로 동그랗게 말려 붙은 꼬리.
+  curl: { reach: 0.35, rise: 3.4, curl: 2.2, r: [[0, 1.6], [1, 1.4]], paint: (t) => (t > 0.65 ? 'belly' : 'body') },
+  // 푸들: 가는 줄기 끝에 둥근 방울.
+  pom: { reach: 0.3, rise: 3.6, curl: 0.3, r: [[0, 1.1], [0.62, 1.1], [0.7, 1.9], [0.88, 2.2], [1, 1.6]], paint: (t) => (t > 0.66 ? 'mark' : 'body') },
+  // 포메라니안: 엉덩이에서 높이 솟아 등 위로 넘어오는 털 깃. 가운데가 부풀고 윗면과 끝이 밝다. 등에 납작하게 얹으면 몸통과 한 덩어리로 보여 꼬리가 안 보였다.
+  fan: { reach: 0.4, rise: 6.2, curl: 2.4, r: [[0, 1.8], [0.45, 2.7], [0.8, 2.5], [1, 1.6]], paint: (t, up) => (t > 0.75 || (t > 0.3 && up > 0.6) ? 'belly' : 'body') },
+}
+
+function breedTail(b, T, stage, { y1, z0, reach, paint }) {
+  const k = stage === 'baby' ? 0.7 : stage === 'little' ? 0.85 : 1
+  const R = reach * T.reach, Hh = T.rise * (stage === 'grown' ? 1 : stage === 'little' ? 0.88 : 0.75)
+  const c = T.curl
+  // 엉덩이 윗부분에서 나와 뒤 위로 오르고, 끝은 말림만큼 등 쪽으로 돌아온다.
+  const ctrl = [
+    [0, y1 - 1, z0 + 0.5],
+    [0, y1 + Hh * 0.15, z0 - R * 0.55],
+    [0, y1 + Hh * 0.55, z0 - R * 0.95],
+    [0, y1 + Hh * 0.88, z0 - R * (0.95 - 0.25 * c)],
+    [0, y1 + Hh, z0 - R * (0.95 - 0.6 * c)],
+  ]
+  const radius = (t) => {
+    const r = T.r
+    let i = 0
+    while (i < r.length - 2 && t > r[i + 1][0]) i++
+    const [t0, r0] = r[i], [t1, r1] = r[i + 1]
+    return Math.max(0.95, (r0 + (r1 - r0) * Math.min(1, Math.max(0, (t - t0) / Math.max(1e-6, t1 - t0)))) * k)
+  }
+  roundTail(b, ctrl, radius, T.paint ?? paint)
 }
