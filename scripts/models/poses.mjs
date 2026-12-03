@@ -7,6 +7,34 @@ import { tailLine, roundTail, feet, paw } from './shapes.mjs'
 
 export const HEAD_PARTS = new Set(['head', 'cheek', 'frill', 'dewlap', 'beard'])
 
+// 걷는 도마뱀 머리(walkPose): 앉은 머리에서 가운데 앞뒤 한 겹을 빼고, 위 뒤 모서리를 세 칸 계단으로 깎는다.
+// 앉은 머리를 그대로 옮기면 비스듬히 걸을 때 몸 앞에 큰 상자가 얹힌 듯 보였다(2026-12-03, FB-16 사용자 점검).
+// 높이는 깎지 않는다. 눈 위 한 줄을 빼 봤더니 눈이 머리 위에 붙어 보였다. 배율로 줄이면 머리 블록만 작아지고 걷기를 시작할 때 머리가 줄어든다.
+// 머리 위 장식(게코 볏과 가시)은 깎인 만큼 내려 머리에 붙이고, 깎인 등 줄무늬는 남은 맨 윗칸에 다시 칠한다. 목도리는 그대로 둔다.
+function trimWalkHead(cells) {
+  const unit = (c) => c.part === 'head' && c.s.every((v) => v === 1)
+  const zs = cells.filter(unit).map((c) => c.z)
+  const mid = Math.round((Math.max(...zs) + Math.min(...zs)) / 2)
+  cells = cells.flatMap((c) => (c.part === 'frill' ? [c] : unit(c) && c.z === mid ? [] : [{ ...c, z: c.z > mid ? c.z - 1 : c.z }]))
+  const box = cells.filter(unit)
+  const top = Math.max(...box.map((c) => c.y)), fz = Math.max(...box.map((c) => c.z)), bz = Math.min(...box.map((c) => c.z))
+  const xs = box.map((c) => c.x), x0 = Math.min(...xs), x1 = Math.max(...xs)
+  const cut = (c) => c.y - top >= -2 && c.z - bz <= 2 && (c.y - top + 3) + (3 - (c.z - bz)) >= 5
+  const kept = box.filter((c) => !cut(c))
+  const colTop = (list, x, z) => Math.max(-Infinity, ...list.filter((c) => c.x === x && c.z === z).map((c) => c.y))
+  const stripe = new Set(box.filter((c) => cut(c) && c.slot === 'stripe' && c.z < fz - 1).map((c) => `${c.x},${c.z}`))
+  return cells.flatMap((c) => {
+    if (unit(c)) {
+      if (cut(c)) return []
+      return [stripe.has(`${c.x},${c.z}`) && c.y === colTop(kept, c.x, c.z) ? { ...c, slot: 'stripe' } : c]
+    }
+    if (c.part !== 'head' || c.slot === 'eye' || c.y < top - 0.5) return [c]
+    const x = Math.max(x0, Math.min(x1, Math.round(c.x))), z = Math.max(bz, Math.min(fz, Math.round(c.z)))
+    const drop = colTop(box, x, z) - colTop(kept, x, z)
+    return [drop > 0 && Number.isFinite(drop) ? { ...c, y: c.y - drop } : c]
+  })
+}
+
 export function partBounds(cells, part) {
   const list = cells.filter((c) => (c.part ?? 'body') === part)
   const lo = (k) => Math.min(...list.map((c) => [c.x, c.y, c.z][k] - c.s[k] / 2))
@@ -57,33 +85,51 @@ export function walkPose(sp, sit, hold = false) {
     if (sp.stage === 'grown' && !o.shortLegs) legH += 1
     if (tune && sp.stage !== 'grown' && !o.shortLegs) legH += 1
   }
+  // 걷는 도마뱀(flat)은 몸을 머리 높이의 0.55배로 낮고 길게, 다리를 0.6배로 짧게 해 배가 바닥에 가깝다.
+  // 고양이와 같은 높은 몸(0.7배)은 네 발 짐승처럼 보였고, 0.4배에 옆으로 벌린 다리는 머리만 커 보여 그 중간으로 정했다(2026-12-03, FB-16 사용자 점검).
+  const flat = !mammal && !hold
+  if (flat) {
+    bodyH = Math.max(3, Math.round(headH * 0.55)); bodyLen = Math.max(bodyLen, Math.round(headH * 1.6))
+    legH = Math.max(1, Math.round(legH * 0.6)); half = Math.max(half, Math.round(headW * 0.35))
+  }
   // 들림 자세(hold): 걷기 몸을 세워 매달면 몸이 앉은 키의 1.5배로 늘어나 상자처럼 보였다(2026-11-22, 디자인 점검).
-  // 몸통을 앉은 키만큼으로 줄인다. 걷는 몸통이 길어져 비율은 0.6배다(2026-12-01).
-  if (hold) bodyLen = Math.max(4, Math.round(bodyLen * (mammal ? 0.6 : 0.7)))
-  // 들림은 몸통을 머리 폭의 0.3배까지 좁혀 머리 아래로 어깨선이 보이게 한다. 몸이 머리만큼 넓으면 세웠을 때 얼굴과 몸이 한 덩어리로 보였다(2026-11-22, 사용자 점검).
-  // 0.3배는 몸이 너무 작아 대두로 보여 0.4배로 넓혔다(2026-12-01, EOLLA-212).
-  if (hold) half = Math.min(half, Math.max(2, Math.round(headW * 0.4)))
+  // 들림 몸통은 걷기 몸이 아니라 머리 폭에서 정한다. 걷기 길이에 비율을 곱하던 때는 걷기를 다듬을 때마다
+  // 들림이 따라 바뀌어, 0.4배 폭에서 몸통이 머리만큼 넓고 세로보다 가로가 긴 짧은 몸이 됐다(2026-12-03, FB-16).
+  // 폭은 머리 폭의 0.3배(반폭)로 어깨선이 보이게, 길이는 그 폭의 1.2배로 늘 세로가 길게, 두께는 폭을 넘지 않게 한다.
+  // 긴 몸이 특징인 품종(메인쿤, 웰시코기)만 한 칸 더 길다. 1.35배는 메인쿤과 어른이 늘어져 보였다.
+  // 폭은 처진 귀(무늬 칸)를 뺀 머리 폭으로 잰다. 귀까지 재면 푸들 몸통이 상자처럼 넓었다(2026-12-03, FB-16).
+  // 도마뱀도 같다. 걷기 몸의 0.7배와 반폭 0.4배로 두었더니 고양이처럼 몸통이 머리만큼 넓고 가로가 길었다(2026-12-03, FB-16).
+  if (hold) {
+    const skull = partBounds(sitCells.filter((c) => Math.abs(c.x) > 0.5 && !c.fluff && c.slot !== 'mark'), 'head')
+    half = Math.max(2, Math.round((skull.x1 - skull.x0) * 0.3))
+    bodyLen = Math.round((2 * half + 1) * 1.2) + (o.shortLegs || o.longBody ? 1 : 0)
+    bodyH = Math.min(bodyH, 2 * half)
+  }
   const y0 = legH, y1 = legH + bodyH - 1
   const z1 = 1, z0 = z1 - bodyLen + 1
   const b = builder()
 
   // 머리와 장식: 몸통 앞 끝 위로 올린다(원본처럼 머리 아래가 등보다 조금 낮다). 머리 뒤쪽이 몸통 앞부분과 겹쳐 목이 끊겨 보이지 않는다.
   // 포유류는 머리를 한 칸 낮춰 턱이 가슴 높이에 온다. 머리 바닥이 등 높이에 걸치면 몸 위에 얹힌 상자처럼 보였다(2026-11-14).
-  const dy = Math.round(y1 - 1 - H.y0) - (mammal ? 2 : 0) + (tune ? 1 : 0)
-  // 포유류는 머리를 한 칸 더 뒤로 놓아 몸통과 겹친다. 앞 끝에 걸쳐만 있으면 뒤에서 볼 때 목이 끊겨 보였다(2026-11-14).
-  const dz = Math.round(z1 - 1 - H.z0) - (mammal ? 1 : 0)
-  for (const c of sitCells) {
-    if (!HEAD_PARTS.has(c.part ?? 'body')) continue
+  // 걷는 도마뱀은 머리 바닥을 배와 등 사이 가운데쯤에 둔다. 낮은 몸 위에 얹으면 머리가 떠 보였다(2026-12-03, FB-16).
+  const dy = flat ? Math.round((y1 + y0 - 1) / 2 - H.y0) : Math.round(y1 - 1 - H.y0) - (mammal ? 2 : 0) + (tune ? 1 : 0)
+  // 포유류와 걷는 도마뱀은 머리를 한 칸 더 뒤로 놓아 몸통과 겹친다. 앞 끝에 걸쳐만 있으면 뒤에서 볼 때 목이 끊겨 보였다(2026-11-14).
+  const dz = Math.round(z1 - 1 - H.z0) - (mammal || flat ? 1 : 0)
+  const headCells = sitCells.filter((c) => HEAD_PARTS.has(c.part ?? 'body'))
+  for (const c of flat ? trimWalkHead(headCells) : headCells) {
+    // 들림은 턱 아래로 드리운 털 구름(갈기, 목털)을 뺀다. 바로 밑에서 몸통이 시작돼 가로줄만 남아 이나 웃는 입처럼 보였다(2026-12-03, FB-16).
+    if (hold && mammal && c.fluff && c.y < H.y0) continue
     b.extras.push({ ...c, x: c.x, y: c.y + dy, z: c.z + dz, s: [...c.s] })
   }
 
   // 몸통: 배는 밝게, 등 가운데에 줄무늬.
   // 포유류는 어깨(앞쪽)를 머리 폭에 맞춰 넓혔다가 엉덩이로 갈수록 좁힌다. 머리가 몸보다 넓으면 뒤에서 볼 때 머리 아래가 선반처럼 튀어나와 잘려 보였다(2026-11-14).
   // 옆 모서리와 엉덩이 쪽 끝의 위 모서리를 깎아 둥글게 하고, 머리가 붙는 어깨 쪽 끝은 깎지 않는다.
-  const shoulder = mammal && !hold ? Math.max(half, Math.min(half + 2, Math.round((H.x1 - H.x0) / 2 - 0.5))) : half
+  // 걷는 도마뱀도 같다(어깨, 모서리, 가슴, 목 비탈). 포유류에만 넣었더니 도마뱀은 머리가 몸 위에 얹힌 상자처럼 끊겨 보였다(2026-12-03, FB-16).
+  const shoulder = mammal && !hold || flat ? Math.max(half, Math.min(half + 2, Math.round((H.x1 - H.x0) / 2 - 0.5))) : half
   const widthAt = (z) => {
-    if (shoulder === half) return half
     const t = (z - z0) / Math.max(1, z1 - z0)
+    if (shoulder === half) return flat && t < 0.2 && half > 2 ? half - 1 : half
     return t >= 0.6 ? shoulder : t >= 0.35 ? Math.round((shoulder + half) / 2) : half
   }
   for (let z = z0; z <= z1; z++) {
@@ -91,19 +137,26 @@ export function walkPose(sp, sit, hold = false) {
     for (let x = -w; x <= w; x++)
       for (let y = y0; y <= y1; y++) {
         const side = Math.abs(x) === w, end = z === z0
-        if (mammal && (end && side || (y === y1 || y === y0) && side || y === y1 && end && Math.abs(x) >= w - 1 || bodyH >= 5 && y === y1 - 1 && end && Math.abs(x) >= w - 1)) continue
+        const tz = (z - z0) / Math.max(1, z1 - z0)
+        // 걷는 도마뱀 등은 가운데가 솟고 엉덩이 쪽이 한 칸 낮다.
+        if (flat && y === y1 && tz < 0.3 && bodyH >= 4) continue
+        if ((mammal || flat) && (end && side || (y === y1 || y === y0) && side || y === y1 && end && Math.abs(x) >= w - 1 || bodyH >= 5 && y === y1 - 1 && end && Math.abs(x) >= w - 1)) continue
         // 품종 무늬(o.walkPaint, 종족 파일): 앉은 몸통의 줄무늬, 얼룩, 흰 엉덩이를 걷는 몸통에도 이어 칠한다. 포유류는 가슴 앞을 밝게 한다.
         // 들림 자세는 세웠을 때 배 전체가 큰 흰 판으로 보여, 가슴 쪽 세 줄만 밝게 칠한다.
         // 턱 바로 아래 한 줄은 몸색으로 남긴다. 밝은 주둥이와 가슴이 붙어 얼굴과 몸이 한 덩어리로 보였다(2026-11-22, 사용자 점검).
         const belly = y === y0 && (!hold || (z >= z1 - 3 && z <= z1 - 1))
-        const base = belly ? 'belly' : x === 0 && y === y1 ? 'stripe' : mammal && z === z1 && y < y1 - 1 && Math.abs(x) <= w - 2 ? 'belly' : 'body'
+        // 걷는 도마뱀은 배 옆 아랫줄을 밝게 하고, 등에 앉은 몸과 같은 무늬(가운데 점선, 양옆 점)를 놓는다. 무늬 없이 한 색 덩어리로 보였다.
+        const lowSide = flat && side && tz >= 0.25 && y === y0 + 1
+        const ridge = flat && tz < 0.3 ? y1 - 1 : y1
+        const spine = flat && ((y === ridge && x === 0 && (z - z0) % 2 === 0) || (side && y === ridge - 1 && (z - z0) % 3 === 1) || (y === ridge && Math.abs(x) === w - 1 && (z - z0) % 3 === 2))
+        const base = belly || lowSide ? 'belly' : spine ? 'stripe' : flat && x === 0 && y === y1 ? 'body' : x === 0 && y === y1 ? 'stripe' : (mammal || flat) && z === z1 && y < y1 - 1 && Math.abs(x) <= w - 2 ? 'belly' : 'body'
         b.put(x, y, z, (base === 'body' && o.walkPaint?.(x, y, z, { half: w, y0, y1, z0, z1 })) || base, 'body')
       }
   }
 
-  // 목(포유류): 머리 뒤통수에서 등으로 계단처럼 내려오는 비탈. 뒤통수 바로 뒤는 등보다 세 칸 높고, 뒤로 한 칸씩 낮아진다.
+  // 목(포유류와 걷는 도마뱀): 머리 뒤통수에서 등으로 계단처럼 내려오는 비탈. 뒤통수 바로 뒤는 등보다 세 칸 높고, 뒤로 한 칸씩 낮아진다.
   // 등이 머리 높이의 3분의 1쯤이라 뒤에서 보면 뒤통수가 벽처럼 서서 잘려 보였다(2026-11-14 사용자 의견).
-  if (mammal && !hold) {
+  if (mammal && !hold || flat) {
     const back = Math.round(H.z0 + dz)
     for (let i = 1; i <= 2; i++) {
       const z = back - i, w = widthAt(z) - 1
@@ -120,7 +173,14 @@ export function walkPose(sp, sit, hold = false) {
   // 들림은 앞다리를 한 칸 뒤(세우면 아래)에 둔다. 턱 옆에 붙으면 얼굴 윤곽을 가렸다.
   const front = hold ? z1 - 2 : z1 - 1
   const legs = { legFL: [-1, front], legFR: [1, front], legBL: [-1, z0 + 1], legBR: [1, z0 + 1] }
+  // 걷는 도마뱀은 다리를 몸 옆면에 붙여 조금 벌린다. 몸 밑에 곧게 세우면 네 발 짐승처럼 보였다(2026-12-03, FB-16).
   for (const [part, [s, lz]] of Object.entries(legs)) {
+    if (flat) {
+      const w = widthAt(lz)
+      for (let dzz = 0; dzz < 2; dzz++) for (let y = 0; y <= y0 + 1; y++) for (let x = w; x <= w + 1; x++) b.put(s * x, y, lz - 1 + dzz, 'body', part)
+      feet(b, s * (w + 0.5), lz + 0.5, s, o.pads, part)
+      continue
+    }
     for (let y = 0; y < y0 + 1; y++) for (let dx = 0; dx < 2; dx++) for (let dzz = 0; dzz < 2; dzz++) b.put(s * (half - 1 + dx), y, lz - 1 + dzz, 'body', part)
     ;(o.paws ? paw : feet)(b, s * (half - 0.5), lz + 0.5, s, o.pads, part)
   }
@@ -149,7 +209,12 @@ export function walkPose(sp, sit, hold = false) {
     } else
     {
       // 도마뱀은 뒤로 낮게 끌고, 고양이는 엉덩이에서 비스듬히 올라 머리 아래 높이에서 끝만 살짝 만다(물음표 모양).
-      const path = mammal
+      // 들린 고양이와 도마뱀은 꼬리를 엉덩이에서 아래로 곧게 늘어뜨린다. 보는 쪽 옆구리로 비켜 걸어 몸과 다리에 가리지 않게 한다. 걷기 꼬리를 세우면 다리 사이 앞으로 나와 다리나 신발처럼 보였다(2026-12-03, FB-16).
+      // 도마뱀 꼬리는 고양이보다 길게 늘어뜨린다(머리 높이만큼).
+      const hang = Math.max(3, Math.round(headH * (mammal ? 0.6 : 1)))
+      const path = hold
+        ? [[1 - half, y1 - 1, z0], [-half, y1 - 0.5, z0 - hang * 0.5], [-half, y1, z0 - hang]]
+        : mammal
         ? [[0, y0 + 1, z0], [0, y0 + 1.5, z0 - back * 0.45], [0, (y0 + top) / 2, z0 - back * 0.8], [0, top, z0 - back * 0.85], [0, top + 0.6, z0 - back * 0.6]]
         : [[0, y0 + 1, z0], [0, y0 + 0.8, z0 - back * 0.4], [0, y0 + 1.2, z0 - back * 0.75], [0, y0 + 2, z0 - back]]
       tailLine(b, path, o.tailKind === 'bushy' ? 3 : w[0], o.tailKind === 'bushy' ? 2 : w[1], o.tailLinePaint)
@@ -170,9 +235,11 @@ export function walkPose(sp, sit, hold = false) {
     for (const c of nb.extras) if (c.z + pull >= rear - 1e-6) b.extras.push({ ...c, z: c.z + pull })
   } else legacyTail(b)
 
-  const legPivots = Object.fromEntries(Object.entries(legs).map(([part, [s, lz]]) => [part, [s * (half - 0.5), y0, lz]]))
+  const legPivots = Object.fromEntries(Object.entries(legs).map(([part, [s, lz]]) => [part, flat ? [s * (widthAt(lz) + 0.5), y0 + 1, lz] : [s * (half - 0.5), y0, lz]]))
   const shift = (p) => [p[0], p[1] + dy, p[2] + dz]
-  return { b, legPivots, shift, tailPivot: [0, y0 + 1, z0] }
+  // 옆으로 늘어뜨린 들림 꼬리는 뿌리를 축으로 흔든다. 가운데 축이면 버둥거릴 때 뿌리가 엉덩이에서 떨어졌다.
+  const hangs = hold && !['stub', 'dog', 'puff', 'fan', 'curl', 'pom'].includes(o.tailKind)
+  return { b, legPivots, shift, tailPivot: hangs ? [1 - half, y1 - 1, z0] : [0, y0 + 1, z0] }
 }
 
 // 푹 잘 때의 자세. 원본 볏도마뱀붙이 잠 모델(references/pet/geckoScene.ts)의 구성을 머리 크기에 비례해 따른다.
