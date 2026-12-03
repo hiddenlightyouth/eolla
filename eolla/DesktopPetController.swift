@@ -20,6 +20,8 @@ final class DesktopPetController {
     private var mouseMonitor: Any?
     private var pressOrigin: NSPoint?
     private var pressMouse: NSPoint?
+    // 누르는 중인데 왼쪽 버튼이 떼어져 보이기 시작한 때. 1초 넘게 이어지면 놓기 이벤트를 놓친 것으로 보고 놓는다(EOLLA-275).
+    private var looseSince: TimeInterval?
     private var isDragging = false
     private var isTrackingMenu = false
     private var lastHitPoint: NSPoint?
@@ -62,6 +64,18 @@ final class DesktopPetController {
         guard let panel, panel.isVisible else { return }
         // 자신의 펫에서 누르기 시작했다면 윤곽을 벗어나도 놓을 때까지 입력을 유지한다.
         if pressOrigin != nil || isTrackingMenu {
+            // 끄는 도중 Mission Control이나 화면 잠금이 끼면 놓기 이벤트가 오지 않아, 펫이 누르는 중으로 굳어 창 영역의 클릭을 가로채고 걷지 않았다(EOLLA-275).
+            // 트랙패드의 탭 클릭과 세 손가락 끌기는 이벤트 사이에 버튼이 떼어져 보일 수 있어 바로 놓지 않고 1초를 기다린다.
+            if pressOrigin != nil, !isTrackingMenu, NSEvent.pressedMouseButtons & 1 == 0 {
+                let now = ProcessInfo.processInfo.systemUptime
+                if let since = looseSince, now - since > 1 {
+                    endPress()
+                    return
+                }
+                if looseSince == nil { looseSince = now }
+            } else {
+                looseSince = nil
+            }
             passThrough(false)
             return
         }
@@ -305,12 +319,14 @@ final class DesktopPetController {
     func beginPress(at mouse: NSPoint) {
         pressOrigin = origin
         pressMouse = mouse
+        looseSince = nil
         isDragging = false
         passThrough(false)
     }
 
     func drag(to mouse: NSPoint) {
         guard let origin = pressOrigin, let initial = pressMouse else { return }
+        looseSince = nil
         let dx = mouse.x - initial.x
         let dy = mouse.y - initial.y
         guard isDragging || hypot(dx, dy) >= 4 else { return }
