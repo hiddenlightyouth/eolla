@@ -37,6 +37,7 @@
 5. `xcodebuild -project eolla.xcodeproj -scheme eolla -configuration Debug build`로 컴파일 확인. macOS가 그려 주는 화면(유리 효과, 창, 메뉴 막대)을 바꿨으면 Sequoia 15, Tahoe 26, 27에서 실행해 본다([주의할 점](#주의할-점) 3번)
 6. `../eolla-windows`에도 같은 기능을 넣고 두 저장소를 같이 커밋한다([AGENTS.md의 두 앱을 함께 고친다](../AGENTS.md))
 7. 문서 갱신 ([위 표](#문서-갱신-규칙))
+8. 이전 버전 사용자가 아이템을 잃거나 손해를 볼 수 있는지 확인하고, 그럴 수 있으면 사용자에게 알린다([AGENTS.md의 이전 버전 사용자 보호](../AGENTS.md))
 
 ## 구조 규칙
 
