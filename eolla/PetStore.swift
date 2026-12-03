@@ -436,22 +436,31 @@ final class PetStore: ObservableObject {
         for (name, locked) in [("com.apple.screenIsLocked", true), ("com.apple.screenIsUnlocked", false)] {
             lockObservers.append(distributed.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor [weak self] in
-                    self?.sessionLocked = locked
+                    guard let self else { return }
+                    self.sessionLocked = locked
                     if locked { PetCareNotifications.shared.cancel() }
-                    self?.lastTick = ProcessInfo.processInfo.systemUptime
+                    self.lastTick = ProcessInfo.processInfo.systemUptime
+                    // 잠금 화면 뒤로 미뤄 둔 반기기를 잠금이 풀린 뒤에 한다(EOLLA-264).
+                    if !locked, self.welcomeAfterUnlock {
+                        self.welcomeAfterUnlock = false
+                        self.welcomeWhenShown()
+                    }
                 }
             })
         }
         let center = NSWorkspace.shared.notificationCenter
         // 화면이 꺼졌다 켜질 때. 30초 넘게 꺼져 있다가 켜지면 펫이 반긴다(welcomeBack). 공개 알림만 쓴다.
         observers.append(center.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.lockedAt = Date(); PetCareNotifications.shared.cancel() }
+            Task { @MainActor [weak self] in self?.lockedAt = Date(); self?.welcomeAfterUnlock = false; PetCareNotifications.shared.cancel() }
         })
+        // 화면이 켜질 때 잠금 화면이 떠 있으면 반기기를 잠금이 풀릴 때까지 미룬다(EOLLA-264).
+        // 전에는 잠금 화면 뒤에서 바로 반겨, 그리기가 멈춘 채 2초가 지나 비밀번호로 푸는 사람은 폴짝을 보지 못했다.
         observers.append(center.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, let locked = self.lockedAt else { return }
                 self.lockedAt = nil
-                if Date().timeIntervalSince(locked) >= 30 { self.welcomeBack() }
+                guard Date().timeIntervalSince(locked) >= 30 else { return }
+                if self.sessionLocked { self.welcomeAfterUnlock = true } else { self.welcomeWhenShown() }
             }
         })
         observers.append(center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
@@ -1205,13 +1214,24 @@ final class PetStore: ObservableObject {
         cheer(lines)
     }
 
+    // 반기기를 펫이 다시 그려지기 시작한 뒤에 한다. 잠금이 풀리거나 화면이 켜지는 순간에는 그리기 멈춤(renderRest)과
+    // 창 가려짐이 아직 풀리지 않아, 바로 반기면 폴짝이 멈춘 장면에 걸렸다(EOLLA-264).
+    private var welcomeAfterUnlock = false
+    private func welcomeWhenShown() {
+        updateRendering()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard let self, !self.sessionLocked, self.lockedAt == nil else { return }
+            self.welcomeBack()
+        }
+    }
+
     // 하루 종일 켜 두는 앱이라 보는 사람이 없을 때는 그리지 않고, 배터리와 저전력 모드에서는 덜 그린다(출시 후 다듬기, 2026-11-20).
-    // 1. 화면이 잠겼거나 꺼졌을 때, 또는 10분 넘게 입력이 없어 푹 자는 동안은 자는 모습 그대로 멈춘다. 입력이 오면 1초 안에 다시 움직인다.
-    //    비나 눈이 내리는 동안은 푹 자도 멈추지 않는다. 빗줄기가 허공에 멈춰 보였다(EOLLA-25). 화면이 잠기거나 꺼지면 그래도 멈춘다.
+    // 1. 화면이 잠겼거나 꺼졌을 때는 그 모습 그대로 멈춘다. 화면이 켜지고 잠금이 풀리면 다시 움직인다.
+    //    화면이 켜져 있으면 푹 자는 동안에도 멈추지 않고 쉬는 박자(15장, 배터리와 저전력 10장)로 숨을 쉰다.
+    //    전에는 10분 넘게 입력이 없으면 화면이 켜져 있어도 멈춰, 화면을 켜 두는 사람(Amphetamine, 발표 화면)에게 자는 펫이 정지 화면으로 보였다(EOLLA-264).
     // 2. 전원 상태를 바탕화면 펫의 그리기 박자에 넘긴다(PetSceneController.refreshFrameRate).
     private func updateRendering() {
-        let falling = (weather == .rain || weather == .snow) && !reducedMotion
-        let rest = sessionLocked || lockedAt != nil || (mood == .asleep && meal == nil && !petting && !falling && Self.idleSeconds > 600)
+        let rest = sessionLocked || lockedAt != nil
         if renderRest != rest { renderRest = rest }
         let info = ProcessInfo.processInfo
         let next: PetPower = info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical ? .saver
@@ -1754,7 +1774,9 @@ final class PetStore: ObservableObject {
         } else {
             if quiet >= TypingMeter.closeAfter { able = false }
             if !able {
-                workRestUntil = now + TypingMeter.restAfterClose
+                // 들려서 내려놓은 맥북은 1분 쉬지 않는다. 놓은 뒤에도 키를 치고 있으면 바로 다시 꺼낸다.
+                // 전에는 덮기와 같이 1분을 쉬어서, 꼬리를 떨어뜨리려고 흔든 도마뱀이 꼬리가 다시 자랄 때까지 맥북을 안 하는 것처럼 보였다(FB-22, EOLLA-271).
+                if mood != .held { workRestUntil = now + TypingMeter.restAfterClose }
                 work = nil
                 return
             }
