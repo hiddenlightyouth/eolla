@@ -58,11 +58,18 @@ export function walkPose(sp, sit, hold = false) {
     if (tune && sp.stage !== 'grown' && !o.shortLegs) legH += 1
   }
   // 들림 자세(hold): 걷기 몸을 세워 매달면 몸이 앉은 키의 1.5배로 늘어나 상자처럼 보였다(2026-11-22, 디자인 점검).
-  // 몸통을 앉은 키만큼으로 줄인다. 걷는 몸통이 길어져 비율은 0.6배다(2026-12-01).
-  if (hold) bodyLen = Math.max(4, Math.round(bodyLen * (mammal ? 0.6 : 0.7)))
-  // 들림은 몸통을 머리 폭의 0.3배까지 좁혀 머리 아래로 어깨선이 보이게 한다. 몸이 머리만큼 넓으면 세웠을 때 얼굴과 몸이 한 덩어리로 보였다(2026-11-22, 사용자 점검).
-  // 0.3배는 몸이 너무 작아 대두로 보여 0.4배로 넓혔다(2026-12-01, EOLLA-212).
-  if (hold) half = Math.min(half, Math.max(2, Math.round(headW * 0.4)))
+  // 들림 몸통은 걷기 몸이 아니라 머리 폭에서 정한다. 걷기 길이에 비율을 곱하던 때는 걷기를 다듬을 때마다
+  // 들림이 따라 바뀌어, 0.4배 폭에서 몸통이 머리만큼 넓고 세로보다 가로가 긴 짧은 몸이 됐다(2026-12-03, FB-16).
+  // 폭은 머리 폭의 0.3배(반폭)로 어깨선이 보이게, 길이는 그 폭의 1.2배로 늘 세로가 길게, 두께는 폭을 넘지 않게 한다.
+  // 긴 몸이 특징인 품종(메인쿤, 웰시코기)만 한 칸 더 길다. 1.35배는 메인쿤과 어른이 늘어져 보였다.
+  // 폭은 처진 귀(무늬 칸)를 뺀 머리 폭으로 잰다. 귀까지 재면 푸들 몸통이 상자처럼 넓었다(2026-12-03, FB-16).
+  // 도마뱀도 같다. 걷기 몸의 0.7배와 반폭 0.4배로 두었더니 고양이처럼 몸통이 머리만큼 넓고 가로가 길었다(2026-12-03, FB-16).
+  if (hold) {
+    const skull = partBounds(sitCells.filter((c) => Math.abs(c.x) > 0.5 && !c.fluff && c.slot !== 'mark'), 'head')
+    half = Math.max(2, Math.round((skull.x1 - skull.x0) * 0.3))
+    bodyLen = Math.round((2 * half + 1) * 1.2) + (o.shortLegs || o.longBody ? 1 : 0)
+    bodyH = Math.min(bodyH, 2 * half)
+  }
   const y0 = legH, y1 = legH + bodyH - 1
   const z1 = 1, z0 = z1 - bodyLen + 1
   const b = builder()
@@ -74,6 +81,8 @@ export function walkPose(sp, sit, hold = false) {
   const dz = Math.round(z1 - 1 - H.z0) - (mammal ? 1 : 0)
   for (const c of sitCells) {
     if (!HEAD_PARTS.has(c.part ?? 'body')) continue
+    // 들림은 턱 아래로 드리운 털 구름(갈기, 목털)을 뺀다. 바로 밑에서 몸통이 시작돼 가로줄만 남아 이나 웃는 입처럼 보였다(2026-12-03, FB-16).
+    if (hold && mammal && c.fluff && c.y < H.y0) continue
     b.extras.push({ ...c, x: c.x, y: c.y + dy, z: c.z + dz, s: [...c.s] })
   }
 
@@ -149,7 +158,12 @@ export function walkPose(sp, sit, hold = false) {
     } else
     {
       // 도마뱀은 뒤로 낮게 끌고, 고양이는 엉덩이에서 비스듬히 올라 머리 아래 높이에서 끝만 살짝 만다(물음표 모양).
-      const path = mammal
+      // 들린 고양이와 도마뱀은 꼬리를 엉덩이에서 아래로 곧게 늘어뜨린다. 보는 쪽 옆구리로 비켜 걸어 몸과 다리에 가리지 않게 한다. 걷기 꼬리를 세우면 다리 사이 앞으로 나와 다리나 신발처럼 보였다(2026-12-03, FB-16).
+      // 도마뱀 꼬리는 고양이보다 길게 늘어뜨린다(머리 높이만큼).
+      const hang = Math.max(3, Math.round(headH * (mammal ? 0.6 : 1)))
+      const path = hold
+        ? [[1 - half, y1 - 1, z0], [-half, y1 - 0.5, z0 - hang * 0.5], [-half, y1, z0 - hang]]
+        : mammal
         ? [[0, y0 + 1, z0], [0, y0 + 1.5, z0 - back * 0.45], [0, (y0 + top) / 2, z0 - back * 0.8], [0, top, z0 - back * 0.85], [0, top + 0.6, z0 - back * 0.6]]
         : [[0, y0 + 1, z0], [0, y0 + 0.8, z0 - back * 0.4], [0, y0 + 1.2, z0 - back * 0.75], [0, y0 + 2, z0 - back]]
       tailLine(b, path, o.tailKind === 'bushy' ? 3 : w[0], o.tailKind === 'bushy' ? 2 : w[1], o.tailLinePaint)
@@ -172,7 +186,9 @@ export function walkPose(sp, sit, hold = false) {
 
   const legPivots = Object.fromEntries(Object.entries(legs).map(([part, [s, lz]]) => [part, [s * (half - 0.5), y0, lz]]))
   const shift = (p) => [p[0], p[1] + dy, p[2] + dz]
-  return { b, legPivots, shift, tailPivot: [0, y0 + 1, z0] }
+  // 옆으로 늘어뜨린 들림 꼬리는 뿌리를 축으로 흔든다. 가운데 축이면 버둥거릴 때 뿌리가 엉덩이에서 떨어졌다.
+  const hangs = hold && !['stub', 'dog', 'puff', 'fan', 'curl', 'pom'].includes(o.tailKind)
+  return { b, legPivots, shift, tailPivot: hangs ? [1 - half, y1 - 1, z0] : [0, y0 + 1, z0] }
 }
 
 // 푹 잘 때의 자세. 원본 볏도마뱀붙이 잠 모델(references/pet/geckoScene.ts)의 구성을 머리 크기에 비례해 따른다.

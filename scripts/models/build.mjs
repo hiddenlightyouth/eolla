@@ -89,6 +89,14 @@ for (const m of models.filter(m => m.id.endsWith('-sleep'))) {
   const headBelly = (x) => x.cells.filter(c => c.part === 'head' && c.slot === 'belly').length
   if (sit && headBelly(sit) > 0 && headBelly(m) < headBelly(sit) * 0.15) throw new Error(`${m.id}: 잠 머리의 밝은 칸이 앉은 머리의 15%보다 적다(${headBelly(m)}/${headBelly(sit)})`)
 }
+// 검사: 고양이와 강아지의 들림 몸통은 세로(몸 길이, z)가 가로(폭, x)보다 길어야 한다. 앱이 세워서 매달면 z가 세로가 된다.
+// 걷기 몸에 비율을 곱해 만들던 때 걷기를 다듬자 몸통이 가로로 더 길어져 짧고 통통해 보였다(FB-16).
+for (const m of models.filter(m => m.id.endsWith('-hold'))) {
+  if (!SPECIES.find(s => s.id === m.id.slice(0, -'-hold'.length))?.o?.paws) continue
+  const body = m.cells.filter(c => c.part === 'body')
+  const span = (k) => Math.max(...body.map(c => c.p[k] + c.s[k] / 2)) - Math.min(...body.map(c => c.p[k] - c.s[k] / 2))
+  if (span(2) <= span(0)) throw new Error(`${m.id}: 들림 몸통 세로(${span(2)})가 가로(${span(0)})보다 길지 않다`)
+}
 // 앱이 읽는 압축 형식(2026-11-25, EOLLA-43). 칸마다 위치, 크기, 부위, 슬롯 이름을 다 적으면 12MB가 넘었다.
 // 모델마다 칸 종류(부위, 슬롯, 크기, 회전) 표 kinds를 두고, 같은 종류가 이어지는 칸을 묶음 하나([종류 번호, x, y, z, x, y, z, ...])로 적는다.
 // 크기 [1, 1, 1]과 회전 없음은 생략한다. 칸 순서는 그대로라 앱이 만드는 꼭짓점도 예전과 바이트까지 같다. 앱은 VoxelModel.init(from:)에서 칸 목록으로 되살린다.
