@@ -1774,7 +1774,9 @@ final class PetStore: ObservableObject {
         } else {
             if quiet >= TypingMeter.closeAfter { able = false }
             if !able {
-                workRestUntil = now + TypingMeter.restAfterClose
+                // 들려서 내려놓은 맥북은 1분 쉬지 않는다. 놓은 뒤에도 키를 치고 있으면 바로 다시 꺼낸다.
+                // 전에는 덮기와 같이 1분을 쉬어서, 꼬리를 떨어뜨리려고 흔든 도마뱀이 꼬리가 다시 자랄 때까지 맥북을 안 하는 것처럼 보였다(FB-22, EOLLA-271).
+                if mood != .held { workRestUntil = now + TypingMeter.restAfterClose }
                 work = nil
                 return
             }
