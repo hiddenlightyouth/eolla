@@ -89,3 +89,43 @@ export function paw(b, x, z, s, pads, part) {
   b.half(x, 0.1, z + 0.2, [1.9, 0.9, 1.6], 'belly', part)
   for (const dx of [-0.6, 0, 0.6]) b.half(x + dx, 0.5, z + 0.95, [0.1, 0.5, 0.4], 'toe', part)
 }
+
+// 둥근 꼬리(FB-17). 조절점을 Catmull-Rom 곡선으로 부드럽게 잇고, 곡선을 따라 반지름 radius(t)인 공이 지나간 칸을 채운다.
+// 네모 단면을 잇는 tailLine은 굵어질수록 벽돌을 쌓은 것처럼 보였다. 공 안에 거의 들어오는 겉 칸은 반 칸 블록으로 둬 겉이 말랑하게 보인다.
+// paintAt(t, up, s): t는 뿌리 0에서 끝 1, up은 그 칸이 곡선보다 얼마나 위에 있는지, s는 뿌리에서부터 측정한 길이(칸)다.
+export function roundTail(b, ctrl, radius, paintAt, part = 'tail') {
+  const P = [ctrl[0], ...ctrl, ctrl[ctrl.length - 1]]
+  const pts = []
+  for (let i = 1; i < P.length - 2; i++)
+    for (let n = 0; n < 16; n++) {
+      const u = n / 16, u2 = u * u, u3 = u2 * u
+      pts.push([0, 1, 2].map((d) => 0.5 * (2 * P[i][d] + (-P[i - 1][d] + P[i + 1][d]) * u + (2 * P[i - 1][d] - 5 * P[i][d] + 4 * P[i + 1][d] - P[i + 2][d]) * u2 + (-P[i - 1][d] + 3 * P[i][d] - 3 * P[i + 1][d] + P[i + 2][d]) * u3)))
+    }
+  pts.push(ctrl[ctrl.length - 1])
+  const len = [0]
+  for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(...[0, 1, 2].map((d) => pts[i][d] - pts[i - 1][d])))
+  const total = len[len.length - 1]
+  const S = pts.map((p, i) => ({ p, t: len[i] / total, s: len[i], r: radius(len[i] / total) }))
+  const lo = [0, 1, 2].map((d) => Math.floor(Math.min(...S.map((q) => q.p[d] - q.r))))
+  const hi = [0, 1, 2].map((d) => Math.ceil(Math.max(...S.map((q) => q.p[d] + q.r))))
+  const soft = []
+  for (let x = lo[0]; x <= hi[0]; x++)
+    for (let y = Math.max(0, lo[1]); y <= hi[1]; y++)
+      for (let z = lo[2]; z <= hi[2]; z++) {
+        let best = null
+        for (const q of S) {
+          const m = q.r - Math.hypot(x - q.p[0], y - q.p[1], z - q.p[2])
+          if (!best || m > best.m) best = { m, q }
+        }
+        const slot = paintAt ? paintAt(best.q.t, y - best.q.p[1], best.q.s) : 'body'
+        if (best.m >= 0) b.put(x, y, z, slot, part)
+        else if (best.m > -0.42) soft.push({ x, y, z, q: best.q.p, slot })
+      }
+  // 겉의 반 칸: 공 쪽으로 0.25칸 당긴다. 이미 채운 칸 자리는 건너뛴다.
+  for (const c of soft) {
+    if (b.cells.has(`${c.x},${c.y},${c.z}`)) continue
+    const off = [c.x - c.q[0], c.y - c.q[1], c.z - c.q[2]].map((v) => (Math.abs(v) > 0.3 ? -Math.sign(v) * 0.25 : 0))
+    if (!off.some(Boolean)) continue
+    b.half(c.x + off[0], c.y + off[1], c.z + off[2], [off[0] ? 0.5 : 1, off[1] ? 0.5 : 1, off[2] ? 0.5 : 1], c.slot, part)
+  }
+}
