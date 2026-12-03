@@ -279,13 +279,17 @@ struct PetMenuView: View {
     @ObservedObject private var update = AppUpdate.shared
 
     var body: some View {
-        // App Store에 새 버전이 있으면 맨 위에 알린다(AppUpdate).
-        if let version = update.available {
-            Button("새 버전 \(version) 업데이트") { menuAction("update"); update.openStore(from: "menu_bar") }
-            Divider()
-        }
         Button("Eolla 열기") { AppDelegate.shared?.showHome() }
             .keyboardShortcut("o")
+        // App Store에 새 버전이 있으면 Eolla 열기 바로 아래에 기호와 함께 알린다(AppUpdate, EOLLA-273).
+        // 메뉴를 열면 처음 눈이 가는 자리라 맨 위보다 잘 보인다. 누르면 App Store의 이 앱 페이지를 연다.
+        if update.available != nil {
+            Button {
+                menuAction("update"); update.openStore(from: "menu_bar")
+            } label: {
+                Label("새 버전 사용 가능", systemImage: "arrow.down.circle.fill")
+            }
+        }
         Button(store.isVisible ? "잠시 숨기기" : "다시 보이기") {
             menuAction(store.isVisible ? "hide" : "show")
             store.updatePreferences { $0.visible.toggle() }

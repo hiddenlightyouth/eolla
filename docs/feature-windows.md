@@ -70,6 +70,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 
 | 날짜 | 변경 | 이유 | 해야 할 일 |
 | --- | --- | --- | --- |
+| 2026-12-03 | 메뉴 막대의 새 버전 항목을 맨 위에서 Eolla 열기 바로 아래로 옮기고 글자를 기호와 함께 "새 버전 사용 가능"으로 바꿈(EOLLA-273) | Jira 라벨이 macOS뿐이다. App Store 업데이트 알림(EOLLA-234)도 macOS에만 있다 | 위 EOLLA-234 줄을 Windows에 옮길 때 트레이 메뉴에도 같은 자리(열기 바로 아래)와 문구로 둔다 |
 | 2026-12-03 | 걷는 고양이와 강아지의 모양(EOLLA-272, FB-17): 걷기 모델에서 머리를 한 칸 들고, 아기와 꼬마 다리를 한 칸 늘리고, 꼬리를 품종마다 둥근 꼬리로 바꿨다(`pet-models.json`의 고양이와 강아지 `-walk` 45개, 나머지 모델과 id는 그대로) | Jira 라벨이 macOS뿐이고 사용자가 Windows는 나중에 하기로 했다(2026-12-03) | 리소스 동기화(`scripts/sync-resources.sh`)로 `pet-models.json` 복사본 맞추기. Windows는 모델 JSON을 그대로 그리고 배율(`PetScene.ViewScale`)도 macOS와 같은 식이라 코드는 고칠 것이 없다. 걷는 모습과 앉은 크기가 그대로인지 화면으로 보기 |
 | 2026-12-03 | 일하다 들렸다 놓인 펫이 1분 동안 맥북을 안 함(EOLLA-271, FB-22): 들림(`held`)으로 맥북을 넣을 때는 1분 쉬기(`restAfterClose`)를 걸지 않는다 | Jira 라벨이 macOS뿐이다(AGENTS.md 7번) | `PetStore.World.cs`에서 들림으로 맥북을 넣는 곳의 `workRestUntil = now + TypingMeter.RestAfterClose`를 들림이 아닐 때만 걸기 |
 | 2026-12-02 | 자는 펫이 그림자 위에 뜬 채 굳음(EOLLA-261): 그리기를 멈출 때 머리 이어 주기(`swapOffset`)를 정리하고, 멈춘 장면에서 모델을 다시 만들 때는 머리를 이어 주지 않는다. `resetPose`가 몸 높이를 0으로 되돌린다 | Jira 라벨이 macOS뿐이다(AGENTS.md 7번) | Windows 장면도 잠들 때 그리기를 멈추는지와 자세를 바꿀 때 머리를 이어 주는지 보고, 같으면 멈출 때 이어 주기를 정리하기. 자세 초기화가 폴짝 높이를 남기는지 보기 |
