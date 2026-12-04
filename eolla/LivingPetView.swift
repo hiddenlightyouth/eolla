@@ -4,6 +4,7 @@ import SceneKit
 // 관리 화면의 펫은 바탕화면의 일시적인 행동을 따라 하지 않는다. 도감과 상점은 멈춘 그림(PetPortrait)을 쓴다.
 // 가만히 앉아 숨 쉬고, 깜빡이고, 스스로 둘러보다가 가끔 하품이나 기지개를 한다(PetSceneController의 쉬는 동작).
 // 몇 초마다 저절로 폴짝 뛰던 동작은 어색하다는 사용자 의견으로 뺐다. 누를 때만 폴짝 뛰며 반긴다.
+// 좌우로 끌면 펫을 3D로 돌려 볼 수 있다(EOLLA-281). 누르기와 끌기는 PetSCNView가 나눈다.
 struct LivingPetView: View {
     let modelID: String
     var color = PetPalette.defaultID
@@ -32,9 +33,9 @@ struct LivingPetView: View {
 
     var body: some View {
         PetSceneView(modelID: modelID, color: color, mood: mood, reducedMotion: calm,
-                     rare: rare, egg: egg, celebration: celebration, fit: fit, paused: resting, greets: greets, greetLevel: greetLevel, displayOnly: true, crisp: crisp)
+                     rare: rare, egg: egg, celebration: celebration, fit: fit, paused: resting, greets: greets, greetLevel: greetLevel, displayOnly: true, crisp: crisp,
+                     onTap: { tap() }, spins: interactive)
             .allowsHitTesting(interactive)
-            .onTapGesture { tap() }
             // 누르면 반기는 펫이라 손가락 커서를 보인다(사용자 요청, 2026-11-17).
             .pointerStyle(interactive ? .link : nil)
             // VoiceOver와 음성 명령에서는 버튼 하나로 보인다. 이름은 부르는 쪽이 accessibilityLabel로 붙인다.
