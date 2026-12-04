@@ -783,7 +783,7 @@ final class PetSceneController {
     // 다른 화면에 가려진 동안(관리 창에서 설정, 만난 친구들, 도움말을 펼쳤을 때)은 장면의 동작과 프레임 구동을 멈춘다.
     func pause(_ paused: Bool) {
         guard scene.isPaused != paused else { return }
-        if paused { settleTransitions(); settleSwap() }
+        if paused { finishSitting(); settleTransitions(); settleSwap() }
         scene.isPaused = paused
         link?.isPaused = paused
         driver?.fireDate = paused ? .distantFuture : Date()
@@ -821,6 +821,7 @@ final class PetSceneController {
             RunLoop.main.add(timer, forMode: .common)
             driver = timer
         } else if !on, driving {
+            finishSitting()
             driver?.invalidate()
             driver = nil
             link?.invalidate()
@@ -1096,6 +1097,7 @@ final class PetSceneController {
         applyTail(now)
 
         // 먹이 연출은 방향과 자세를 직접 정한다. 끝나면 그 방향에서 이어 간다.
+        let turnWeight = stepSitting(now)
         guard !busy else {
             yaw = turn.eulerAngles.y
             mirrorForYaw(dt: dt)
@@ -1282,7 +1284,8 @@ final class PetSceneController {
         if upright { body.position.y = 0 }
         applyDroop()
         stepTears(now, walking: walkModel)
-        yaw += (wantYaw - yaw) * min(1, dt * 6)
+        // 발을 짚은 뒤에 방향을 바꾼다. 첫 프레임부터 빠르게 돌아서면 발이 미끄러져 보인다.
+        yaw += (wantYaw - yaw) * min(1, dt * 6) * turnWeight
         if boostUntil > 0, now > boostUntil { boostUntil = 0; refreshFrameRate() }
         let follow = min(1, dt * 5)
         leanNow = CGPoint(x: leanNow.x + (lean.x - leanNow.x) * follow, y: leanNow.y + (lean.y - leanNow.y) * follow)
@@ -1580,7 +1583,7 @@ final class PetSceneController {
             // 단계가 올라 모델이 바뀔 때는 카메라 크기도 천천히 옮긴다(아기와 꼬마 18, 어른 19.5). 한 프레임에 바뀌면 펫이 툭 작아졌다.
             let base = Self.baseID
             growing = !reduced && !switching && !key.isEmpty && key != "egg" && base(key) != base(shown)
-            rebuild(shown)
+            rebuild(shown, sitting: true)
             growing = false
             key = shown
             previousMood = nil
@@ -1775,10 +1778,143 @@ final class PetSceneController {
         effects.clear(preservingWeather: true)
     }
 
-    private func rebuild(_ id: String) {
+    private struct SittingPart {
+        let joint: SCNNode
+        let offset: SCNVector3
+        let scale: SCNVector3
+        let delay: CGFloat
+        let tailRotation: simd_quatf?
+        let pivot: SIMD3<Float>
+    }
+
+    private var sittingParts: [SittingPart] = []
+    private var foldingLegs: [SCNNode] = []
+    private var sittingAt: CFTimeInterval = 0
+    private var sittingDuration: CGFloat = 0
+
+    private func finishSitting() {
+        for part in sittingParts {
+            guard let node = part.joint.childNodes.first else { continue }
+            body.addChildNode(node)
+            part.joint.removeFromParentNode()
+        }
+        sittingParts.removeAll()
+        for leg in foldingLegs { leg.removeFromParentNode() }
+        foldingLegs.removeAll()
+    }
+
+    // 걷는 모델에서 실제로 보이던 부위의 중심과 크기를 앉기 모델의 같은 부위에 이어 준다.
+    // 앞발은 바닥 높이를 지키고, 꼬리는 몸이 내려온 뒤에 마저 따라온다.
+    private func beginSitting(from oldParts: [String: SCNNode], oldBody: SCNNode, id: String) {
+        let landing = key.hasSuffix("-hold")
+        let cat = id.hasPrefix("cat-")
+        let dog = id.hasPrefix("dog-")
+        sittingDuration = cat ? 0.78 : dog ? 0.58 : 0.64
+        sittingAt = CACurrentMediaTime()
+        func sourcePosition(_ point: SCNVector3) -> SCNVector3 {
+            // 들린 몸은 바닥 아래까지 세워져 있고 바깥 노드가 들어 올린다. 착지 높이는 그 노드에 맡긴다.
+            if landing { return point }
+            let p = oldBody.presentation.simdTransform * SIMD4<Float>(Float(point.x), Float(point.y), Float(point.z), 1)
+            return SCNVector3(CGFloat(p.x) - body.position.x, CGFloat(p.y), CGFloat(p.z))
+        }
+        for (name, walking) in [("body", "body"), ("head", "head"), ("armL", "legFL"), ("armR", "legFR"), ("tail", "tail")] {
+            guard let node = parts[name], let old = oldParts[walking],
+                  let (lo, hi) = node.geometry?.boundingBox,
+                  let (a, b) = old.geometry?.boundingBox else { continue }
+            let oldCenter = SCNVector3((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)
+            let local = old.presentation.convertPosition(oldCenter, to: oldBody.presentation)
+            let start: SCNVector3
+            if landing, let pivot = Self.model(key)?.pivots[walking] {
+                start = SCNVector3(CGFloat(pivot[0]) + oldCenter.x, CGFloat(pivot[1]) + oldCenter.y, CGFloat(pivot[2]) + oldCenter.z)
+            } else {
+                start = sourcePosition(local)
+            }
+            let center = SCNVector3(node.position.x + (lo.x + hi.x) / 2, node.position.y + (lo.y + hi.y) / 2, node.position.z + (lo.z + hi.z) / 2)
+            var scale = SCNVector3(1, 1, 1)
+            if name == "body" {
+                scale.y = min(1.15, max(0.65, (b.y - a.y) / max(1, hi.y - lo.y)))
+                scale.z = min(2, max(0.8, (b.z - a.z) / max(1, hi.z - lo.z)))
+            }
+            var offset = SCNVector3(start.x - center.x, start.y - center.y * scale.y, start.z - center.z * scale.z)
+            if name.hasPrefix("arm") {
+                let foot = old.presentation.convertPosition(SCNVector3(oldCenter.x, a.y, oldCenter.z), to: oldBody.presentation)
+                offset.y = (landing ? old.position.y + a.y : sourcePosition(foot).y) - node.position.y - lo.y
+            }
+            // 옆으로 말린 앉은 꼬리를 걷는 꼬리 끝까지 당기면 몸에서 떨어진다. 뿌리를 맞춘다.
+            var tailRotation: simd_quatf?
+            if name == "tail" {
+                let seated = SIMD3<Float>(Float(lo.x + hi.x), Float(lo.y + hi.y), Float(lo.z + hi.z))
+                let previous = SIMD3<Float>(Float(oldCenter.x), Float(oldCenter.y), Float(oldCenter.z))
+                if simd_length_squared(seated) > 0.01 && simd_length_squared(previous) > 0.01 {
+                    tailRotation = simd_quatf(from: simd_normalize(seated), to: simd_normalize(previous))
+                }
+                let root = sourcePosition(old.position)
+                offset = SCNVector3(root.x - node.position.x, root.y - node.position.y, root.z - node.position.z)
+            }
+            let joint = SCNNode()
+            body.addChildNode(joint)
+            joint.addChildNode(node)
+            let delay: CGFloat = name == "tail" ? 0.16 : name == "body" && dog ? 0.1 : 0
+            sittingParts.append(SittingPart(joint: joint, offset: offset, scale: scale, delay: delay, tailRotation: tailRotation, pivot: node.simdPosition))
+        }
+        // 앉은 모델은 뒷다리와 엉덩이가 한 부위다. 걷던 뒷발을 접어서 그 안으로 넣는다.
+        if cat || dog, let rump = parts["tail"] {
+            for name in ["legBL", "legBR"] {
+                guard let leg = oldParts[name] else { continue }
+                let start = sourcePosition(leg.presentation.position)
+                let rotation = landing ? simd_quatf(real: 1, imag: .zero) : oldBody.presentation.simdOrientation * leg.presentation.simdOrientation
+                body.addChildNode(leg)
+                leg.position = start
+                leg.simdOrientation = rotation
+                let fold = SCNAction.group([
+                    .move(to: SCNVector3(leg.position.x * 0.6, 1.1, rump.position.z + 1), duration: sittingDuration),
+                    .rotateTo(x: -1.15, y: 0, z: 0, duration: sittingDuration),
+                    .scale(to: 0.2, duration: sittingDuration)
+                ])
+                fold.timingMode = .easeInEaseOut
+                leg.runAction(fold)
+                foldingLegs.append(leg)
+            }
+        }
+        _ = stepSitting(sittingAt)
+        boost(sittingDuration + 0.3)
+    }
+
+    private func stepSitting(_ now: CFTimeInterval) -> CGFloat {
+        guard !sittingParts.isEmpty else { return 1 }
+        let progress = CGFloat(now - sittingAt) / sittingDuration
+        guard progress < 1 else { finishSitting(); return 1 }
+        for part in sittingParts {
+            let t = max(0, (progress - part.delay) / (1 - part.delay))
+            let weight = 1 - t * t * (3 - 2 * t)
+            var position = SCNVector3(part.offset.x * weight, part.offset.y * weight, part.offset.z * weight)
+            if let tailRotation = part.tailRotation {
+                // 꼬리 뿌리를 축으로 걸을 때의 기울기에서 옆구리로 가져온다.
+                let rotation = simd_slerp(simd_quatf(real: 1, imag: .zero), tailRotation, Float(weight))
+                part.joint.simdOrientation = rotation
+                let shift = part.pivot - rotation.act(part.pivot)
+                position.x += CGFloat(shift.x)
+                position.y += CGFloat(shift.y)
+                position.z += CGFloat(shift.z)
+            }
+            part.joint.position = position
+            part.joint.scale = SCNVector3(1, 1 + (part.scale.y - 1) * weight, 1 + (part.scale.z - 1) * weight)
+        }
+        return min(1, max(0, (progress - 0.12) * 2))
+    }
+
+    private func canSit(into id: String) -> Bool {
+        driving && !scene.isPaused && !switching && key != id && Self.baseID(key) == id
+    }
+
+    private func rebuild(_ id: String, sitting: Bool = false) {
+        finishSitting()
+        let sit = sitting && canSit(into: id)
+        let oldParts = sit ? parts : [:]
+        let oldBody = body
         fitted = nil
         // 멈춘 장면은 presentation이 갱신되지 않아 머리 자리가 마지막으로 그린 때의 값이다. 그 값으로 맞추면 높이가 틀어지므로(EOLLA-261) 이어 주지 않는다.
-        let headBefore = driving && !scene.isPaused && !arriving && !switching && id != key ? headPoint() : nil
+        let headBefore = !sit && driving && !scene.isPaused && !arriving && !switching && id != key ? headPoint() : nil
         effects.clear(preservingWeather: true)
         shownThought = nil
         // 장면이 멈춰 있으면(관리 창이 뒤에 있거나 가려짐) 오므라드는 동작이 진행되지 않아 앞 모델이 새 모델과 겹친 채 남는다(EOLLA-30). 그때는 바로 지운다.
@@ -1855,6 +1991,7 @@ final class PetSceneController {
             }
         }
         finishRebuild(id)
+        if sit { beginSitting(from: oldParts, oldBody: oldBody, id: id) }
         if let before = headBefore, let after = headPoint() {
             let dx = before.x - after.x, dy = before.y - after.y
             // 너무 멀면(알에서 깨기 등) 맞추지 않는다.
@@ -2319,9 +2456,9 @@ final class PetSceneController {
     static let silhouetteColor = NSColor(white: 0.24, alpha: 1)
 
     // 모델을 바꾸고 지금 색으로 칠한다.
-    private func show(_ id: String) {
+    private func show(_ id: String, sitting: Bool = false) {
         guard key != id else { return }
-        rebuild(id)
+        rebuild(id, sitting: sitting)
         key = id
         palette = ""
         previousMood = nil
@@ -2351,6 +2488,7 @@ final class PetSceneController {
     // 부위 이름(머리, 몸, 꼬리, 눈꺼풀)만 쓰므로 모든 종족이 같이 쓴다. 걷기 자세가 없거나 움직임 줄이기면 걷지 않는다.
     private func startMeal(_ meal: PetMeal, modelID: String, reduced: Bool) {
         endMeal()
+        finishSitting()
         putAwayLaptop(animated: false)
         guard modelID != "egg", let item = PetFood.find(meal.food), let model = FoodModel.all.first(where: { $0.id == item.model }) else {
             onMealEnd?(meal.id, 0)
@@ -2358,6 +2496,9 @@ final class PetSceneController {
         }
         mealID = meal.id
         let side: CGFloat = meal.side < 0 ? -1 : 1
+        // 먹이 위치를 측정하는 임시 자세가 끝난 뒤, 실제로 화면에 보였던 자세에서 앉는다.
+        let sourceParts = canSit(into: modelID) ? parts : [:]
+        let sourceBody = body
         show(modelID)
         // 음식 크기는 펫 키에 맞춘다. 성체 기준 1.35배(머리 절반 정도), 아기는 그 절반 남짓.
         let sitting = worldBounds()
@@ -2383,6 +2524,10 @@ final class PetSceneController {
             let edge = (camera.camera?.orthographicScale ?? 18) * aspect
             let reach = side > 0 ? bounds.maxX : -bounds.minX
             distance = max(3, min(6, edge - reach - 5.2 * k))
+        }
+        if !sourceParts.isEmpty {
+            settleSwap()
+            beginSitting(from: sourceParts, oldBody: sourceBody, id: modelID)
         }
         resetPose()
         // 자다가 받으면 눈을 감고 고개를 떨군 채로 음식이 떨어진다. 바로 꼿꼿이 앉아 먹으면 벌떡 일어난 것처럼 어색했다(2026-11-22, 사용자 점검).
@@ -2472,7 +2617,7 @@ final class PetSceneController {
                 // 움직임 줄이기: 눈을 감았다 뜨는 것만으로 먹은 것을 알린다.
                 self.parts["eyesClosed"]?.isHidden = meal.reaction == .full
                 guard await pause(0.8) else { return }
-                self.endMeal()
+                self.endMeal(sitting: true)
                 return
             }
             let head = self.parts["head"]
@@ -2490,7 +2635,7 @@ final class PetSceneController {
                 self.parts["eyesClosed"]?.isHidden = false
                 self.play(node, .sequence([.wait(duration: 0.5), .scale(to: 0.01, duration: 0.35), .removeFromParentNode()]))
                 guard await pause(1.4) else { return }
-                self.endMeal()
+                self.endMeal(sitting: true)
                 return
             }
             // 먹기: 간식은 크게 두 입, 물은 작게 세 번 할짝인다. 한 입마다 음식이 줄어든다.
@@ -2527,7 +2672,7 @@ final class PetSceneController {
                 self.play(head, .sequence([.rotateTo(x: 0, y: 0, z: 0.24, duration: 0.25), .wait(duration: 0.5), .rotateTo(x: 0, y: 0, z: 0, duration: 0.25)]))
             }
             guard await pause(1.1) else { return }
-            self.endMeal()
+            self.endMeal(sitting: true)
         }
     }
 
@@ -2695,7 +2840,7 @@ final class PetSceneController {
     }
 
     // 먹이 연출을 끝내거나 취소한다. 걸어간 만큼을 바탕화면 창에 넘기고 앉은 모습으로 돌아간다.
-    private func endMeal() {
+    private func endMeal(sitting: Bool = false) {
         mealTask?.cancel()
         mealTask = nil
         food?.removeFromParentNode()
@@ -2703,13 +2848,13 @@ final class PetSceneController {
         mealWalking = false
         guard let id = mealID else { return }
         mealID = nil
-        refreshFrameRate()
+        if sitting && driving && !scene.isPaused { boost(0.9) } else { refreshFrameRate() }
         // 창 높이에 대한 비율로 넘긴다. 카메라 크기는 단계와 품종마다 달라서(어른 19.5 등) 장면 단위 그대로 넘기면 창이 덜 옮겨져 툭 튀었다.
         let shift = CGFloat(turn.position.x) / (2 * (camera.camera?.orthographicScale ?? 18))
         turn.removeAllActions()
         turn.position.x = 0
         turn.eulerAngles.x = 0.22
-        if keyIsWalk { show(String(key.dropLast("-walk".count))) }
+        if sitting && keyIsWalk { show(Self.baseID(key), sitting: true) }
         resetPose()
         previousMood = nil
         onMealEnd?(id, shift)
