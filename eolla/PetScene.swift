@@ -2484,6 +2484,67 @@ final class PetSceneController {
         return (minX, maxX, minY, maxY, maxZ, SCNVector3((minX + maxX) / 2, minY, (minZ + maxZ) / 2))
     }
 
+    // 마실 자세의 입 바로 앞에 물그릇을 놓는다. 측정할 때는 머리와 몸의 변환만 잠깐 바꾼다.
+    private func waterBowlPoint(yaw: CGFloat, side: CGFloat, size: CGFloat) -> SCNVector3? {
+        guard let head = parts["head"], let tongue = parts["tongue"] else { return nil }
+        let facing = turn.transform, torso = body.transform, neck = head.transform
+        defer { turn.transform = facing; body.transform = torso; head.transform = neck }
+        turn.eulerAngles = SCNVector3(0.22, yaw, 0)
+        turn.scale = SCNVector3(side, 1, 1)
+        body.eulerAngles = SCNVector3(drinkingLean, 0, 0)
+        head.eulerAngles = SCNVector3(drinkingDip, 0, 0)
+        return tongue.convertPosition(SCNVector3(0, 0, 2.5 * size), to: sway)
+    }
+
+    private var drinkingLean: CGFloat { keyIsWalk ? 0.07 : 0.16 }
+    private var drinkingDip: CGFloat { key.hasPrefix("dog-") ? 0.36 : 0.32 }
+
+    private func lapWater(from bowl: SCNNode, meal: PetMeal) async -> Bool {
+        guard let head = parts["head"], let tongue = parts["tongue"], let parent = tongue.parent,
+              let tip = tongue.geometry?.boundingBox.max.z, tip > 0 else { return false }
+        let cat = key.hasPrefix("cat-"), dog = key.hasPrefix("dog-")
+        let pace = dog ? 0.24 : cat ? 0.29 : 0.34
+        let originalHead = head.position
+        defer {
+            tongue.removeAction(forKey: "lapping")
+            tongue.isHidden = true
+            tongue.scale = SCNVector3(1, 1, 1)
+            tongue.eulerAngles = SCNVector3Zero
+        }
+        play(body, .rotateTo(x: drinkingLean, y: 0, z: 0, duration: 0.22))
+        play(head, .rotateTo(x: drinkingDip, y: 0, z: 0, duration: 0.22))
+        guard await mealContinues(after: 0.24, id: meal.id) else { return false }
+        // 물 표면보다 입이 높으면 목을 가슴 쪽으로 낮춰 혀가 길게 늘어지지 않게 한다.
+        let surface = SCNVector3(0, 1.13, 0)
+        let water = bowl.presentation.convertPosition(surface, to: scene.rootNode)
+        let mouth = tongue.presentation.convertPosition(SCNVector3Zero, to: scene.rootNode)
+        let drop = max(-bowl.scale.y, mouth.y - water.y - 1.9 * bowl.scale.y)
+        let shift = body.presentation.convertVector(SCNVector3(0, -drop, 0), from: scene.rootNode)
+        play(head, .move(to: SCNVector3(originalHead.x + shift.x, originalHead.y + shift.y, originalHead.z + shift.z), duration: 0.18))
+        guard await mealContinues(after: 0.2, id: meal.id) else { return false }
+
+        // 혀의 뿌리는 입에 고정한다. 머리 좌표에서 물까지의 방향과 길이를 재므로 왼쪽 거울상에서도 혀끝이 물에 닿는다.
+        let target = bowl.presentation.simdConvertPosition(SIMD3(0, 1.13, 0), to: parent.presentation)
+        let reach = target - tongue.simdPosition
+        let length = simd_length(reach)
+        if length > 0.001 {
+            tongue.simdOrientation = simd_quatf(from: SIMD3(0, 0, 1), to: reach / length)
+            let width: CGFloat = dog ? 1.8 : cat ? 1.15 : 0.8
+            let lap = SCNAction.customAction(duration: pace) { node, elapsed in
+                let phase = min(1, elapsed / pace)
+                let extensionRatio = sin(.pi * phase)
+                node.isHidden = extensionRatio < 0.12
+                node.scale = SCNVector3(width, dog ? 1.5 : 1, CGFloat(length) / tip * extensionRatio)
+            }
+            play(tongue, .repeat(lap, count: 3), key: "lapping")
+        }
+        guard await mealContinues(after: pace * 3, id: meal.id) else { return false }
+        tongue.isHidden = true
+        play(head, .group([.move(to: originalHead, duration: 0.18), .rotateTo(x: 0, y: 0, z: 0, duration: 0.18)]))
+        play(body, .rotateTo(x: 0, y: 0, z: 0, duration: 0.18))
+        return await mealContinues(after: 0.2, id: meal.id)
+    }
+
     // 먹이 연출: 음식이 조금 떨어진 곳에 놓이고, 펫이 그것을 알아본 뒤 걸어가 먹고, 반응한다. 모두 5초 안팎이다.
     // 부위 이름(머리, 몸, 꼬리, 눈꺼풀)만 쓰므로 모든 종족이 같이 쓴다. 걷기 자세가 없거나 움직임 줄이기면 걷지 않는다.
     private func startMeal(_ meal: PetMeal, modelID: String, reduced: Bool) {
@@ -2508,6 +2569,8 @@ final class PetSceneController {
         let walks = roams && !reduced && walkYaw != nil
         // 음식은 펫에게서 떨어진 곳에 놓인다. 펫은 앉은 채로 그것을 알아본 뒤에 걸어간다.
         // 놓을 자리는 걷기 자세의 앞 끝에서 재야 하므로, 걷기 모델로 잠깐 바꿔 재고 앉은 모습으로 되돌린다.
+        let laps = item.kind == .drink && !reduced && meal.reaction != .full && !keySwims && parts["tongue"] != nil
+        var bowlPoint = laps && !walks ? waterBowlPoint(yaw: side * (modelYaw + 0.45), side: side, size: k) : nil
         var bounds = sitting
         var distance: CGFloat = 0
         if walks, let walkYaw {
@@ -2516,6 +2579,7 @@ final class PetSceneController {
             turn.eulerAngles.y = walkYaw
             mirrorForYaw()
             bounds = worldBounds()
+            if laps { bowlPoint = waterBowlPoint(yaw: walkYaw, side: side, size: k) }
             show(modelID)
             turn.eulerAngles.y = restYaw
             mirrorForYaw()
@@ -2543,6 +2607,10 @@ final class PetSceneController {
         node.scale = SCNVector3(k, k, k)
         node.eulerAngles = SCNVector3(0.22, side > 0 ? -0.5 : 0.5, 0)
         node.position = SCNVector3(front + side * (distance + 2.6 * k), bounds.floor.y, bounds.floor.z + 2)
+        if let bowlPoint {
+            node.position.x = bowlPoint.x + side * distance
+            node.position.z = bowlPoint.z
+        }
         scene.rootNode.addChildNode(node)
         food = node
         if !reduced {
@@ -2639,13 +2707,17 @@ final class PetSceneController {
                 return
             }
             // 먹기: 간식은 크게 두 입, 물은 작게 세 번 할짝인다. 한 입마다 음식이 줄어든다.
-            let bites = drink ? 3 : 2
-            let dip: CGFloat = drink ? 0.3 : 0.42
-            let pace = drink ? 0.13 : 0.2
-            for bite in 0..<bites {
-                self.play(head, .sequence([.rotateTo(x: dip, y: 0, z: 0, duration: pace), .rotateTo(x: 0, y: 0, z: 0, duration: pace)]))
-                guard await pause(pace * 2 + 0.06) else { return }
-                if !drink { self.play(node, .scale(to: k * (bite == 0 ? 0.62 : 0.01), duration: 0.12)) }
+            if laps {
+                guard await self.lapWater(from: node, meal: meal) else { return }
+            } else {
+                let bites = drink ? 3 : 2
+                let dip: CGFloat = drink ? 0.3 : 0.42
+                let pace = drink ? 0.13 : 0.2
+                for bite in 0..<bites {
+                    self.play(head, .sequence([.rotateTo(x: dip, y: 0, z: 0, duration: pace), .rotateTo(x: 0, y: 0, z: 0, duration: pace)]))
+                    guard await pause(pace * 2 + 0.06) else { return }
+                    if !drink { self.play(node, .scale(to: k * (bite == 0 ? 0.62 : 0.01), duration: 0.12)) }
+                }
             }
             self.play(node, .sequence([.scale(to: 0.01, duration: drink ? 0.3 : 0.1), .removeFromParentNode()]))
             self.food = nil
@@ -2831,7 +2903,9 @@ final class PetSceneController {
     }
 
     // 비동기 문맥에서 SCNNode.runAction의 async 버전이 골라지지 않게 감싼다(끝날 때까지 기다리지 않는다).
-    private func play(_ node: SCNNode?, _ action: SCNAction) { node?.runAction(action) }
+    private func play(_ node: SCNNode?, _ action: SCNAction, key: String? = nil) {
+        if let key { node?.runAction(action, forKey: key) } else { node?.runAction(action) }
+    }
 
     // 기다린 뒤에도 같은 먹이가 진행 중인지. 취소되거나 끌어서 끝났으면 멈춘다.
     private func mealContinues(after seconds: Double, id: Int) async -> Bool {
