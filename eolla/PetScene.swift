@@ -700,6 +700,14 @@ final class PetSceneController {
     var lean = CGPoint.zero { didSet { if (lean == .zero) != (oldValue == .zero) { refreshFrameRate() } } }
     private var leanNow = CGPoint.zero
     private var heartAt: CFTimeInterval = -9
+    // 관리 창 무대에서 펫을 좌우로 끌어 돌려 본 각도(EOLLA-281). 펫이 스스로 정한 방향(yaw)에 더한다.
+    // 도는 동안은 거울상을 바꾸지 않는다. 옆과 뒤에서도 머리와 몸이 붙어 보여(여러 각도로 그려 확인, 2026-12-05) 한 바퀴를 다 돌린다.
+    // 놓으면 끈 속도로 조금 더 돌다가 멈추고, 2.5초 뒤 가까운 쪽으로 원래 방향에 돌아온다. 먹는 중에는 돌지 않는다.
+    private var spin: CGFloat = 0
+    private var spinSpeed: CGFloat = 0
+    private var spinning = false
+    private var spinTouchedAt: CFTimeInterval = 0
+    private var spinLively = false { didSet { if spinLively != oldValue { refreshFrameRate() } } }
     var heartbeats = 0
     var greets = 0
     func heartbeat() { heartAt = CACurrentMediaTime(); boost(0.6) }
@@ -747,9 +755,9 @@ final class PetSceneController {
     private func refreshFrameRate() {
         let boosted = CACurrentMediaTime() < boostUntil
         let lively = liveMood == .held || liveMood == .happy || liveWalking != 0 || mealID != nil || livePetting || quirk != nil
-            || lean != .zero || boosted
+            || lean != .zero || boosted || spinLively
         // 잠깐 최대로 그리는 동안(boost)은 잠의 낮은 박자보다 앞선다. 전에는 자다 뒤척일 때 boost를 불러도 15장 그대로였다(EOLLA-207).
-        let resting = (liveMood == .asleep || liveMood == .sleepy) && mealID == nil && !livePetting && shownWeather == nil && !boosted
+        let resting = (liveMood == .asleep || liveMood == .sleepy) && mealID == nil && !livePetting && shownWeather == nil && !boosted && !spinLively
         // 30장으로 낮추는 것은 하루 종일 떠 있는 바탕화면 펫(roams)만이다. 관리 창 무대와 첫 만남 알은 가까이 크게 보여 평소에도 60장이다.
         // 크게 움직여도 60장까지만 그린다. 들고 끌 때만 화면 최대(ProMotion 120)로 그려 커서를 바로 따라오게 한다.
         // 배터리와 저전력 모드(발열 포함)에서는 바탕화면 펫을 덜 그린다(power, PetStore.updateRendering).
@@ -1286,7 +1294,8 @@ final class PetSceneController {
         if boostUntil > 0, now > boostUntil { boostUntil = 0; refreshFrameRate() }
         let follow = min(1, dt * 5)
         leanNow = CGPoint(x: leanNow.x + (lean.x - leanNow.x) * follow, y: leanNow.y + (lean.y - leanNow.y) * follow)
-        turn.eulerAngles.y = yaw + leanNow.x * 0.45
+        stepSpin(now, dt: dt)
+        turn.eulerAngles.y = yaw + leanNow.x * 0.45 + spin
         if lean != .zero || leanNow != .zero {
             turn.eulerAngles.x = 0.22 + leanNow.y * 0.18
         } else if mealID == nil, !held {
@@ -1294,7 +1303,7 @@ final class PetSceneController {
             let tilt = walkModel ? Self.walkTilt : 0.22
             if abs(turn.eulerAngles.x - tilt) > 0.001 { turn.eulerAngles.x += (tilt - turn.eulerAngles.x) * min(1, dt * 6) }
         }
-        mirrorForYaw(dt: dt, want: wantYaw)
+        if spin == 0, !spinning { mirrorForYaw(dt: dt, want: wantYaw) }
         tuckTail()
         placeShadow(height: height, hidden: false, faint: held)
     }
@@ -1484,6 +1493,60 @@ final class PetSceneController {
 
     // 펫이 화면 높이의 fill만큼 차지하도록 카메라를 맞춘다. 단계마다 fill을 키워 숫자 없이 크기만으로 자란 게 보이게 한다.
     // aspect는 화면의 가로 대 세로 비율이다. 넓은 자세(걷기, 잠)도 가로 85% 안에 들어온다.
+    // MARK: 끌어서 돌려 보기 (관리 창 무대, PetSCNView가 부른다)
+
+    func beginSpin() -> Bool {
+        guard mealID == nil, !key.isEmpty else { return false }
+        spinning = true
+        spinSpeed = 0
+        spinTouchedAt = CACurrentMediaTime()
+        spinLively = true
+        return true
+    }
+
+    func spin(by angle: CGFloat) {
+        guard spinning else { return }
+        spin += angle
+        spinTouchedAt = CACurrentMediaTime()
+        // 움직임 줄이기와 멈춘 장면은 프레임 구동이 없으므로 여기서 바로 돌린다.
+        if !driving || scene.isPaused { turn.eulerAngles.y = yaw + spin }
+    }
+
+    // speed는 놓기 직전 끈 속도(초당 라디안)다.
+    func endSpin(speed: CGFloat) {
+        guard spinning else { return }
+        spinning = false
+        spinTouchedAt = CACurrentMediaTime()
+        if driving, !scene.isPaused {
+            spinSpeed = max(-14, min(14, speed))
+            return
+        }
+        // 움직임 줄이기: 관성 없이 가까운 쪽으로 원래 방향에 돌아온다.
+        spin = spin.remainder(dividingBy: 2 * .pi)
+        turn.eulerAngles.y = yaw + spin
+        spin = 0
+        SCNTransaction.begin()
+        SCNTransaction.animationDuration = 0.45
+        SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        turn.eulerAngles.y = yaw
+        SCNTransaction.commit()
+        spinLively = false
+    }
+
+    private func stepSpin(_ now: CFTimeInterval, dt: CGFloat) {
+        guard !spinning else { return }
+        guard spin != 0 || spinSpeed != 0 else { if spinLively { spinLively = false }; return }
+        if spinSpeed != 0 {
+            spin += spinSpeed * dt
+            spinSpeed *= exp(-dt * 3.5)
+            if abs(spinSpeed) < 0.05 { spinSpeed = 0; spinTouchedAt = now }
+        } else if now - spinTouchedAt > 2.5 {
+            spin = spin.remainder(dividingBy: 2 * .pi)
+            spin -= spin * min(1, dt * 3)
+            if abs(spin) < 0.002 { spin = 0; spinLively = false }
+        }
+    }
+
     func fit(aspect: CGFloat, fill: CGFloat) {
         if displayOnly, let fitted, fitted.model == key, fitted.aspect == aspect, fitted.fill == fill { return }
         // 몸에 걸린 연출(부화 뒤 0.6배에서 커지기, 펫 바꾸기의 0.01배, 졸 때 낮아지기, 기울기)은 빼고 제 크기로 잰다.
@@ -2321,6 +2384,10 @@ final class PetSceneController {
     // 모델을 바꾸고 지금 색으로 칠한다.
     private func show(_ id: String) {
         guard key != id else { return }
+        // 모델이 바뀌면(자람, 먹기, 펫 바꾸기) 돌려 본 각도를 버린다. 새 모델은 제 방향에서 크기를 측정한다(fit).
+        if spin != 0 { turn.eulerAngles.y -= spin }
+        spin = 0
+        spinSpeed = 0
         rebuild(id)
         key = id
         palette = ""
@@ -2357,6 +2424,12 @@ final class PetSceneController {
             return
         }
         mealID = meal.id
+        // 먹이 연출은 방향을 직접 정하므로 돌려 본 각도를 버린다.
+        if spin != 0 { turn.eulerAngles.y -= spin }
+        spin = 0
+        spinSpeed = 0
+        spinning = false
+        spinLively = false
         let side: CGFloat = meal.side < 0 ? -1 : 1
         show(modelID)
         // 음식 크기는 펫 키에 맞춘다. 성체 기준 1.35배(머리 절반 정도), 아기는 그 절반 남짓.
@@ -2868,6 +2941,10 @@ struct PetSceneView: NSViewRepresentable {
     var upcoming: String? = nil
     // 바탕화면이 아닌 곳(튜토리얼 카드)의 우클릭과 Control 클릭. 바탕화면 펫은 interaction이 메뉴를 띄운다.
     var onRightClick: ((NSEvent, NSView) -> Void)? = nil
+    // 바탕화면이 아닌 곳에서 짧게 눌렀을 때. 주면 누르기를 이 뷰가 직접 받는다(SwiftUI 탭 대신, 끌기와 나누려고).
+    var onTap: (() -> Void)? = nil
+    // 좌우로 끌어 펫을 돌려 본다(관리 창 무대, EOLLA-281).
+    var spins = false
     // 생각 풍선을 곧바로 띄우고 쉬지 않고 번갈아 보여 준다(튜토리얼의 배고픔 단계).
     var briskThoughts = false
 
@@ -2927,6 +3004,8 @@ struct PetSceneView: NSViewRepresentable {
         if let view = view as? PetSCNView {
             view.controller = context.coordinator
             view.onRightClick = onRightClick
+            view.onTap = onTap
+            view.spins = spins
             view.wantsPlaying = !reducedMotion
             view.wantsPause = paused
             view.refreshPlaying()
@@ -2940,7 +3019,7 @@ struct PetSceneView: NSViewRepresentable {
 // 바탕화면 펫의 전원 상태. 배터리면 조금, 저전력 모드나 발열이면 더 덜 그린다.
 enum PetPower { case plugged, battery, saver }
 
-// 바탕화면에서만 네이티브 입력을 처리한다. 다른 화면은 기존 SwiftUI 입력을 사용한다.
+// 바탕화면 펫은 네이티브 입력을 처리한다(interaction). 관리 창 무대는 누르기와 끌어서 돌리기만 이 뷰가 받고(onTap, spins), 다른 화면은 SwiftUI 입력을 쓴다.
 final class PetSCNView: SCNView {
     weak var interaction: DesktopPetController?
     weak var controller: PetSceneController?
@@ -3014,11 +3093,25 @@ final class PetSCNView: SCNView {
         ]).isEmpty
     }
 
+    // 바탕화면이 아닌 곳(관리 창 무대)의 누르기와 끌기. 움직임이 문턱을 넘지 않고 떼면 onTap, 넘으면 펫을 돌린다(EOLLA-281).
+    var onTap: (() -> Void)?
+    var spins = false
+    private var pressAt: NSPoint?
+    private var spinDragging = false
+    private var dragSpeed: CGFloat = 0
+    private var lastDragAt: TimeInterval = 0
+    // 한 바퀴를 끄는 데 드는 거리는 520pt쯤이다(관리 창 무대 폭과 비슷).
+    private static let spinPerPoint: CGFloat = 0.012
+
     override func mouseDown(with event: NSEvent) {
         guard let interaction else {
             // Control 클릭은 macOS에서 우클릭과 같다.
             if let onRightClick, event.modifierFlags.contains(.control) { onRightClick(event, self); return }
-            super.mouseDown(with: event)
+            guard onTap != nil || spins else { super.mouseDown(with: event); return }
+            pressAt = convert(event.locationInWindow, from: nil)
+            spinDragging = false
+            dragSpeed = 0
+            lastDragAt = event.timestamp
             return
         }
         guard containsPet(at: convert(event.locationInWindow, from: nil)) else {
@@ -3029,12 +3122,38 @@ final class PetSCNView: SCNView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let interaction else { super.mouseDragged(with: event); return }
+        guard let interaction else {
+            guard let pressAt else { super.mouseDragged(with: event); return }
+            if !spinDragging {
+                let point = convert(event.locationInWindow, from: nil)
+                guard spins, hypot(point.x - pressAt.x, point.y - pressAt.y) > 4, controller?.beginSpin() == true else { return }
+                spinDragging = true
+                NSCursor.closedHand.push()
+            }
+            let angle = event.deltaX * Self.spinPerPoint
+            controller?.spin(by: angle)
+            let dt = event.timestamp - lastDragAt
+            if dt > 0 { dragSpeed = dragSpeed * 0.4 + angle / CGFloat(dt) * 0.6 }
+            lastDragAt = event.timestamp
+            return
+        }
         interaction.drag(to: NSEvent.mouseLocation)
     }
 
     override func mouseUp(with event: NSEvent) {
-        guard let interaction else { super.mouseUp(with: event); return }
+        guard let interaction else {
+            guard pressAt != nil else { super.mouseUp(with: event); return }
+            pressAt = nil
+            if spinDragging {
+                spinDragging = false
+                NSCursor.pop()
+                // 멈춘 뒤에 떼면 더 돌지 않는다.
+                controller?.endSpin(speed: event.timestamp - lastDragAt > 0.08 ? 0 : dragSpeed)
+            } else {
+                onTap?()
+            }
+            return
+        }
         interaction.endPress()
     }
 
