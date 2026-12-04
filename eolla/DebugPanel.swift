@@ -238,6 +238,7 @@ struct DebugPanelView: View {
     // 환경 탭: 실제 값 대신 흉내 내는 바깥 상황과 먹이, 돌봄.
     private var worldTab: some View {
         VStack(alignment: .leading, spacing: 14) {
+            sleepControls
             // 다음 날씨 받기(30분마다)가 오면 실제 날씨로 돌아간다.
             group("날씨") {
                 pill("맑음", tint: store.weather == nil ? DebugStyle.accent : HabitatStyle.ink) { store.debugWeather(nil) }
@@ -374,6 +375,50 @@ struct DebugPanelView: View {
         .background(DebugStyle.card, in: RoundedRectangle(cornerRadius: 12))
     }
 
+    private var sleepControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: "졸음과 잠").font(.headline)
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                let idle = store.sleepSimulation?.idleSeconds ?? Int(store.lastMoodIdle)
+                let night = store.sleepIsNight
+                let limits = store.sleepSimulation?.limits ?? (night ? PetStore.SleepLimits.night : .day)
+                let power = store.sleepBattery.map { "\($0.level)% " + ($0.onPower ? "전원 연결" : "전원 미연결") } ?? "배터리 없음"
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: "최근 판정: \(store.sleepReason)")
+                    Text(verbatim: "\(night ? "밤" : "낮"), 무입력 \(idle)초, \(power)")
+                    Text(verbatim: "졸기 \(limits.doze)초 초과, 잠 \(limits.sleep)초 초과")
+                }
+            }
+            if let simulation = Binding($store.sleepSimulation) {
+                Toggle(isOn: simulation.night) { Text(verbatim: "밤 시간대") }
+                sleepNumber("무입력 시간", unit: "초", value: simulation.idleSeconds, range: 0...1200)
+                sleepNumber("배터리 잔량", unit: "%", value: simulation.batteryLevel, range: 0...100)
+                Toggle(isOn: simulation.onPower) { Text(verbatim: "전원 연결") }
+                Toggle(isOn: simulation.allowNaps) { Text(verbatim: "낮잠 허용") }
+                DisclosureGroup {
+                    let limits = simulation.wrappedValue.limits
+                    sleepNumber("졸기 시작 기준", unit: "초", value: simulation.limits.doze, range: 0...(limits.sleep - 1))
+                    sleepNumber("깊은 잠 기준", unit: "초", value: simulation.limits.sleep, range: (limits.doze + 1)...1199)
+                    sleepNumber("낮은 배터리 기준", unit: "%", value: simulation.lowBattery, range: 0...100)
+                } label: { Text(verbatim: "현재 시간대의 판정 기준 조정") }
+                pill("실제 환경으로 복귀") { store.sleepSimulation = nil }
+            } else {
+                pill("수면 조건 조정") { store.startSleepSimulation() }
+            }
+        }
+    }
+
+    private func sleepNumber(_ label: String, unit: String, value: Binding<Int>, range: ClosedRange<Int>) -> some View {
+        let bounded = Binding(get: { value.wrappedValue }, set: { value.wrappedValue = min(range.upperBound, max(range.lowerBound, $0)) })
+        return HStack {
+            Text(verbatim: label)
+            TextField(value: bounded, format: .number) { Text(verbatim: label) }
+                .labelsHidden().frame(width: 54)
+            Text(verbatim: unit)
+            Stepper(value: bounded, in: range) { Text(verbatim: label) }.labelsHidden()
+        }
+    }
+
     // 상태 게이지: 기분, 알, 발열, 입력 없음(졸기 기준까지 차는 링), 색, 시간대.
     private var gauges: some View {
         let idle = PetStore.idleSeconds
@@ -394,7 +439,7 @@ struct DebugPanelView: View {
                     }
                 }
                 // 졸기 기준(낮 180초, 밤 60초)이 지나면 링이 다 찬다.
-                tile("입력 없음") {
+                tile("실제 무입력") {
                     let doze: Double = hour >= 23 || hour < 6 ? 60 : 180
                     HStack(spacing: 6) {
                         ZStack {
@@ -413,7 +458,7 @@ struct DebugPanelView: View {
             }
             GridRow {
                 tile("색") { HStack(spacing: 6) { Circle().fill(Color(nsColor: PetTint(store.sceneColor).body)).frame(width: 10, height: 10); value(store.color) } }
-                tile("시간대") { value(String(format: "%02d시", hour) + (hour >= 23 || hour < 6 ? " (밤)" : "")) }
+                tile("실제 시간대") { value(String(format: "%02d시", hour) + (hour >= 23 || hour < 6 ? " (밤)" : "")) }
             }
         }
     }

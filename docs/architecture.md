@@ -2,7 +2,9 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-03. 펫을 누른 뒤 다른 창으로 넘어가면 반응이 그 자리에서 굳던 것을 고쳤다(EOLLA-275). 관리 창 펫을 눌러 반짝임이 퍼지는 중에 다른 창이나 앱을 누르면 무대가 멈추면서 반짝임이 공중에 남았다. 이제 장면을 멈출 때 한 번 나온 효과(반짝임, 하트, 거품)를 지우고 날씨, 알 둘레 깜빡임, 생각 풍선은 남긴다(`PetEffects.clearBursts`, `settleTransitions`). 바탕화면 펫은 놓기 이벤트를 놓치면 누르는 중으로 굳어 창 영역의 클릭을 가로채고 걷지 않을 수 있었다. 누르는 중인데 왼쪽 버튼이 1초 넘게 떼어져 있으면 놓은 것으로 본다(`DesktopPetController.refreshMouseRouting`, `looseSince`).
+> 마지막 갱신 2026-12-04. 앱 버전을 1.2.0으로 올렸다(`MARKETING_VERSION`, EOLLA-277). 1.1.1이 App Store 심사를 통과해 그 버전으로는 새 빌드를 올릴 수 없다(ITMS-90062, ITMS-90186). 버전을 올리기 전에 stage에 머지해 1.1.1 (48)이 거절됐다. main으로 출시한 뒤에는 stage에 처음 올리기 전에 develop의 버전을 먼저 올린다.
+
+> 이전 갱신 2026-12-03. 펫을 누른 뒤 다른 창으로 넘어가면 반응이 그 자리에서 굳던 것을 고쳤다(EOLLA-275). 관리 창 펫을 눌러 반짝임이 퍼지는 중에 다른 창이나 앱을 누르면 무대가 멈추면서 반짝임이 공중에 남았다. 이제 장면을 멈출 때 한 번 나온 효과(반짝임, 하트, 거품)를 지우고 날씨, 알 둘레 깜빡임, 생각 풍선은 남긴다(`PetEffects.clearBursts`, `settleTransitions`). 바탕화면 펫은 놓기 이벤트를 놓치면 누르는 중으로 굳어 창 영역의 클릭을 가로채고 걷지 않을 수 있었다. 누르는 중인데 왼쪽 버튼이 1초 넘게 떼어져 있으면 놓은 것으로 본다(`DesktopPetController.refreshMouseRouting`, `looseSince`).
 
 > 이전 갱신 2026-12-03. 들린 고양이, 강아지, 도마뱀이 짧고 통통하던 것과 걷는 도마뱀이 앉은 모습과 다른 동물처럼 보이던 것을 고쳤다(FB-16). 들림 모델(`scripts/models/poses.mjs`의 `walkPose`, 들림)이 몸통을 걷기 몸에 비율을 곱하지 않고 귀를 뺀 머리 폭에서 정해 늘 세로가 길고, 턱 아래 털 구름을 빼고, 고양이와 도마뱀 꼬리를 보는 쪽 옆구리로 늘어뜨린다. 걷는 도마뱀은 고양이와 강아지의 목, 어깨, 가슴 다듬기를 함께 쓰고, 낮은 몸과 옆에 붙인 다리, 등 무늬, 한 칸 짧고 뒤통수를 깎은 머리(`trimWalkHead`)로 만든다. 모델을 만들 때 들림 몸통 세로가 가로보다 길지 않으면 실패한다. 바뀐 것은 들림 모델 49개와 도마뱀 걷기 모델 4개뿐이고 모델 id와 저장 값은 그대로다. 자세한 것은 [pet-development.md](pet-development.md)의 작업 기록.
 
@@ -53,7 +55,7 @@
 | 스킴 | `eolla` |
 | 구성 | Debug, Release (기본값 Release) |
 | 번들 ID | `dev.hidly.eolla` |
-| 버전 | `MARKETING_VERSION 1.1.1`, `CURRENT_PROJECT_VERSION 1` |
+| 버전 | `MARKETING_VERSION 1.2.0`, `CURRENT_PROJECT_VERSION 1` |
 | 외부 의존성 | Firebase Analytics(`firebase-ios-sdk` 13.2.0의 `FirebaseAnalytics`, 사용자 결정 2026-11-17). Swift Package로 넣었다([analytics.md](analytics.md)) |
 | 엔트리 | `eolla/eollaApp.swift` (`@main struct eollaApp`) |
 
@@ -80,7 +82,7 @@
 | `eolla/PetShopView.swift` | 상점 화면. 유료 품종을 종족별 칸으로 보여 주고 사기, 산 품종의 알 받기, 구입 복원, 상점 오류와 다시 시도를 맡는다 |
 | `eolla/LivingPetView.swift` | 관리 화면의 독립 동작 펫(`LivingPetView`), 도감과 상점이 쓰는 멈춘 그림(`PetPortrait`, 화면 밖에서 한 번 그려 모델과 색마다 기억, 그림자와 특별 무늬 지원. `blend`를 켜면 그림이 바뀔 때 새 그림이 나올 때까지 앞 그림을 두고 겹쳐 바꾼다. 내 펫 카드만 켠다) |
 | `eolla/PetStore.swift` | ObservableObject 상태, 여러 친구(쉬는 친구 `resting`, 문 앞 알 `doorEgg`, 자리 셋, 친구를 바꿀 때 순간 상태 비우기, docs/feature-friends.md), iCloud 합치기(`merged`, 같은 ID의 기록을 모두 합친 뒤 자리를 정함, 키우던 친구를 잃지 않음, `resetAt`과 `removedPetIDs`, 이름은 `renamedAt`), 저장 전 먼저 온 변경 합치기(`save`, `applyMerged`), 저장 검사(`isValid`), 상태 표시(`statusTags`, `PetStatusTag`), 성장 시간, 입력, 발열, 날씨, 먹이(`feed`, `PetMeal`), Codable 저장, 바탕화면 펫만 보는 걷기 상태(`DesktopMotion`, `motion`) |
-| `eolla/PetScene.swift` | 모델 JSON 해석, SceneKit 렌더링, 부위별 동작과 색, 매 프레임 자세를 계산하는 움직임(`tick`, 화면 박자에 맞춘 초당 60번: 방향 돌기, 화면 위치에 따른 방향과 스스로 고르는 시선(정면, 반대쪽, 위, 아래), 정면을 지날 때 꼬리를 몸 뒤로 넘기며 왼쪽 거울상으로 바꾸는 3D 돌기, 걸음과 달리기, 매달리기와 꼬리 떨어지기(도마뱀만, 모델의 `sheds`), 바닥 그림자), 입 위치에 맞춘 물그릇과 혀로 물 마시기, 자세 모델 캐시, PetSCNView 표면 hit test |
+| `eolla/PetScene.swift` | 모델 JSON 해석, SceneKit 렌더링, 부위별 동작과 색, 매 프레임 자세를 계산하는 움직임(`tick`, 화면 박자에 맞춘 초당 60번: 방향 돌기, 화면 위치에 따른 방향과 스스로 고르는 시선(정면, 반대쪽, 위, 아래), 정면을 지날 때 꼬리를 몸 뒤로 넘기며 왼쪽 거울상으로 바꾸는 3D 돌기, 걸음과 달리기, 수면 중 쓰다듬으면 눈을 감고 하트로 반응하기, 걷기와 식사 뒤 앉기, 들렸다 내려앉기, 잠에서 일어나 앉기, 매달리기와 꼬리 떨어지기(도마뱀만, 모델의 `sheds`), 바닥 그림자), 입 위치에 맞춘 물그릇과 혀로 물 마시기, 자세 모델 캐시, PetSCNView 표면 hit test |
 | `eolla/DebugPanel.swift` | 디버그 패널과 Cmd+D 명령. 개발 빌드(DEBUG)에서만 열린다(`DebugAccess.allowed`). 창(`Window` id `debug`)과 Cmd+D 메뉴는 `eollaApp`에서 `#if DEBUG` 안에 있어 Release판에는 없다(2026-11-18). 심사 빌드도 sandbox 환경이라 TestFlight판의 숨은 열기 동작은 뺐다(2026-11-17, App Store 심사 지침 2.3.1). TestFlight 설치 여부(`DebugAccess.testFlight`, 앱 영수증 종류가 ProductionSandbox이거나 AppTransaction 환경이 sandbox)는 사용 통계의 `build_channel`에만 쓴다. 440 x 600 창에 탭 넷(`debug.tab` 기억). 상태(성장 막대, 게이지, 상태 한 줄, 지금 단계 유지하기 `debugHoldGrowth`, 시간 조절, 만난 날), 동작(동작, 기분, 맥북, 꼬리), 환경(날씨, 위치 권한, 배터리, 먹이, 포만감과 수분, 돌봄 알림), 관리자(종족별 종 바로 고르기, 숨긴 바다거북 포함, 색, 문 앞 알, 특별 무늬, 설정 기본값, 유료 전부 열기 `BreedShop.debugUnlockAll`, 경계 보기). 묶음마다 이름표를 달고 버튼은 `FlowRow`로 줄을 바꾼다. 1초마다 다시 그리는 타이머는 상태 탭에 하나뿐이다 |
 | `eolla/BreedShop.swift` | 유료 품종 상점(StoreKit 2). 품종마다 비소모성 상품(`dev.hidly.eolla.breed.<종>`)과 지금 있는 아홉 품종을 한 번에 여는 전체 해금 묶음(`dev.hidly.eolla.breed.all`, `bundleSpecies`, 2026-11-18), 구매, 복원, 환불 반영(`Transaction.updates`, `currentEntitlements`). 화면은 `PetShopView`다. 상점 스위치 `enabled`(코드 상수, 1.0은 `false`)와 `isOpen`(스위치나 개발 빌드의 디버그 토글 `debugShowShop`)이 상점을 보일지 정한다. 아래 "상점 스위치" 절을 본다. 개발 중에는 `eolla.storekit`을 스킴의 StoreKit Configuration으로 골라 시험한다. 시험용 가격은 털색 셋인 품종 990원, 넷인 품종 1,500원이다(2,000원을 넘기지 않는다, 사용자 결정 2026-11-14). 실제 가격은 App Store Connect에서 같은 값으로 정한다(등록 절차는 [app-store-connect-iap.md](app-store-connect-iap.md)). 스킴에 이 파일이 StoreKit Configuration으로 연결돼 있다 |
 | `eolla/PetContent.swift` | 종족 데이터 읽기(`PetFamily`, 유료 품종 `product`, 식성 `diet`, 개발자 전용 숨긴 종족 `hidden`: `families`는 보이는 종족만, `allFamilies`는 전부), 음식 데이터(`PetFood`), 성장 단계(`PetStage`), 종 뽑기와 종 이름, 분류 이름 |
@@ -360,3 +362,7 @@
 6. 상태 한 줄은 펫이 직접 말하는 해요체다(`PetStore.statusLine`). 포만감이나 수분이 20% 이하면 그 말을 먼저 한다. 2026-11-17부터 관리 화면에는 문장 대신 상태 표시(`statusTags`)를 보이고, 문장은 VoiceOver 알림과 디버그 창에만 쓴다.
 7. 디버그 패널에 돌봄 게이지 맞추기, 돌봄 알림 보내기(바로, 규칙대로), 만난 시각 앞당기기, 설정 기본값 되돌리기, 상태 한 줄 보기가 있다(`debugCare`, `debugNotify`, `debugCareDue`, `debugMeetEarlier`, `debugResetDefaults`).
 8. 설정의 크기 초기화 버튼은 늘 자리에 두고 100%일 때 숨기기만 한다. 바탕화면 패널의 호스팅 뷰는 `sizingOptions`를 비우고 크기 변경은 바로 그리지 않는다. TestFlight 빌드에서 크기 조절, 초기화, 다시 조절 순서로 앱이 꺼지던 문제(창 제약 갱신 중 예외)에 대한 조치다.
+
+디버그 창 환경 탭의 졸음과 잠에서 최근 판정 이유와 적용값을 보고, 수면 판정에 사용할 시간대, 무입력 시간, 배터리와 전원, 낮잠 허용을 바꾼다. 졸기와 깊은 잠의 무입력 기준은 낮과 밤을 따로 조정하고 낮은 배터리 기준도 바꿀 수 있다.
+
+함께 일하기 조건(최근 3분에 90타)을 채우고 최근 20초 안에 키를 쳤으면 저전지 졸음보다 함께 타이핑하기가 먼저다. 무입력 수면 판정은 그대로 적용한다.
