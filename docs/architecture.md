@@ -2,7 +2,9 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-03. 펫을 누른 뒤 다른 창으로 넘어가면 반응이 그 자리에서 굳던 것을 고쳤다(EOLLA-275). 관리 창 펫을 눌러 반짝임이 퍼지는 중에 다른 창이나 앱을 누르면 무대가 멈추면서 반짝임이 공중에 남았다. 이제 장면을 멈출 때 한 번 나온 효과(반짝임, 하트, 거품)를 지우고 날씨, 알 둘레 깜빡임, 생각 풍선은 남긴다(`PetEffects.clearBursts`, `settleTransitions`). 바탕화면 펫은 놓기 이벤트를 놓치면 누르는 중으로 굳어 창 영역의 클릭을 가로채고 걷지 않을 수 있었다. 누르는 중인데 왼쪽 버튼이 1초 넘게 떼어져 있으면 놓은 것으로 본다(`DesktopPetController.refreshMouseRouting`, `looseSince`).
+> 마지막 갱신 2026-12-04. 앱 버전을 1.2.0으로 올렸다(`MARKETING_VERSION`, EOLLA-277). 1.1.1이 App Store 심사를 통과해 그 버전으로는 새 빌드를 올릴 수 없다(ITMS-90062, ITMS-90186). 버전을 올리기 전에 stage에 머지해 1.1.1 (48)이 거절됐다. main으로 출시한 뒤에는 stage에 처음 올리기 전에 develop의 버전을 먼저 올린다.
+
+> 이전 갱신 2026-12-03. 펫을 누른 뒤 다른 창으로 넘어가면 반응이 그 자리에서 굳던 것을 고쳤다(EOLLA-275). 관리 창 펫을 눌러 반짝임이 퍼지는 중에 다른 창이나 앱을 누르면 무대가 멈추면서 반짝임이 공중에 남았다. 이제 장면을 멈출 때 한 번 나온 효과(반짝임, 하트, 거품)를 지우고 날씨, 알 둘레 깜빡임, 생각 풍선은 남긴다(`PetEffects.clearBursts`, `settleTransitions`). 바탕화면 펫은 놓기 이벤트를 놓치면 누르는 중으로 굳어 창 영역의 클릭을 가로채고 걷지 않을 수 있었다. 누르는 중인데 왼쪽 버튼이 1초 넘게 떼어져 있으면 놓은 것으로 본다(`DesktopPetController.refreshMouseRouting`, `looseSince`).
 
 > 이전 갱신 2026-12-03. 들린 고양이, 강아지, 도마뱀이 짧고 통통하던 것과 걷는 도마뱀이 앉은 모습과 다른 동물처럼 보이던 것을 고쳤다(FB-16). 들림 모델(`scripts/models/poses.mjs`의 `walkPose`, 들림)이 몸통을 걷기 몸에 비율을 곱하지 않고 귀를 뺀 머리 폭에서 정해 늘 세로가 길고, 턱 아래 털 구름을 빼고, 고양이와 도마뱀 꼬리를 보는 쪽 옆구리로 늘어뜨린다. 걷는 도마뱀은 고양이와 강아지의 목, 어깨, 가슴 다듬기를 함께 쓰고, 낮은 몸과 옆에 붙인 다리, 등 무늬, 한 칸 짧고 뒤통수를 깎은 머리(`trimWalkHead`)로 만든다. 모델을 만들 때 들림 몸통 세로가 가로보다 길지 않으면 실패한다. 바뀐 것은 들림 모델 49개와 도마뱀 걷기 모델 4개뿐이고 모델 id와 저장 값은 그대로다. 자세한 것은 [pet-development.md](pet-development.md)의 작업 기록.
 
@@ -53,7 +55,7 @@
 | 스킴 | `eolla` |
 | 구성 | Debug, Release (기본값 Release) |
 | 번들 ID | `dev.hidly.eolla` |
-| 버전 | `MARKETING_VERSION 1.1.1`, `CURRENT_PROJECT_VERSION 1` |
+| 버전 | `MARKETING_VERSION 1.2.0`, `CURRENT_PROJECT_VERSION 1` |
 | 외부 의존성 | Firebase Analytics(`firebase-ios-sdk` 13.2.0의 `FirebaseAnalytics`, 사용자 결정 2026-11-17). Swift Package로 넣었다([analytics.md](analytics.md)) |
 | 엔트리 | `eolla/eollaApp.swift` (`@main struct eollaApp`) |
 
