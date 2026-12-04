@@ -76,6 +76,62 @@ struct PetStateChecks {
         let store = PetStore(defaults: defaults, startTimer: false)
         precondition(store.current == nil)
         store.adopt()
+        // 시간대와 배터리 조건을 따로 바꿔 경계값과 판정 우선순위를 확인한다.
+        for (night, idle, level, plugged, expected) in [
+            (false, 0, 15, false, PetMood.sleepy), (false, 0, 15, true, .idle),
+            (false, 180, 16, false, .idle), (false, 181, 80, false, .sleepy),
+            (true, 60, 80, false, .idle), (true, 61, 80, false, .sleepy),
+            (true, 181, 6, false, .asleep), (false, 601, 80, false, .asleep)
+        ] {
+            store.sleepSimulation = .init(night: night, idleSeconds: idle, batteryLevel: level, onPower: plugged, allowNaps: false)
+            store.tick()
+            precondition(store.mood == expected, "모의 수면 조건 판정")
+        }
+        store.sleepSimulation = .init(night: true, idleSeconds: 0, batteryLevel: 6, onPower: false, allowNaps: false, lowBattery: 5)
+        store.tick()
+        precondition(store.mood == .idle)
+        store.sleepSimulation?.limits = .init(doze: 5, sleep: 10)
+        store.sleepSimulation?.idleSeconds = 11
+        store.tick()
+        precondition(store.mood == .asleep)
+        store.habitat.current?.activeSeconds = PetStage.grown.start
+        store.habitat.current?.hatched = true
+        store.sleepSimulation = .init(night: true, idleSeconds: 0, batteryLevel: 6, onPower: false)
+        store.tick(keyCount: 100)
+        precondition(store.mood == .sleepy && store.work == nil)
+        store.tick(keyCount: 190)
+        precondition(store.mood.roams && store.work == .typing, "타이핑 시작이 저전지 졸음보다 먼저")
+        store.sleepSimulation?.idleSeconds = 181
+        store.tick(keyCount: 190)
+        precondition(store.mood == .asleep && store.work == nil)
+        store.sleepSimulation?.idleSeconds = 0
+        store.tick(keyCount: 191)
+        precondition(store.work != nil && store.mood.roams, "다시 타이핑하면 잠에서 깨어 함께 일하기")
+        store.sleepSimulation?.batteryLevel = 80
+        store.debugNap()
+        store.tick(keyCount: 192)
+        precondition(!store.isNapping && store.work != nil)
+        store.habitat.current?.activeSeconds = 0
+        store.habitat.current?.hatched = false
+        store.tick(keyCount: 192)
+        store.sleepSimulation = nil
+        for mood in [PetMood.sleepy, .asleep, .idle] {
+            store.mood = mood
+            let hops = store.menuBarHops
+            for x: CGFloat in [0, 10, 0, 10, 0] { store.rub(x: x) }
+            precondition(store.petting)
+            if mood != .idle {
+                store.tick()
+                precondition(store.mood == mood, "수면 중 문지르는 동안 자세 유지")
+            }
+            try await Task.sleep(for: .seconds(1.6))
+            precondition(!store.petting)
+            if mood == .idle {
+                precondition(store.mood == .happy && store.menuBarHops == hops + 1)
+            } else {
+                precondition(store.mood == mood && store.menuBarHops == hops, "졸거나 자는 펫은 쓰다듬은 뒤에도 쉰다")
+            }
+        }
         let first = store.current!.id
         store.adopt()
         precondition(store.current?.id == first, "성장 중 교체 금지")

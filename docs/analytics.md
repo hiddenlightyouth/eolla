@@ -51,7 +51,7 @@
 
 ## 원칙
 
-1. 보내지 않는 것: 펫 이름(길이만 보낸다), 위치 좌표와 칸 이름, 다른 앱 이름, 키 입력 내용, 화면 내용. 날씨는 분류(비, 눈, 추위, 더위)만 보낸다.
+1. 보내지 않는 것: 펫 이름(길이만 보낸다), 위치 좌표와 칸 이름, 다른 앱 이름, 키 입력 내용, 화면 내용. 날씨는 분류(비, 눈, 추위, 더위)만 보낸다. 함께 타이핑할 때 졸음과 낮잠을 미루는 판정은 기기 안에서만 한다.
 2. 광고 신호는 모두 거절한다(`Analytics.setConsent`, 광고 개인 맞춤 끔). 추적 허용 팝업(ATT)은 필요 없다.
 3. 사용자가 고르기 전에는 꺼짐이다(App Store 심사 지침 5.1.1(ii), 2026-11-24, EOLLA-38). 온보딩의 "사용 통계를 보낼까요?" 단계(보내지 않기와 보내기를 같은 모양으로, 기본 단축키 없이)나 설정의 개인정보 카드 "사용 통계 보내기"에서 켠 사람만 보낸다. 켜기 전에는 `FirebaseApp.configure()`도 부르지 않아(`PetAnalytics.begin`) Firebase가 아무것도 모으거나 보내지 않는다. 켜기 전에 일어난 온보딩 이벤트(`tutorial_begin`, 앞 단계의 `onboarding_step`)는 버려진다. 저장된 선택이 없던 예전 TestFlight 설치도 꺼짐이 된다. 끄면 그 자리에서 수집을 멈추고 모아 둔 켜 둔 시간도 버린다. 선택은 이 Mac의 UserDefaults `eolla.analytics.enabled`에만 둔다. Firebase가 든 빌드에서만 카드가 보인다.
 4. 미리보기처럼 타이머 없이 만든 `PetStore`는 보내지 않는다(`PetStore.track`).
@@ -109,7 +109,7 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `pet_look_changed` | 어른 펫의 모습을 고름(EOLLA-204) | petParameters(`stage`는 진짜 단계), `look`(baby, little, grown), `out`(나와 있는 펫이었는지) |
 | `pet_reset` | 설정의 재설정(EOLLA-181부터 다 자란 펫과 도감까지 지움. 예전 "재설정하기", "처음부터 다시") | petParameters, `resting`, `grown_pets`, `door_egg` |
 | `pet_fed` | 간식 주기, 물 주기 | petParameters, `food`, `kind`, `reaction`(favorite, normal, full), `fullness`, `hydration`, `craving`, `first_favorite` |
-| `pet_greeted`, `pet_petted`, `pet_picked_up` | 클릭, 쓰다듬기, 들기 | `stage`, `mood` |
+| `pet_greeted`, `pet_petted`, `pet_picked_up` | 클릭, 쓰다듬기, 들기. 졸거나 자는 펫도 쓰다듬기가 끝나면 같은 이벤트를 기록한다 | `stage`, `mood` |
 | `pet_renamed` | 이름 입력을 마침 | petParameters, `name_length` |
 | `care_reminder_sent`, `care_reminder_opened` | 돌봄 알림 | `hunger`, `thirst` |
 | `weather_reaction` | 날씨 분류가 바뀜 | `weather` |
