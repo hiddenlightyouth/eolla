@@ -230,7 +230,7 @@ struct PetGuideView: View {
                      greets: store.greets, greetLevel: store.greetLevel,
                      displayOnly: true, crisp: true,
                      onRightClick: { event, view in openMenu(event, for: view) },
-                     briskThoughts: true)
+                     briskThoughts: true, outfits: store.sceneOutfits)
             .onTapGesture { store.greet() }
             .pointerStyle(.link)
             .accessibilityElement()

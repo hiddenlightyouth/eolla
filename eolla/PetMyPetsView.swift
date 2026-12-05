@@ -39,7 +39,7 @@ struct PetMyPetsView: View {
             VStack(alignment: .leading, spacing: 40) {
                 if let current {
                     VStack(alignment: .leading, spacing: 14) {
-                        heading("현재 펫", count: nil)
+                        PetSectionHeading(title: "현재 펫", count: nil)
                         LazyVGrid(columns: columns, spacing: 16) {
                             // 어른이면 카드 안 아래쪽에 모습 고르기. 고르면 바로 바탕화면에 그 모습으로 보이고 펫마다 저장된다.
                             PetSwitchCard(pet: current, out: true, order: 0, calm: store.reducedMotion,
@@ -48,7 +48,7 @@ struct PetMyPetsView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    heading("성장 중", count: Text("\(store.raisingCount)/\(PetStore.raisingLimit)"))
+                    PetSectionHeading(title: "성장 중", count: Text("\(store.raisingCount)/\(PetStore.raisingLimit)"))
                     LazyVGrid(columns: columns, spacing: 16) {
                         ForEach(Array(raising.enumerated()), id: \.element.id) { index, pet in card(pet, order: 1 + index) }
                         // 새 알 카드는 첫 화면처럼 자리가 있을 때만 보인다(EOLLA-45). 전에는 꽉 차도 "자리가 없어요"로 보였다.
@@ -57,7 +57,7 @@ struct PetMyPetsView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    heading("어른", count: Text("\(grown.count)"))
+                    PetSectionHeading(title: "어른", count: Text("\(grown.count)"))
                     if grown.isEmpty {
                         Text("어른이 된 펫은 여기에 품종마다 모여요. 언제든 다시 바탕화면에 표시할 수 있어요.")
                             .petFont(13).foregroundStyle(HabitatStyle.muted)
@@ -78,16 +78,6 @@ struct PetMyPetsView: View {
                 }
             }
         }
-    }
-
-    private func heading(_ title: LocalizedStringKey, count: Text?) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(title).petFont(17, .semibold)
-            count?.petFont(14, .medium).monospacedDigit().foregroundStyle(HabitatStyle.secondary)
-            Rectangle().fill(LinearGradient(colors: [.white.opacity(0.14), .clear], startPoint: .leading, endPoint: .trailing)).frame(height: 1)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
     }
 
     private func card(_ pet: PetRecord, order: Int) -> some View {
@@ -317,3 +307,18 @@ struct PetLookPicker: View {
 }
 
 #Preview("내 펫") { PetMyPetsView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
+
+struct PetSectionHeading: View {
+    let title: LocalizedStringKey
+    let count: Text?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(title).petFont(17, .semibold)
+            count?.petFont(14, .medium).monospacedDigit().foregroundStyle(HabitatStyle.secondary)
+            Rectangle().fill(LinearGradient(colors: [.white.opacity(0.14), .clear], startPoint: .leading, endPoint: .trailing)).frame(height: 1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
