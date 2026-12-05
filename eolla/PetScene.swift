@@ -1098,9 +1098,10 @@ final class PetSceneController {
             if abs(raise) < 0.0005 { raise = 0 }
         }
 
-        // 눌렸다 펴지기: 자세 모델이 바뀐 직후와 놓은 직후.
-        let settle = pow(1 - min(1, CGFloat(now - poseAt) / 0.2), 2)
-        var squash = 1 - 0.07 * settle
+        // 눌렸다 펴지기: 자세 모델이 바뀐 직후와 놓은 직후. 0에서 시작해 눌렸다가 펴진다.
+        // 전에는 바뀐 첫 프레임부터 7% 눌린 채 시작해 몸이 한 프레임에 툭 줄어들어 깜빡이는 것처럼 보였다(EOLLA-287).
+        let posing = CGFloat(now - poseAt) / 0.24
+        var squash = posing > 0 && posing < 1 ? 1 - sin(posing * .pi) * 0.06 : 1
         let landing = CGFloat(now - releasedAt - 0.12) / 0.22
         if landing > 0, landing < 1 { squash = min(squash, 1 - sin(landing * .pi) * 0.14) }
         // 진자처럼 좌우로 흔들리는 움직임은 넣었다가 부자연스럽다는 사용자 의견으로 뺐다. 들면 그 자리에서 들려 올라가기만 한다.
@@ -2078,7 +2079,8 @@ final class PetSceneController {
             turn.eulerAngles.y = yaw
             mirrorForYaw()
             hasYaw = true
-        } else if !arriving {
+        } else if !arriving && !sit {
+            // 앉기(beginSitting)는 부위를 이어 붙여 옮기므로 눌림을 더하지 않는다. 먹고 앉을 때 이중으로 움직였다(EOLLA-287).
             poseAt = CACurrentMediaTime()
         }
         gait = 0
@@ -2879,6 +2881,8 @@ final class PetSceneController {
             self.play(node, .sequence([.scale(to: 0.01, duration: drink ? 0.3 : 0.1), .removeFromParentNode()]))
             self.food = nil
             guard await pause(0.15) else { return }
+            // 반응이 끝나면 바로 앉는다. 전에는 반응 길이와 상관없이 1.1초를 기다려, 짧은 반응 뒤 펫이 0.3초쯤 완전히 멈춰 끊긴 것처럼 보였다(EOLLA-287).
+            let reaction: Double
             switch (meal.reaction, meal.variant) {
             case (.favorite, 0):
                 // 좋아하는 음식: 폴짝 두 번 뛰고 반짝임이 퍼진다.
@@ -2886,21 +2890,25 @@ final class PetSceneController {
                 up.timingMode = .easeOut
                 self.play(self.body, .sequence([up, up.reversed(), up, up.reversed()]))
                 self.burstAround()
+                reaction = 0.68
             case (.favorite, _):
                 // 좋아하는 음식: 꼬리를 크게 흔들며 반짝임이 맴돈다.
                 self.play(self.parts["tail"], .repeat(.sequence([.rotateTo(x: 0, y: 0.45, z: 0, duration: 0.14), .rotateTo(x: 0, y: -0.45, z: 0, duration: 0.14)]), count: 3))
                 self.parts["eyesClosed"]?.isHidden = false
                 self.effects.twinkle(around: self.anchor(0.6), radius: self.halfWidth + 1.5, count: 7, size: 0.9)
+                reaction = 0.84
             case (_, 0):
                 // 보통: 눈을 감고 맛있다는 듯 고개를 두 번 끄덕인다.
                 self.parts["eyesClosed"]?.isHidden = false
                 self.play(head, .sequence([.rotateTo(x: 0.16, y: 0, z: 0, duration: 0.2), .rotateTo(x: 0, y: 0, z: 0, duration: 0.2), .rotateTo(x: 0.16, y: 0, z: 0, duration: 0.2), .rotateTo(x: 0, y: 0, z: 0, duration: 0.2)]))
+                reaction = 0.8
             default:
                 // 보통: 고개를 갸웃하며 음미한다.
                 self.parts["eyesClosed"]?.isHidden = false
                 self.play(head, .sequence([.rotateTo(x: 0, y: 0, z: 0.24, duration: 0.25), .wait(duration: 0.5), .rotateTo(x: 0, y: 0, z: 0, duration: 0.25)]))
+                reaction = 1.0
             }
-            guard await pause(1.1) else { return }
+            guard await pause(reaction + 0.05) else { return }
             self.endMeal(sitting: true)
         }
     }
