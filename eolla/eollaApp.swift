@@ -310,6 +310,13 @@ struct PetMenuView: View {
             menuAction("water")
             if let water = store.foods(.drink).first { store.feed(water.id) }
         }.disabled(store.foods(.drink).isEmpty || !store.canFeed)
+        // 날씨 반응을 설정 화면을 열지 않고 바로 켜고 끈다(EOLLA-290). 메뉴 막대 메뉴에서 Toggle은 체크 표시 줄로 보인다.
+        // 설정의 "날씨에 반응하기"와 같은 값을 쓴다. 펫이 없는 첫 실행에는 꺼 둔다.
+        Toggle("날씨에 반응하기", isOn: Binding(get: { store.habitat.preferences.weather != false }, set: { on in
+            menuAction(on ? "weather_on" : "weather_off")
+            store.setWeather(on)
+        }))
+        .disabled(store.current == nil)
         // 펫 바꾸기는 메뉴 막대에 두지 않고 관리 창의 "내 펫" 화면에서만 한다. 새 알은 관리 창 첫 화면의 알 도착 칸이 알린다(2026-11-17 사용자 결정).
         Divider()
         // 피드백 보내기(EOLLA-213). 관리 창을 열고 피드백 화면을 펼친다. 펫이 없는 첫 실행(온보딩)에는 막는다.
