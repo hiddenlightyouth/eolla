@@ -123,7 +123,9 @@ struct PetOddsView: View {
 
     // 3%, 0.33%처럼 필요한 만큼만 소수점을 쓴다. 나라마다 소수점과 퍼센트 기호 자리가 다르다.
     static func percent(_ value: Double) -> String {
-        value.formatted(.percent.precision(.fractionLength(0...2)))
+        // 0보다 크지만 둘째 자리에서 0%로 반올림되는 확률은 "0.01% 미만"처럼 적는다. 0%로 보이면 나오지 않는 것처럼 읽힌다.
+        if value > 0, value < 0.00005 { return String(localized: "\(0.0001.formatted(.percent.precision(.fractionLength(2)))) 미만") }
+        return value.formatted(.percent.precision(.fractionLength(0...2)))
     }
 }
 

@@ -16,6 +16,18 @@ struct LivingPetView: View {
     // 크게 보이는 관리 화면 무대만 4배 안티앨리어싱으로 그린다. 도감의 작은 칸은 2배다.
     var crisp = false
     var fit: (aspect: CGFloat, fill: CGFloat)?
+    // 입은 치장 아이템과 크기(EOLLA-292). 자리마다 하나씩 여럿이다. 관리 창 무대와 아이템 화면의 미리 보기가 준다.
+    var outfits: [PetWornOutfit] = []
+    var outfitRoom: CGFloat? = nil
+    // 누르면 반기는지. 아이템 화면은 끌어 돌리기만 받고 누르기에는 반응하지 않는다(사용자 요청, 2026-12-05).
+    var tappable = true
+    // 아이템 화면: 스스로 움직이지 않고 돌린 각도를 그대로 둔다. spinResets가 바뀌면 원래 방향으로 되돌린다(PetSceneView.still).
+    var still = false
+    var spinResets = 0
+    var onRotated: ((Bool) -> Void)? = nil
+    // 걷기(1, -1)와 달리기(2, -2), 그때 달리는 방향(PetSceneView.heading). 보물상자에서 펫이 달려올 때 쓴다.
+    var walking = 0
+    var heading: CGFloat? = nil
     var onEggTap: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
     // 다른 앱을 쓰는 동안(창이 뒤에 보이는 채로) 관리 화면 무대를 계속 그리면 바탕화면 펫과 장면 둘을 그리게 된다(출시 전 점검, 2026-11-17).
@@ -33,21 +45,22 @@ struct LivingPetView: View {
 
     var body: some View {
         PetSceneView(modelID: modelID, color: color, mood: mood, reducedMotion: calm,
-                     rare: rare, egg: egg, celebration: celebration, fit: fit, paused: resting, greets: greets, greetLevel: greetLevel, displayOnly: true, crisp: crisp,
-                     onTap: { tap() }, spins: interactive)
+                     rare: rare, egg: egg, celebration: celebration, walking: walking, fit: fit, paused: resting, greets: greets, greetLevel: greetLevel, displayOnly: true, crisp: crisp,
+                     onTap: tappable ? { tap() } : nil, spins: interactive, outfits: outfits, outfitRoom: outfitRoom,
+                     still: still, spinResets: spinResets, onRotated: onRotated, heading: heading)
             .allowsHitTesting(interactive)
-            // 누르면 반기는 펫이라 손가락 커서를 보인다(사용자 요청, 2026-11-17).
-            .pointerStyle(interactive ? .link : nil)
+            // 누르면 반기는 펫이라 손가락 커서를 보인다(사용자 요청, 2026-11-17). 돌리기만 되면 손바닥 커서다.
+            .pointerStyle(interactive ? (tappable ? .link : .grabIdle) : nil)
             // VoiceOver와 음성 명령에서는 버튼 하나로 보인다. 이름은 부르는 쪽이 accessibilityLabel로 붙인다.
+            // 누르기에 반응하지 않으면 버튼이 아닌 그림으로 둔다.
             .accessibilityElement()
-            .accessibilityAddTraits(interactive ? .isButton : [])
-            .accessibilityAction { tap() }
+            .modifier(PetTapAccessibility(enabled: interactive && tappable, action: tap))
             .onChange(of: modelID) { cheer?.cancel(); mood = .idle }
             .onDisappear { cheer?.cancel(); mood = .idle }
     }
 
     private func tap() {
-        guard interactive else { return }
+        guard interactive, tappable else { return }
         if modelID == "egg" { onEggTap(); return }
         let now = Date()
         greetLevel = now.timeIntervalSince(tappedAt) < 4 ? min(greetLevel + 1, 2) : 0
@@ -60,6 +73,19 @@ struct LivingPetView: View {
             try? await Task.sleep(for: .seconds(1.5))
             guard !Task.isCancelled else { return }
             mood = .idle
+        }
+    }
+}
+
+private struct PetTapAccessibility: ViewModifier {
+    let enabled: Bool
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.accessibilityAddTraits(.isButton).accessibilityAction(.default, action)
+        } else {
+            content.accessibilityAddTraits(.isImage)
         }
     }
 }

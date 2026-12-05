@@ -202,6 +202,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 상점이 꺼져 있으면(1.0) StoreKit을 시작하지 않는다(BreedShop.enabled).
         if BreedShop.shared.isOpen { BreedShop.shared.start() }
         AppUpdate.shared.start()
+        // 받을 선물을 하루에 한 번 서버에 묻고, 새 선물이 있으면 알린다(EOLLA-292). 알림을 누르면 아이템 화면을 열고 하루 규칙과 상관없이 바로 다시 묻는다.
+        PetGiftInbox.shared.start(store: store)
+        PetCareNotifications.shared.onGift = { [weak self] in
+            guard let self else { return }
+            PetAnalytics.shared.log("gift_notification_opened")
+            store.homePage = .items
+            showHome(from: "gift_notification")
+            Task { await PetGiftInbox.shared.refresh(self.store) }
+        }
         // 지난번에 못 보낸 피드백이 있으면 이어서 보낸다(낙관적 처리, EOLLA-213).
         PetFeedbackOutbox.shared.start()
         // TestFlight 여부(DebugAccess.check)는 사용 통계의 배포 경로 표시에만 쓰므로 사용 통계를 켠 사람만 PetAnalytics.begin에서 확인한다.
