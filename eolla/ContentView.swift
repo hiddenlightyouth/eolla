@@ -250,16 +250,20 @@ struct ContentView: View {
     // 지금 펫이 어디로 가는지는 받은 뒤 내 펫 화면에 보인다. 누르면 확인 없이 바로 데려온다(2026-11-17).
     // 무대 위로 내려오지 않게 한 줄 높이로 둔다. 세로 카드는 가장 작은 창에서 키 큰 어른(코기, 메인쿤)의 귀와 닿았다.
     // 자라는 펫이 셋이면 알이 오지 않고(EOLLA-45), 남아 있어도 받을 수 없으니 숨긴다.
+    // 좌우 여백은 알약 높이에서 버튼 높이를 뺀 절반(15)으로 맞춰, 알과 버튼이 알약 끝에서 위아래와 같은 거리에 놓인다(EOLLA-278).
+    // 알 그림은 46pt 칸 가운데 약 25pt만 차지해서, 칸 폭으로 자리를 잡으면 왼쪽 여백이 오른쪽의 두 배 넘게 보였다.
+    // 그래서 그림은 46pt로 그리되 자리는 알 폭(26pt)만큼만 잡는다. 칸 양옆의 빈 곳은 투명해 알약 밖으로 넘쳐도 보이지 않는다.
     private var newEggNotice: some View {
         HStack(spacing: 12) {
             PetPortrait(modelID: "egg", color: store.doorEgg?.sceneColor ?? PetPalette.defaultID)
                 .frame(width: 46, height: 44)
+                .frame(width: 26)
                 .accessibilityHidden(true)
             Text("새 알이 도착했어요").petFont(14, .semibold).lineLimit(1)
             // 꼬마일 때 찾아온 알도 받을 수 있게 문 앞 알을 데려오는 길(takeDoorEgg)로 받는다. adopt는 어른일 때만 받는다.
             PetPrimaryButton(title: "알 받기", height: 30, padding: 16) { store.takeDoorEgg() }.fixedSize()
         }
-        .padding(.leading, 10).padding(.trailing, 8).padding(.vertical, 8)
+        .padding(.horizontal, 15).padding(.vertical, 8)
         .petGlass(in: Capsule())
         // 무대의 어두운 바탕에서 알약 끝이 묻히지 않게 옅은 테두리를 한 번 더 두른다(사용자 요청, 2026-12-01).
         .overlay { Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 1) }
