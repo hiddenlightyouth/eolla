@@ -57,6 +57,8 @@ nonisolated struct PetOwnedOutfit: Codable, Equatable, Identifiable, Sendable {
     var name: [String: String]? = nil
     var description: [String: String]? = nil
     var source: String?
+    // 관리자가 선물이나 코드에 붙인 메시지. 아이템 설명 창에 아이템 종류와 상관없이 보인다(2026-12-06).
+    var message: String? = nil
 
     func isValid(at date: Date = Date()) -> Bool { expiresAt.map { date < $0 } ?? true }
 }
@@ -140,6 +142,8 @@ nonisolated struct PetOwnedConsumable: Codable, Equatable, Identifiable, Sendabl
     var name: [String: String]? = nil
     var description: [String: String]? = nil
     var source: String?
+    // 관리자가 선물이나 코드에 붙인 메시지. 아이템 설명 창에 아이템 종류와 상관없이 보인다(2026-12-06).
+    var message: String? = nil
     // 서버가 같이 보낸 아이템 정의(관리자가 만든 커스텀 보물상자처럼 앱 번들에 없는 아이템). 번들에 같은 id가 있으면 번들을 따른다.
     var definition: PetConsumable? = nil
 
@@ -183,6 +187,8 @@ nonisolated struct PetGrant: Equatable, Sendable {
     var description: [String: String]? = nil
     // 앱 번들에 없는 소모 아이템(커스텀 보물상자)의 정의. 서버가 준다.
     var definition: PetConsumable? = nil
+    // 관리자 메시지. 선물은 선물의 메시지, 코드는 코드에 붙인 메시지다.
+    var message: String? = nil
 }
 
 // 아이템 종류(머리, 목, 몸통, 다리, 음식, 기타). 아이템 화면 위쪽의 묶음 단추와 "전체"의 묶음 제목이 되고, 순서는 items.json에 적은 순서다.

@@ -16,7 +16,7 @@ import SwiftUI
 //    "grants": [최근 30일 안에 이 번호로 받은 기록, 받기 응답의 grant와 같은 모양](선택)}
 //    앱은 grants 가운데 아직 없는 기록을 보관함에 넣는다. 받기 응답을 받은 뒤 저장 전에 앱이 꺼져도 다음 확인 때 되찾는다.
 // 2. POST /v1/gifts/<id>/claim  {"user", "platform", "version"}
-//    200 {"grant": {"id", "item", "kind"(선택), "count"(선택, 기본 1), "receivedAt", "expiresAt"(ISO 8601 또는 null)}}
+//    200 {"grant": {"id", "item", "kind"(선택), "count"(선택, 기본 1), "receivedAt", "expiresAt"(ISO 8601 또는 null), "message"(관리자 메시지, 선택)}}
 //    같은 번호(user)가 이미 받은 선물을 다시 받으면 409가 아니라 처음 준 grant를 그대로 다시 준다(같은 id). 앱이 저장에 실패하면 다시 받기로 이어 받는다.
 //    kind가 이 앱이 모르는 값이면 앱은 받지 않고 "앱을 업데이트하면 받을 수 있어요"를 보인다. grants로 업데이트 뒤에 되찾는다.
 //    치장(outfit)은 같은 아이템을 또 받아도 기록이 하나 더 생긴다. 소모 아이템(consumable, 예: 슈퍼푸드)은 count개가 남은 수에 더해진다.
@@ -93,6 +93,7 @@ nonisolated enum PetGifts {
             let receivedAt: Date
             let expiresAt: Date?
             let definition: PetConsumable?
+            var message: String? = nil
             // "gift" 또는 "code". 최근 받은 기록(grants)에만 쓴다. 없으면 선물로 본다.
             var source: String? = nil
         }
@@ -154,7 +155,8 @@ nonisolated enum PetGifts {
     @MainActor static func make(_ grant: GrantBody.Grant, source: String) -> PetGrant? {
         guard let kind = grant.definition != nil ? .consumable : kind(grant.kind, item: grant.item) else { return nil }
         return PetGrant(id: grant.id, item: grant.item, kind: kind, count: max(1, grant.count ?? 1),
-                        receivedAt: grant.receivedAt, expiresAt: grant.expiresAt, source: source, name: grant.name, description: grant.description, definition: grant.definition)
+                        receivedAt: grant.receivedAt, expiresAt: grant.expiresAt, source: source, name: grant.name, description: grant.description, definition: grant.definition,
+                        message: grant.message.flatMap { $0.isEmpty ? nil : $0 })
     }
 
     // 서버가 준 kind를 따른다. 없으면 이 버전의 데이터에 소모 아이템으로 있는지 본다. 이 버전이 모르는 kind면 nil이다.

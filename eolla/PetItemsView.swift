@@ -482,6 +482,21 @@ private struct PetItemsEmpty: View {
     }
 }
 
+// 관리자 메시지 말풍선. 선물함 줄과 아이템 설명 창이 같은 모양을 쓴다. 아이템 종류와 상관없이 메시지가 있으면 보인다.
+struct PetGiftMessage: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "text.bubble").font(.system(size: 11, weight: .semibold)).frame(width: 14).accessibilityHidden(true)
+            Text(verbatim: text).petFont(12).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(HabitatStyle.secondary)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("메시지: \(text)"))
+    }
+}
+
 // 카드 하나. 치장은 받은 기록 하나, 소모 아이템은 받은 묶음 하나와 그 남은 수다.
 enum PetItemCard: Identifiable {
     case outfit(PetOwnedOutfit, PetOutfit)
@@ -617,7 +632,7 @@ struct PetGiftRow: View {
                 Label { Text(PetOutfit.durationText(days: gift.days)) } icon: { Image(systemName: "clock") }
                     .labelStyle(PetItemInfoStyle())
                 if let message = gift.message, !message.isEmpty {
-                    Text(verbatim: message).petFont(12).foregroundStyle(HabitatStyle.secondary).lineLimit(2)
+                    PetGiftMessage(text: message)
                 }
             }
             Spacer(minLength: 0)
@@ -722,6 +737,15 @@ struct PetItemState {
         return text?.isEmpty == false ? text : nil
     }
 
+    // 관리자 메시지. 치장, 소모 아이템, 보물상자 모두 같은 자리에 보인다.
+    var message: String? {
+        let text = switch card {
+        case .outfit(let grant, _): grant.message
+        case .consumable(_, _, let grant): grant.message
+        }
+        return text?.isEmpty == false ? text : nil
+    }
+
     var categoryName: String? {
         PetOutfits.categories.first { $0.id == card.displayCategory }.map { PetContent.localized($0.name) }
     }
@@ -791,6 +815,7 @@ struct PetItemSlot: View {
         .accessibilityLabel(Text(verbatim: card.name))
         .accessibilityValue(accessibilityValue)
         .accessibilityCustomContent(Text("설명"), Text(verbatim: state.description ?? ""))
+        .accessibilityCustomContent(Text("메시지"), Text(verbatim: state.message ?? ""))
         .accessibilityCustomContent(Text("확률"), Text(verbatim: card.chest?.oddsText ?? ""))
         .modifier(PetItemRowTraits(card: card, worn: state.worn, usable: state.usable))
         .accessibilityAction(named: state.hidden ? Text("숨김 해제") : Text("숨기기"), toggleHidden)
@@ -952,6 +977,9 @@ struct PetItemTooltip: View {
                 Text(verbatim: description).petFont(13).foregroundStyle(HabitatStyle.ink.opacity(0.92))
                     .lineLimit(5)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if let message = state.message {
+                PetGiftMessage(text: message)
             }
             Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
             VStack(alignment: .leading, spacing: 7) {

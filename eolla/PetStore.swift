@@ -1239,12 +1239,12 @@ final class PetStore: ObservableObject {
             || ownedConsumables.contains(where: { $0.id == grant.id }) { return true }
         switch grant.kind {
         case .outfit:
-            habitat.outfits = ownedOutfits + [PetOwnedOutfit(id: grant.id, item: grant.item, receivedAt: grant.receivedAt, expiresAt: grant.expiresAt, name: grant.name, description: grant.description, source: grant.source)]
+            habitat.outfits = ownedOutfits + [PetOwnedOutfit(id: grant.id, item: grant.item, receivedAt: grant.receivedAt, expiresAt: grant.expiresAt, name: grant.name, description: grant.description, source: grant.source, message: grant.message)]
         case .consumable:
             // 번들에 없는 아이템(관리자가 만든 커스텀 보물상자)은 서버가 같이 보낸 정의를 기록에 함께 둔다. 오프라인과 다른 Mac에서도 열 수 있다.
             let definition = PetOutfits.consumable(grant.item) == nil && grant.definition?.id == grant.item ? grant.definition : nil
             habitat.consumables = ownedConsumables + [PetOwnedConsumable(id: grant.id, item: grant.item, count: grant.count, receivedAt: grant.receivedAt,
-                                                                       expiresAt: grant.expiresAt, name: grant.name, description: grant.description, source: grant.source, definition: definition)]
+                                                                       expiresAt: grant.expiresAt, name: grant.name, description: grant.description, source: grant.source, message: grant.message, definition: definition)]
             // 다 써서 숨겨 둔 소모 아이템을 새로 받으면 다시 보인다.
             if isHidden(grant.id) { setHidden(grant.id, false, track: false) }
         }
@@ -2874,7 +2874,7 @@ final class PetStore: ObservableObject {
 
     private func debugEditOutfit(_ id: String, _ end: (Date?) -> Date?) {
         habitat.outfits = ownedOutfits.map {
-            $0.id == id ? PetOwnedOutfit(id: $0.id, item: $0.item, receivedAt: $0.receivedAt, expiresAt: end($0.expiresAt), name: $0.name, description: $0.description, source: $0.source) : $0
+            $0.id == id ? PetOwnedOutfit(id: $0.id, item: $0.item, receivedAt: $0.receivedAt, expiresAt: end($0.expiresAt), name: $0.name, description: $0.description, source: $0.source, message: $0.message) : $0
         }
         habitat.updatedAt = Date()
         save()
