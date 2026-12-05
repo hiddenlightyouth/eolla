@@ -128,8 +128,7 @@ struct PetItemsView: View {
                 }
                 .accessibilityValue(Text("\(inbox.gifts.count)개"))
                 .popover(isPresented: $giftsOpen, arrowEdge: .bottom) {
-                    ScrollView { giftSection.padding(20) }
-                        .frame(width: 365, height: 330)
+                    giftSection.frame(width: 365, height: 330)
                 }
             PetHeaderButton("ticket", "프로모션 코드") { codeOpen = true }
                 .popover(isPresented: $codeOpen, arrowEdge: .bottom) {
@@ -146,33 +145,52 @@ struct PetItemsView: View {
     }
 
     // 선물함. 관리자가 선물 받는 번호로 보낸 아이템을 받는다. 목록은 하루에 한 번 저절로 새로 받고, 새로 고침을 누르면 바로 묻는다.
+    // 새로 고침 중에도 크기가 바뀌지 않게 한다. 단추 자리는 28pt로 고정하고 안에서 화살표와 도는 표시만 바꾼다.
+    // 받을 선물이 없으면 창 가운데에 "받을 선물이 없어요"를 둔다. 확인하는 동안에도 문구를 바꾸지 않는다(단추 자리의 표시로 알린다).
     private var giftSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 sectionTitle("선물함")
                 Spacer()
-                if inbox.loading {
-                    ProgressView().controlSize(.small).accessibilityLabel(Text("선물을 확인하는 중"))
-                } else {
-                    Button { Task { await inbox.refresh(store) } } label: {
-                        Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .semibold))
-                            .frame(width: 28, height: 28).contentShape(Circle())
+                ZStack {
+                    if inbox.loading {
+                        ProgressView().controlSize(.small).accessibilityLabel(Text("선물을 확인하는 중"))
+                    } else {
+                        Button { Task { await inbox.refresh(store) } } label: {
+                            Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .semibold))
+                                .frame(width: 28, height: 28).contentShape(Circle())
+                        }
+                        .buttonStyle(.plain).petPointer()
+                        .help("선물 다시 확인하기").accessibilityLabel("선물 다시 확인하기")
+                        .accessibilityInputLabels([Text("선물 다시 확인하기"), Text("새로 고침")])
                     }
-                    .buttonStyle(.plain).petPointer()
-                    .help("선물 다시 확인하기").accessibilityLabel("선물 다시 확인하기")
-                    .accessibilityInputLabels([Text("선물 다시 확인하기"), Text("새로 고침")])
                 }
+                .frame(width: 28, height: 28)
             }
+            .padding(.horizontal, 20).padding(.top, 20)
             if inbox.gifts.isEmpty {
-                Text(inbox.loading ? "선물을 확인하는 중" : "받을 선물이 없어요").petFont(13).foregroundStyle(HabitatStyle.muted)
-            }
-            ForEach(inbox.gifts) { gift in
-                PetGiftRow(gift: gift, busy: inbox.claiming == gift.id) {
-                    Task { await inbox.claim(gift, store) }
+                VStack(spacing: 8) {
+                    Text("받을 선물이 없어요").petFont(13).foregroundStyle(HabitatStyle.muted)
+                    if let message = inbox.giftMessage {
+                        Text(message).petFont(12, .semibold).foregroundStyle(HabitatStyle.secondary)
+                    }
                 }
-            }
-            if let message = inbox.giftMessage {
-                Text(message).petFont(12, .semibold).foregroundStyle(HabitatStyle.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, 20).padding(.bottom, 20)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(inbox.gifts) { gift in
+                            PetGiftRow(gift: gift, busy: inbox.claiming == gift.id) {
+                                Task { await inbox.claim(gift, store) }
+                            }
+                        }
+                        if let message = inbox.giftMessage {
+                            Text(message).petFont(12, .semibold).foregroundStyle(HabitatStyle.secondary)
+                        }
+                    }
+                    .padding(.horizontal, 20).padding(.bottom, 20)
+                }
             }
         }
     }
