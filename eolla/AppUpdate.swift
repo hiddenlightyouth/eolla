@@ -4,7 +4,9 @@ import Combine
 // App Store에 이 앱의 새 버전이 올라왔는지 확인한다(사용자 요청, 2026-11-17).
 // App Store판은 스스로 업데이트하지 않고, 새 버전이 있으면 관리 창 위쪽, 메뉴 막대, 설정에 알린 뒤 App Store를 열어 준다.
 // 확인은 Apple의 공개 조회 API(iTunes Search lookup)에 번들 ID만 보낸다. 사용자 정보는 보내지 않는다.
-// 켤 때 한 번, 그 뒤 6시간마다 확인한다. 하루 종일 켜 두는 앱이라 이 박자면 충분하다.
+// 켤 때 한 번, 그 뒤 1시간마다 확인한다. 잠자기에서 깨어날 때와 앱을 앞으로 가져올 때(관리 창 열기 등)도 확인하되,
+// 마지막으로 확인한 지 15분이 안 지났으면 건너뛴다. 전에는 6시간마다만 봐서 켜 둔 앱이 새 버전을 늦게 알았다(FB-28, EOLLA-289).
+// 반복 타이머는 Mac이 잠자는 동안 시간이 흐르지 않아 깨어날 때 따로 확인한다.
 // 관리 창을 열지 않는 사람도 알 수 있게 알림을 허용한 사람에게 시스템 알림을 보낸다(EOLLA-234).
 // 같은 버전은 7일에 한 번만 다시 알리고, 더 새 버전이 나오면 바로 알린다. 로그인할 때 저절로 켜지는 앱이라 켤 때마다 알리면 매일 아침 보게 된다.
 // 따로 떠 있는 창이나 관리 창 안의 안내 시트도 만들어 봤지만 뺐다. 위쪽 "업데이트 준비됨" 버튼 테두리가 반짝여 눈에 잘 띄기 때문이다(사용자 결정, 2026-12-01).
@@ -16,7 +18,12 @@ final class AppUpdate: ObservableObject {
     @Published private(set) var available: String?
     private var storeURL: URL?
     private var timer: Timer?
+    private var observers: [NSObjectProtocol] = []
     private var checking = false
+    // 마지막으로 App Store 응답을 받은 때. 깨어날 때와 앞으로 가져올 때 너무 자주 묻지 않게 한다.
+    private var lastChecked: Date?
+    private static let checkInterval: TimeInterval = 3600
+    private static let triggerGap: TimeInterval = 15 * 60
     // 설정의 "업데이트 알림". 끄면 시스템 알림을 보내지 않고 관리 창 위쪽, 메뉴 막대, 설정의 표시만 남는다. 이 Mac에만 저장한다.
     @Published var alertsEnabled = UserDefaults.standard.object(forKey: AppUpdate.alertsKey) as? Bool ?? true {
         didSet { UserDefaults.standard.set(alertsEnabled, forKey: Self.alertsKey) }
@@ -31,12 +38,28 @@ final class AppUpdate: ObservableObject {
     func start() {
         guard timer == nil else { return }
         Task { await check() }
-        let timer = Timer(timeInterval: 6 * 3600, repeats: true) { _ in
+        let timer = Timer(timeInterval: Self.checkInterval, repeats: true) { _ in
             Task { @MainActor in await AppUpdate.shared.check() }
         }
-        timer.tolerance = 600
+        timer.tolerance = 300
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+        // 깨어난 직후에는 네트워크가 아직 붙지 않았을 수 있어 조금 기다린 뒤 확인한다.
+        observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(20))
+                await AppUpdate.shared.checkIfStale()
+            }
+        })
+        observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in await AppUpdate.shared.checkIfStale() }
+        })
+    }
+
+    // 마지막 확인에서 15분이 지났을 때만 확인한다.
+    func checkIfStale() async {
+        if let lastChecked, Date().timeIntervalSince(lastChecked) < Self.triggerGap { return }
+        await check()
     }
 
     func check() async {
@@ -48,6 +71,7 @@ final class AppUpdate: ObservableObject {
         var found = await Self.lookup(bundle: bundle, country: region)
         if found == nil, region != nil { found = await Self.lookup(bundle: bundle, country: nil) }
         guard let found else { return }
+        lastChecked = Date()
         // 이 Mac의 macOS에서 설치할 수 없는 버전이면 알리지 않는다.
         if let minimum = found.minimumOsVersion, Self.isNewer(minimum, than: Self.systemVersion) {
             available = nil
