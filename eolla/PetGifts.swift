@@ -5,9 +5,11 @@ import SwiftUI
 // 아이템 선물과 프로모션 코드(EOLLA-292, docs/pet-development.md).
 // 관리자가 선물 받는 번호(SavedHabitat.giftID)로 아이템을 보내거나 코드를 나눠 주면, 아이템 화면에서 받는다.
 // 서버는 받는 순간에만 묻는다. 받으면 서버가 받은 때와 끝나는 때를 정해 주고, 그 뒤로는 앱이 이 기기의 시계로 남은 시간을 센다.
-// 서버는 아직 없다(2026-12-05, 클라이언트 먼저). 요청과 응답은 아래 계약으로 정해 두었고, 개발 빌드는 서버 대신 가짜 응답(mock)으로 돈다.
+// 서버는 eolla-server의 /v1/gifts, /v1/codes/redeem이다(2026-12-06, EOLLA-297). 원본 계약은 그 저장소의 docs/api.md "선물과 프로모션 코드"이고 아래는 요약이다.
+// 관리자는 eolla-admin 페이지로 보낸다. 개발 빌드는 EOLLA_API_BASE가 없으면 서버 대신 가짜 응답(mock)으로 돈다.
+// 서버가 보내는 시각은 초까지만 쓴다(.iso8601이 밀리초를 읽지 못함). 커스텀 정의는 서버가 이 앱이 읽는 모양으로 다시 만들어 보낸다.
 //
-// 계약(초안):
+// 계약:
 // 1. GET  /v1/gifts?user=<giftID>&platform=macos&version=1.2.0
 //    200 {"gifts": [{"id", "item", "kind"("outfit" 또는 "consumable", 선택), "count"(소모 아이템 개수, 선택, 기본 1), "sentAt"(ISO 8601),
 //    "days"(정수 또는 null), "message"(선택), "name"(언어별 이름, 선택), "minVersion"(선택)}],
