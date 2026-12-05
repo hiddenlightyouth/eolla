@@ -352,7 +352,7 @@
 | 로그인 시 자동 실행 | 설정과 시스템 로그인 항목 연결 완료 | 설치한 앱에서 켜기, 끄기, 시스템 승인과 재로그인 후 실행을 실기 확인해야 한다 |
 | 계정과 부가 기능 | Apple 로그인과 CPU 표시 없음 | 계정 보관은 iCloud로 대신한다 |
 | WeatherKit | 코드, 설정, 출처 표시, 위치 권한 완료. App ID의 Capabilities와 App Services 활성화, WeatherKit entitlement 추가, 자동 서명 빌드 완료 | 실제 위치 권한과 날씨 응답을 확인해야 한다. `feature-weather.md` |
-| 배포와 접근성 | 흰 바탕에 보라색 알에서 아기 도마뱀이 내다보는 앱 아이콘 등록(`scripts/make-app-icon.swift`). VoiceOver와 음성 명령 대응, 대비 보완 완료(`accessibility.md`) | VoiceOver와 음성 명령 실기 점검 통과(2026-11-16). 화면을 바꾸면 `accessibility.md`의 점검 순서로 다시 확인한다 |
+| 배포와 접근성 | 흰 바탕에 알에서 진누렁 아기 강아지가 내다보는 앱 아이콘 등록(1.2.0부터, 그 전은 보라 도마뱀)(`scripts/make-app-icon.swift`). VoiceOver와 음성 명령 대응, 대비 보완 완료(`accessibility.md`) | VoiceOver와 음성 명령 실기 점검 통과(2026-11-16). 화면을 바꾸면 `accessibility.md`의 점검 순서로 다시 확인한다 |
 | 사용 통계 | 코드, 키체인 권한, 개인정보 매니페스트, Firebase 프로젝트와 `GoogleService-Info.plist`, 패키지 추가와 빌드 완료 | Xcode Cloud 환경 변수 등록, 실제 이벤트 수신 확인, App Store Connect 개인정보 라벨, GA4 맞춤 정의 등록이 남았다([analytics.md](analytics.md)) |
 | 관리 창 공유 버튼 주소 | 지금은 앱 언어에 맞는 Eolla 홈페이지(https://eolla.hidly.dev/ 와 /ko/, /ja/, /zh-Hans/, `PetContent.site`)를 공유 | App Store에 출시하면 App Store의 이 앱 페이지(https://apps.apple.com/app/id<앱 번호>)로 바꾼다(사용자 결정, 2026-11-17). `ContentView.homepage` 대신 쓸 주소를 두고 `shareButton`에서 쓴다 |
 | 공유 스킴 없음 | 사용자별 스킴은 git 제외 | 다른 환경과 CI는 스킴 자동 생성에 의존 |
