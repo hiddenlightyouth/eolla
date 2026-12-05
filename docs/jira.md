@@ -158,7 +158,8 @@ MCP로는 `executeDestructive`의 `manageJiraSprint`(create, addIssues, close, s
 | 스프린트 | 기간 | 보드 | 비고 |
 | --- | --- | --- | --- |
 | Preparing v1.1.0 | ~2026-12-02 | EOLLA | 2026-12-02 닫음 |
-| Preparing v1.2.0 | 2026-12-02 ~ 2026-12-16 | EOLLA(id 6), MK(id 9), FB(id 10) | 세 스페이스가 처음으로 같이 시작 |
+| Preparing v1.1.1 | 2026-12-02 ~ 2026-12-04 | EOLLA(id 6), MK(id 9), FB(id 10) | 세 스페이스가 처음으로 같이 시작. "Preparing v1.2.0"으로 열었지만 실제로는 1.1.1을 준비해서 2026-12-04에 이름과 목표를 v1.1.1로 고쳐 닫았다. 끝나지 않은 이슈와 `develop`에만 들어간 EOLLA-275, FB-16, FB-21은 다음 스프린트로 옮겼다 |
+| Preparing v1.2.0 | 2026-12-04 ~ 2026-12-18 | EOLLA(id 11), FB(id 12), MK(id 13) | |
 
 ### 설정 바꾼 기록
 
