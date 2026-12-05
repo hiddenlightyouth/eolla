@@ -622,6 +622,19 @@ struct PetStateChecks {
         precondition(!PetContent.families.contains { $0.id == "turtle" }, "숨긴 종족은 보이는 목록에서 빠져야 함")
         for _ in 0..<200 { precondition(PetContent.drawSpecies(excluding: []) != "hawksbill", "숨긴 종은 새 알로 나오면 안 됨") }
         precondition(PetSceneController.hasModel("turtle-grown-hawksbill-walk") && PetSceneController.hasModel("turtle-baby-hawksbill-sleep"), "바다거북 자세 모델")
+        do {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try Data().write(to: directory)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let queue = PetFeedbackOutbox(fileURL: directory.appendingPathComponent("outbox.json"))
+            let previous = UserDefaults.standard.object(forKey: "eolla.feedback.lastQueuedAt") as? Double
+            do {
+                try queue.enqueue(id: UUID(), body: Data())
+                preconditionFailure("쓸 수 없는 대기열에 저장 성공")
+            } catch {
+                precondition((UserDefaults.standard.object(forKey: "eolla.feedback.lastQueuedAt") as? Double) == previous)
+            }
+        }
         // iCloud 올리기 보호: 새 Mac에서 첫 내려받기 전에는 올리지 않고, 읽을 수 없는 기록은 덮지 않고, 같은 내용은 다시 올리지 않는다.
         do {
             let suite = "eolla.check.cloud"
@@ -630,8 +643,40 @@ struct PetStateChecks {
             let fresh = PetStore(defaults: local, cloud: empty, startTimer: false)
             fresh.setCloudSync(true)
             fresh.adopt(species: "cheese", name: "치즈")
+            precondition(fresh.current == nil, "첫 조회 전에는 로컬에도 알을 만들지 않는다")
+            var existing = SavedHabitat()
+            var adult = PetRecord(species: "gecko")
+            adult.activeSeconds = PetStage.grown.start
+            adult.hatched = true
+            existing.current = adult
+            existing.doorEgg = PetRecord(species: "gecko")
             fresh.save()
             precondition(empty.values["eolla.habitat.v1"] == nil, "첫 내려받기 전에는 iCloud에 올리지 않음")
+            empty.values["eolla.habitat.v1"] = try JSONEncoder().encode(existing)
+            fresh.adopt(species: "cheese", name: "치즈", firstOnly: true)
+            precondition(fresh.current?.id == adult.id && fresh.doorEgg?.id == existing.doorEgg?.id)
+            precondition(fresh.habitat.collection.isEmpty && fresh.resting.isEmpty)
+            local.removePersistentDomain(forName: suite)
+
+            let confirmed = FakeCloud()
+            let first = PetStore(defaults: local, cloud: confirmed, startTimer: false)
+            first.setCloudSync(true)
+            NotificationCenter.default.post(name: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: confirmed,
+                userInfo: [NSUbiquitousKeyValueStoreChangeReasonKey: NSUbiquitousKeyValueStoreInitialSyncChange])
+            await Task.yield()
+            first.adopt(species: "cheese", firstOnly: true)
+            precondition(first.current?.species == "cheese", "빈 계정의 첫 동기화가 끝나면 알을 받는다")
+            local.removePersistentDomain(forName: suite)
+
+            // 빈 계정은 첫 내려받기 알림이 오지 않는다. 온보딩에서 "알 받기"를 고르면 기다림을 건너뛰고 받는다.
+            let silent = FakeCloud()
+            let skipping = PetStore(defaults: local, cloud: silent, startTimer: false)
+            skipping.setCloudSync(true)
+            precondition(skipping.awaitingFirstCloudRecord, "알림이 없으면 기다린다")
+            skipping.skipFirstCloudWait()
+            precondition(!skipping.awaitingFirstCloudRecord, "건너뛰면 기다리지 않는다")
+            skipping.adopt(species: "cheese", firstOnly: true)
+            precondition(skipping.current?.species == "cheese", "건너뛴 뒤 알을 받는다")
             local.removePersistentDomain(forName: suite)
 
             let broken = FakeCloud(); let garbage = Data("{\"version\":9}".utf8)
@@ -639,6 +684,7 @@ struct PetStateChecks {
             let blocked = PetStore(defaults: local, cloud: broken, startTimer: false)
             blocked.setCloudSync(true)
             blocked.adopt(species: "cheese", name: "치즈")
+            precondition(blocked.current == nil, "더 새로운 원격 기록을 기다리는 동안 입양 차단")
             blocked.save()
             precondition(broken.values["eolla.habitat.v1"] == garbage, "읽을 수 없는 iCloud 기록은 덮지 않음")
             local.removePersistentDomain(forName: suite)
