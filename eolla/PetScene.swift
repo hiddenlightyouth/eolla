@@ -521,6 +521,10 @@ final class PetSceneController {
     private var mealTask: Task<Void, Never>?
     // 먹이를 향해 걷는 동안. 이때의 걸음은 돌아다닐 때와 같이 프레임 구동(tick)이 그린다.
     private var mealWalking = false
+    // 바탕화면에서 먹이까지 걷는 동안 창을 따라 옮긴다(EOLLA-288). 전에는 펫이 창 안에서 걸어가고 끝날 때 창을 한 번에 옮겼는데,
+    // 창 이동과 장면이 같은 화면 갱신에 들어가지 않으면 앉는 순간 한 프레임 옆으로 튀어 깜빡였다.
+    // distance는 장면 단위, foodX는 출발할 때 음식의 장면 x다. 음식은 창이 옮겨진 만큼 반대로 옮겨 바탕화면에 그대로 둔다.
+    private var mealWalk: (start: CFTimeInterval, duration: Double, distance: CGFloat, foodX: CGFloat)?
     private var food: SCNNode?
     // 바탕화면처럼 창이 따라 움직이는 곳에서만 먹이를 향해 걸어간다. 관리 창과 메뉴 막대에서는 제자리에서 먹는다.
     var roams = false
@@ -1044,6 +1048,7 @@ final class PetSceneController {
             if let view, view.bounds.height > 0, let scale = camera.camera?.orthographicScale {
                 walkNudge = interaction.walkNudge * 2 * scale / view.bounds.height
             }
+            if mealWalk != nil { stepMealWalk(now, interaction: interaction) }
         }
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
@@ -2741,6 +2746,11 @@ final class PetSceneController {
             let edge = (camera.camera?.orthographicScale ?? 18) * aspect
             let reach = side > 0 ? bounds.maxX : -bounds.minX
             distance = max(3, min(6, edge - reach - 5.2 * k))
+            // 바탕화면 창이 화면 끝이나 놓아 둔 자리 둘레에 막혀 다 따라가지 못하면, 끝날 때 펫이 그만큼 튄다. 창이 갈 수 있는 만큼만 걷는다(EOLLA-288).
+            if let interaction = (view as? PetSCNView)?.interaction, let view, view.bounds.height > 0 {
+                let perPoint = (camera.camera?.orthographicScale ?? 18) * 2 / view.bounds.height
+                distance = min(distance, interaction.mealRoom(side: side) * perPoint)
+            }
         }
         if laps && !walks {
             let facing = SCNNode()
@@ -2823,8 +2833,14 @@ final class PetSceneController {
                 self.running = false
                 self.yaw = walkYaw
                 self.mealWalking = true
-                self.play(self.turn, .moveBy(x: side * distance, y: 0, z: 0, duration: time))
-                guard await pause(time) else { return }
+                if let interaction = (self.view as? PetSCNView)?.interaction {
+                    self.mealWalk = (CACurrentMediaTime(), time, side * distance, node.position.x)
+                    guard await pause(time) else { return }
+                    self.stepMealWalk(.infinity, interaction: interaction)
+                } else {
+                    self.play(self.turn, .moveBy(x: side * distance, y: 0, z: 0, duration: time))
+                    guard await pause(time) else { return }
+                }
                 self.mealWalking = false
                 // 걷거나 헤엄치며 떠 있던 몸을 바닥으로 내린다. resetPose가 몸 높이를 0으로 돌리므로(EOLLA-261) 그 전에 읽어 두고
                 // 그 높이에서 내린다. 전에는 resetPose 뒤에 읽어 늘 0이라 내려앉는 동작 없이 한 프레임에 떨어졌다(EOLLA-269).
@@ -3079,9 +3095,24 @@ final class PetSceneController {
     }
 
     // 먹이 연출을 끝내거나 취소한다. 걸어간 만큼을 바탕화면 창에 넘기고 앉은 모습으로 돌아간다.
+    // 걸은 만큼 창을 옮기고, 창이 다 따라가지 못한 만큼(화면 끝)만 장면 안에서 펫을 옮긴다. now가 무한이면 도착으로 맞추고 끝낸다.
+    private func stepMealWalk(_ now: CFTimeInterval, interaction: DesktopPetController) {
+        guard let walk = mealWalk, let view, view.bounds.height > 0, let scale = camera.camera?.orthographicScale else { return }
+        let perPoint = 2 * scale / view.bounds.height
+        let progress = walk.duration > 0 ? min(1, CGFloat(now - walk.start) / CGFloat(walk.duration)) : 1
+        let want = walk.distance * progress
+        let moved = interaction.mealWalk(to: want / perPoint) * perPoint
+        walkNudge = interaction.walkNudge * perPoint
+        turn.position.x = want - moved
+        // 창은 정수 pt로 옮겨지고 남은 소수(walkNudge)는 펫만 옮겨 그린다. 음식은 창이 실제로 옮겨진 만큼만 되돌린다.
+        food?.position.x = walk.foodX - (moved - walkNudge)
+        if progress >= 1 { mealWalk = nil }
+    }
+
     private func endMeal(sitting: Bool = false) {
         mealTask?.cancel()
         mealTask = nil
+        mealWalk = nil
         food?.removeFromParentNode()
         food = nil
         mealWalking = false
