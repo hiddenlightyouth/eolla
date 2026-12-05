@@ -270,14 +270,19 @@ final class PetFeedbackOutbox {
     private var sending = false
     private var wake: Task<Void, Never>?
 
-    private var fileURL: URL? {
+    private let fileURL: URL?
+
+    init(fileURL: URL? = nil) {
+        self.fileURL = fileURL ?? Self.defaultFileURL
+    }
+
+    private static var defaultFileURL: URL? {
         guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
         return base.appending(path: "Feedback", directoryHint: .isDirectory).appending(path: "outbox.json")
     }
 
     // 앱을 켤 때 부른다. 남은 피드백이 있으면 바로 보낸다.
     func start() {
-        load()
         flush()
     }
 
@@ -288,27 +293,29 @@ final class PetFeedbackOutbox {
         return max(0, Self.cooldown - now.timeIntervalSince(Date(timeIntervalSince1970: last)))
     }
 
-    func enqueue(id: UUID, body: Data) {
-        load()
-        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastQueuedKey)
-        // 10개가 차 있으면 가장 오래된 것을 버리고 새 것을 넣는다.
-        if items.count >= Self.maxItems {
-            items.sort { $0.createdAt < $1.createdAt }
-            items.removeFirst(items.count - Self.maxItems + 1)
+    func enqueue(id: UUID, body: Data) throws {
+        try load()
+        let now = Date()
+        var next = items
+        if next.count >= Self.maxItems {
+            next.sort { $0.createdAt < $1.createdAt }
+            next.removeFirst(next.count - Self.maxItems + 1)
         }
-        items.append(Item(id: id, body: body, createdAt: Date(), nextAttemptAt: Date()))
-        save()
+        next.append(Item(id: id, body: body, createdAt: now, nextAttemptAt: now))
+        try persist(next)
+        items = next
+        UserDefaults.standard.set(now.timeIntervalSince1970, forKey: Self.lastQueuedKey)
         flush()
     }
 
     // 지금 보낼 차례인 것을 차례대로 보낸다. 한 번에 하나의 흐름만 돈다.
     func flush() {
         guard !sending else { return }
-        load()
+        guard (try? load()) != nil else { return }
         let now = Date()
         items.removeAll { now.timeIntervalSince($0.createdAt) > Self.maxAge }
         guard let index = items.firstIndex(where: { $0.nextAttemptAt <= now }) else {
-            save()
+            try? persist(items)
             scheduleWake()
             return
         }
@@ -335,7 +342,7 @@ final class PetFeedbackOutbox {
                 items[index].nextAttemptAt = Date().addingTimeInterval(delay)
             }
         }
-        save()
+        try? persist(items)
         flush()
     }
 
@@ -351,20 +358,27 @@ final class PetFeedbackOutbox {
         }
     }
 
-    private func load() {
+    private func load() throws {
         guard !loaded else { return }
+        guard let url = fileURL else { throw CocoaError(.fileNoSuchFile) }
+        do {
+            items = try JSONDecoder().decode([Item].self, from: Data(contentsOf: url))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            items = []
+        } catch is DecodingError {
+            // 깨진 파일은 비운 것으로 보고 다음 저장 때 덮는다. 읽기 실패로 두면 피드백을 영영 보낼 수 없다.
+            items = []
+        }
         loaded = true
-        guard let url = fileURL, let data = try? Data(contentsOf: url) else { return }
-        items = (try? JSONDecoder().decode([Item].self, from: data)) ?? []
     }
 
-    private func save() {
-        guard let url = fileURL else { return }
-        if items.isEmpty {
-            try? FileManager.default.removeItem(at: url)
+    private func persist(_ next: [Item]) throws {
+        guard let url = fileURL else { throw CocoaError(.fileNoSuchFile) }
+        if next.isEmpty {
+            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
             return
         }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if let data = try? JSONEncoder().encode(items) { try? data.write(to: url, options: .atomic) }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(next).write(to: url, options: .atomic)
     }
 }
