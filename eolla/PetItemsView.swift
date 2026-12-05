@@ -313,7 +313,7 @@ struct PetItemsView: View {
                             .labelStyle(PetItemInfoStyle())
                     }
                     if all.isEmpty {
-                        PetItemsEmpty(text: "아직 받은 아이템이 없어요. 선물이나 코드로 받을 수 있어요.", symbol: "gift")
+                        PetItemsEmpty(text: "아이템이 없어요", symbol: "gift")
                     } else {
                         if shown.isEmpty {
                             PetItemsEmpty(text: "아이템 없음", symbol: "tray")

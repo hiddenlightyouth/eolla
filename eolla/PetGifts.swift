@@ -6,7 +6,7 @@ import SwiftUI
 // 관리자가 선물 받는 번호(SavedHabitat.giftID)로 아이템을 보내거나 코드를 나눠 주면, 아이템 화면에서 받는다.
 // 서버는 받는 순간에만 묻는다. 받으면 서버가 받은 때와 끝나는 때를 정해 주고, 그 뒤로는 앱이 이 기기의 시계로 남은 시간을 센다.
 // 서버는 eolla-server의 /v1/gifts, /v1/codes/redeem이다(2026-12-06, EOLLA-297). 원본 계약은 그 저장소의 docs/api.md "선물과 프로모션 코드"이고 아래는 요약이다.
-// 관리자는 eolla-admin 페이지로 보낸다. 개발 빌드는 EOLLA_API_BASE가 없으면 서버 대신 가짜 응답(mock)으로 돈다.
+// 관리자는 eolla-admin 페이지로 보낸다. 개발 빌드도 실제 서버를 쓴다(가짜 응답은 2026-12-06 지움, 사용자 결정). EOLLA_API_BASE로 다른 서버를 고를 수 있다.
 // 서버가 보내는 시각은 초까지만 쓴다(.iso8601이 밀리초를 읽지 못함). 커스텀 정의는 서버가 이 앱이 읽는 모양으로 다시 만들어 보낸다.
 //
 // 계약:
@@ -58,14 +58,12 @@ nonisolated enum PetGiftError: Error, Equatable {
 }
 
 nonisolated enum PetGifts {
-    // 개발 빌드에서는 EOLLA_API_BASE(예: http://localhost:3000)가 있으면 그 서버로, 없으면 가짜 응답으로 돈다.
-    static var base: URL? {
+    // 개발 빌드에서는 EOLLA_API_BASE(예: http://localhost:3000)가 있으면 그 서버로 보낸다. 없으면 실제 서버다.
+    static var base: URL {
         #if DEBUG
         if let base = ProcessInfo.processInfo.environment["EOLLA_API_BASE"], let url = URL(string: base) { return url }
-        return nil
-        #else
-        return URL(string: "https://api.eolla.hidly.dev")!
         #endif
+        return URL(string: "https://api.eolla.hidly.dev")!
     }
 
     private static let session = URLSession(configuration: .ephemeral)
@@ -120,31 +118,24 @@ nonisolated enum PetGifts {
     }
 
     static func pending(user: String) async throws(PetGiftError) -> Pending {
-        var result: Pending
-        if let base {
-            var components = URLComponents(url: base.appending(path: "v1/gifts"), resolvingAgainstBaseURL: false)!
-            components.queryItems = [URLQueryItem(name: "user", value: user), URLQueryItem(name: "platform", value: platform), URLQueryItem(name: "version", value: version)]
-            struct Body: Decodable { let gifts: [PetGift]; let grants: [GrantBody.Grant]? }
-            let data = try await send(URLRequest(url: components.url!, timeoutInterval: 20))
-            guard let body = try? decoder.decode(Body.self, from: data) else { throw .failed }
-            result = Pending(gifts: body.gifts, grants: body.grants ?? [])
-        } else {
-            result = await Mock.shared.pending()
-        }
+        var components = URLComponents(url: base.appending(path: "v1/gifts"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "user", value: user), URLQueryItem(name: "platform", value: platform), URLQueryItem(name: "version", value: version)]
+        struct Body: Decodable { let gifts: [PetGift]; let grants: [GrantBody.Grant]? }
+        let data = try await send(URLRequest(url: components.url!, timeoutInterval: 20))
+        guard let body = try? decoder.decode(Body.self, from: data) else { throw .failed }
+        var result = Pending(gifts: body.gifts, grants: body.grants ?? [])
         result.gifts = result.gifts.map { var gift = $0; gift.user = user; return gift }
         return result
     }
 
     // 선물 하나를 받는다.
     static func claim(_ gift: PetGift, user: String) async throws(PetGiftError) -> PetGrant {
-        guard let base else { return try await Mock.shared.claim(gift.id) }
         return try await grant(base.appending(path: "v1/gifts/\(gift.id)/claim"), ["user": user, "platform": platform, "version": version], source: "gift")
     }
 
     // 프로모션 코드를 쓴다. 앞뒤 공백은 빼고 대문자로 보낸다.
     static func redeem(_ code: String, user: String) async throws(PetGiftError) -> PetGrant {
         let code = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard let base else { return try await Mock.shared.redeem(code) }
         return try await grant(base.appending(path: "v1/codes/redeem"), ["user": user, "code": code, "platform": platform, "version": version], source: "code")
     }
 
@@ -189,125 +180,12 @@ nonisolated enum PetGifts {
         default: throw .failed
         }
     }
-
-    // 서버가 생기기 전 화면을 확인하는 가짜 응답(개발 빌드에서 EOLLA_API_BASE가 없을 때). 앱을 다시 열면 처음으로 돌아간다.
-    // 선물 넷(산타 모자 3일, 목줄 무기한, 슈퍼푸드 3개, 이 버전이 모르는 새 아이템)과 코드 다섯(SANTA7: 산타 모자 7일, COLLAR: 목줄 무기한,
-    // FOOD5: 슈퍼푸드 5개, OLD: 기한 지난 코드, NEW: 업데이트가 필요한 아이템)이 있다.
-    actor Mock {
-        static let shared = Mock()
-        private var gifts = Mock.seed()
-        private static func seed() -> [PetGift] {
-            [
-                PetGift(id: "mock-gift-santa", item: "santa-hat", sentAt: Date().addingTimeInterval(-3600), days: 3, message: "메리 크리스마스!", name: nil, minVersion: "1.2.0"),
-                PetGift(id: "mock-gift-collar", item: "collar", sentAt: Date().addingTimeInterval(-86400), days: nil, message: nil, name: nil, minVersion: "1.2.0"),
-                PetGift(id: "mock-gift-superfood", item: "superfood", sentAt: Date().addingTimeInterval(-7200), days: nil, message: "맛있게 먹어!", kind: "consumable", count: 3,
-                        name: nil, minVersion: "1.2.0"),
-                PetGift(id: "mock-gift-chest", item: "rare-chest", sentAt: Date().addingTimeInterval(-600), days: nil, message: "특별한 친구를 만나 보세요!",
-                        kind: "consumable", count: 2, name: nil, minVersion: "1.2.0"),
-                PetGift(id: "mock-gift-custom-chest", item: Mock.customChest.id, sentAt: Date().addingTimeInterval(-300), days: nil, message: "관리자가 만든 상자",
-                        kind: "consumable", count: 1, name: Mock.customChest.name, minVersion: "1.2.0", definition: Mock.customChest),
-                PetGift(id: "mock-gift-future", item: "reindeer-antlers", sentAt: Date().addingTimeInterval(-172800), days: 14, message: nil,
-                        name: ["ko": "루돌프 뿔", "en": "Reindeer Antlers", "ja": "トナカイのつの", "zh-Hans": "驯鹿角"], minVersion: "9.0.0"),
-            ]
-        }
-        private var used: Set<String> = []
-        private var issuedCodes: [String: PetGift] = [:]
-        // 받은 선물과 쓴 코드가 준 기록. 다시 받으면 같은 기록을 준다(서버 계약 2, 3). 최근 받은 기록(grants)으로도 돌려준다.
-        private var claimed: [String: PetGrant] = [:]
-        private var redeemed: [String: PetGrant] = [:]
-
-        func issueCode(_ gift: PetGift) -> String {
-            let code = UUID().uuidString.uppercased()
-            issuedCodes[code] = gift
-            return code
-        }
-
-        // 디버그 패널: 선물을 하나 더 보낸다. 다음 확인 때 목록에 나온다.
-        func add(item: String, days: Int?, minVersion: String?, message: String?, kind: String? = nil, count: Int? = nil, name: [String: String]? = nil, description: [String: String]? = nil) {
-            gifts.append(PetGift(id: "mock-gift-\(UUID().uuidString.lowercased())", item: item, sentAt: Date(), days: days, message: message,
-                                 kind: kind, count: count, name: name, description: description, minVersion: minVersion))
-        }
-
-        // 디버그 패널: 가짜 서버를 처음 상태(선물 셋, 안 쓴 코드)로 돌린다.
-        func reset() {
-            gifts = Self.seed()
-            used = []
-            issuedCodes = [:]
-            claimed = [:]
-            redeemed = [:]
-        }
-
-        func pending() async -> Pending {
-            try? await Task.sleep(for: .milliseconds(400))
-            let grants = (Array(claimed.values) + Array(redeemed.values)).map {
-                GrantBody.Grant(id: $0.id, item: $0.item, kind: $0.kind.rawValue, count: $0.count, name: $0.name, description: $0.description,
-                                receivedAt: $0.receivedAt, expiresAt: $0.expiresAt, definition: $0.definition, source: $0.source)
-            }
-            return Pending(gifts: gifts, grants: grants)
-        }
-
-        func claim(_ id: String) async throws(PetGiftError) -> PetGrant {
-            try? await Task.sleep(for: .milliseconds(400))
-            if let again = claimed[id] { return again }
-            guard let gift = gifts.first(where: { $0.id == id }) else { throw .notFound }
-            if let minimum = gift.minVersion, !PetGifts.appVersion(atLeast: minimum) { throw .updateRequired }
-            if !PetGifts.knowsKind(gift.kind) { throw .updateRequired }
-            gifts.removeAll { $0.id == id }
-            let grant = await make(gift.item, days: gift.days, kind: gift.kind, count: gift.count ?? 1, source: "gift", name: gift.name, description: gift.description, definition: gift.definition)
-            claimed[id] = grant
-            return grant
-        }
-
-        func redeem(_ code: String) async throws(PetGiftError) -> PetGrant {
-            try? await Task.sleep(for: .milliseconds(400))
-            if let again = redeemed[code] { return again }
-            let grant = try await firstRedeem(code)
-            redeemed[code] = grant
-            return grant
-        }
-
-        private func firstRedeem(_ code: String) async throws(PetGiftError) -> PetGrant {
-            if let gift = issuedCodes.removeValue(forKey: code) {
-                used.insert(code)
-                return await make(gift.item, days: gift.days, kind: gift.kind, count: gift.count ?? 1, source: "code",
-                                  name: gift.name, description: gift.description, definition: gift.definition)
-            }
-            if used.contains(code) { throw .alreadyClaimed }
-            let codes: [String: (String, Int?, Int)] = ["SANTA7": ("santa-hat", 7, 1), "COLLAR": ("collar", nil, 1), "FOOD5": ("superfood", nil, 5),
-                                                        "CHEST": ("rare-chest", nil, 1), "CHEST3": ("rare-chest", nil, 3)]
-            if code == "OLD" { throw .expired }
-            if code == "NEW" { throw .updateRequired }
-            if code == "MYCHEST" {
-                guard used.insert(code).inserted else { throw .alreadyClaimed }
-                return await make(Mock.customChest.id, days: nil, kind: "consumable", count: 1, source: "code", definition: Mock.customChest)
-            }
-            guard let (item, days, count) = codes[code] else { throw .notFound }
-            guard used.insert(code).inserted else { throw .alreadyClaimed }
-            return await make(item, days: days, kind: nil, count: count, source: "code")
-        }
-
-        private func make(_ item: String, days: Int?, kind: String?, count: Int, source: String, name: [String: String]? = nil, description: [String: String]? = nil, definition: PetConsumable? = nil) async -> PetGrant {
-            let now = Date()
-            return await PetGrant(id: "mock-\(UUID().uuidString.lowercased())", item: item, kind: definition != nil ? .consumable : PetGifts.kind(kind, item: item) ?? .outfit, count: count,
-                                  receivedAt: now, expiresAt: days.map { now.addingTimeInterval(Double($0) * 86400) }, source: source, name: name, description: description, definition: definition)
-        }
-
-        // 관리자가 만든 커스텀 상자의 예. 번들에 없고 서버가 정의를 실어 보낸다. 고양이 특별 품종 셋과 털색을 정한 페르시안, 금빛 무늬 20%.
-        nonisolated static let customChest = PetConsumable(
-            id: "custom-cat-chest", category: "etc", effect: "open-chest", model: nil,
-            name: ["ko": "고양이 보물상자", "en": "Cat Treasure Chest", "ja": "ねこの宝箱", "zh-Hans": "猫咪宝箱"],
-            description: ["ko": "고양이 특별 품종만 들어 있는 상자", "en": "A chest with special cat breeds only", "ja": "特別なねこの品種だけが入った宝箱", "zh-Hans": "只装有特别猫咪品种的宝箱"],
-            minVersion: "1.2.0",
-            chest: PetChest(pool: [PetChest.Entry(species: "russianblue", weight: 3), PetChest.Entry(species: "mainecoon", weight: 3),
-                                   PetChest.Entry(species: "ragdoll", weight: 3), PetChest.Entry(species: "persian", colors: ["white"], weight: 1)],
-                            goldenChance: 0.2, colors: ["wood": "1F4E5F", "trim": "C9D6DF", "gem": "6FD3F2", "glow": "9BE7FF"]))
-    }
 }
 
 // 선물함과 코드 입력의 상태(EOLLA-292). 앱 전체에 하나다(관리 창 위쪽 버튼의 개수와 알림이 같은 목록을 본다).
 // 서버(AWS Lambda) 요청을 아끼려고 받을 선물은 하루에 한 번만 묻는다(사용자 결정, 2026-12-05). 켤 때, 1시간마다, 깨어날 때 마지막 확인에서
 // 24시간이 지났는지 보고, 지났을 때만 묻는다. 받은 목록은 이 Mac에 기억해 두고 아이템 화면을 열 때는 그 목록을 보인다.
-// 선물함의 새로 고침 버튼은 사용자가 누를 때만 바로 묻는다. 선물 받는 번호가 아직 없으면(아이템 화면을 연 적 없음) 묻지 않는다. 받을 선물이 있을 수 없다.
+// 선물함의 새로 고침 버튼과 선물 알림 누르기는 하루 규칙과 상관없이 바로 묻는다. 선물 받는 번호가 아직 없으면(아이템 화면을 연 적 없음) 묻지 않는다. 받을 선물이 있을 수 없다.
 // 저절로 확인해서 처음 보는 선물이 있으면 "깜짝 선물이 도착했어요" 알림을 보낸다(돌봄 알림 권한을 같이 쓴다). 누르면 아이템 화면을 연다.
 @MainActor
 final class PetGiftInbox: ObservableObject {

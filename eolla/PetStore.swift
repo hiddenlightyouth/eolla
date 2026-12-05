@@ -2853,11 +2853,6 @@ final class PetStore: ObservableObject {
     }
 
     // 디버그 패널: 커스텀 보물상자를 서버에서 받은 것처럼 정의와 함께 넣는다.
-    func debugGrantCustomChest(_ definition: PetConsumable, count: Int) {
-        receive(PetGrant(id: "debug-\(UUID().uuidString.lowercased())", item: definition.id, kind: .consumable, count: count, receivedAt: Date(),
-                         expiresAt: nil, source: "debug", definition: definition))
-    }
-
     func debugGrantConsumable(_ item: String, count: Int) {
         receive(PetGrant(id: "debug-\(UUID().uuidString.lowercased())", item: item, kind: .consumable, count: count, receivedAt: Date(),
                          expiresAt: nil, source: "debug"))

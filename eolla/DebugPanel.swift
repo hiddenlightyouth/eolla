@@ -91,9 +91,6 @@ struct DebugPanelView: View {
     @ObservedObject private var shop = BreedShop.shared
     @State private var copied = false
     @ObservedObject private var inbox = PetGiftInbox.shared
-    @State private var giftName = ""
-    @State private var itemDescription = ""
-    @State private var issuingCode = false
     @State private var giftNotice: String?
     private static let tabs = ["상태", "동작", "환경", "아이템", "관리자"]
 
@@ -294,8 +291,8 @@ struct DebugPanelView: View {
         }
     }
 
-    // 아이템 탭(EOLLA-292): 받기, 받은 기록마다 기한 조정과 지우기, 입기와 크기, 소모 아이템, 선물함의 하루 한 번 확인과 알림, 가짜 서버.
-    // 개발 빌드의 아이템 화면은 서버 대신 가짜 선물과 코드(SANTA7, COLLAR, FOOD5, OLD, NEW)로 받는다. EOLLA_API_BASE가 있으면 그 서버를 쓴다.
+    // 아이템 탭(EOLLA-292): 받기, 받은 기록마다 기한 조정과 지우기, 입기와 크기, 소모 아이템, 선물함의 하루 한 번 확인과 알림.
+    // 선물과 코드는 개발 빌드도 실제 서버로 받는다(관리자 페이지에서 보낸다). EOLLA_API_BASE가 있으면 그 서버를 쓴다.
     private var itemsTab: some View {
         VStack(alignment: .leading, spacing: 14) {
             group("치장 받기") {
@@ -331,13 +328,12 @@ struct DebugPanelView: View {
                     }
                 }
             }
-            // 보물상자(EOLLA-295): 번들 상자 받기, 커스텀 상자(가짜 서버의 예) 받기, 자리를 채워 열 수 없는 경우 보기.
+            // 보물상자(EOLLA-295): 번들 상자 받기, 자리를 채워 열 수 없는 경우 보기. 커스텀 상자는 관리자 페이지에서 보낸다.
             group("보물상자", note: "자라는 펫 \(store.raisingCount)/\(PetStore.raisingLimit)" + (store.knownChests.isEmpty ? "" : ", " + store.knownChests.map { "\($0.id) \(store.consumableCount($0.id))개" }.joined(separator: ", "))) {
                 ForEach(PetOutfits.consumables.filter(\.isChest)) { item in
                     pill("\(item.id) +1") { store.debugGrantConsumable(item.id, count: 1) }
                     pill("\(item.id) +3") { store.debugGrantConsumable(item.id, count: 3) }
                 }
-                pill("커스텀 상자 +1") { store.debugGrantCustomChest(PetGifts.Mock.customChest, count: 1) }
                 pill("자리 채우기(알 넣기)", disabled: store.raisingCount >= PetStore.raisingLimit) { store.debugFillRaising() }
                 ForEach(store.knownChests) { item in
                     pill("\(item.id) 모두 지우기", tint: DebugStyle.warn, disabled: store.consumableCount(item.id) == 0) { store.removeConsumable(item.id) }
@@ -358,7 +354,7 @@ struct DebugPanelView: View {
                 tile("선물 받는 번호") { value(store.habitat.giftID ?? "없음") }
                 tile("마지막 확인") { value(inbox.checkedAt.map { Self.stamp($0) } ?? "없음") }
                 tile("받을 선물") { value("\(inbox.gifts.count)개") }
-                tile("서버") { value(PetGifts.base?.absoluteString ?? "가짜 응답") }
+                tile("서버") { value(PetGifts.base.absoluteString) }
             }
             group("선물함", note: giftNotice) {
                 pill("하루 규칙대로 확인") { Task { await inbox.debugCheckIfDue(); giftNotice = "확인함" } }
@@ -373,28 +369,6 @@ struct DebugPanelView: View {
                 }
                 pill("확인 기록 지우기", tint: DebugStyle.warn) { inbox.debugForget(); giftNotice = "지움" }
                 pill("번호 새로 만들기", tint: DebugStyle.warn) { store.debugResetGiftID(); inbox.debugForget(); _ = store.ensureGiftID() }
-            }
-            group("가짜 서버", note: PetGifts.base == nil ? "코드: SANTA7, COLLAR, FOOD5, OLD, NEW" : "실제 서버를 쓰는 중") {
-                TextField("아이템 이름", text: $giftName)
-                TextField("설명", text: $itemDescription, axis: .vertical)
-                Toggle("프로모션 코드", isOn: $issuingCode)
-                ForEach(PetOutfits.all) { item in
-                    pill("\(PetContent.localized(item.name)) 3일") {
-                        issueMockItem(item.id, days: 3, kind: "outfit", count: 1, version: item.minVersion)
-                    }
-                }
-                ForEach(PetOutfits.consumables) { item in
-                    pill("\(PetContent.localized(item.name)) 3개") {
-                        issueMockItem(item.id, days: nil, kind: "consumable", count: 3, version: item.minVersion)
-                    }
-                }
-                pill("업데이트 필요 선물") {
-                    Task {
-                        await PetGifts.Mock.shared.add(item: "future-item", days: 7, minVersion: "9.0.0", message: nil, name: ["ko": "새 아이템", "en": "New Item"])
-                        giftNotice = "보냄, 확인하면 나와요"
-                    }
-                }
-                pill("처음 상태로", tint: DebugStyle.warn) { Task { await PetGifts.Mock.shared.reset(); giftNotice = "처음 상태로" } }
             }
         }
     }
@@ -623,25 +597,6 @@ struct DebugPanelView: View {
     }
 
     // 이름표 붙은 묶음. 버튼이 폭을 넘으면 다음 줄로 넘긴다(FlowRow).
-    private func issueMockItem(_ item: String, days: Int?, kind: String, count: Int, version: String?) {
-        let name = giftName.isEmpty ? nil : [AppLanguage.running.rawValue: giftName]
-        let description = itemDescription.isEmpty ? nil : [AppLanguage.running.rawValue: itemDescription]
-        Task {
-            if issuingCode {
-                let gift = PetGift(id: UUID().uuidString, item: item, sentAt: Date(), days: days, message: nil,
-                                   kind: kind, count: count, name: name, description: description, minVersion: version)
-                let code = await PetGifts.Mock.shared.issueCode(gift)
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(code, forType: .string)
-                giftNotice = "프로모션 코드를 복사했어요"
-            } else {
-                await PetGifts.Mock.shared.add(item: item, days: days, minVersion: version, message: nil, kind: kind, count: count,
-                                               name: name, description: description)
-                giftNotice = "보냄, 확인하면 나와요"
-            }
-        }
-    }
-
     private func group(_ title: String, note: String? = nil, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {

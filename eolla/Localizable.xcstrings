@@ -12629,30 +12629,30 @@
         }
       }
     },
-    "아직 받은 아이템이 없어요. 선물이나 코드로 받을 수 있어요." : {
+    "아이템이 없어요" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No items yet. You can get them from gifts or codes."
+            "value" : "No items"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "まだアイテムがありません。ギフトやコードで受け取れます。"
+            "value" : "アイテムがありません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "아직 받은 아이템이 없어요. 선물이나 코드로 받을 수 있어요."
+            "value" : "아이템이 없어요"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "还没有道具。可以通过礼物或兑换码获得。"
+            "value" : "没有道具"
           }
         }
       }
