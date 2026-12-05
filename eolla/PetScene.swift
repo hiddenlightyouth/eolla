@@ -469,6 +469,9 @@ final class PetSceneController {
     private let turn = SCNNode()
     // turn의 부모. 들렸을 때 머리 위를 축으로 흔들리는 움직임과 눌렸다 펴지는 움직임을 여기에 준다(프레임 구동).
     private let sway = SCNNode()
+    // sway와 turn 사이. 관리 창에서 위아래로 끌어 돌린 각도를 화면 가로축으로만 준다(EOLLA-286).
+    // 회전축은 몸 가운데라 거꾸로 돌려도 무대 밖으로 나가지 않는다. 돌리지 않을 때는 변환이 없다.
+    private let tumble = SCNNode()
     private var body = SCNNode()
     private var parts: [String: SCNNode] = [:]
     // 재질은 장면마다 한 벌만 만들어 모든 자세 모델이 같이 쓴다. 색은 applyPaint가 칠한다.
@@ -571,7 +574,8 @@ final class PetSceneController {
         glow = addLight(.ambient, intensity: 0)
         glow.light?.color = Self.glowColor
         turn.eulerAngles.x = 0.22
-        sway.addChildNode(turn)
+        tumble.addChildNode(turn)
+        sway.addChildNode(tumble)
         scene.rootNode.addChildNode(sway)
         scene.rootNode.addChildNode(effects.root)
     }
@@ -704,11 +708,15 @@ final class PetSceneController {
     var lean = CGPoint.zero { didSet { if (lean == .zero) != (oldValue == .zero) { refreshFrameRate() } } }
     private var leanNow = CGPoint.zero
     private var heartAt: CFTimeInterval = -9
-    // 관리 창 무대에서 펫을 좌우로 끌어 돌려 본 각도(EOLLA-281). 펫이 스스로 정한 방향(yaw)에 더한다.
+    // 관리 창 무대에서 펫을 끌어 돌려 본 각도(EOLLA-281). 좌우(spin)는 펫이 스스로 정한 방향(yaw)에 더하고,
+    // 위아래(tilt)는 tumble 노드로 화면 가로축을 따라 한 바퀴 돌린다(EOLLA-286).
     // 도는 동안은 거울상을 바꾸지 않는다. 옆과 뒤에서도 머리와 몸이 붙어 보여(여러 각도로 그려 확인, 2026-12-05) 한 바퀴를 다 돌린다.
-    // 놓으면 끈 속도로 조금 더 돌다가 멈추고, 2.5초 뒤 가까운 쪽으로 원래 방향에 돌아온다. 먹는 중에는 돌지 않는다.
+    // 놓으면 끈 속도로 조금 더 돌다가 멈추고, 5초 뒤 가까운 쪽으로 원래 방향에 돌아온다(사용자 요청, 2026-12-05). 먹는 중에는 돌지 않는다.
     private var spin: CGFloat = 0
     private var spinSpeed: CGFloat = 0
+    private var tilt: CGFloat = 0
+    private var tiltSpeed: CGFloat = 0
+    private static let spinReturnDelay: CFTimeInterval = 5
     private var spinning = false
     private var spinTouchedAt: CFTimeInterval = 0
     private var spinLively = false { didSet { if spinLively != oldValue { refreshFrameRate() } } }
@@ -1310,7 +1318,7 @@ final class PetSceneController {
             let tilt = walkModel ? Self.walkTilt : 0.22
             if abs(turn.eulerAngles.x - tilt) > 0.001 { turn.eulerAngles.x += (tilt - turn.eulerAngles.x) * min(1, dt * 6) }
         }
-        if spin == 0, !spinning { mirrorForYaw(dt: dt, want: wantYaw) }
+        if spin == 0, tilt == 0, !spinning { mirrorForYaw(dt: dt, want: wantYaw) }
         tuckTail()
         placeShadow(height: height, hidden: false, faint: held)
     }
@@ -1506,52 +1514,97 @@ final class PetSceneController {
         guard mealID == nil, !key.isEmpty else { return false }
         spinning = true
         spinSpeed = 0
+        tiltSpeed = 0
         spinTouchedAt = CACurrentMediaTime()
         spinLively = true
+        // 위아래로 돌리기 전 제자리에서 몸 가운데를 잰다. 이미 기울어 있으면 처음 잰 축을 그대로 쓴다.
+        if tilt == 0 {
+            let bounds = worldBounds()
+            let center = SCNVector3(0, (bounds.minY + bounds.maxY) / 2, bounds.floor.z)
+            tumble.position = center
+            tumble.pivot = SCNMatrix4MakeTranslation(center.x, center.y, center.z)
+        }
         return true
     }
 
-    func spin(by angle: CGFloat) {
+    // yaw는 좌우로 끈 각도, pitch는 위아래로 끈 각도다(아래로 끌면 양수).
+    func spin(by yaw: CGFloat, pitch: CGFloat = 0) {
         guard spinning else { return }
-        spin += angle
+        spin += yaw
+        tilt += pitch
         spinTouchedAt = CACurrentMediaTime()
         // 움직임 줄이기와 멈춘 장면은 프레임 구동이 없으므로 여기서 바로 돌린다.
-        if !driving || scene.isPaused { turn.eulerAngles.y = yaw + spin }
+        if !driving || scene.isPaused {
+            turn.eulerAngles.y = self.yaw + spin
+            applyTilt()
+        }
     }
 
-    // speed는 놓기 직전 끈 속도(초당 라디안)다.
-    func endSpin(speed: CGFloat) {
+    // speed는 놓기 직전 끈 속도(초당 라디안)다. x는 좌우, y는 위아래.
+    func endSpin(speed: CGPoint) {
         guard spinning else { return }
         spinning = false
         spinTouchedAt = CACurrentMediaTime()
         if driving, !scene.isPaused {
-            spinSpeed = max(-14, min(14, speed))
+            spinSpeed = max(-14, min(14, speed.x))
+            tiltSpeed = max(-14, min(14, speed.y))
             return
         }
         // 움직임 줄이기: 관성 없이 가까운 쪽으로 원래 방향에 돌아온다.
         spin = spin.remainder(dividingBy: 2 * .pi)
+        tilt = tilt.remainder(dividingBy: 2 * .pi)
         turn.eulerAngles.y = yaw + spin
+        applyTilt()
         spin = 0
+        tilt = 0
         SCNTransaction.begin()
         SCNTransaction.animationDuration = 0.45
         SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         turn.eulerAngles.y = yaw
+        applyTilt()
         SCNTransaction.commit()
         spinLively = false
     }
 
+    // 오일러 각을 통째로 넣는다. 한 성분만 바꾸면 SceneKit이 90도를 넘은 회전을 다른 각으로 풀어 되돌릴 수 있다.
+    private func applyTilt() {
+        tumble.eulerAngles = SCNVector3(tilt, 0, 0)
+    }
+
+    // 모델이 바뀌거나 먹기 시작할 때 돌려 본 각도를 버린다.
+    private func dropSpin() {
+        if spin != 0 { turn.eulerAngles.y -= spin }
+        spin = 0
+        spinSpeed = 0
+        tilt = 0
+        tiltSpeed = 0
+        applyTilt()
+    }
+
     private func stepSpin(_ now: CFTimeInterval, dt: CGFloat) {
-        guard !spinning else { return }
-        guard spin != 0 || spinSpeed != 0 else { if spinLively { spinLively = false }; return }
-        if spinSpeed != 0 {
+        // 끄는 동안 좌우 각도는 tick이 매 프레임 turn에 넣고, 위아래 각도는 여기서 넣는다.
+        guard !spinning else { applyTilt(); return }
+        guard spin != 0 || spinSpeed != 0 || tilt != 0 || tiltSpeed != 0 else { if spinLively { spinLively = false }; return }
+        if spinSpeed != 0 || tiltSpeed != 0 {
             spin += spinSpeed * dt
-            spinSpeed *= exp(-dt * 3.5)
-            if abs(spinSpeed) < 0.05 { spinSpeed = 0; spinTouchedAt = now }
-        } else if now - spinTouchedAt > 2.5 {
+            tilt += tiltSpeed * dt
+            let decay = exp(-dt * 3.5)
+            spinSpeed *= decay
+            tiltSpeed *= decay
+            if abs(spinSpeed) < 0.05 { spinSpeed = 0 }
+            if abs(tiltSpeed) < 0.05 { tiltSpeed = 0 }
+            if spinSpeed == 0, tiltSpeed == 0 { spinTouchedAt = now }
+        } else if now - spinTouchedAt > Self.spinReturnDelay {
+            let ease = min(1, dt * 3)
             spin = spin.remainder(dividingBy: 2 * .pi)
-            spin -= spin * min(1, dt * 3)
-            if abs(spin) < 0.002 { spin = 0; spinLively = false }
+            spin -= spin * ease
+            tilt = tilt.remainder(dividingBy: 2 * .pi)
+            tilt -= tilt * ease
+            if abs(spin) < 0.002 { spin = 0 }
+            if abs(tilt) < 0.002 { tilt = 0 }
+            if spin == 0, tilt == 0 { spinLively = false }
         }
+        applyTilt()
     }
 
     func fit(aspect: CGFloat, fill: CGFloat) {
@@ -2532,9 +2585,7 @@ final class PetSceneController {
     private func show(_ id: String, sitting: Bool = false) {
         guard key != id else { return }
         // 모델이 바뀌면(자람, 먹기, 펫 바꾸기) 돌려 본 각도를 버린다. 새 모델은 제 방향에서 크기를 측정한다(fit).
-        if spin != 0 { turn.eulerAngles.y -= spin }
-        spin = 0
-        spinSpeed = 0
+        dropSpin()
         rebuild(id, sitting: sitting)
         key = id
         palette = ""
@@ -2649,9 +2700,7 @@ final class PetSceneController {
         }
         mealID = meal.id
         // 먹이 연출은 방향을 직접 정하므로 돌려 본 각도를 버린다.
-        if spin != 0 { turn.eulerAngles.y -= spin }
-        spin = 0
-        spinSpeed = 0
+        dropSpin()
         spinning = false
         spinLively = false
         let side: CGFloat = meal.side < 0 ? -1 : 1
@@ -3352,7 +3401,7 @@ final class PetSCNView: SCNView {
     var spins = false
     private var pressAt: NSPoint?
     private var spinDragging = false
-    private var dragSpeed: CGFloat = 0
+    private var dragSpeed = CGPoint.zero
     private var lastDragAt: TimeInterval = 0
     // 한 바퀴를 끄는 데 드는 거리는 520pt쯤이다(관리 창 무대 폭과 비슷).
     private static let spinPerPoint: CGFloat = 0.012
@@ -3364,7 +3413,7 @@ final class PetSCNView: SCNView {
             guard onTap != nil || spins else { super.mouseDown(with: event); return }
             pressAt = convert(event.locationInWindow, from: nil)
             spinDragging = false
-            dragSpeed = 0
+            dragSpeed = .zero
             lastDragAt = event.timestamp
             return
         }
@@ -3384,10 +3433,13 @@ final class PetSCNView: SCNView {
                 spinDragging = true
                 NSCursor.closedHand.push()
             }
-            let angle = event.deltaX * Self.spinPerPoint
-            controller?.spin(by: angle)
+            // 위아래로 끌면 화면 가로축으로 돈다(EOLLA-286). deltaY는 아래로 끌 때 양수라 펫 윗면이 앞으로 넘어온다.
+            let yaw = event.deltaX * Self.spinPerPoint, pitch = event.deltaY * Self.spinPerPoint
+            controller?.spin(by: yaw, pitch: pitch)
             let dt = event.timestamp - lastDragAt
-            if dt > 0 { dragSpeed = dragSpeed * 0.4 + angle / CGFloat(dt) * 0.6 }
+            if dt > 0 {
+                dragSpeed = CGPoint(x: dragSpeed.x * 0.4 + yaw / CGFloat(dt) * 0.6, y: dragSpeed.y * 0.4 + pitch / CGFloat(dt) * 0.6)
+            }
             lastDragAt = event.timestamp
             return
         }
@@ -3402,7 +3454,7 @@ final class PetSCNView: SCNView {
                 spinDragging = false
                 NSCursor.pop()
                 // 멈춘 뒤에 떼면 더 돌지 않는다.
-                controller?.endSpin(speed: event.timestamp - lastDragAt > 0.08 ? 0 : dragSpeed)
+                controller?.endSpin(speed: event.timestamp - lastDragAt > 0.08 ? .zero : dragSpeed)
             } else {
                 onTap?()
             }
