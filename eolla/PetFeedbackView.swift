@@ -4,12 +4,13 @@ import SwiftUI
 // 관리 창 전체에 펼친다(설정, 도감과 같은 PetPage). 따로 작은 창을 띄우지 않는다(사용자 결정, 2026-11-12).
 // 보낼 진단 정보는 "함께 전송되는 정보"에 모두 보여 준다(App Store 심사 지침 5.1.1). 보내는 방법과 형식은 PetFeedback에 있다.
 // 낙관적으로 처리한다(사용자 결정, 2026-11-30): 전송을 누르면 바로 감사 화면을 보이고, 실제 전송과 다시 보내기는
-// PetFeedbackOutbox가 뒤에서 한다. 그래서 이 화면에는 보내는 중이나 실패 안내가 없다.
+// PetFeedbackOutbox가 뒤에서 한다. 대기열에 저장하지 못했을 때만 실패를 안내한다.
 // 문구는 사용자가 피드백 화면 문구 정리 문서에서 정했다(2026-11-30).
 struct PetFeedbackView: View {
     @EnvironmentObject private var store: PetStore
     @ObservedObject private var draft = PetFeedbackDraft.shared
     var onClose: () -> Void = {}
+    @State private var saveFailed = false
     @State private var sent = false
     // 감사 화면 문구를 고르려고 보낸 순간의 선택을 기억한다(쓰던 글은 보내자마자 비운다).
     @State private var sentWithEmail = false
@@ -41,6 +42,10 @@ struct PetFeedbackView: View {
             messageField
             replyField
             contextList
+            if saveFailed {
+                Label("피드백을 저장하지 못했습니다. 다시 시도해 주세요.", systemImage: "exclamationmark.circle")
+                    .petFont(13).foregroundStyle(HabitatStyle.danger)
+            }
             footer
         }
     }
@@ -200,8 +205,15 @@ struct PetFeedbackView: View {
         guard canSend, !coolingDown(Date()) else { return }
         let requestId = UUID()
         let email = draft.wantsReply ? draft.email : nil
-        guard let body = try? PetFeedback.body(requestId: requestId, message: draft.message, email: email, context: context) else { return }
-        PetFeedbackOutbox.shared.enqueue(id: requestId, body: body)
+        do {
+            let body = try PetFeedback.body(requestId: requestId, message: draft.message, email: email, context: context)
+            try PetFeedbackOutbox.shared.enqueue(id: requestId, body: body)
+        } catch {
+            saveFailed = true
+            AccessibilityNotification.Announcement(String(localized: "피드백을 저장하지 못했습니다. 다시 시도해 주세요.")).post()
+            return
+        }
+        saveFailed = false
         sentWithEmail = email != nil
         draft.clear()
         sent = true

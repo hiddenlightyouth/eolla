@@ -350,6 +350,9 @@ struct PetOnboardingView: View {
     @State private var color = PetPalette.defaultID
     @State private var name = ""
     @State private var keepInCloud = false
+    // 첫 알을 받기 전에 iCloud의 기존 기록을 기다리는 중(EOLLA-282). 빈 계정은 알림이 오지 않으므로 잠시 뒤 "알 받기"를 보인다.
+    @State private var waitingForCloud = false
+    @State private var canSkipCloudWait = false
     // 로그인 시 자동 실행은 온보딩에서 물어 고른 사람만 등록한다(App Store 심사 2.4.5, 사용자 결정 2026-11-17).
     @State private var launchAtLogin = false
     @State private var sequence: Task<Void, Never>?
@@ -384,13 +387,15 @@ struct PetOnboardingView: View {
                 .offset(y: eggShown || calm ? 0 : -72)
                 .offset(y: calm ? 0 : (floating ? -5 : 5))
                 .accessibilityLabel("작은 점무늬 알")
-            Text(title)
+            Text(waitingForCloud ? "iCloud에서 펫을 불러오는 중이에요" : title)
                 .petFont(26, .bold).lineSpacing(4).multilineTextAlignment(.center)
                 .frame(height: 80)
                 .accessibilityAddTraits(.isHeader)
                 .modifier(Reveal(shown: reveal >= 2, calm: calm))
             Group {
-                if step == Self.nameStep {
+                if waitingForCloud {
+                    Text(store.cloudStatus).petFont(14).foregroundStyle(HabitatStyle.secondary)
+                } else if step == Self.nameStep {
                     // 이름 입력: 옅은 캡슐 안에 가운데 정렬 이름과, 오른쪽 안쪽에 다른 이름을 뽑는 주사위.
                     ZStack(alignment: .trailing) {
                         TextField("이름", text: $name)
@@ -421,6 +426,23 @@ struct PetOnboardingView: View {
             Group {
                 if let message = store.storageMessage {
                     Text(message).petFont(12).foregroundStyle(HabitatStyle.muted)
+                } else if waitingForCloud {
+                    HStack(spacing: 10) {
+                        PetSoftButton(title: "이 Mac에만", symbol: "laptopcomputer", height: 40) {
+                            keepInCloud = false
+                            finish()
+                        }
+                        if canSkipCloudWait && !store.cloudBlocked {
+                            PetPrimaryButton(title: "알 받기", height: 40) {
+                                store.skipFirstCloudWait()
+                                receiveFirstEgg()
+                            }
+                            .keyboardShortcut(.defaultAction)
+                        } else {
+                            PetPrimaryButton(title: "다시 시도", height: 40) { store.syncCloudNow() }
+                        }
+                    }
+                    .frame(width: 340)
                 } else if step == 1 {
                     HStack(spacing: 10) {
                         PetSoftButton(title: "이 Mac에만", symbol: "laptopcomputer", height: 40) { keepInCloud = false; go(to: 2) }
@@ -484,7 +506,13 @@ struct PetOnboardingView: View {
             sequence = Task { await appear() }
             PetAnalytics.shared.log("tutorial_begin")
         }
-        .onDisappear { sequence?.cancel() }
+        .onChange(of: store.awaitingFirstCloudRecord) {
+            if waitingForCloud && !store.awaitingFirstCloudRecord && store.current == nil { receiveFirstEgg() }
+        }
+        .onDisappear {
+            sequence?.cancel()
+            if waitingForCloud && store.current != nil { completeRestored() }
+        }
     }
 
     // 알 도착, iCloud, 로그인 시 자동 실행, 사용 통계, 이름 순서다. 이름이 마지막 단계다.
@@ -552,22 +580,52 @@ struct PetOnboardingView: View {
         }
     }
 
+    // iCloud를 고르면 기존 기록이 내려오기 전에는 알을 받지 않는다(EOLLA-282). 기존 친구가 내려오면 그 친구로 온보딩을 마친다.
     private func finish() {
+        nameFocused = false
+        if launchAtLogin { LaunchAtLogin.shared.setEnabled(true) }
+        store.setCloudSync(keepInCloud)
+        guard store.awaitingFirstCloudRecord else { receiveFirstEgg(); return }
+        waitingForCloud = true
+        canSkipCloudWait = false
+        store.syncCloudNow()
+        sequence?.cancel()
+        sequence = Task {
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.3)) { canSkipCloudWait = true }
+        }
+    }
+
+    private func receiveFirstEgg() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         sequence?.cancel()
         sequence = Task {
-            nameFocused = false
             withAnimation(.easeIn(duration: 0.6)) { reveal = 0; eggShown = false }
             try? await Task.sleep(for: .seconds(0.65))
-            // iCloud에 이미 친구가 있으면 그 친구를 받고, 없으면 새로 분양한다.
-            store.setCloudSync(keepInCloud)
-            if launchAtLogin { LaunchAtLogin.shared.setEnabled(true) }
-            store.adopt(species: species, color: color, name: trimmed.isEmpty ? nil : trimmed)
-            PetAnalytics.shared.log("tutorial_complete", ["cloud_sync": keepInCloud, "launch_at_login": launchAtLogin, "name_empty": trimmed.isEmpty])
+            waitingForCloud = false
+            store.adopt(species: species, color: color, name: trimmed.isEmpty ? nil : trimmed, firstOnly: true)
+            // 받지 못했으면(저장할 수 없거나 아직 기다려야 하면) 화면을 되돌린다.
+            guard store.current != nil else {
+                waitingForCloud = store.awaitingFirstCloudRecord
+                withAnimation(.easeOut(duration: 0.4)) { reveal = 4; eggShown = true }
+                return
+            }
+            logComplete()
             // 바탕화면 구석에 나타난 알이 한 번 콩닥해 어디에 왔는지 알린다.
             try? await Task.sleep(for: .seconds(0.8))
             store.welcome()
         }
+    }
+
+    // iCloud에서 기존 친구가 내려와 온보딩 화면이 닫힐 때 부른다. 새 알을 받지 않았으므로 콩닥 연출은 하지 않는다.
+    private func completeRestored() {
+        waitingForCloud = false
+        logComplete()
+    }
+
+    private func logComplete() {
+        PetAnalytics.shared.log("tutorial_complete", ["cloud_sync": keepInCloud, "launch_at_login": launchAtLogin, "name_empty": name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty])
     }
 }
 
@@ -1114,7 +1172,7 @@ struct PetCollectionView: View {
     var body: some View {
         ZStack {
             if showingOdds {
-                PetOddsView(onClose: { showingOdds = false }, met: store.metSpecies).transition(.opacity)
+                PetOddsView(onClose: { showingOdds = false }, met: store.metSpecies, eggArrived: store.doorEgg != nil).transition(.opacity)
             } else {
                 collection.transition(.opacity)
             }
