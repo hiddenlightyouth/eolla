@@ -101,8 +101,10 @@ nonisolated enum PetConsumableEffect: String, CaseIterable, Sendable {
 
 // 소모 아이템(보물상자 말고)을 지금 쓸 수 없는 까닭(PetStore.useBlock). 아이템 화면의 설명 창과 VoiceOver가 이 글을 읽는다.
 nonisolated enum PetUseBlock: String, Sendable {
-    // 남은 것이 없거나 기한이 지났다.
+    // 남은 것이 없다.
     case empty
+    // 남은 것은 있지만 기한이 지났다.
+    case expired
     // 이 버전이 모르는 효과다.
     case updateRequired = "update_required"
     // 나온 펫이 없다.
@@ -117,6 +119,7 @@ nonisolated enum PetUseBlock: String, Sendable {
     var message: String {
         switch self {
         case .empty: String(localized: "남은 아이템이 없어요")
+        case .expired: String(localized: "기한이 지나 쓸 수 없어요")
         case .updateRequired: String(localized: "앱을 업데이트하면 쓸 수 있어요")
         case .noPet: String(localized: "펫을 데리고 나오면 쓸 수 있어요")
         case .egg: String(localized: "알에서 깨어나면 쓸 수 있어요")

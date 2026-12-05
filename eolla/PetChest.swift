@@ -66,6 +66,8 @@ enum PetChestBlock: String, Error {
     case updateRequired = "update_required"
     // 남은 상자가 없다.
     case empty
+    // 남은 상자는 있지만 기한이 지났다.
+    case expired
 
     var message: String {
         switch self {
@@ -73,6 +75,7 @@ enum PetChestBlock: String, Error {
         case .cloudLoading: String(localized: "iCloud에서 펫을 불러오는 중이에요")
         case .updateRequired: String(localized: "앱을 업데이트하면 열 수 있어요")
         case .empty: String(localized: "남은 보물상자가 없어요")
+        case .expired: String(localized: "기한이 지나 열 수 없어요")
         }
     }
 }

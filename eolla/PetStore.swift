@@ -1333,6 +1333,12 @@ final class PetStore: ObservableObject {
         return true
     }
 
+    // 남은 수는 있는데 기한이 지난 묶음만 있는지. 못 쓰는 까닭을 "없음"이 아니라 "기한이 지남"으로 알린다.
+    private func hasExpired(_ item: String, grantID: String?) -> Bool {
+        let now = Date()
+        return ownedConsumables.contains { $0.item == item && (grantID == nil || $0.id == grantID) && !$0.isValid(at: now) && remaining(in: $0) > 0 }
+    }
+
     // 소모 아이템을 하나 쓸 묶음. 먼저 끝나는 묶음, 그다음 먼저 받은 묶음이다.
     private func consumableSource(_ item: String, grantID: String?, at now: Date) -> PetOwnedConsumable? {
         ownedConsumables.filter { $0.item == item && (grantID == nil || $0.id == grantID) && $0.isValid(at: now) && remaining(in: $0) > 0 }
@@ -1342,7 +1348,7 @@ final class PetStore: ObservableObject {
     // 소모 아이템(보물상자 말고)을 지금 쓸 수 없는 까닭. nil이면 쓸 수 있다. 아이템 화면이 버튼과 안내를 이것으로 정한다.
     // 새 효과를 더하면 여기에 그 효과의 조건을 더한다.
     func useBlock(_ item: String, grantID: String? = nil) -> PetUseBlock? {
-        guard let source = consumableSource(item, grantID: grantID, at: Date()) else { return .empty }
+        guard let source = consumableSource(item, grantID: grantID, at: Date()) else { return hasExpired(item, grantID: grantID) ? .expired : .empty }
         guard let consumable = definition(for: source), let kind = consumable.kind else { return .updateRequired }
         switch kind {
         case .fillNeeds:
@@ -1358,7 +1364,8 @@ final class PetStore: ObservableObject {
     // 보물상자를 열 수 없는 까닭(EOLLA-295). nil이면 열 수 있다.
     // 자라는 펫(아직 어른이 아닌 펫)이 이미 셋이면 열 수 없다. 알이 자리 셋을 넘지 않게 하는 규칙(docs/feature-friends.md)과 같다.
     func chestBlock(_ item: String, grantID: String? = nil) -> PetChestBlock? {
-        guard let source = consumableSource(item, grantID: grantID, at: Date()), let definition = definition(for: source), definition.isChest else { return .empty }
+        guard let source = consumableSource(item, grantID: grantID, at: Date()) else { return hasExpired(item, grantID: grantID) ? .expired : .empty }
+        guard let definition = definition(for: source), definition.isChest else { return .updateRequired }
         guard definition.chest?.canOpen == true else { return .updateRequired }
         if cloudLoading || awaitingFirstCloudRecord { return .cloudLoading }
         if raisingCount >= Self.raisingLimit { return .full }
@@ -1369,7 +1376,7 @@ final class PetStore: ObservableObject {
     // 쓴 기록과 알을 한 번에 저장하므로 여는 연출 도중 앱을 꺼도 알은 남는다. 뽑기는 화면에 보인 확률(PetChest.outcomes)대로다.
     func openChest(_ item: String, grantID: String? = nil) -> Result<PetRecord, PetChestBlock> {
         flushGrowth()
-        guard canEditItems else { return .failure(.empty) }
+        guard canEditItems else { return .failure(itemsLocked ? .updateRequired : .empty) }
         // 다른 Mac에서 받은 펫이 이미 내려와 있을 수 있으니 자리를 세기 전에 최신 기록과 합친다(adopt와 같다).
         mergeCloud(preferCloud: false)
         if let block = chestBlock(item, grantID: grantID) {
@@ -2881,6 +2888,7 @@ final class PetStore: ObservableObject {
     // 선물 받는 번호를 지운다. 다음에 아이템 화면을 열면 새로 만든다.
     func debugResetGiftID() {
         habitat.giftID = nil
+        habitat.giftIDs = nil
         habitat.updatedAt = Date()
         save()
     }

@@ -181,7 +181,7 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 ### 보물상자 (EOLLA-295)
 
 1. `chest_opened`: 보물상자를 엶. `item`, `species`, `family`, `color`, `golden`(금빛 특별 무늬), `custom`(번들에 없는 관리자 상자), `left`(남은 수), `raising`(연 뒤 자라는 펫 수).
-2. `chest_blocked`: 열려다 막힘. 카드에서 막혀 알림만 띄운 때도 남긴다. `item`, `reason`(full, cloud_loading, update_required, empty), `raising`.
+2. `chest_blocked`: 열려다 막힘. 카드에서 막혀 알림만 띄운 때도 남긴다. `item`, `reason`(full, cloud_loading, update_required, empty, expired), `raising`.
 3. `chest_restored`: 상자를 쓴 기록은 있는데 알이 없어(펫 기록과 아이템 기록 중 한쪽만 저장됨) 같은 알을 되살림.
 4. `chest_refunded`: 같은 경우에 자리가 꽉 차 상자를 돌려줌. `reason`(full).
 3. 결과 화면의 "바로 사용하기"는 `pet_switched`의 `source`를 `chest`로 남긴다.

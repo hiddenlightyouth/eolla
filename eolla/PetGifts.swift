@@ -327,8 +327,10 @@ final class PetGiftInbox: ObservableObject {
     private static let checkedKey = "gifts.checkedAt"
     private static let cacheKey = "gifts.pending"
     private static let notifiedKey = "gifts.notified"
+    // 마지막으로 물어본 선물 받는 번호들. iCloud 합치기로 번호가 늘거나 바뀌면 하루를 기다리지 않고 바로 묻는다.
+    private static let checkedUsersKey = "gifts.checkedUsers"
 
-    // 기억해 둔 목록. 받은 번호가 다르면(iCloud로 합쳐 번호가 바뀜) 쓰지 않는다.
+    // 기억해 둔 목록. 지금 번호들(PetStore.giftIDs)에 없는 번호로 받은 목록이면 쓰지 않는다.
     private struct Cache: Codable {
         let user: String
         let gifts: [PetGift]
@@ -359,8 +361,8 @@ final class PetGiftInbox: ObservableObject {
     }
 
     private func loadCache() {
-        guard let user = store?.habitat.giftID, let data = UserDefaults.standard.data(forKey: Self.cacheKey),
-              let cache = try? PetGifts.decoder.decode(Cache.self, from: data), cache.user == user else { return }
+        guard let store, let data = UserDefaults.standard.data(forKey: Self.cacheKey),
+              let cache = try? PetGifts.decoder.decode(Cache.self, from: data), store.giftIDs.contains(cache.user) else { return }
         gifts = cache.gifts
     }
 
@@ -372,7 +374,8 @@ final class PetGiftInbox: ObservableObject {
     // 마지막 확인에서 하루가 지났을 때만 묻는다. 시계를 되돌려 마지막 확인이 미래가 되었으면 지난 것으로 본다.
     func checkIfDue() async {
         guard let store, store.habitat.giftID != nil else { return }
-        if let checkedAt, checkedAt <= Date(), Date().timeIntervalSince(checkedAt) < Self.interval { return }
+        let sameUsers = UserDefaults.standard.stringArray(forKey: Self.checkedUsersKey) == store.giftIDs
+        if sameUsers, let checkedAt, checkedAt <= Date(), Date().timeIntervalSince(checkedAt) < Self.interval { return }
         await refresh(store, announce: true)
     }
 
@@ -399,6 +402,7 @@ final class PetGiftInbox: ObservableObject {
             let now = Date()
             checkedAt = now
             UserDefaults.standard.set(now, forKey: Self.checkedKey)
+            UserDefaults.standard.set(store.giftIDs, forKey: Self.checkedUsersKey)
             saveCache(user: user)
             let notified = Set(UserDefaults.standard.stringArray(forKey: Self.notifiedKey) ?? [])
             let fresh = gifts.filter { !notified.contains($0.id) }
@@ -471,7 +475,7 @@ final class PetGiftInbox: ObservableObject {
 
     // 디버그 패널: 확인 기록, 기억한 목록, 알린 선물을 모두 지운다. 다음 확인 때 바로 묻는다.
     func debugForget() {
-        for key in [Self.checkedKey, Self.cacheKey, Self.notifiedKey] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in [Self.checkedKey, Self.cacheKey, Self.notifiedKey, Self.checkedUsersKey] { UserDefaults.standard.removeObject(forKey: key) }
         checkedAt = nil
         gifts = []
         giftMessage = nil

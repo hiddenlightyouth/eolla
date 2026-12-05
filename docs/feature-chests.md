@@ -83,7 +83,7 @@
 ## 열기 순서와 막기
 
 1. 자라는 동안 쌓인 시간을 먼저 저장하고(`flushGrowth`), 다른 Mac에서 내려온 펫이 있을 수 있어 iCloud 기록과 합친 뒤 자리를 센다(`adopt`와 같다).
-2. 막는 까닭: 남은 상자가 없음(`empty`), 모르는 내용(`updateRequired`), 첫 iCloud 복원 중(`cloudLoading`), 자라는 펫이 셋(`full`). 막으면 상자를 쓰지 않는다.
+2. 막는 까닭: 남은 상자가 없음(`empty`), 남은 상자의 기한이 지남(`expired`), 모르는 내용(`updateRequired`), 첫 iCloud 복원 중(`cloudLoading`), 자라는 펫이 셋(`full`). 막으면 상자를 쓰지 않는다.
 3. 뽑은 알은 `isRare`(금빛 특별 무늬)와 `lucky`(산 품종이 아님 표시)를 보통 알과 같은 규칙으로 정한다. 산 품종으로 치지 않는다.
 4. 알을 넣어 자리가 다 차면 문 앞에 온 알은 지나간다(다른 입양과 같다).
 5. 쓴 기록(`PetConsumableUse`)에 받은 알의 id(`pet`)와 뽑은 결과(`result`)를 담는다. 펫 기록과 아이템 기록은 다른 키라 한쪽만 저장되거나 iCloud에서 한쪽만 먼저 내려올 수 있다. 저장과 합치기 뒤에 `reconcileChestEggs`가 쓴 기록은 있는데 알이 없으면 같은 id와 결과로 알을 되살린다. 자리가 꽉 찼으면 상자를 돌려준다(`refundedUses`에 쓴 기록 id를 남겨 남은 수에서 빼지 않는다). 사용자가 지운 펫과 지나간 알(`removedPetIDs`)은 되살리지 않는다. iCloud 첫 기록을 기다리는 동안은 하지 않는다.

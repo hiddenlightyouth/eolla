@@ -377,7 +377,9 @@ struct PetItemsView: View {
                                    } else { openingChest = card }
                                case .consumable(let item, _, _):
                                    if store.useConsumable(item.id, grantID: card.hideKey) {
-                                       AccessibilityNotification.Announcement(String(localized: "\(card.name) 하나를 먹였어요")).post()
+                                       // 먹이가 아닌 효과는 "먹였어요"라고 알리지 않는다.
+                                       let line = item.kind?.feeds == true ? String(localized: "\(card.name) 하나를 먹였어요") : String(localized: "\(card.name) 하나를 썼어요")
+                                       AccessibilityNotification.Announcement(line).post()
                                    }
                                }
                            },
@@ -1082,10 +1084,10 @@ private struct PetItemRowTraits: ViewModifier {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint(Text("누르면 보물상자를 열어요"))
                 .accessibilityInputLabels([Text(verbatim: card.name), Text("열기")])
-        case .consumable:
+        case .consumable(let item, _, _):
             content
                 .accessibilityAddTraits(.isButton)
-                .accessibilityHint(usable ? Text("누르면 하나 먹여요") : Text(verbatim: ""))
+                .accessibilityHint(!usable ? Text(verbatim: "") : item.kind?.feeds == true ? Text("누르면 하나 먹여요") : Text("누르면 하나 써요"))
                 .accessibilityInputLabels([Text(verbatim: card.name), Text("사용하기")])
         }
     }

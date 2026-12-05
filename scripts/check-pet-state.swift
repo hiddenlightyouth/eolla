@@ -872,6 +872,12 @@ struct PetStateChecks {
                 precondition(store.receive(grant) && store.receive(grant), "받기는 저장되면 true, 이미 가진 기록도 true")
                 precondition(!store.useConsumable(definition.id) && store.remaining(in: store.ownedConsumables.first { $0.id == grant.id }!) == 1, "모르는 효과와 빈 상자는 빼지 않음")
             }
+            // 기한이 지난 묶음은 "없음"이 아니라 "기한이 지남"으로 알린다.
+            let past = Date().addingTimeInterval(-60)
+            store.receive(PetGrant(id: "old-chest", item: "rare-chest", kind: .consumable, count: 1, receivedAt: past.addingTimeInterval(-60), expiresAt: past, source: "gift"))
+            store.receive(PetGrant(id: "old-food", item: "superfood", kind: .consumable, count: 1, receivedAt: past.addingTimeInterval(-60), expiresAt: past, source: "gift"))
+            precondition(store.chestBlock("rare-chest", grantID: "old-chest") == .expired && store.useBlock("superfood", grantID: "old-food") == .expired, "기한 지남 안내")
+            precondition(!store.useConsumable("superfood", grantID: "old-food"), "기한 지난 묶음은 쓰지 않음")
             // 상자를 쓴 기록과 알을 맞춘다. 알이 사라지면 같은 id로 되살리고, 자리가 없으면 상자를 돌려준다.
             store.debugGrantConsumable("rare-chest", count: 2)
             guard case .success(let egg) = store.openChest("rare-chest") else { preconditionFailure("상자 열기") }
