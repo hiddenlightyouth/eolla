@@ -248,6 +248,48 @@ final class PetStore: ObservableObject {
     private var rubDirection: CGFloat = 0
     private var rubTurns: [Double] = []
     private var lastRubAt = 0.0
+    private var restingRub = false
+    private var idleBeforeRub: Double = 0
+    private(set) var lastMoodIdle: Double = 0
+    struct SleepLimits {
+        var doze: Int
+        var sleep: Int
+        static let day = Self(doze: 180, sleep: 600)
+        static let night = Self(doze: 60, sleep: 180)
+    }
+    struct SleepSimulation {
+        var night: Bool
+        var idleSeconds: Int
+        var batteryLevel: Int
+        var onPower: Bool
+        var allowNaps = true
+        var lowBattery = PetBattery.low
+        var dayLimits = SleepLimits.day
+        var nightLimits = SleepLimits.night
+        var limits: SleepLimits {
+            get { night ? nightLimits : dayLimits }
+            set { if night { nightLimits = newValue } else { dayLimits = newValue } }
+        }
+    }
+    @Published var sleepSimulation: SleepSimulation?
+    private(set) var sleepReason = "판정 대기"
+    var sleepIsNight: Bool {
+        if let sleepSimulation { return sleepSimulation.night }
+        let hour = Calendar.current.component(.hour, from: Date())
+        return hour >= 23 || hour < 6
+    }
+    var sleepBattery: PetBattery.Reading? {
+        guard let sleepSimulation else { return battery }
+        return .init(level: sleepSimulation.batteryLevel, onPower: sleepSimulation.onPower)
+    }
+    private var sleepBatteryIsLow: Bool {
+        guard let reading = sleepBattery else { return false }
+        return !reading.onPower && reading.level <= (sleepSimulation?.lowBattery ?? PetBattery.low)
+    }
+    func startSleepSimulation() {
+        guard DebugAccess.shared.allowed else { return }
+        sleepSimulation = .init(night: sleepIsNight, idleSeconds: min(1200, Int(Self.idleSeconds)), batteryLevel: battery?.level ?? 100, onPower: battery?.onPower ?? true)
+    }
     private var pettedAt: Date?
     private var wokeAt: Date?
     // 달리기를 3번에 1번으로 올리는 때: 깨어난 직후, 맛있게 먹은 뒤, 쓰다듬은 뒤 1분(2026-11-22 사용자 결정). 평소에는 10번에 1번이다.
@@ -527,7 +569,7 @@ final class PetStore: ObservableObject {
         }
         if meal != nil { return isDrinking ? String(localized: "꿀꺽꿀꺽, 물 마시고 있어요") : String(localized: "냠냠, 맛있게 먹고 있어요") }
         if petting { return String(localized: "쓰다듬어 주니까 너무 좋아요") }
-        if mood == .sleepy, battery?.isLow == true { return String(localized: "배터리가 없어서 저도 졸려요") }
+        if mood == .sleepy, sleepBatteryIsLow { return String(localized: "배터리가 없어서 저도 졸려요") }
         // 자라는 순간: 어른이 되어 종이 드러난 뒤 30분 동안 한 번 받아 준다.
         if let pet = current, growthMoment != nil, mood == .idle || mood == .happy {
             if let species = PetContent.family(pet.family)?.speciesName(pet.species) {
@@ -581,7 +623,7 @@ final class PetStore: ObservableObject {
             switch mood {
             case .happy: tags.append(.init("face.smiling", String(localized: "야호! 기분이 너무 좋아요!")))
             case .sleepy:
-                if battery?.isLow == true { tags.append(.init("battery.25percent", String(localized: "체력이 방전될 위기"))) }
+                if sleepBatteryIsLow { tags.append(.init("battery.25percent", String(localized: "체력이 방전될 위기"))) }
                 tags.append(.init("powersleep", String(localized: "졸려요…")))
             case .asleep: tags.append(.init("moon.zzz.fill", String(localized: "쿨쿨")))
             case .warm: tags.append(.init("thermometer.sun.fill", weather == .hot ? String(localized: "밖이 너무 더워요!") : String(localized: "집사님, Mac이 너무 뜨거워요!")))
@@ -848,6 +890,12 @@ final class PetStore: ObservableObject {
         recentSnacks.removeAll()
         lastMeal = nil
         pettedAt = nil
+        restingRub = false
+        idleBeforeRub = 0
+        lastMoodIdle = 0
+        rubLastX = nil
+        rubTurns.removeAll()
+        lastRubAt = 0
         petting = false
         debugBackup = nil
         greeting = false
@@ -1248,12 +1296,20 @@ final class PetStore: ObservableObject {
     }
 
     // 쓰다듬기: 펫 위에서 커서를 좌우로 문지른다. 0.5초 넘게 멈췄다가 다시 움직이면 새로 센다.
-    // 1.6초 안에 방향을 세 번 바꾸면 쓰다듬는 중이 되고, 문지르기를 0.9초 멈추면 끝나며 기뻐한다.
+    // 1.6초 안에 방향을 세 번 바꾸면 쓰다듬는 중이 되고, 문지르기를 0.9초 멈추면 끝난다. 깨어 있으면 기뻐하고 졸거나 자면 그대로 쉰다.
     // 바탕화면은 펫 표면 위에서만(DesktopPetController), 메뉴 막대와 관리 창은 무대 위에서 커서 위치를 넘긴다.
     func rub(x: CGFloat) {
         guard current != nil, petShown, !hatching, meal == nil, mood != .held else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        if now - lastRubAt > 0.5 { rubLastX = nil; rubDirection = 0; rubTurns.removeAll() }
+        if rubLastX == nil || now - lastRubAt > 0.5 {
+            rubLastX = nil
+            rubDirection = 0
+            rubTurns.removeAll()
+            if !petting {
+                restingRub = mood == .sleepy || mood == .asleep
+                idleBeforeRub = restingRub ? lastMoodIdle : 0
+            }
+        }
         lastRubAt = now
         if let last = rubLastX {
             let dx = x - last
@@ -1280,14 +1336,16 @@ final class PetStore: ObservableObject {
         }
     }
 
-    // 쓰다듬기를 마친다. 다 받고 끝나면 폴짝 기뻐하고(react), 받는 도중에 들리면 기뻐하지 않고 들린 채로 둔다.
+    // 쓰다듬기를 마친다. 깨어서 다 받으면 폴짝 기뻐하고(react), 받는 도중에 들리면 기뻐하지 않고 들린 채로 둔다.
     // 문지르기를 멈추고 1초 안에 집어 들면 들린 뒤에 기뻐하기가 와서 버둥거림이 앉은 자세로 바뀌었다(EOLLA-205).
     private func finishPetting(react: Bool) {
         petting = false
-        pettedAt = Date()
+        let quiet = restingRub || mood == .sleepy || mood == .asleep
+        restingRub = false
+        if !quiet { pettedAt = Date() }
         track("pet_petted", ["stage": current?.stage.rawValue ?? "none"])
         noteGuide(.pet)
-        guard react else { return }
+        guard react && !quiet else { return }
         menuBarHops += 1
         reactionUntil = Date().addingTimeInterval(1.5)
         mood = .happy
@@ -1670,7 +1728,7 @@ final class PetStore: ObservableObject {
         return result
     }
 
-    func tick() {
+    func tick(keyCount: UInt32? = nil) {
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = max(0, min(now - lastTick, 5))
         lastTick = now
@@ -1690,24 +1748,61 @@ final class PetStore: ObservableObject {
             live = live || debugLive
             if live { flushGrowth() }
         }
+        // 같은 틱의 입력으로 수면과 노트북을 함께 판단한다.
+        let canWork = habitat.preferences.workAlong != false && isVisible && !hatching && current.map { $0.stage != .egg } == true
+        if canWork && debugWork == nil {
+            typing.sample(keyCount ?? TypingMeter.keyCount, at: now)
+        } else {
+            typing.reset()
+        }
+        let wantsWork = canWork && meal == nil && !petting && now >= workRestUntil
+            && typing.quietSeconds(at: now) < TypingMeter.thinkAfter
+            && (work != nil || typing.keys(in: TypingMeter.window) >= TypingMeter.startKeys)
         if Date() > reactionUntil {
             if greeting { greeting = false }
-            let idle = Self.idleSeconds
-            let hour = Calendar.current.component(.hour, from: Date())
+            if restingRub && !petting && now - lastRubAt > 0.5 {
+                restingRub = false
+                idleBeforeRub = 0
+            }
+            let inputIdle = Self.idleSeconds
+            // 문지른 마우스 이동도 시스템의 무입력 시간을 0으로 돌린다. 다른 입력이 들어올 때까지만 잠들기 전 시간을 잇는다.
+            if (mood != .asleep && mood != .sleepy) || inputIdle + 0.15 < now - lastRubAt {
+                idleBeforeRub = 0
+            }
+            lastMoodIdle = inputIdle + idleBeforeRub
+            let idle = sleepSimulation.map { Double($0.idleSeconds) } ?? lastMoodIdle
             let thermal = ProcessInfo.processInfo.thermalState
             // 사용자가 컴퓨터를 쓰는 동안은 밤에도 깨어 있다. 입력이 3분 없으면 꾸벅 졸고 10분 없으면 웅크려 푹 잔다.
             // 밤(23시부터 6시)에는 더 빨리 잠든다: 1분이면 졸고 3분이면 푹 잔다.
             // 순서: 컴퓨터 발열, 잠, 바깥 날씨. 날씨 반응은 깨어 있을 때만 보인다.
-            let night = hour >= 23 || hour < 6
+            let limits = sleepSimulation?.limits ?? (sleepIsNight ? SleepLimits.night : .day)
             // 배터리가 낮으면(전원 없이 15% 이하) 깨어 있어도 꾸벅 존다.
-            var next: PetMood = (thermal == .serious || thermal == .critical) ? .warm
-                : idle > (night ? 180 : 600) ? .asleep
-                : idle > (night ? 60 : 180) || battery?.isLow == true ? .sleepy : Self.mood(for: weather)
+            var next: PetMood
+            if thermal == .serious || thermal == .critical {
+                next = .warm
+                sleepReason = "발열 반응 중"
+            } else if idle > Double(limits.sleep) {
+                next = .asleep
+                sleepReason = "무입력 시간이 잠 기준을 넘음"
+            } else if idle > Double(limits.doze) {
+                next = .sleepy
+                sleepReason = "무입력 시간이 졸기 기준을 넘음"
+            } else if wantsWork {
+                next = Self.mood(for: weather)
+                sleepReason = "함께 타이핑 중"
+            } else if sleepBatteryIsLow {
+                next = .sleepy
+                sleepReason = "배터리 \(sleepSimulation?.lowBattery ?? PetBattery.low)% 이하, 전원 미연결"
+            } else {
+                next = Self.mood(for: weather)
+                sleepReason = "수면 조건에 해당하지 않음"
+            }
             // 낮잠. 깨어 있을 차례이고 알이 아닐 때만 든다. 처음 20초는 꾸벅 졸다가 웅크려 푹 잔다.
             let date = Date()
             let awake = next != .warm && next != .asleep && next != .sleepy
-            if awake, let pet = current, pet.stage != .egg {
-                if date >= nextNap, work != nil {
+            if wantsWork && next != .sleepy && next != .asleep { napUntil = .distantPast }
+            if awake, sleepSimulation?.allowNaps != false, let pet = current, pet.stage != .egg {
+                if date >= nextNap, work != nil || wantsWork {
                     // 같이 일하는 동안은 낮잠을 5분 뒤로 미룬다.
                     nextNap = date.addingTimeInterval(300)
                 } else if date >= nextNap {
@@ -1715,16 +1810,25 @@ final class PetStore: ObservableObject {
                     napUntil = date.addingTimeInterval(.random(in: 180...360))
                     nextNap = napUntil.addingTimeInterval(.random(in: 1500...2700))
                 }
-                if date < napUntil { next = date.timeIntervalSince(napFrom) < 20 ? .sleepy : .asleep }
+                if date < napUntil {
+                    next = date.timeIntervalSince(napFrom) < 20 ? .sleepy : .asleep
+                    sleepReason = "낮잠 시간"
+                }
+            }
+            if restingRub, petting || now - lastRubAt < 0.5,
+               mood == .sleepy || mood == .asleep {
+                next = mood
+                sleepReason = "쓰다듬는 동안 수면 유지"
             }
             if mood == .asleep, next != .asleep { wokeAt = date }
             if mood != next { mood = next }
-        } else if napUntil > Date() {
+        } else {
+            sleepReason = "다른 동작이나 디버그 기분 유지 중"
             // 인사, 들기, 먹이 같은 반응이 시작되면 낮잠에서 깬다.
-            napUntil = .distantPast
+            if napUntil > Date() { napUntil = .distantPast }
         }
         updateBattery(now)
-        updateWork(now)
+        updateWork(now, canWork: canWork)
         updateRendering()
         // 저장은 1분마다 한다. 저장할 때마다 관찰하는 화면이 다시 계산되므로 15초에서 늘렸다(출시 전 최적화, 2026-11-17).
         // 잠자기, 종료, 먹이, 단계 변화 같은 순간에는 따로 바로 저장한다. iCloud는 잦은 쓰기를 제한하므로 15분 간격으로만 올린다.
@@ -1737,35 +1841,27 @@ final class PetStore: ObservableObject {
 
     // 맥북 규칙(TypingMeter의 숫자). 1초마다 부른다.
     // 밤, 졸거나 잘 때, 들려 있을 때, 먹는 중, 알, 숨긴 동안에는 꺼내지 않고, 꺼내 둔 맥북도 넣는다. 알과 숨긴 동안에는 키 횟수도 읽지 않는다.
-    private func updateWork(_ now: Double) {
-        // 설정에서 같이 일하기를 끄면 키 횟수를 읽지 않고 맥북도 넣는다.
-        guard habitat.preferences.workAlong != false else {
-            if work != nil { work = nil }
-            return
-        }
-        if let forced = debugWork, current.map({ $0.stage != .egg }) == true {
-            if work != forced { work = forced }
-            return
-        }
-        // 알, 부화 중, 숨긴 동안, 펫이 없을 때는 노트북이 나올 수 없으므로 키 횟수를 읽지 않고 모아 둔 기록도 버린다(EOLLA-249).
-        // 전에는 이때도 1초마다 읽어 3분치를 두었는데, 화면에 아무 표시가 없는 측정이라 App Store 심사 지침 2.5.14에 걸릴 수 있었다.
-        guard current.map({ $0.stage != .egg }) == true, !hatching, isVisible else {
-            typing.reset()
+    private func updateWork(_ now: Double, canWork: Bool) {
+        guard canWork else {
             if work != nil {
                 workRestUntil = now + TypingMeter.restAfterClose
                 work = nil
             }
             return
         }
-        typing.sample(TypingMeter.keyCount, at: now)
         let calm: Set<PetMood> = [.idle, .happy, .warm, .rainy, .snowy, .cold]
         // 밤(23시에서 6시)에도 꺼낸다. 밤에 일하는 사람 옆에서도 같이 친다(FB-21, 2026-12-03 사용자 결정).
-        var able = meal == nil && calm.contains(mood) && Date() >= napUntil
+        var able = meal == nil && calm.contains(mood) && (!isNapping || sleepSimulation?.allowNaps == false)
+        if let forced = debugWork {
+            let next = able ? forced : nil
+            if work != next { work = next }
+            return
+        }
         let quiet = typing.quietSeconds(at: now)
         var next: PetWork?
         if work == nil {
             // 쓰다듬는 중에는 새로 꺼내지 않는다. 이미 꺼낸 맥북은 쓰다듬어도 그대로 둔다(FB-21).
-            guard able, !petting, now >= workRestUntil, typing.keys(in: TypingMeter.window) >= TypingMeter.startKeys else { return }
+            guard able, !petting, now >= workRestUntil, quiet < TypingMeter.thinkAfter, typing.keys(in: TypingMeter.window) >= TypingMeter.startKeys else { return }
             nextBreak = now + .random(in: TypingMeter.breakEvery)
             next = .typing
         } else {
@@ -1773,7 +1869,7 @@ final class PetStore: ObservableObject {
             if !able {
                 // 들려서 내려놓은 맥북은 1분 쉬지 않는다. 놓은 뒤에도 키를 치고 있으면 바로 다시 꺼낸다.
                 // 전에는 덮기와 같이 1분을 쉬어서, 꼬리를 떨어뜨리려고 흔든 도마뱀이 꼬리가 다시 자랄 때까지 맥북을 안 하는 것처럼 보였다(FB-22, EOLLA-271).
-                if mood != .held { workRestUntil = now + TypingMeter.restAfterClose }
+                if mood != .held && mood != .sleepy && mood != .asleep { workRestUntil = now + TypingMeter.restAfterClose }
                 work = nil
                 return
             }
@@ -1950,6 +2046,7 @@ final class PetStore: ObservableObject {
 
     // 쓰다듬기를 3초 동안 흉내 낸다.
     func debugPet() {
+        restingRub = mood == .sleepy || mood == .asleep
         petting = true
         greeting = false
         lastRubAt = ProcessInfo.processInfo.systemUptime + 2.1
