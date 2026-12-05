@@ -378,11 +378,13 @@ final class PetStore: ObservableObject {
     private static let cloudBrokenKey = "eolla.cloud.unreadable"
     // 화면의 알 받기 버튼이 다시 그려지도록 발행한다(cloudLoading).
     @Published private var cloudSeenRemote = false
-    private var cloudBlocked = false
+    private var receivedInitialSync = false
+    private(set) var cloudBlocked = false
     private var cloudWaitSince = ProcessInfo.processInfo.systemUptime
     private var lastCloudData: Data?
     private var cloudReady: Bool {
-        cloudSeenRemote || defaults.bool(forKey: Self.cloudUploadedKey) || ProcessInfo.processInfo.systemUptime - cloudWaitSince >= 600
+        if current == nil, habitat.resetAt == nil { return cloudSeenRemote || receivedInitialSync }
+        return cloudSeenRemote || defaults.bool(forKey: Self.cloudUploadedKey) || ProcessInfo.processInfo.systemUptime - cloudWaitSince >= 600
     }
     private let cloud: NSUbiquitousKeyValueStore?
     private var cloudObserver: NSObjectProtocol?
@@ -438,9 +440,12 @@ final class PetStore: ObservableObject {
                         return
                     }
                     // 계정이 바뀌면 그 계정의 기록을 처음부터 다시 기다린다.
-                    if reason == NSUbiquitousKeyValueStoreAccountChange { self?.resetCloudWait() }
+                    if reason == NSUbiquitousKeyValueStoreAccountChange {
+                        self?.receivedInitialSync = false
+                        self?.resetCloudWait()
+                    }
                     // 첫 내려받기가 끝났으면 원격이 비어 있어도 올려도 된다.
-                    if reason == NSUbiquitousKeyValueStoreInitialSyncChange { self?.cloudSeenRemote = true }
+                    if reason == NSUbiquitousKeyValueStoreInitialSyncChange { self?.receivedInitialSync = true; self?.cloudSeenRemote = true }
                     // 처음 내려받거나 계정이 바뀌면 iCloud의 기록을 따른다.
                     self?.mergeCloud(preferCloud: reason == NSUbiquitousKeyValueStoreInitialSyncChange || reason == NSUbiquitousKeyValueStoreAccountChange)
                 }
@@ -846,7 +851,23 @@ final class PetStore: ObservableObject {
 
     // 온보딩은 미리 뽑은 종과 사용자가 지은 이름을 넘긴다. 비우면 무작위로 정한다.
     // 색은 종처럼 분양 순간에 무작위로 정해지고, 그 뒤에는 바꿀 수 없다(피드백 11번). 온보딩은 미리 뽑은 색을 넘긴다.
-    func adopt(species: String? = nil, color: String? = nil, name: String? = nil) {
+    // 첫 알을 받기 전에 iCloud의 기존 기록이 내려오기를 기다리는 중인지(EOLLA-282). 새 Mac에서 첫 내려받기보다 먼저 알을 받으면
+    // 그 알이 다른 Mac에서 키우던 친구의 자리를 차지했다.
+    var awaitingFirstCloudRecord: Bool {
+        cloudSync && current == nil && (cloudBlocked || !(cloudSeenRemote || receivedInitialSync))
+    }
+
+    // 빈 iCloud 계정은 첫 내려받기 알림을 보내지 않는다. 온보딩에서 기다리다 "새 알 받기"를 고르면 빈 기록으로 보고 받는다.
+    // 아직 내려받지 않은 기록이 있었다면 iCloud가 이 Mac의 첫 올리기를 버리고 첫 내려받기 알림과 함께 기록을 내려 주며,
+    // 그때 iCloud 쪽을 따라 합치므로 기존 친구는 나온 자리에 남고 새 알은 우리 집으로 간다.
+    // 더 새로운 버전의 기록이 있으면(cloudBlocked) 건너뛰지 않는다.
+    func skipFirstCloudWait() {
+        guard cloudSync, !cloudBlocked else { return }
+        receivedInitialSync = true
+        objectWillChange.send()
+    }
+
+    func adopt(species: String? = nil, color: String? = nil, name: String? = nil, firstOnly: Bool = false) {
         flushGrowth()
         guard canPersist else { return }
         // 유료 품종은 산 경우에만 고를 수 있다. 사지 않은 유료 품종을 넘기면 무작위 무료 종으로 받는다.
@@ -858,7 +879,8 @@ final class PetStore: ObservableObject {
         // 산 유료 품종은 자리만 있으면 언제든 받는다.
         let isPaidChoice = paid.flatMap { PetContent.species($0)?.paid } == true
         // 다른 Mac에서 받은 펫이 이미 이 Mac에 내려와 있을 수 있으니, 자리를 세기 전에 최신 기록과 합친다.
-        if current != nil { mergeCloud(preferCloud: false) }
+        mergeCloud(preferCloud: false)
+        guard !awaitingFirstCloudRecord, !firstOnly || current == nil else { return }
         // 어른인 친구는 도감으로 가므로 자리를 차지하지 않는다(hasRoom이 이미 센다).
         guard current == nil || ((current?.isGrown == true || isPaidChoice) && hasRoom) else { return }
         // 어른이 된 친구가 새 알을 받을 때 문 앞에 알이 있으면 그 알을 데려온다.
@@ -1015,6 +1037,7 @@ final class PetStore: ObservableObject {
         clearPetInteraction()
         markRemoved((habitat.ownedPets + [doorEgg].compactMap { $0 }).map(\.id))
         habitat.current = nil
+        stopWeather()
         habitat.resting = nil
         habitat.waiting = nil
         habitat.collection = []
@@ -1062,13 +1085,18 @@ final class PetStore: ObservableObject {
     func setWeather(_ on: Bool) {
         habitat.preferences.weather = on
         save(toCloud: false)
-        if on { startWeather() } else { weatherWatcher?.stop(); weatherWatcher = nil }
+        if on, current != nil { startWeather() } else { stopWeather() }
     }
 
     // 화면이 잠겼거나 꺼졌거나 시스템이 잠든 동안은 아무도 펫을 보지 않으므로 날씨를 받지 않는다(최적화, EOLLA-41).
     // 그동안 건너뛴 차례가 있으면 풀리는 즉시 받는다. 자리만 비운 경우는 돌아왔을 때 반응이 늦지 않도록 그대로 받는다.
     private func updateOutsideRest() {
         weatherWatcher?.resting = sessionLocked || lockedAt != nil || sleeping
+    }
+
+    private func stopWeather() {
+        weatherWatcher?.stop()
+        weatherWatcher = nil
     }
 
     private func startWeather() {
@@ -1583,7 +1611,12 @@ final class PetStore: ObservableObject {
     private func applyMerged(_ other: SavedHabitat, preferRemote: Bool) {
         let next = Self.merged(local: habitat, remote: other, preferCloud: preferRemote)
         if next.current?.id != current?.id { clearPetInteraction() }
-        if next != habitat { habitat = next; desktop?.sync() }
+        guard next != habitat else { return }
+        let hadPet = current != nil
+        habitat = next
+        if hadPet && current == nil { stopWeather() }
+        if !hadPet && current != nil { startOutside() }
+        desktop?.sync()
     }
 
     private func receiveCloud(_ data: Data, preferCloud: Bool) {

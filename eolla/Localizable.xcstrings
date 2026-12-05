@@ -1,6 +1,34 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "피드백을 저장하지 못했습니다. 다시 시도해 주세요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not save your feedback. Please try again."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィードバックを保存できませんでした。もう一度お試しください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存反馈，请重试。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드백을 저장하지 못했습니다. 다시 시도해 주세요."
+          }
+        }
+      }
+    },
     "새 버전을 사용할 수 있음" : {
       "localizations" : {
         "en" : {
@@ -7576,6 +7604,34 @@
         }
       }
     },
+    "이미 도착한 새 알은 품종이 정해져 있습니다. 위 확률은 그다음 알부터 적용됩니다." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The new egg that has already arrived has its breed set. These odds apply from the egg after it."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すでに届いている新しいタマゴは品種が決まっています。上の確率はその次のタマゴから適用されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미 도착한 새 알은 품종이 정해져 있습니다. 위 확률은 그다음 알부터 적용됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经到达的新蛋品种已确定。以上概率从之后的蛋开始适用。"
+          }
+        }
+      }
+    },
     "일반 품종" : {
       "localizations" : {
         "en" : {
@@ -8248,30 +8304,30 @@
         }
       }
     },
-    "종족별 확률 살펴보기" : {
+    "일반 품종의 종족별 확률 살펴보기" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "See Odds by Family"
+            "value" : "See Regular Breed Odds by Family"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "種族ごとの確率を見る"
+            "value" : "通常の品種の種族ごとの確率を見る"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "종족별 확률 살펴보기"
+            "value" : "일반 품종의 종족별 확률 살펴보기"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查看各种族概率"
+            "value" : "查看普通品种的各种族概率"
           }
         }
       }
