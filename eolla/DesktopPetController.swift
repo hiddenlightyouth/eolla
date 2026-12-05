@@ -378,8 +378,30 @@ final class DesktopPetController {
         return high - wanderOffset >= wanderOffset - low ? 1 : -1
     }
 
-    // 장면에서 먹이를 향해 걸어간 거리만큼 창을 옮기고, 장면 안의 펫은 제자리로 돌아온다. shift는 창 높이에 대한 비율이다.
+    // 먹이까지 걷는 동안 창을 출발 자리에서 points만큼 옮긴다(EOLLA-288). 돌아다닐 때처럼 정수 pt로 옮기고 남는 소수는 walkNudge로 넘긴다.
+    // 화면 끝에 막히면 덜 옮기고, 실제로 옮긴 거리(pt)를 돌려준다. 장면은 나머지만큼 펫을 창 안에서 옮긴다.
+    private var mealStart: (offset: CGFloat, anchor: NSPoint)?
+
+    // 먹이 쪽(side)으로 창이 더 갈 수 있는 거리(pt).
+    func mealRoom(side: CGFloat) -> CGFloat {
+        guard let panel else { return 0 }
+        let (low, high) = wanderLimits(size: panel.frame.size)
+        return max(0, side > 0 ? high - wanderOffset : wanderOffset - low)
+    }
+    func mealWalk(to points: CGFloat) -> CGFloat {
+        guard let panel else { return 0 }
+        let start = mealStart ?? (wanderOffset, anchor(size: panel.frame.size))
+        mealStart = start
+        let (low, high) = wanderLimits(size: panel.frame.size)
+        wanderOffset = min(high, max(low, start.offset + points))
+        moveWhileWalking(panel, to: NSPoint(x: start.anchor.x + wanderOffset, y: start.anchor.y))
+        return wanderOffset - start.offset
+    }
+
+    // 장면에서 먹이를 향해 걸어간 거리 가운데 창이 아직 옮기지 않은 만큼을 옮기고, 장면 안의 펫은 제자리로 돌아온다. shift는 창 높이에 대한 비율이다.
+    // 걷는 동안 창이 따라가므로(mealWalk) 보통 0이다. 관리 창처럼 창이 따라가지 않는 화면에서 걸었을 때만 남는다.
     func mealEnded(_ id: Int, shift: CGFloat) {
+        mealStart = nil
         if let panel, shift != 0 {
             wanderOffset += shift * panel.frame.height
             panel.setFrameOrigin(placed(size: panel.frame.size))
