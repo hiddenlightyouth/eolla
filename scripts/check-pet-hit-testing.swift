@@ -12,6 +12,26 @@ struct PetHitChecks {
         view.scene = controller.scene
         view.pointOfView = controller.camera
         view.backgroundColor = .clear
+        // 왼쪽 거울상의 행렬을 다시 분해하면 y와 z 배율까지 음수가 될 수 있다.
+        for roaming in [false, true] {
+            for side in [-1, 1] {
+                let drinking = PetSceneController()
+                drinking.roams = roaming
+                drinking.update(modelID: "cat-grown-mainecoon", color: "grove", mood: .idle, reduced: false)
+                let head = drinking.scene.rootNode.childNode(withName: "head", recursively: true)!
+                let turn = head.parent!.parent!
+                turn.eulerAngles = SCNVector3(0.22, CGFloat(side) * 0.8, 0)
+                turn.scale = SCNVector3(CGFloat(side), 1, 1)
+                let meal = PetMeal(id: 1, food: "water", reaction: .normal, variant: 0, side: side)
+                drinking.update(modelID: "cat-grown-mainecoon", color: "grove", mood: .idle, reduced: false, meal: meal)
+                precondition(turn.scale.y > 0 && turn.scale.z > 0, "물 마시기 시작 시 상하 반전")
+                precondition(drinking.scene.rootNode.childNode(withName: "head", recursively: true) === head, "그릇을 놓을 때 펫 재생성")
+                let bowl = drinking.scene.rootNode.childNodes.first { $0.childNodes.first?.categoryBitMask == PetEffects.foodMask }
+                precondition((bowl?.position.x ?? 0) * CGFloat(side) > 0, "물그릇 방향")
+                drinking.update(modelID: "cat-grown-mainecoon", color: "grove", mood: .idle, reduced: false)
+                drinking.stopRendering()
+            }
+        }
         // 날씨 입자는 들기와 자세 교체에도 같은 노드를 유지한다.
         controller.update(modelID: "baby", color: "grove", mood: .rainy, reduced: false)
         controller.updateWeather(.rain, reduced: false)
