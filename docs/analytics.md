@@ -105,7 +105,7 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `egg_ready` | 알이 30분을 채움 | petParameters |
 | `pet_hatched` | 알을 눌러 깨움 | petParameters |
 | `pet_stage_reached` | 꼬마, 어른이 됨 | petParameters |
-| `door_egg_arrived`, `door_egg_taken`, `pet_switched` | 여러 펫 | `egg_species`, `has_room`, `previous_stage`, `raising`. `pet_switched`는 `grown`(다 자란 펫을 데리고 나왔는지)과 `source`(my_pets)도 남긴다 |
+| `door_egg_arrived`, `door_egg_taken`, `pet_switched` | 여러 펫 | `egg_species`, `has_room`, `previous_stage`, `raising`. `pet_switched`는 `grown`(다 자란 펫을 데리고 나왔는지)과 `source`(my_pets, chest)도 남긴다 |
 | `pet_look_changed` | 어른 펫의 모습을 고름(EOLLA-204) | petParameters(`stage`는 진짜 단계), `look`(baby, little, grown), `out`(나와 있는 펫이었는지) |
 | `pet_reset` | 설정의 재설정(EOLLA-181부터 다 자란 펫과 도감까지 지움. 예전 "재설정하기", "처음부터 다시") | petParameters, `resting`, `grown_pets`, `door_egg` |
 | `pet_fed` | 간식 주기, 물 주기 | petParameters, `food`, `kind`, `reaction`(favorite, normal, full), `fullness`, `hydration`, `craving`, `first_favorite` |
@@ -120,7 +120,7 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `purchase_restored`, `purchase_restore_failed`, `shop_load_failed` | 복원, 상점 오류 | `owned_before` |
 | `update_opened` | 업데이트 누름 | `from`, `to`, `source`(home, menu_bar, settings, notification, 2026-12-01 EOLLA-234) |
 | `update_notified` | 새 버전 시스템 알림을 보냄(7일에 한 번, EOLLA-234) | `from`, `to` |
-| `storage_read_failed`, `cloud_quota_exceeded`, `cloud_record_unreadable` | 저장 오류. `cloud_record_unreadable`은 iCloud 기록을 읽을 수 없을 때(2026-11-17). `reason`이 `newer`면 다른 Mac의 새 버전 기록이라 올리기를 멈췄고, `corrupt`면 깨진 기록이라 원본을 이 Mac에 보관하고 덮었다 | |
+| `storage_read_failed`, `cloud_quota_exceeded`, `cloud_record_unreadable` | 저장 오류. `cloud_record_unreadable`은 iCloud 기록을 읽을 수 없을 때(2026-11-17). `reason`이 `newer`면 다른 Mac의 새 버전 기록이라 올리기를 멈췄고, `corrupt`면 깨진 기록이라 원본을 이 Mac에 보관하고 덮었다. 아이템 기록(EOLLA-292, 키 `eolla.items.v1`)은 `items_newer`(아이템만 올리기를 멈춤), `items_corrupt`(iCloud 원본을 보관하고 다음 저장 때 덮음), `local_items_corrupt`(이 Mac의 원본을 보관하고 덮음). 이 Mac의 아이템 기록이 더 새로운 앱의 것이라 아이템만 잠그면 `storage_items_newer` | |
 | `app_error` | 앱이 잡은 오류(같은 곳은 한 시간에 한 번) | `area`, `error_domain`, `error_code` |
 | `app_crash` | 강제 종료(MetricKit, 다음 실행 때) | `build`, `exception_type`, `exception_code`, `signal`, `termination_reason` |
 | `app_hang`, `app_cpu_exception` | 멈춤, CPU 과다(MetricKit) | `build`, `hang_ms`, `cpu_seconds` |
@@ -166,3 +166,22 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 2. Firebase 예약 이름(`first_open`, `app_update`, `error`, `session_start` 등)과 `firebase_`, `google_`, `ga_` 앞머리는 쓰지 않는다. 값 이름 `value`와 `currency`는 매출 계산에 쓰이므로 피한다.
 3. 사용자가 쓴 글과 위치는 보내지 않는다.
 4. 이 문서의 이벤트 표를 갱신한다.
+
+### 아이템 메뉴 (EOLLA-292)
+
+1. `item_received`: 선물이나 코드로 아이템을 받음. `item`, `kind`(outfit, consumable), `count`, `source`(gift, code, debug), `days`(무기한은 -1).
+2. `outfit_worn`, `outfit_removed`: 치장을 입거나 벗음. 펫 속성과 `outfit`, `slot`, `worn_count`(입은 자리 수).
+3. `outfit_resized`: 입은 아이템의 크기 변경. 펫 속성과 `outfit`, `size`.
+4. `item_used`: 소모 아이템(슈퍼푸드)을 먹임. 펫 속성과 `item`, `left`(남은 수).
+5. `item_deleted`: 카드를 지움. `item`, `kind`, 치장은 `expired`, 소모 아이템은 지운 지급 묶음의 `left`. 관리자 이름과 설명은 통계에 보내지 않는다.
+6. `item_hidden`, `item_unhidden`: 카드를 숨기거나 다시 보임.
+7. `gift_notified`: 하루 한 번 확인에서 새 선물을 찾아 알림을 보냄. `count`.
+8. `gift_notification_opened`: 선물 알림을 눌러 아이템 화면을 엶.
+
+### 보물상자 (EOLLA-295)
+
+1. `chest_opened`: 보물상자를 엶. `item`, `species`, `family`, `color`, `golden`(금빛 특별 무늬), `custom`(번들에 없는 관리자 상자), `left`(남은 수), `raising`(연 뒤 자라는 펫 수).
+2. `chest_blocked`: 열려다 막힘. 카드에서 막혀 알림만 띄운 때도 남긴다. `item`, `reason`(full, cloud_loading, update_required, empty), `raising`.
+3. `chest_restored`: 상자를 쓴 기록은 있는데 알이 없어(펫 기록과 아이템 기록 중 한쪽만 저장됨) 같은 알을 되살림.
+4. `chest_refunded`: 같은 경우에 자리가 꽉 차 상자를 돌려줌. `reason`(full).
+3. 결과 화면의 "바로 사용하기"는 `pet_switched`의 `source`를 `chest`로 남긴다.

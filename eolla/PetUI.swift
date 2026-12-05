@@ -74,6 +74,27 @@ struct PetStageBackground: View {
     }
 }
 
+struct PetHeaderButton: View {
+    let symbol: String
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    init(_ symbol: String, _ title: LocalizedStringKey, action: @escaping () -> Void) {
+        self.symbol = symbol
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol).petFont(13, .medium)
+                .padding(.horizontal, 16).frame(height: 40).contentShape(Capsule())
+        }
+        .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
+        .help(title).accessibilityLabel(title)
+    }
+}
+
 // 주요 동작: 밝은 바탕에 진한 글자. 화면에서 가장 눈에 띄는 단 하나의 버튼이다.
 struct PetPrimaryButton: View {
     let title: LocalizedStringKey

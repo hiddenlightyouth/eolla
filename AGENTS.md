@@ -31,6 +31,7 @@
 22. [docs/feature-pet-look.md](docs/feature-pet-look.md): 어른 펫의 모습 고르기 (정한 것, 사용 흐름, 코드, 저장과 다른 버전, 번역, 검증)
 23. [docs/feature-coat-browsing.md](docs/feature-coat-browsing.md): 종 카드에서 색 넘겨 보기 (정한 것, 코드, 저장과 다른 버전, 손쉬운 사용과 번역, 검증)
 24. [docs/jira.md](docs/jira.md): Jira 운영 (세 스페이스 EOLLA, FB, MK, 상태, 라벨, 이슈 만들기, 피드백 처리, 스프린트 바꾸기, 에이전트가 쓰는 id와 방법, 기록). Jira 이슈, 라벨, 스프린트, 스페이스 설정을 다루기 전에 읽는다
+25. [docs/feature-chests.md](docs/feature-chests.md): 보물상자 (정한 것, 정의 형식, 관리자 커스텀 상자, 확률 공개, 여는 화면, 코드, 열기 순서와 막기, 이전 버전 사용자 보호, 검증). 상자 종류를 더하거나 서버 선물 계약을 바꿀 때 읽는다
 
 ## 문서 갱신 (필수)
 

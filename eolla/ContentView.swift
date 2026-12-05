@@ -16,7 +16,8 @@ struct HabitatStyle {
 }
 
 // feedback은 피드백 보내기(EOLLA-213). 설정이나 메뉴 막대에서 연다.
-enum PetHomePage { case settings, collection, shop, pets, feedback }
+// items는 아이템(치장, EOLLA-292).
+enum PetHomePage { case settings, collection, shop, pets, feedback, items }
 
 struct ContentView: View {
     @EnvironmentObject private var store: PetStore
@@ -68,6 +69,7 @@ struct ContentView: View {
                     case .collection: PetCollectionView(onShop: { self.page = .shop }) { self.page = nil }
                     case .shop: PetShopView { self.page = nil }
                     case .pets: PetMyPetsView { self.page = nil }
+                    case .items: PetItemsView { self.page = nil }
                     case .feedback: PetFeedbackView { self.page = feedbackReturn }
                     }
                 }
@@ -117,12 +119,14 @@ struct ContentView: View {
                 .transition(.opacity)
             }
             HStack(spacing: 8) {
-                headerButton("pawprint", "내 펫") { page = .pets }
-                headerButton("square.grid.2x2", "도감") { page = .collection }
+                PetHeaderButton("pawprint", "내 펫") { page = .pets }
+                // 아이템(치장, EOLLA-292). 펫에게 입힐 아이템을 고르고 크게 미리 본다.
+                PetHeaderButton("tshirt", "아이템") { page = .items }
+                PetHeaderButton("square.grid.2x2", "도감") { page = .collection }
                 // 1.0은 앱 내 구입 없이 내므로 상점 버튼을 숨긴다(BreedShop.enabled, 사용자 결정 2026-11-18).
                 // 상점 상태는 이 작은 뷰만 지켜본다. 관리 창 전체가 결제 상태가 바뀔 때마다 다시 그려지지 않게 한다.
-                ShopHeaderButton { headerButton("bag", "상점") { page = .shop } }
-                headerButton("slider.horizontal.3", "설정") { page = .settings }
+                ShopHeaderButton { PetHeaderButton("bag", "상점") { page = .shop } }
+                PetHeaderButton("slider.horizontal.3", "설정") { page = .settings }
                 shareButton
             }
         }
@@ -167,14 +171,6 @@ struct ContentView: View {
         .padding(.trailing, 40).padding(.bottom, 24)
     }
 
-    private func headerButton(_ symbol: String, _ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol).petFont(13, .medium)
-                .padding(.horizontal, 16).frame(height: 40).contentShape(Capsule())
-        }
-        .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
-        .help(title).accessibilityLabel(title)
-    }
 
     // 오른쪽 무대. 메뉴 막대와 같은 옅은 카드와 바닥 빛(PetStageBackground)이고, 단계마다 펫이 차지하는 높이를 키운다.
     private func habitat(scale: CGFloat) -> some View {
@@ -185,6 +181,7 @@ struct ContentView: View {
                           egg: store.eggPhase, paused: page != nil || store.guide != nil,
                           crisp: true,
                           fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.shownStage) * 0.92),
+                          outfits: store.sceneOutfits,
                           onEggTap: { store.greet() })
                 // VoiceOver와 음성 명령에서는 무대의 펫이 누를 수 있는 버튼 하나다. 누르면 화면을 누른 것과 같다.
                 .accessibilityLabel(Text(store.name))
