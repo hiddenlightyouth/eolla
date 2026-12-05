@@ -1172,7 +1172,7 @@ struct PetCollectionView: View {
     var body: some View {
         ZStack {
             if showingOdds {
-                PetOddsView(onClose: { showingOdds = false }, met: store.metSpecies).transition(.opacity)
+                PetOddsView(onClose: { showingOdds = false }, met: store.metSpecies, eggArrived: store.doorEgg != nil).transition(.opacity)
             } else {
                 collection.transition(.opacity)
             }
