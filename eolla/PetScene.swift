@@ -361,8 +361,10 @@ nonisolated struct VoxelModel: Decodable, Sendable {
 
 // CADisplayLink는 NSObject 대상과 선택자가 필요하다.
 final class FrameLink: NSObject {
-    var onFrame: (() -> Void)?
-    @objc func step(_ link: CADisplayLink) { onFrame?() }
+    // 받는 시각은 이 프레임이 화면에 나올 시각(targetTimestamp)이다. 불린 시각으로 자세를 계산하면
+    // 메인 스레드가 조금만 늦어도 프레임마다 간격이 달라져 화면에서는 고른 박자로 나오는 움직임이 들쭉날쭉했다(EOLLA-291).
+    var onFrame: ((CFTimeInterval) -> Void)?
+    @objc func step(_ link: CADisplayLink) { onFrame?(link.targetTimestamp) }
 }
 
 @MainActor
@@ -716,14 +718,26 @@ final class PetSceneController {
     // 위아래(tilt)는 tumble 노드로 화면 가로축을 따라 한 바퀴 돌린다(EOLLA-286).
     // 도는 동안은 거울상을 바꾸지 않는다. 옆과 뒤에서도 머리와 몸이 붙어 보여(여러 각도로 그려 확인, 2026-12-05) 한 바퀴를 다 돌린다.
     // 놓으면 끈 속도로 조금 더 돌다가 멈추고, 5초 뒤 가까운 쪽으로 원래 방향에 돌아온다(사용자 요청, 2026-12-05). 먹는 중에는 돌지 않는다.
+    // 끈 각도는 목표(spinGoal, tiltGoal)로만 두고, 보이는 각도(spin, tilt)는 프레임마다 임계 감쇠 스프링으로 따라간다(EOLLA-291).
+    // 전에는 마우스 이벤트가 올 때마다 각도를 바로 넣어, 이벤트 박자와 화면 박자가 어긋나 툭툭 끊겨 보였다.
+    // 따라가는 시간은 끄는 동안과 관성 때 짧게(spinFollow), 원래 방향으로 돌아올 때 길게(spinReturn) 둬서 천천히 출발해 천천히 멈춘다.
     private var spin: CGFloat = 0
+    private var spinGoal: CGFloat = 0
+    private var spinVelocity: CGFloat = 0
     private var spinSpeed: CGFloat = 0
     private var tilt: CGFloat = 0
+    private var tiltGoal: CGFloat = 0
+    private var tiltVelocity: CGFloat = 0
     private var tiltSpeed: CGFloat = 0
     private static let spinReturnDelay: CFTimeInterval = 5
+    private static let spinFollow: CGFloat = 0.07
+    private static let spinReturn: CGFloat = 0.5
     private var spinning = false
+    private var spinReturning = false
     private var spinTouchedAt: CFTimeInterval = 0
     private var spinLively = false { didSet { if spinLively != oldValue { refreshFrameRate() } } }
+    // 끄는 동안과 관성으로 도는 동안은 화면이 낼 수 있는 최대로 그린다(ProMotion이면 120장). 들고 끌 때와 같다.
+    private var spinFast = false { didSet { if spinFast != oldValue { refreshFrameRate() } } }
     var heartbeats = 0
     var greets = 0
     func heartbeat() { heartAt = CACurrentMediaTime(); boost(0.6) }
@@ -778,7 +792,7 @@ final class PetSceneController {
         // 크게 움직여도 60장까지만 그린다. 들고 끌 때만 화면 최대(ProMotion 120)로 그려 커서를 바로 따라오게 한다.
         // 배터리와 저전력 모드(발열 포함)에서는 바탕화면 펫을 덜 그린다(power, PetStore.updateRendering).
         // 비와 눈이 내리는 동안은 졸거나 자도 쉬는 박자(15장)로 낮추지 않는다. 빗줄기가 뚝뚝 끊겨 보였다(EOLLA-25).
-        let move = liveMood == .held ? displayRate : min(displayRate, 60)
+        let move = liveMood == .held || spinFast ? displayRate : min(displayRate, 60)
         // 손을 번갈아 치고 빨리 칠 때 몸이 초당 7번 통통 튀는 동안은 쉬는 박자보다 많이 그린다(EOLLA-250).
         // 전에는 쉬는 박자(전원 30장, 배터리 24장, 저전력 15장)로 그려 한 번 튈 때 2에서 3장뿐이라 끊겨 약해 보였다.
         // 타자는 몇 시간씩 이어질 수 있어 배터리에서는 40장으로 아낀다(앱 CPU가 30장 4%, 40장 5%, 60장 12.5%, M4 Pro MacBook Pro에서 잼).
@@ -790,7 +804,8 @@ final class PetSceneController {
         case .battery: resting ? 10 : lively ? move : typing ? min(move, tapping) : roams ? 24 : 60
         case .saver: resting ? 10 : lively || typing ? min(move, 30) : roams ? 15 : 30
         }
-        let rate = min(desired, frameRateLimit ?? displayRate)
+        // 관리 창 무대의 60장 한도(frameRateLimit)도 돌리는 동안만은 넘는다. 손으로 직접 움직이는 순간이라 끊김이 가장 잘 보인다.
+        let rate = spinFast ? desired : min(desired, frameRateLimit ?? displayRate)
         if frameRate != rate {
             frameRate = rate
             applyFrameRate()
@@ -826,7 +841,7 @@ final class PetSceneController {
         if on, driver == nil, link == nil {
             lastTick = CACurrentMediaTime()
             if let view {
-                linkTarget.onFrame = { [weak self] in self?.tick() }
+                linkTarget.onFrame = { [weak self] in self?.tick(at: $0) }
                 let link = view.displayLink(target: linkTarget, selector: #selector(FrameLink.step(_:)))
                 link.add(to: .main, forMode: .common)
                 link.isPaused = scene.isPaused
@@ -1033,9 +1048,10 @@ final class PetSceneController {
         }
     }
 
-    private func tick() {
+    private func tick(at frameTime: CFTimeInterval? = nil) {
         guard !scene.isPaused else { return }
-        let now = CACurrentMediaTime()
+        // 화면 갱신 신호가 오면 그 프레임이 화면에 나올 시각으로 센다. 앞 프레임보다 앞설 수는 없게 막는다.
+        let now = max(lastTick, frameTime ?? CACurrentMediaTime())
         let dt = CGFloat(min(0.05, now - lastTick))
         lastTick = now
         // 창 이동도 발 동작과 같은 화면 박자에서 갱신한다.
@@ -1311,7 +1327,8 @@ final class PetSceneController {
         applyDroop()
         stepTears(now, walking: walkModel)
         // 발을 짚은 뒤에 방향을 바꾼다. 첫 프레임부터 빠르게 돌아서면 발이 미끄러져 보인다.
-        yaw += (wantYaw - yaw) * min(1, dt * 6) * turnWeight
+        // 손으로 돌려 본 동안은 스스로 둘러보며 몸을 돌리지 않는다. 끄는 손과 다른 쪽으로 돌면 손에 붙어 있지 않은 것처럼 보였다(EOLLA-291).
+        if !spinActive { yaw += (wantYaw - yaw) * min(1, dt * 6) * turnWeight }
         if boostUntil > 0, now > boostUntil { boostUntil = 0; refreshFrameRate() }
         let follow = min(1, dt * 5)
         leanNow = CGPoint(x: leanNow.x + (lean.x - leanNow.x) * follow, y: leanNow.y + (lean.y - leanNow.y) * follow)
@@ -1324,7 +1341,7 @@ final class PetSceneController {
             let tilt = walkModel ? Self.walkTilt : 0.22
             if abs(turn.eulerAngles.x - tilt) > 0.001 { turn.eulerAngles.x += (tilt - turn.eulerAngles.x) * min(1, dt * 6) }
         }
-        if spin == 0, tilt == 0, !spinning { mirrorForYaw(dt: dt, want: wantYaw) }
+        if !spinActive { mirrorForYaw(dt: dt, want: wantYaw) }
         tuckTail()
         placeShadow(height: height, hidden: false, faint: held)
     }
@@ -1518,29 +1535,41 @@ final class PetSceneController {
 
     func beginSpin() -> Bool {
         guard mealID == nil, !key.isEmpty else { return false }
-        spinning = true
-        spinSpeed = 0
-        tiltSpeed = 0
-        spinTouchedAt = CACurrentMediaTime()
-        spinLively = true
         // 위아래로 돌리기 전 제자리에서 몸 가운데를 잰다. 이미 기울어 있으면 처음 잰 축을 그대로 쓴다.
-        if tilt == 0 {
+        if !spinActive {
             let bounds = worldBounds()
             let center = SCNVector3(0, (bounds.minY + bounds.maxY) / 2, bounds.floor.z)
             tumble.position = center
             tumble.pivot = SCNMatrix4MakeTranslation(center.x, center.y, center.z)
         }
+        spinning = true
+        spinReturning = false
+        // 관성으로 도는 중에 다시 잡으면 그 자리에서 손에 붙는다. 보이는 각도에서 다시 시작해 튀지 않는다.
+        spinGoal = spin
+        tiltGoal = tilt
+        spinSpeed = 0
+        tiltSpeed = 0
+        spinTouchedAt = CACurrentMediaTime()
+        spinLively = true
+        spinFast = true
         return true
+    }
+
+    // 돌려 본 각도가 남았거나 도는 중이다. 이 동안은 거울상과 스스로 몸 돌리기를 쉰다.
+    private var spinActive: Bool {
+        spinning || spin != 0 || tilt != 0 || spinGoal != 0 || tiltGoal != 0 || spinSpeed != 0 || tiltSpeed != 0
     }
 
     // yaw는 좌우로 끈 각도, pitch는 위아래로 끈 각도다(아래로 끌면 양수).
     func spin(by yaw: CGFloat, pitch: CGFloat = 0) {
         guard spinning else { return }
-        spin += yaw
-        tilt += pitch
+        spinGoal += yaw
+        tiltGoal += pitch
         spinTouchedAt = CACurrentMediaTime()
         // 움직임 줄이기와 멈춘 장면은 프레임 구동이 없으므로 여기서 바로 돌린다.
         if !driving || scene.isPaused {
+            spin = spinGoal
+            tilt = tiltGoal
             turn.eulerAngles.y = self.yaw + spin
             applyTilt()
         }
@@ -1554,22 +1583,36 @@ final class PetSceneController {
         if driving, !scene.isPaused {
             spinSpeed = max(-14, min(14, speed.x))
             tiltSpeed = max(-14, min(14, speed.y))
+            if spinSpeed == 0, tiltSpeed == 0 { spinFast = false }
             return
         }
         // 움직임 줄이기: 관성 없이 가까운 쪽으로 원래 방향에 돌아온다.
-        spin = spin.remainder(dividingBy: 2 * .pi)
-        tilt = tilt.remainder(dividingBy: 2 * .pi)
+        spin = spinGoal.remainder(dividingBy: 2 * .pi)
+        tilt = tiltGoal.remainder(dividingBy: 2 * .pi)
         turn.eulerAngles.y = yaw + spin
         applyTilt()
-        spin = 0
-        tilt = 0
+        resetSpinState()
         SCNTransaction.begin()
         SCNTransaction.animationDuration = 0.45
         SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         turn.eulerAngles.y = yaw
         applyTilt()
         SCNTransaction.commit()
+    }
+
+    private func resetSpinState() {
+        spin = 0
+        spinGoal = 0
+        spinVelocity = 0
+        spinSpeed = 0
+        tilt = 0
+        tiltGoal = 0
+        tiltVelocity = 0
+        tiltSpeed = 0
+        spinning = false
+        spinReturning = false
         spinLively = false
+        spinFast = false
     }
 
     // 오일러 각을 통째로 넣는다. 한 성분만 바꾸면 SceneKit이 90도를 넘은 회전을 다른 각으로 풀어 되돌릴 수 있다.
@@ -1580,35 +1623,54 @@ final class PetSceneController {
     // 모델이 바뀌거나 먹기 시작할 때 돌려 본 각도를 버린다.
     private func dropSpin() {
         if spin != 0 { turn.eulerAngles.y -= spin }
-        spin = 0
-        spinSpeed = 0
-        tilt = 0
-        tiltSpeed = 0
+        resetSpinState()
         applyTilt()
     }
 
+    // 임계 감쇠 스프링으로 목표를 따라간다(Game Programming Gems 4의 SmoothDamp). 프레임 간격이 커져도 넘치거나 흔들리지 않는다.
+    private static func follow(_ value: inout CGFloat, to goal: CGFloat, velocity: inout CGFloat, time: CGFloat, dt: CGFloat) {
+        let omega = 2 / time
+        let x = omega * dt
+        let decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x)
+        let change = value - goal
+        let push = (velocity + omega * change) * dt
+        velocity = (velocity - omega * push) * decay
+        value = goal + (change + push) * decay
+    }
+
     private func stepSpin(_ now: CFTimeInterval, dt: CGFloat) {
-        // 끄는 동안 좌우 각도는 tick이 매 프레임 turn에 넣고, 위아래 각도는 여기서 넣는다.
-        guard !spinning else { applyTilt(); return }
-        guard spin != 0 || spinSpeed != 0 || tilt != 0 || tiltSpeed != 0 else { if spinLively { spinLively = false }; return }
-        if spinSpeed != 0 || tiltSpeed != 0 {
-            spin += spinSpeed * dt
-            tilt += tiltSpeed * dt
-            let decay = exp(-dt * 3.5)
-            spinSpeed *= decay
-            tiltSpeed *= decay
-            if abs(spinSpeed) < 0.05 { spinSpeed = 0 }
-            if abs(tiltSpeed) < 0.05 { tiltSpeed = 0 }
-            if spinSpeed == 0, tiltSpeed == 0 { spinTouchedAt = now }
-        } else if now - spinTouchedAt > Self.spinReturnDelay {
-            let ease = min(1, dt * 3)
-            spin = spin.remainder(dividingBy: 2 * .pi)
-            spin -= spin * ease
-            tilt = tilt.remainder(dividingBy: 2 * .pi)
-            tilt -= tilt * ease
-            if abs(spin) < 0.002 { spin = 0 }
-            if abs(tilt) < 0.002 { tilt = 0 }
-            if spin == 0, tilt == 0 { spinLively = false }
+        guard spinActive else {
+            if spinLively { spinLively = false }
+            if spinFast { spinFast = false }
+            return
+        }
+        if !spinning {
+            if spinSpeed != 0 || tiltSpeed != 0 {
+                // 관성: 목표가 놓은 속도로 계속 가다가 서서히 멈춘다.
+                spinGoal += spinSpeed * dt
+                tiltGoal += tiltSpeed * dt
+                let decay = exp(-dt * 3.5)
+                spinSpeed *= decay
+                tiltSpeed *= decay
+                if abs(spinSpeed) < 0.05 { spinSpeed = 0 }
+                if abs(tiltSpeed) < 0.05 { tiltSpeed = 0 }
+                if spinSpeed == 0, tiltSpeed == 0 { spinTouchedAt = now; spinFast = false }
+            } else if !spinReturning, now - spinTouchedAt > Self.spinReturnDelay {
+                // 가까운 쪽으로 돌아오도록 보이는 각도와 목표를 같은 바퀴 수만큼 함께 옮긴 뒤 목표를 0에 둔다.
+                let turns = spin - spin.remainder(dividingBy: 2 * .pi)
+                spin -= turns
+                let tumbles = tilt - tilt.remainder(dividingBy: 2 * .pi)
+                tilt -= tumbles
+                spinGoal = 0
+                tiltGoal = 0
+                spinReturning = true
+            }
+        }
+        let time = spinReturning ? Self.spinReturn : Self.spinFollow
+        Self.follow(&spin, to: spinGoal, velocity: &spinVelocity, time: time, dt: dt)
+        Self.follow(&tilt, to: tiltGoal, velocity: &tiltVelocity, time: time, dt: dt)
+        if spinReturning, abs(spin) < 0.002, abs(tilt) < 0.002, abs(spinVelocity) < 0.01, abs(tiltVelocity) < 0.01 {
+            resetSpinState()
         }
         applyTilt()
     }
@@ -2708,8 +2770,6 @@ final class PetSceneController {
         mealID = meal.id
         // 먹이 연출은 방향을 직접 정하므로 돌려 본 각도를 버린다.
         dropSpin()
-        spinning = false
-        spinLively = false
         let side: CGFloat = meal.side < 0 ? -1 : 1
         // 먹이 위치를 측정하는 임시 자세가 끝난 뒤, 실제로 화면에 보였던 자세에서 앉는다.
         let sourceParts = canSit(into: modelID) ? parts : [:]
@@ -3440,7 +3500,10 @@ final class PetSCNView: SCNView {
     var spins = false
     private var pressAt: NSPoint?
     private var spinDragging = false
-    private var dragSpeed = CGPoint.zero
+    // 최근 끈 기록(시각, 누적 좌우 각도, 누적 위아래 각도). 놓을 때 마지막 0.1초 동안 간 거리로 속도를 잰다(EOLLA-291).
+    // 전에는 이벤트 하나하나의 속도를 섞어 써서, 이벤트 간격이 들쭉날쭉하면 놓은 뒤 관성이 갑자기 세거나 약했다.
+    private var dragTrail: [(time: TimeInterval, x: CGFloat, y: CGFloat)] = []
+    private var dragTotal = CGPoint.zero
     private var lastDragAt: TimeInterval = 0
     // 한 바퀴를 끄는 데 드는 거리는 520pt쯤이다(관리 창 무대 폭과 비슷).
     private static let spinPerPoint: CGFloat = 0.012
@@ -3452,7 +3515,8 @@ final class PetSCNView: SCNView {
             guard onTap != nil || spins else { super.mouseDown(with: event); return }
             pressAt = convert(event.locationInWindow, from: nil)
             spinDragging = false
-            dragSpeed = .zero
+            dragTrail = []
+            dragTotal = .zero
             lastDragAt = event.timestamp
             return
         }
@@ -3475,10 +3539,10 @@ final class PetSCNView: SCNView {
             // 위아래로 끌면 화면 가로축으로 돈다(EOLLA-286). deltaY는 아래로 끌 때 양수라 펫 윗면이 앞으로 넘어온다.
             let yaw = event.deltaX * Self.spinPerPoint, pitch = event.deltaY * Self.spinPerPoint
             controller?.spin(by: yaw, pitch: pitch)
-            let dt = event.timestamp - lastDragAt
-            if dt > 0 {
-                dragSpeed = CGPoint(x: dragSpeed.x * 0.4 + yaw / CGFloat(dt) * 0.6, y: dragSpeed.y * 0.4 + pitch / CGFloat(dt) * 0.6)
-            }
+            dragTotal.x += yaw
+            dragTotal.y += pitch
+            dragTrail.append((event.timestamp, dragTotal.x, dragTotal.y))
+            dragTrail.removeAll { event.timestamp - $0.time > 0.1 }
             lastDragAt = event.timestamp
             return
         }
@@ -3493,13 +3557,21 @@ final class PetSCNView: SCNView {
                 spinDragging = false
                 NSCursor.pop()
                 // 멈춘 뒤에 떼면 더 돌지 않는다.
-                controller?.endSpin(speed: event.timestamp - lastDragAt > 0.08 ? .zero : dragSpeed)
+                controller?.endSpin(speed: event.timestamp - lastDragAt > 0.08 ? .zero : releaseSpeed(at: event.timestamp))
             } else {
                 onTap?()
             }
             return
         }
         interaction.endPress()
+    }
+
+    // 마지막 0.1초 동안의 평균 속도(초당 라디안). 기록이 너무 짧으면(한두 이벤트) 관성을 주지 않는다.
+    private func releaseSpeed(at time: TimeInterval) -> CGPoint {
+        guard let first = dragTrail.first(where: { time - $0.time <= 0.1 }) else { return .zero }
+        let span = CGFloat(max(time - first.time, 0))
+        guard span >= 0.016 else { return .zero }
+        return CGPoint(x: (dragTotal.x - first.x) / span, y: (dragTotal.y - first.y) / span)
     }
 
     override func rightMouseDown(with event: NSEvent) {
