@@ -1973,16 +1973,23 @@ final class PetSceneController {
         let delay: CGFloat
         let tailRotation: simd_quatf?
         let pivot: SIMD3<Float>
+        // 앉는 동안 대신 보이는 걷던 몸통. 앉은 몸통을 걷는 몸 길이로 늘이면 등 무늬도 같이 늘어나
+        // 점박이처럼 얼룩이 큰 털은 몸이 갑자기 더 칠해진 것처럼 보였다(EOLLA-293).
+        var standIn: SCNNode? = nil
     }
 
     private var sittingParts: [SittingPart] = []
+    // 걷던 몸통에서 앉은 몸통으로 바꾸는 때(부위의 앉기 진행 비율).
+    private static let sittingSwap: CGFloat = 0.7
     private var foldingLegs: [SCNNode] = []
     private var sittingAt: CFTimeInterval = 0
     private var sittingDuration: CGFloat = 0
 
     private func finishSitting() {
         for part in sittingParts {
+            part.standIn?.removeFromParentNode()
             guard let node = part.joint.childNodes.first else { continue }
+            node.opacity = 1
             body.addChildNode(node)
             part.joint.removeFromParentNode()
         }
@@ -2043,7 +2050,25 @@ final class PetSceneController {
             body.addChildNode(joint)
             joint.addChildNode(node)
             let delay: CGFloat = name == "tail" ? 0.16 : name == "body" && dog ? 0.1 : 0
-            sittingParts.append(SittingPart(joint: joint, offset: offset, scale: scale, delay: delay, tailRotation: tailRotation, pivot: node.simdPosition))
+            var part = SittingPart(joint: joint, offset: offset, scale: scale, delay: delay, tailRotation: tailRotation, pivot: node.simdPosition)
+            // 들렸다 내려놓을 때(landing)는 들림 전용 짧은 몸이라 늘이지 않고, 몸을 세우는 바깥 노드가 따로 있어 대신 보여 주지 않는다.
+            if name == "body", !landing {
+                // 걷던 몸통을 같은 관절에 매달아 처음에는 걷던 자리와 크기 그대로 보이게 한다(관절의 처음 변환을 되돌려 둔다).
+                // 관절이 풀리면 앉은 몸통 자리와 크기로 줄어들고, 거의 앉았을 때 앉은 몸통과 바꾼다.
+                var seen = oldBody.presentation.simdTransform * old.presentation.simdTransform
+                seen.columns.3.x -= Float(body.position.x)
+                var first = matrix_identity_float4x4
+                first.columns.1.y = Float(scale.y)
+                first.columns.2.z = Float(scale.z)
+                first.columns.3 = SIMD4<Float>(Float(offset.x), Float(offset.y), Float(offset.z), 1)
+                old.removeAllActions()
+                joint.addChildNode(old)
+                old.simdTransform = first.inverse * seen
+                // 숨기면(isHidden) 무대 맞춤, 그림자, 맥북 자리 계산에서 몸통이 빠진다. 보이지만 않게 한다.
+                node.opacity = 0
+                part.standIn = old
+            }
+            sittingParts.append(part)
         }
         // 앉은 모델은 뒷다리와 엉덩이가 한 부위다. 걷던 뒷발을 접어서 그 안으로 넣는다.
         if cat || dog, let rump = parts["tail"] {
@@ -2075,6 +2100,10 @@ final class PetSceneController {
         for part in sittingParts {
             let t = max(0, (progress - part.delay) / (1 - part.delay))
             let weight = 1 - t * t * (3 - 2 * t)
+            if let standIn = part.standIn, standIn.parent != nil, t >= Self.sittingSwap {
+                standIn.removeFromParentNode()
+                part.joint.childNodes.first?.opacity = 1
+            }
             var position = SCNVector3(part.offset.x * weight, part.offset.y * weight, part.offset.z * weight)
             if let tailRotation = part.tailRotation {
                 // 꼬리 뿌리를 축으로 걸을 때의 기울기에서 옆구리로 가져온다.
@@ -3002,7 +3031,7 @@ final class PetSceneController {
         var points: [SCNVector3] = []
         for node in parts.values where !node.isHidden {
             guard let (low, high) = node.geometry?.boundingBox else { continue }
-            for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { points.append(node.convertPosition(SCNVector3(x, y, z), to: turn)) } } }
+            for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { points.append(settledPoint(SCNVector3(x, y, z), of: node)) } } }
         }
         let ys = points.map(\.y), zs = points.map(\.z), xs = points.map(\.x)
         let floor = ys.min() ?? 0, height = (ys.max() ?? 20) - floor
@@ -3013,7 +3042,7 @@ final class PetSceneController {
         var hands: [SCNVector3] = []
         for name in ["armL", "armR"] {
             guard let arm = parts[name], let (low, high) = arm.geometry?.boundingBox else { continue }
-            for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { hands.append(arm.convertPosition(SCNVector3(x, y, z), to: turn)) } } }
+            for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { hands.append(settledPoint(SCNVector3(x, y, z), of: arm)) } } }
         }
         let reach = swimmer ? (zs.max() ?? 0) + 1.6 * k : hands.isEmpty ? (zs.max() ?? 0) - 2 : (hands.map(\.z).max() ?? 0) + 2.4
         let node = item.node
@@ -3038,6 +3067,16 @@ final class PetSceneController {
         item.lid.runAction(.sequence([.wait(duration: 0.3), lift]))
         item.light.runAction(.sequence([.wait(duration: 0.45), .customAction(duration: 0.4) { node, elapsed in node.light?.intensity = PetLaptop.glow * elapsed / 0.4 }]))
         effects.twinkle(around: node.convertPosition(SCNVector3(0, 3, 0), to: scene.rootNode), radius: Float(3 * k), count: 4, size: 0.6)
+    }
+
+    // 부위의 점을 펫 모델(turn) 좌표로 옮긴다. 앉는 중인 부위는 관절(beginSitting)이 아직 걷던 자리로 옮겨 두고 있으므로
+    // 관절을 빼고 앉은 뒤의 자리로 잰다. 걷다 멈추는 순간 맥북을 꺼내면 걷던 앞발 앞에 맥북이 놓여,
+    // 앉고 나면 앞발이 맥북 앞으로 튀어나왔다(EOLLA-294).
+    private func settledPoint(_ point: SCNVector3, of node: SCNNode) -> SCNVector3 {
+        if let joint = node.parent, sittingParts.contains(where: { $0.joint === joint }) {
+            return body.convertPosition(node.convertPosition(point, to: joint), to: turn)
+        }
+        return node.convertPosition(point, to: turn)
     }
 
     // 들어 올리면 열린 맥북을 놓친다. 현재 보이는 변환을 보존한 채 몸에서 분리한다.
