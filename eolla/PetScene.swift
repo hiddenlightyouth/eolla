@@ -2173,6 +2173,8 @@ final class PetSceneController {
                 first.columns.2.z = Float(scale.z)
                 first.columns.3 = SIMD4<Float>(Float(offset.x), Float(offset.y), Float(offset.z), 1)
                 old.removeAllActions()
+                // 걷던 몸통에 붙어 있던 몸통 치장은 뗀다. 앉은 몸통에 새로 붙인 치장이 같이 보여 둘로 겹쳤다(EOLLA-300).
+                for child in old.childNodes where child.name == "outfit" { child.removeFromParentNode() }
                 joint.addChildNode(old)
                 old.simdTransform = first.inverse * seen
                 // 숨기면(isHidden) 무대 맞춤, 그림자, 맥북 자리 계산에서 몸통이 빠진다. 그림만 그리지 않는다(hideBody).

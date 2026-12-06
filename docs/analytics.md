@@ -177,6 +177,7 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 6. `item_hidden`, `item_unhidden`: 카드를 숨기거나 다시 보임.
 7. `gift_notified`: 하루 한 번 확인에서 새 선물을 찾아 알림을 보냄. `count`.
 8. `gift_notification_opened`: 선물 알림을 눌러 아이템 화면을 엶.
+9. `gift_unreadable`: 선물 목록에서 이 버전이 읽지 못해 뺀 선물과 받은 기록이 있음. `count`. 서버 형식이 어긋난 것을 알아채는 데 쓴다(EOLLA-300).
 
 ### 보물상자 (EOLLA-295)
 
