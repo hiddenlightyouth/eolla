@@ -74,16 +74,13 @@ struct PetRecord: Codable, Equatable, Identifiable {
         }
         return (worn.isEmpty ? nil : worn, times.isEmpty ? nil : times)
     }
-    // 아이템 id마다 고른 크기("small", "medium", "large"). 아이템마다 바꾼 시각으로 합친다.
+    // 아이템 id마다 고른 크기("small", "medium", "large"). 1.2 개발 중에만 고를 수 있었고 지금은 읽지 않는다(EOLLA-298, 크기는 PetOutfit.size로 고정).
+    // 개발 중 기록을 이전 버전이 버리지 않게 필드와 합치기는 남겨 둔다.
     struct ItemSize: Codable, Equatable {
         let value: String
         let changedAt: Date
     }
     var itemSizes: [String: ItemSize]?
-
-    func size(for item: String) -> PetOutfitSize {
-        PetOutfitSize(stored: itemSizes?[item]?.value)
-    }
 
     func wears(_ record: String) -> Bool { worn?.values.contains(record) ?? false }
 
@@ -222,6 +219,10 @@ struct SavedHabitat: Codable, Equatable {
     var consumableUses: [PetConsumableUse]?
     // 되돌린 쓴 기록(PetConsumableUse.id). 보물상자로 받은 알이 두 Mac 합치기에서 자리 셋을 넘어 지워지면 그 상자를 돌려준다(EOLLA-295).
     var refundedUses: [String]?
+    // 사용자가 직접 지운(재설정, 디버그 지우기) 보물상자 알의 id(EOLLA-298). 펫 기록의 removedPetIDs에는 넘친 펫 정리로 지운 알도 섞이는데,
+    // 이전 버전(1.1)은 넘쳐 지운 상자 알의 상자를 돌려주지 않는다. 여기 없는 지운 상자 알은 넘쳐 지운 것으로 보고 상자를 돌려준다(reconcileChestEggs).
+    // 아이템 키에 두므로 이전 버전이 지우지 않는다.
+    var releasedPets: [String]?
     // 사용자가 지운 받은 기록(치장과 소모 아이템 묶음)의 id. iCloud로 아직 그 기록을 가진 다른 Mac과 합쳐도 되살아나지 않게 남긴다(removedPetIDs와 같다).
     var removedItems: [String]?
     // 숨긴 카드(PetItemFlag). 지급 기록 id가 열쇠다. 이전 소모 아이템은 아이템 id를 쓴다.
@@ -242,6 +243,7 @@ struct SavedHabitat: Codable, Equatable {
         core.consumables = nil
         core.consumableUses = nil
         core.refundedUses = nil
+        core.releasedPets = nil
         core.removedItems = nil
         core.itemFlags = nil
         core.giftID = nil
@@ -258,6 +260,7 @@ nonisolated struct SavedItems: Codable, Equatable {
     var consumables: [PetOwnedConsumable]?
     var consumableUses: [PetConsumableUse]?
     var refundedUses: [String]?
+    var releasedPets: [String]?
     var removedItems: [String]?
     var itemFlags: [String: PetItemFlag]?
     var giftID: String?
@@ -282,6 +285,7 @@ nonisolated struct SavedItems: Codable, Equatable {
         consumables = habitat.consumables
         consumableUses = habitat.consumableUses
         refundedUses = habitat.refundedUses
+        releasedPets = habitat.releasedPets
         removedItems = habitat.removedItems
         itemFlags = habitat.itemFlags
         giftID = habitat.giftID
@@ -295,6 +299,7 @@ nonisolated struct SavedItems: Codable, Equatable {
         habitat.consumables = consumables
         habitat.consumableUses = consumableUses
         habitat.refundedUses = refundedUses
+        habitat.releasedPets = releasedPets
         habitat.removedItems = removedItems
         habitat.itemFlags = itemFlags
         habitat.giftID = giftID
@@ -329,6 +334,8 @@ nonisolated struct SavedItems: Codable, Equatable {
         }
         let refunded = Set((local.refundedUses ?? []) + (remote.refundedUses ?? []))
         if !refunded.isEmpty { result.refundedUses = refunded.sorted() }
+        let released = Set((local.releasedPets ?? []) + (remote.releasedPets ?? []))
+        if !released.isEmpty { result.releasedPets = released.sorted() }
         // 선물 받는 번호는 하나로 모으되 두 쪽이 만든 번호를 모두 남긴다. 다른 번호로 보낸 선물도 계속 받는다(PetGiftInbox).
         let ids = Set([local.giftID, remote.giftID].compactMap { $0 } + (local.giftIDs ?? []) + (remote.giftIDs ?? []))
         result.giftID = [local.giftID, remote.giftID].compactMap { $0 }.min() ?? ids.min()
@@ -1204,7 +1211,7 @@ final class PetStore: ObservableObject {
     // 지금 나와 있는 펫이 그릴 아이템과 크기(PetSceneView.outfits). 맞지 않거나 기한이 지난 것은 뺀다.
     var sceneOutfits: [PetWornOutfit] {
         guard let pet = current else { return [] }
-        return pet.wornOutfits(owned: ownedOutfits).map { PetWornOutfit(item: $0.id, size: pet.size(for: $0.id)) }
+        return pet.wornOutfits(owned: ownedOutfits).map { PetWornOutfit(item: $0.id, size: $0.size) }
     }
     var ownedOutfits: [PetOwnedOutfit] { habitat.outfits ?? [] }
     var ownedConsumables: [PetOwnedConsumable] { habitat.consumables ?? [] }
@@ -1312,10 +1319,10 @@ final class PetStore: ObservableObject {
     func useConsumable(_ item: String, grantID: String? = nil, source: String = "items") -> Bool {
         let now = Date()
         guard canEditItems, useBlock(item, grantID: grantID) == nil, let pet = current,
-              let source = consumableSource(item, grantID: grantID, at: now), let consumable = definition(for: source) else { return false }
+              let grant = consumableSource(item, grantID: grantID, at: now), let consumable = definition(for: grant) else { return false }
         switch consumable.kind {
         case .fillNeeds:
-            habitat.consumableUses = (habitat.consumableUses ?? []) + [PetConsumableUse(id: UUID().uuidString.lowercased(), grant: source.id, at: now)]
+            habitat.consumableUses = (habitat.consumableUses ?? []) + [PetConsumableUse(id: UUID().uuidString.lowercased(), grant: grant.id, at: now)]
             flushGrowth()
             var care = habitat.current?.care ?? PetCareState()
             care.hunger.satisfy(1, interval: Double(snackReminderHours) * 3600)
@@ -1455,6 +1462,7 @@ final class PetStore: ObservableObject {
         guard canEditItems, !cloudLoading, !awaitingFirstCloudRecord, let uses = habitat.consumableUses, uses.contains(where: { $0.pet != nil }) else { return }
         let refunded = Set(habitat.refundedUses ?? [])
         let removed = Set(habitat.removedPetIDs ?? [])
+        let released = Set(habitat.releasedPets ?? [])
         var known = Set(habitat.ownedPets.map(\.id))
         if let egg = habitat.doorEgg { known.insert(egg.id) }
         let grants = Set(ownedConsumables.map(\.id))
@@ -1462,7 +1470,10 @@ final class PetStore: ObservableObject {
         for use in uses where !refunded.contains(use.id) && grants.contains(use.grant) {
             guard let id = use.pet, !known.contains(id), let draw = use.result else { continue }
             if removed.contains(id) {
-                continue
+                // 사용자가 지운 알은 그대로 둔다. 그 밖의 지운 알은 다른 Mac(이전 버전)이 넘친 펫 정리로 지운 것이라 상자를 돌려준다.
+                guard !released.contains(id.uuidString) else { continue }
+                habitat.refundedUses = ((habitat.refundedUses ?? []) + [use.id]).sorted()
+                track("chest_refunded", ["reason": "removed"])
             } else if raisingCount >= Self.raisingLimit {
                 habitat.refundedUses = ((habitat.refundedUses ?? []) + [use.id]).sorted()
                 track("chest_refunded", ["reason": "full"])
@@ -1564,18 +1575,6 @@ final class PetStore: ObservableObject {
         save()
     }
 
-    func setOutfitSize(_ size: PetOutfitSize, for item: String) {
-        guard canPersist, var pet = habitat.current, pet.size(for: item) != size else { return }
-        let now = Date()
-        var sizes = pet.itemSizes ?? [:]
-        sizes[item] = PetRecord.ItemSize(value: size.rawValue, changedAt: now)
-        pet.itemSizes = sizes
-        habitat.current = pet
-        habitat.updatedAt = now
-        save()
-        track("outfit_resized", petParameters(pet).merging(["size": size.rawValue, "outfit": item]) { $1 })
-    }
-
     // 어른 펫의 모습을 고른다(EOLLA-204). 나와 있는 펫이면 바로 바뀌고(바꾸는 연출), 아니면 다음에 나올 때 그 모습이다.
     // 다시 고르기 전까지 그대로다. 어른이 아니거나 고를 수 없는 단계면 하지 않는다.
     func setLook(_ stage: PetStage, id: UUID) {
@@ -1635,7 +1634,7 @@ final class PetStore: ObservableObject {
         pendingGrowth = 0
         pendingCare = 0
         clearPetInteraction()
-        markRemoved((habitat.ownedPets + [doorEgg].compactMap { $0 }).map(\.id))
+        markRemoved((habitat.ownedPets + [doorEgg].compactMap { $0 }).map(\.id), released: true)
         habitat.current = nil
         stopWeather()
         habitat.resting = nil
@@ -2733,16 +2732,21 @@ final class PetStore: ObservableObject {
         guard canPersist, current?.id != id else { return }
         habitat.resting = resting.filter { $0.id != id }
         habitat.collection.removeAll { $0.id == id }
-        markRemoved([id])
+        markRemoved([id], released: true)
         habitat.updatedAt = Date()
         save()
     }
 
     // 지운 펫의 ID를 남겨 다른 Mac의 기록과 합칠 때 되살아나지 않게 한다(merged의 retained). 재설정과 디버그 펫 지우기가 같이 쓴다.
     // removedPetIDs가 처음 생기면 예전 재설정 기준이 resetAt에서 legacyResetAt으로 넘어가므로(resetCutoff), 먼저 지금 기준을 옮겨 둔다.
-    private func markRemoved(_ ids: [UUID]) {
+    // released가 true면 사용자가 직접 지운 것이다. 그 가운데 보물상자 알은 releasedPets에도 남겨 상자를 돌려주지 않게 한다(reconcileChestEggs).
+    private func markRemoved(_ ids: [UUID], released: Bool = false) {
         habitat.legacyResetAt = habitat.resetCutoff
         habitat.removedPetIDs = Set((habitat.removedPetIDs ?? []) + ids).sorted { $0.uuidString < $1.uuidString }
+        guard released, canEditItems else { return }
+        let chestPets = Set((habitat.consumableUses ?? []).compactMap(\.pet))
+        let mine = ids.filter(chestPets.contains).map(\.uuidString)
+        if !mine.isEmpty { habitat.releasedPets = Set((habitat.releasedPets ?? []) + mine).sorted() }
     }
 
     // 관리자: 문 앞에 알을 바로 부른다(이미 있으면 새 알로 바꾼다).
@@ -2921,6 +2925,7 @@ final class PetStore: ObservableObject {
         habitat.consumables = nil
         habitat.consumableUses = nil
         habitat.refundedUses = nil
+        habitat.releasedPets = nil
         habitat.removedItems = nil
         habitat.itemFlags = nil
         habitat.current?.itemSizes = nil

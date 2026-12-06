@@ -322,11 +322,6 @@ struct DebugPanelView: View {
             }
             group("입기", note: "입은 자리: \(store.current?.worn?.keys.sorted().joined(separator: ", ") ?? "없음")") {
                 pill("모두 벗기", disabled: store.current?.worn == nil) { store.undressAll() }
-                ForEach(store.sceneOutfits, id: \.item) { worn in
-                    ForEach(PetOutfitSize.allCases) { size in
-                        pill("\(worn.item) \(size.rawValue)", tint: worn.size == size ? DebugStyle.accent : HabitatStyle.ink) { store.setOutfitSize(size, for: worn.item) }
-                    }
-                }
             }
             // 보물상자(EOLLA-295): 번들 상자 받기, 자리를 채워 열 수 없는 경우 보기. 커스텀 상자는 관리자 페이지에서 보낸다.
             group("보물상자", note: "자라는 펫 \(store.raisingCount)/\(PetStore.raisingLimit)" + (store.knownChests.isEmpty ? "" : ", " + store.knownChests.map { "\($0.id) \(store.consumableCount($0.id))개" }.joined(separator: ", "))) {

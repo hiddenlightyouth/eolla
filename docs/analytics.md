@@ -171,7 +171,7 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 
 1. `item_received`: 선물이나 코드로 아이템을 받음. `item`, `kind`(outfit, consumable), `count`, `source`(gift, code, debug), `days`(무기한은 -1).
 2. `outfit_worn`, `outfit_removed`: 치장을 입거나 벗음. 펫 속성과 `outfit`, `slot`, `worn_count`(입은 자리 수).
-3. `outfit_resized`: 입은 아이템의 크기 변경. 펫 속성과 `outfit`, `size`.
+3. `outfit_resized`: 쓰지 않는다. 크기 고르기를 뺐다(EOLLA-298).
 4. `item_used`: 소모 아이템(슈퍼푸드)을 먹임. 펫 속성과 `item`, `left`(남은 수), `source`(items는 아이템 화면, menu는 펫 우클릭 메뉴).
 5. `item_deleted`: 카드를 지움. `item`, `kind`, 치장은 `expired`, 소모 아이템은 지운 지급 묶음의 `left`. 관리자 이름과 설명은 통계에 보내지 않는다.
 6. `item_hidden`, `item_unhidden`: 카드를 숨기거나 다시 보임.

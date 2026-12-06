@@ -121,10 +121,15 @@ nonisolated enum PetGifts {
     static func pending(user: String) async throws(PetGiftError) -> Pending {
         var components = URLComponents(url: base.appending(path: "v1/gifts"), resolvingAgainstBaseURL: false)!
         components.queryItems = [URLQueryItem(name: "user", value: user), URLQueryItem(name: "platform", value: platform), URLQueryItem(name: "version", value: version)]
-        struct Body: Decodable { let gifts: [PetGift]; let grants: [GrantBody.Grant]? }
+        // 선물과 받은 기록을 하나씩 읽는다. 하나의 모양이 이 버전과 달라도(시각 형식, 커스텀 정의) 나머지 선물은 보인다(EOLLA-298).
+        struct Lossy<T: Decodable>: Decodable {
+            let value: T?
+            init(from decoder: Decoder) throws { value = try? T(from: decoder) }
+        }
+        struct Body: Decodable { let gifts: [Lossy<PetGift>]; let grants: [Lossy<GrantBody.Grant>]? }
         let data = try await send(URLRequest(url: components.url!, timeoutInterval: 20))
         guard let body = try? decoder.decode(Body.self, from: data) else { throw .failed }
-        var result = Pending(gifts: body.gifts, grants: body.grants ?? [])
+        var result = Pending(gifts: body.gifts.compactMap(\.value), grants: (body.grants ?? []).compactMap(\.value))
         result.gifts = result.gifts.map { var gift = $0; gift.user = user; return gift }
         return result
     }
@@ -272,7 +277,12 @@ final class PetGiftInbox: ObservableObject {
             var found: [PetGift] = []
             for (index, id) in store.giftIDs.enumerated() {
                 let pending: PetGifts.Pending
-                do throws(PetGiftError) { pending = try await PetGifts.pending(user: id) } catch { if index == 0 { throw error } else { continue } }
+                do throws(PetGiftError) { pending = try await PetGifts.pending(user: id) } catch {
+                    if index == 0 { throw error }
+                    // 이 번호만 묻지 못했으면 지난번에 받아 둔 이 번호의 선물을 그대로 둔다. 전에는 다음 확인 때까지 목록에서 빠졌다(EOLLA-298).
+                    found += gifts.filter { $0.user == id }
+                    continue
+                }
                 found += pending.gifts
                 // 받기 응답을 받고 저장하기 전에 꺼졌거나 저장에 실패한 기록을 되찾는다. 이미 가진 기록은 그대로 둔다(receive).
                 for grant in pending.grants {
