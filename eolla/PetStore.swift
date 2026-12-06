@@ -219,7 +219,7 @@ struct SavedHabitat: Codable, Equatable {
     var consumableUses: [PetConsumableUse]?
     // 되돌린 쓴 기록(PetConsumableUse.id). 보물상자로 받은 알이 두 Mac 합치기에서 자리 셋을 넘어 지워지면 그 상자를 돌려준다(EOLLA-295).
     var refundedUses: [String]?
-    // 사용자가 직접 지운(재설정, 디버그 지우기) 보물상자 알의 id(EOLLA-298). 펫 기록의 removedPetIDs에는 넘친 펫 정리로 지운 알도 섞이는데,
+    // 사용자가 직접 지운(재설정, 디버그 지우기) 펫의 id(EOLLA-298, EOLLA-300에서 상자 알만이 아니라 모두). 펫 기록의 removedPetIDs에는 넘친 펫 정리로 지운 알도 섞이는데,
     // 이전 버전(1.1)은 넘쳐 지운 상자 알의 상자를 돌려주지 않는다. 여기 없는 지운 상자 알은 넘쳐 지운 것으로 보고 상자를 돌려준다(reconcileChestEggs).
     // 아이템 키에 두므로 이전 버전이 지우지 않는다.
     var releasedPets: [String]?
@@ -1459,6 +1459,7 @@ final class PetStore: ObservableObject {
     // 자리가 꽉 찼으면 상자를 돌려준다(refundedUses). 사용자가 지운 펫과 지나간 알(removedPetIDs)은 되살리지 않는다.
     // iCloud 첫 기록을 기다리는 동안은 하지 않는다. 다른 Mac의 펫 기록이 곧 내려올 수 있다.
     private func reconcileChestEggs() {
+        applyPendingReleased()
         guard canEditItems, !cloudLoading, !awaitingFirstCloudRecord, let uses = habitat.consumableUses, uses.contains(where: { $0.pet != nil }) else { return }
         let refunded = Set(habitat.refundedUses ?? [])
         let removed = Set(habitat.removedPetIDs ?? [])
@@ -2739,14 +2740,29 @@ final class PetStore: ObservableObject {
 
     // 지운 펫의 ID를 남겨 다른 Mac의 기록과 합칠 때 되살아나지 않게 한다(merged의 retained). 재설정과 디버그 펫 지우기가 같이 쓴다.
     // removedPetIDs가 처음 생기면 예전 재설정 기준이 resetAt에서 legacyResetAt으로 넘어가므로(resetCutoff), 먼저 지금 기준을 옮겨 둔다.
-    // released가 true면 사용자가 직접 지운 것이다. 그 가운데 보물상자 알은 releasedPets에도 남겨 상자를 돌려주지 않게 한다(reconcileChestEggs).
+    // released가 true면 사용자가 직접 지운 것이다. releasedPets에도 남겨 그 가운데 보물상자 알의 상자를 돌려주지 않게 한다(reconcileChestEggs).
     private func markRemoved(_ ids: [UUID], released: Bool = false) {
         habitat.legacyResetAt = habitat.resetCutoff
         habitat.removedPetIDs = Set((habitat.removedPetIDs ?? []) + ids).sorted { $0.uuidString < $1.uuidString }
-        guard released, canEditItems else { return }
-        let chestPets = Set((habitat.consumableUses ?? []).compactMap(\.pet))
-        let mine = ids.filter(chestPets.contains).map(\.uuidString)
-        if !mine.isEmpty { habitat.releasedPets = Set((habitat.releasedPets ?? []) + mine).sorted() }
+        guard released, !ids.isEmpty else { return }
+        // 상자 알만 고르지 않고 지운 펫을 모두 적는다. 상자를 연 기록이 iCloud로 아직 오지 않았어도 나중에 상자를 돌려주지 않는다(EOLLA-300).
+        let names = ids.map(\.uuidString)
+        guard canEditItems else {
+            // 아이템 기록이 잠겼으면(더 새 버전이 쓴 기록) 이 Mac에 따로 적어 두고, 아이템을 다시 바꿀 수 있을 때 옮긴다(applyPendingReleased).
+            let pending = defaults.stringArray(forKey: Self.pendingReleasedKey) ?? []
+            defaults.set(Array(Set(pending + names)).sorted(), forKey: Self.pendingReleasedKey)
+            return
+        }
+        habitat.releasedPets = Set((habitat.releasedPets ?? []) + names).sorted()
+    }
+
+    // 아이템 기록이 잠겨 있던 동안 사용자가 지운 펫(markRemoved)을 releasedPets로 옮긴다. 상자 돌려주기(reconcileChestEggs)보다 먼저 한다.
+    private static let pendingReleasedKey = "eolla.items.pendingReleased"
+    private func applyPendingReleased() {
+        guard canEditItems, let pending = defaults.stringArray(forKey: Self.pendingReleasedKey), !pending.isEmpty else { return }
+        habitat.releasedPets = Set((habitat.releasedPets ?? []) + pending).sorted()
+        habitat.updatedAt = Date()
+        defaults.removeObject(forKey: Self.pendingReleasedKey)
     }
 
     // 관리자: 문 앞에 알을 바로 부른다(이미 있으면 새 알로 바꾼다).
