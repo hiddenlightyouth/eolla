@@ -101,6 +101,15 @@ nonisolated enum PetConsumableEffect: String, CaseIterable, Sendable {
     var feeds: Bool { self == .fillNeeds }
 }
 
+// 펫 우클릭 메뉴의 "아이템"에 보이는 음식 아이템 한 줄(PetStore.menuFoods). grantID는 누르면 먼저 쓸 묶음이다.
+nonisolated struct PetMenuFood: Equatable, Sendable {
+    let item: String
+    let grantID: String
+    let name: String
+    var count: Int
+    let usable: Bool
+}
+
 // 소모 아이템(보물상자 말고)을 지금 쓸 수 없는 까닭(PetStore.useBlock). 아이템 화면의 설명 창과 VoiceOver가 이 글을 읽는다.
 nonisolated enum PetUseBlock: String, Sendable {
     // 남은 것이 없다.

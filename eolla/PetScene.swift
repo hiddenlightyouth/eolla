@@ -3702,9 +3702,11 @@ final class PetSCNView: SCNView {
         guard containsPet(at: convert(event.locationInWindow, from: nil)) else { return }
         interaction.trackContextMenu {
             // 메뉴 항목의 target은 약한 참조라 메뉴가 닫힐 때까지 이 객체를 붙잡아 둔다(EOLLA-249, Release 빌드의 컴파일러 경고).
-            let menu = PetContextMenu(feed: { [weak interaction] in interaction?.feed($0) }, hide: { [weak interaction] in interaction?.hide() })
+            let menu = PetContextMenu(feed: { [weak interaction] in interaction?.feed($0) }, useItem: { [weak interaction] in interaction?.useItem($0) },
+                                      hide: { [weak interaction] in interaction?.hide() })
             withExtendedLifetime(menu) {
-                menu.pop(snacks: interaction.foods(.snack), drink: interaction.foods(.drink).first, canFeed: interaction.canFeed, with: event, for: self)
+                menu.pop(snacks: interaction.foods(.snack), drink: interaction.foods(.drink).first, items: interaction.menuFoods,
+                         canFeed: interaction.canFeed, with: event, for: self)
             }
         }
     }
@@ -3732,21 +3734,24 @@ final class FrameWatcher: NSObject, SCNSceneRendererDelegate {
 
 // 펫 우클릭 메뉴. 바탕화면 펫과 튜토리얼 카드(PetGuideView)가 같이 쓴다.
 // 먹이: 간식은 이 펫의 종족이 먹는 음식을 하위 메뉴로 펼치고, 물은 바로 준다. 알이면 없고, 먹이를 줄 수 없을 때(PetStore.canFeed)는 꺼진다.
+// 아이템: 가진 음식 아이템을 이름과 남은 개수로 펼치고 누르면 하나 먹인다(PetStore.menuFoods, useConsumable). 없거나 알이면 줄이 없다.
 // 메뉴가 닫힐 때까지 popUpContextMenu가 돌아오지 않는다. 항목의 target은 약한 참조라 부르는 쪽이 withExtendedLifetime으로 이 객체를 붙잡아 둔다(EOLLA-249).
 final class PetContextMenu: NSObject {
     private let feed: (String) -> Void
+    private let useItem: (PetMenuFood) -> Void
     private let hide: () -> Void
 
-    init(feed: @escaping (String) -> Void, hide: @escaping () -> Void) {
+    init(feed: @escaping (String) -> Void, useItem: @escaping (PetMenuFood) -> Void, hide: @escaping () -> Void) {
         self.feed = feed
+        self.useItem = useItem
         self.hide = hide
     }
 
-    func pop(snacks: [PetFood], drink: PetFood?, canFeed: Bool, with event: NSEvent, for view: NSView) {
-        NSMenu.popUpContextMenu(make(snacks: snacks, drink: drink, canFeed: canFeed), with: event, for: view)
+    func pop(snacks: [PetFood], drink: PetFood?, items: [PetMenuFood], canFeed: Bool, with event: NSEvent, for view: NSView) {
+        NSMenu.popUpContextMenu(make(snacks: snacks, drink: drink, items: items, canFeed: canFeed), with: event, for: view)
     }
 
-    func make(snacks: [PetFood], drink: PetFood?, canFeed: Bool) -> NSMenu {
+    func make(snacks: [PetFood], drink: PetFood?, items: [PetMenuFood], canFeed: Bool) -> NSMenu {
         let menu = NSMenu()
         if !snacks.isEmpty {
             let item = menu.addItem(withTitle: String(localized: "간식 주기"), action: nil, keyEquivalent: "")
@@ -3766,6 +3771,21 @@ final class PetContextMenu: NSObject {
             item.representedObject = drink.id
             item.isEnabled = canFeed
         }
+        // 가진 음식 아이템(슈퍼푸드 등)을 이름과 남은 개수로 펼친다. 하나도 없으면 줄을 두지 않는다.
+        if !items.isEmpty {
+            let item = menu.addItem(withTitle: String(localized: "아이템"), action: nil, keyEquivalent: "")
+            let submenu = NSMenu()
+            submenu.autoenablesItems = false
+            for food in items {
+                let entry = submenu.addItem(withTitle: String(localized: "\(food.name) \(food.count)개"), action: #selector(usePetItem(_:)), keyEquivalent: "")
+                entry.target = self
+                entry.representedObject = food.grantID
+                entry.isEnabled = food.usable
+            }
+            item.submenu = submenu
+            item.isEnabled = items.contains(where: \.usable)
+            menuItems = items
+        }
         // 숨기기는 알도 할 수 있다. 다시 보이기는 메뉴 막대와 관리 창에서 한다.
         if !menu.items.isEmpty { menu.addItem(.separator()) }
         let hideItem = menu.addItem(withTitle: String(localized: "잠시 숨기기"), action: #selector(hidePet), keyEquivalent: "")
@@ -3776,4 +3796,9 @@ final class PetContextMenu: NSObject {
 
     @objc private func hidePet() { hide() }
     @objc private func feedPet(_ sender: NSMenuItem) { (sender.representedObject as? String).map(feed) }
+    private var menuItems: [PetMenuFood] = []
+    @objc private func usePetItem(_ sender: NSMenuItem) {
+        guard let grant = sender.representedObject as? String, let food = menuItems.first(where: { $0.grantID == grant }) else { return }
+        useItem(food)
+    }
 }

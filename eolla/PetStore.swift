@@ -1309,7 +1309,7 @@ final class PetStore: ObservableObject {
     // 슈퍼푸드(fill-needs): 배고픔과 목마름을 모두 가득 채우고 먹는 모습을 보인다(사용자 결정, 2026-12-05). 배부름(10분에 3번) 제한은 받지 않는다. 먹이를 줄 수 없을 때(canFeed)는 쓰지 않는다.
     // 효과마다 쓸 수 있는 조건을 먼저 보고, 맞을 때만 하나를 뺀다(useBlock). 이 버전이 모르는 효과와 보물상자는 여기서 쓰지 않는다.
     @discardableResult
-    func useConsumable(_ item: String, grantID: String? = nil) -> Bool {
+    func useConsumable(_ item: String, grantID: String? = nil, source: String = "items") -> Bool {
         let now = Date()
         guard canEditItems, useBlock(item, grantID: grantID) == nil, let pet = current,
               let source = consumableSource(item, grantID: grantID, at: now), let consumable = definition(for: source) else { return false }
@@ -1329,8 +1329,35 @@ final class PetStore: ObservableObject {
         }
         habitat.updatedAt = now
         save()
-        track("item_used", petParameters(pet).merging(["item": item, "left": consumableCount(item)]) { $1 })
+        track("item_used", petParameters(pet).merging(["item": item, "left": consumableCount(item), "source": source]) { $1 })
         return true
+    }
+
+    // 펫 우클릭 메뉴의 "아이템"에 보일 음식 아이템(먹이는 효과). 알이면 비운다.
+    // 기한 안이고 남은 수가 있고 숨기지 않은 묶음만 센다. 같은 아이템과 같은 이름이면 한 줄로 합쳐 개수를 더하고,
+    // 누르면 그 줄에서 먼저 끝나는 묶음부터 쓴다(consumableSource와 같은 순서). 먹이를 줄 수 없을 때는 줄을 흐리게 둔다.
+    var menuFoods: [PetMenuFood] {
+        guard let pet = current, pet.stage != .egg else { return [] }
+        let now = Date()
+        var rows: [PetMenuFood] = []
+        let grants = ownedConsumables.filter { $0.isValid(at: now) && remaining(in: $0) > 0 && !isHidden($0.id) }
+            .sorted { ($0.expiresAt ?? .distantFuture, $0.receivedAt, $0.id) < ($1.expiresAt ?? .distantFuture, $1.receivedAt, $1.id) }
+        for grant in grants {
+            guard let item = definition(for: grant), item.kind?.feeds == true else { continue }
+            let name = PetContent.localized(grant.name ?? item.name)
+            if let index = rows.firstIndex(where: { $0.item == item.id && $0.name == name }) {
+                rows[index].count += remaining(in: grant)
+            } else {
+                rows.append(PetMenuFood(item: item.id, grantID: grant.id, name: name, count: remaining(in: grant), usable: useBlock(item.id, grantID: grant.id) == nil))
+            }
+        }
+        return rows
+    }
+
+    // 우클릭 메뉴에서 음식 아이템 하나를 먹인다. 아이템 화면과 같이 VoiceOver에 알린다.
+    func useMenuFood(_ food: PetMenuFood) {
+        guard useConsumable(food.item, grantID: food.grantID, source: "menu") else { return }
+        AccessibilityNotification.Announcement(String(localized: "\(food.name) 하나를 먹였어요")).post()
     }
 
     // 남은 수는 있는데 기한이 지난 묶음만 있는지. 못 쓰는 까닭을 "없음"이 아니라 "기한이 지남"으로 알린다.

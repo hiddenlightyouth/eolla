@@ -322,9 +322,9 @@ struct PetGuideView: View {
     private func openMenu(_ event: NSEvent, for view: NSView) {
         if step == .menu { complete(by: "action") }
         // 메뉴 항목의 target은 약한 참조라 메뉴가 닫힐 때까지 이 객체를 붙잡아 둔다(EOLLA-249).
-        let menu = PetContextMenu(feed: { store.feed($0) }, hide: { store.updatePreferences { $0.visible = false } })
+        let menu = PetContextMenu(feed: { store.feed($0) }, useItem: { store.useMenuFood($0) }, hide: { store.updatePreferences { $0.visible = false } })
         withExtendedLifetime(menu) {
-            menu.pop(snacks: store.foods(.snack), drink: store.foods(.drink).first, canFeed: store.canFeed, with: event, for: view)
+            menu.pop(snacks: store.foods(.snack), drink: store.foods(.drink).first, items: store.menuFoods, canFeed: store.canFeed, with: event, for: view)
         }
     }
 
