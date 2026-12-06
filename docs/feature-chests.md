@@ -86,7 +86,7 @@
 2. 막는 까닭: 남은 상자가 없음(`empty`), 남은 상자의 기한이 지남(`expired`), 모르는 내용(`updateRequired`), 첫 iCloud 복원 중(`cloudLoading`), 자라는 펫이 셋(`full`). 막으면 상자를 쓰지 않는다.
 3. 뽑은 알은 `isRare`(금빛 특별 무늬)와 `lucky`(산 품종이 아님 표시)를 보통 알과 같은 규칙으로 정한다. 산 품종으로 치지 않는다.
 4. 알을 넣어 자리가 다 차면 문 앞에 온 알은 지나간다(다른 입양과 같다).
-5. 쓴 기록(`PetConsumableUse`)에 받은 알의 id(`pet`)와 뽑은 결과(`result`)를 담는다. 펫 기록과 아이템 기록은 다른 키라 한쪽만 저장되거나 iCloud에서 한쪽만 먼저 내려올 수 있다. 저장과 합치기 뒤에 `reconcileChestEggs`가 쓴 기록은 있는데 알이 없으면 같은 id와 결과로 알을 되살린다. 자리가 꽉 찼으면 상자를 돌려준다(`refundedUses`에 쓴 기록 id를 남겨 남은 수에서 빼지 않는다). 지운 펫과 지나간 알(`removedPetIDs`)은 되살리지 않는다. 다만 지운 상자 알 가운데 사용자가 직접 지운 것(`releasedPets`, 재설정과 디버그 지우기)이 아니면 상자를 돌려준다. 1.1은 합치기에서 넘친 상자 알을 지우며 상자를 돌려주지 않기 때문이다(EOLLA-298). `releasedPets`는 아이템 키에 있어 이전 버전이 지우지 않는다. iCloud 첫 기록을 기다리는 동안은 하지 않는다.
+5. 쓴 기록(`PetConsumableUse`)에 받은 알의 id(`pet`)와 뽑은 결과(`result`)를 담는다. 펫 기록과 아이템 기록은 다른 키라 한쪽만 저장되거나 iCloud에서 한쪽만 먼저 내려올 수 있다. 저장과 합치기 뒤에 `reconcileChestEggs`가 쓴 기록은 있는데 알이 없으면 같은 id와 결과로 알을 되살린다. 자리가 꽉 찼으면 상자를 돌려준다(`refundedUses`에 쓴 기록 id를 남겨 남은 수에서 빼지 않는다). 지운 펫과 지나간 알(`removedPetIDs`)은 되살리지 않는다. 다만 지운 상자 알 가운데 사용자가 직접 지운 것(`releasedPets`, 재설정과 디버그 지우기)이 아니면 상자를 돌려준다. 1.1은 합치기에서 넘친 상자 알을 지우며 상자를 돌려주지 않기 때문이다(EOLLA-298). `releasedPets`는 아이템 키에 있어 이전 버전이 지우지 않는다. 상자를 연 기록이 iCloud로 아직 오지 않은 알도 놓치지 않게 사용자가 지운 펫은 모두 적는다. 아이템 기록이 잠긴 동안(`itemsLocked`) 지운 펫은 이 Mac의 `eolla.items.pendingReleased`에 두었다가 `reconcileChestEggs` 앞에서 옮긴다(EOLLA-300). iCloud 첫 기록을 기다리는 동안은 하지 않는다.
 6. 두 Mac 합치기에서 자라는 펫이 셋을 넘어 지운 펫(EOLLA-45)이 상자에서 나온 알이면 그 상자를 돌려준다(`PetStore.merged`). 두 Mac이 같은 결과를 내므로 돌려준 기록도 같다.
 7. 카드에서 막혀 알림만 띄운 때도 `chest_blocked`를 남긴다(`PetStore.trackChestBlocked`). 전에는 여는 화면에서 막힌 때만 남았다.
 
