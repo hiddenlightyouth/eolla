@@ -37,12 +37,6 @@ struct PetChestOpeningView: View {
     private var chest: PetChest { item.chest ?? PetChest(pool: []) }
     private var calm: Bool { store.reducedMotion }
     private var golden: Bool { pet?.isRare == true }
-    private var left: Int {
-        guard let grantID else { return store.consumableCount(item.id) }
-        guard let grant = store.ownedConsumables.first(where: { $0.id == grantID && $0.isValid() }) else { return 0 }
-        return store.remaining(in: grant)
-    }
-
     // 시간표(누른 뒤 초). 움직임 줄이기에서는 짧게 줄인다.
     private var burstAt: Double { calm ? 0.5 : 0.72 }
     // 펫이 달려 나오기 시작하는 때, 멈춰 서는 때, 버튼이 붙는 때.
@@ -151,12 +145,6 @@ struct PetChestOpeningView: View {
                     .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
                     .accessibilityHint(Text("지금 펫은 쉬러 가고 이 알이 바탕화면에 나와요"))
                 }
-                if left > 0 {
-                    Button(action: again) {
-                        Text("하나 더 열기 (\(left))").petFont(13, .semibold).padding(.horizontal, 18).frame(height: 38).contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
-                }
                 PetPrimaryButton(title: "확인", height: 38, action: close)
                     .frame(width: 120)
                     .keyboardShortcut(.defaultAction)
@@ -222,17 +210,6 @@ struct PetChestOpeningView: View {
         sequence = Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled { settled = true }
-        }
-    }
-
-    private func again() {
-        sequence?.cancel()
-        if let block = store.chestBlock(item.id, grantID: grantID) {
-            failure = block
-        }
-        withAnimation(calm ? nil : .easeOut(duration: 0.25)) {
-            phase = .ready
-            pet = nil
         }
     }
 
