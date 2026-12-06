@@ -33,6 +33,8 @@ nonisolated struct PetOutfit: Decodable, Identifiable, Sendable {
     var part: String { attach ?? "head" }
     var supported: Bool { (minVersion.map { PetGifts.appVersion(atLeast: $0) } ?? true) && Self.parts.contains(part) }
     var slot: String { category ?? id }
+    // 그릴 크기. 사용자가 고르지 않는다(EOLLA-298, 사용자 결정 2026-12-06). 머리에 쓰는 것(모자)은 가장 작게, 나머지(목줄 등)는 중간이다.
+    var size: PetOutfitSize { slot == "head" ? .small : .medium }
 
     // 펫(종족, 종, 보이는 단계)이 이 아이템을 입을 수 있는지.
     func fits(family: String?, species: String, stage: PetStage) -> Bool {
@@ -217,8 +219,6 @@ nonisolated enum PetOutfitSize: String, CaseIterable, Identifiable, Sendable {
         case .large: 1.22
         }
     }
-    // 저장된 글자를 읽는다. 비었거나 이 버전이 모르는 값이면 중간이다.
-    init(stored: String?) { self = stored.flatMap(Self.init(rawValue:)) ?? .medium }
 }
 
 enum PetOutfits {

@@ -804,7 +804,14 @@ struct PetStateChecks {
                 guard let draw = chest.draw(using: { value }) else { preconditionFailure("뽑기") }
                 precondition(paid.contains { $0.id == draw.species } && PetContent.color(species: draw.species, draw.color) != nil, "특별 품종과 그 종의 털색")
             }
-            let custom = PetGifts.Mock.customChest.chest!
+            // 커스텀 상자 예(관리자가 만든 상자). 개발 빌드의 가짜 서버를 지운 뒤(2026-12-06) 검사 안에 둔다.
+            let customChest = PetConsumable(
+                id: "custom-cat-chest", category: "etc", effect: "open-chest", model: nil,
+                name: ["ko": "고양이 보물상자"], description: nil, minVersion: "1.2.0",
+                chest: PetChest(pool: [PetChest.Entry(species: "russianblue", weight: 3), PetChest.Entry(species: "mainecoon", weight: 3),
+                                       PetChest.Entry(species: "ragdoll", weight: 3), PetChest.Entry(species: "persian", colors: ["white"], weight: 1)],
+                                goldenChance: 0.2, colors: nil))
+            let custom = customChest.chest!
             guard let customOdds = custom.outcomes() else { preconditionFailure("커스텀 상자 확률") }
             let persian = customOdds.first { $0.species == "persian" }
             precondition(persian?.colors == ["white"] && abs((persian?.chance ?? 0) - 0.1) < 1e-9 && abs(custom.golden - 0.2) < 1e-9, "비중과 털색 지정, 금빛 확률")
@@ -839,7 +846,8 @@ struct PetStateChecks {
             roomy.debugFillRaising()
             precondition(roomy.raisingCount == PetStore.raisingLimit && roomy.current?.isGrown == true, "어른 하나와 자라는 셋")
             // 커스텀 상자: 서버가 보낸 정의를 기록에 담고, iCloud로 합쳐도 정의가 남아 다른 Mac에서도 열 수 있다.
-            store.debugGrantCustomChest(PetGifts.Mock.customChest, count: 1)
+            store.receive(PetGrant(id: "debug-custom-chest", item: customChest.id, kind: .consumable, count: 1, receivedAt: Date(),
+                                   expiresAt: nil, source: "debug", definition: customChest))
             precondition(store.consumableDefinition("custom-cat-chest")?.chest == custom && store.knownChests.contains { $0.id == "custom-cat-chest" }, "커스텀 상자 정의를 기록에서 읽음")
             let items = SavedItems(store.habitat)
             let data = try JSONEncoder().encode(items)
@@ -849,6 +857,30 @@ struct PetStateChecks {
             for name in [suite, suite + ".grown"] { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
         }
         print("Passed: treasure chest")
+        // EOLLA-298: 이전 버전(1.1)이 넘친 펫 정리로 지운 상자 알은 상자를 돌려주고, 재설정으로 지운 상자 알은 돌려주지 않는다.
+        do {
+            let suite = "eolla.check.chest.removed"
+            let local = UserDefaults(suiteName: suite)!; local.removePersistentDomain(forName: suite)
+            let store = PetStore(defaults: local, startTimer: false)
+            store.adopt(species: "gecko", name: "첫째"); store.hatch(); store.save()
+            store.debugGrantConsumable("rare-chest", count: 2)
+            guard case .success(let egg) = store.openChest("rare-chest") else { preconditionFailure("보물상자 열기") }
+            precondition(store.consumableCount("rare-chest") == 1, "상자 하나를 씀")
+            // 1.1이 합치며 지운 것처럼: 알을 빼고 지운 id에만 넣는다.
+            store.habitat.resting = store.resting.filter { $0.id != egg.id }
+            store.habitat.removedPetIDs = (store.habitat.removedPetIDs ?? []) + [egg.id]
+            store.save()
+            precondition(store.consumableCount("rare-chest") == 2 && !store.resting.contains { $0.id == egg.id }, "넘쳐 지운 상자 알은 상자를 돌려줌")
+            // 재설정으로 지운 상자 알은 돌려주지 않는다.
+            guard case .success(let second) = store.openChest("rare-chest") else { preconditionFailure("다시 열기") }
+            store.abandon()
+            precondition(store.habitat.releasedPets?.contains(second.id.uuidString) == true, "재설정으로 지운 상자 알을 남김")
+            store.save()
+            precondition(store.consumableCount("rare-chest") == 1, "재설정으로 지운 상자 알은 돌려주지 않음")
+            precondition(PetOutfits.find("santa-hat")?.size == .small && PetOutfits.find("collar")?.size == .medium, "모자는 작게, 목줄은 중간")
+            local.removePersistentDomain(forName: suite)
+        }
+        print("Passed: chest refund after removal")
         // 아이템 점검(2026-12-05): 저장 확인, 아이템 기록만 잠그기, 상자와 알 연결, 효과별 조건, 자리별 입기, 선물 번호 합치기.
         do {
             precondition(PetOutfits.invalidEntries.isEmpty, "items.json의 모든 항목을 읽음: \(PetOutfits.invalidEntries)")

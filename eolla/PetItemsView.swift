@@ -380,10 +380,9 @@ struct PetItemsView: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), alignment: .leading, spacing: 10) {
             ForEach(cards) { card in
                 PetItemSlot(state: PetItemState(card: card, pet: pet, now: now, worn: card.recordID.map { pet?.wears($0) ?? false } ?? false,
-                                                hidden: store.isHidden(card.hideKey), size: wornSize(card),
+                                                hidden: store.isHidden(card.hideKey),
                                                 useBlock: card.useBlock(in: store), chestBlock: card.block(in: store)),
                            reducedMotion: store.reducedMotion,
-                           setSize: { size in if case .outfit(_, let item) = card { store.setOutfitSize(size, for: item.id) } },
                            action: {
                                switch card {
                                case .outfit(let record, _): store.toggleWear(record: record.id)
@@ -406,12 +405,6 @@ struct PetItemsView: View {
                            delete: { deleting = card })
             }
         }
-    }
-
-    // 입은 치장 카드의 크기. 입지 않았거나 소모 아이템이면 nil이라 크기 점이 나오지 않는다. 크기는 아이템마다 하나라 같은 아이템 카드끼리 같다.
-    private func wornSize(_ card: PetItemCard) -> PetOutfitSize? {
-        guard let pet, case .outfit(let record, let item) = card, pet.wears(record.id) else { return nil }
-        return pet.size(for: item.id)
     }
 
     // 머리 위 빈자리. 머리에 쓰는 아이템이 하나라도 있으면 늘 비워 둬 입고 벗을 때 펫 크기가 바뀌지 않게 하고, 없으면 펫을 무대 가운데에 둔다.
@@ -670,8 +663,6 @@ struct PetItemState {
     let now: Date
     let worn: Bool
     let hidden: Bool
-    // 입은 치장이면 지금 크기.
-    let size: PetOutfitSize?
     // 보물상자가 아닌 소모 아이템을 지금 쓸 수 없는 까닭(PetStore.useBlock). 효과마다 조건이 다르다. 쓸 수 있으면 nil이다.
     var useBlock: PetUseBlock? = nil
     // 보물상자를 지금 열 수 없는 까닭(PetStore.chestBlock). 보물상자가 아니거나 열 수 있으면 nil이다.
@@ -753,11 +744,10 @@ struct PetItemState {
 
 // 내 아이템 칸. 게임 가방처럼 그림과 짧은 표시(남은 기간이나 수)만 두고, 이름과 설명은 포인터를 올리면 옆에 뜨는 설명 창(PetItemTooltip)에 둔다(사용자 요청, 2026-12-05).
 // 칸 전체가 버튼이다. 치장은 누르면 입고 벗고, 소모 아이템(슈퍼푸드)은 누르면 하나 먹인다. 입은 칸은 밝은 테두리와 "사용 중" 표시가 있다.
-// 포인터를 올리면 오른쪽 위에 숨기기와 지우기, 입은 칸은 아래에 크기 점이 나온다. 우클릭 메뉴와 VoiceOver 동작으로도 된다.
+// 포인터를 올리면 오른쪽 위에 숨기기와 지우기가 나온다. 우클릭 메뉴와 VoiceOver 동작으로도 된다.
 struct PetItemSlot: View {
     let state: PetItemState
     let reducedMotion: Bool
-    let setSize: (PetOutfitSize) -> Void
     let action: () -> Void
     let toggleHidden: () -> Void
     var showOdds: () -> Void = {}
@@ -790,9 +780,9 @@ struct PetItemSlot: View {
             Self.shape.strokeBorder(state.worn ? HabitatStyle.ink.opacity(0.85) : .white.opacity(hovering ? 0.22 : 0.08), lineWidth: state.worn ? 1.5 : 1)
                 .allowsHitTesting(false)
         }
-        // 아래 줄: 왼쪽 "사용 중", 오른쪽 남은 기간이나 수. 그림을 가리지 않는다. 입은 칸에 포인터를 올리면 이 줄 대신 크기 점이 나온다.
+        // 아래 줄: 왼쪽 "사용 중", 오른쪽 남은 기간이나 수. 그림을 가리지 않는다.
         .overlay(alignment: .bottomLeading) {
-            if state.worn, !(hovering && state.size != nil) {
+            if state.worn {
                 Text("사용 중").petFont(10, .semibold)
                     .foregroundStyle(Color.black.opacity(0.85))
                     .padding(.horizontal, 6).frame(height: 18)
@@ -802,7 +792,7 @@ struct PetItemSlot: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if let badge = state.badge, !(hovering && state.size != nil) {
+            if let badge = state.badge {
                 Text(badge).petFont(11, .semibold).monospacedDigit()
                     .foregroundStyle(state.expired ? HabitatStyle.secondary : HabitatStyle.ink)
                     .padding(.horizontal, 6).frame(height: 18)
@@ -830,12 +820,6 @@ struct PetItemSlot: View {
                 .padding(5)
             }
         }
-        .overlay(alignment: .bottom) {
-            if hovering, let size = state.size {
-                PetSizeDots(selection: size, name: card.name, reducedMotion: reducedMotion, choose: setSize)
-                    .padding(.bottom, 5)
-            }
-        }
         // 설명 창은 아이템 화면 맨 위에 그린다(PetItemsView). 칸 자리만 알린다.
         .anchorPreference(key: PetItemHoverKey.self, value: .bounds) { hovering ? [PetItemHover(state: state, anchor: $0)] : [] }
         .onHover { hovering = $0 }
@@ -843,11 +827,6 @@ struct PetItemSlot: View {
             switch card {
             case .outfit:
                 if state.usable { Button(state.worn ? "벗기" : "입기", action: action) }
-                if let size = state.size {
-                    Picker("크기", selection: Binding(get: { size }, set: setSize)) {
-                        ForEach(PetOutfitSize.allCases) { Text($0.title).tag($0) }
-                    }
-                }
             case .consumable(let item, _, _) where item.isChest:
                 Button("열기", action: action)
                 Button("확률 보기", action: showOdds)
@@ -1024,58 +1003,6 @@ struct PetItemTooltip: View {
     }
 }
 
-// 입은 카드의 크기 점. 작게, 중간, 크게를 크기가 다른 점 세 개로 보인다. 글자 칸은 투박해서(사용자 의견, 2026-12-05) 무대 아래 판을 없애고 카드 안으로 옮겼다.
-// 점마다 이름(도움말, VoiceOver, 음성 명령)이 있고 VoiceOver에서는 위아래로 쓸어 바꾼다.
-private struct PetSizeDots: View {
-    let selection: PetOutfitSize
-    let name: String
-    let reducedMotion: Bool
-    let choose: (PetOutfitSize) -> Void
-
-    private func diameter(_ size: PetOutfitSize) -> CGFloat {
-        switch size {
-        case .small: 6
-        case .medium: 9
-        case .large: 12
-        }
-    }
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(PetOutfitSize.allCases) { size in
-                let selected = size == selection
-                Button {
-                    withAnimation(reducedMotion ? nil : .easeOut(duration: 0.15)) { choose(size) }
-                } label: {
-                    Circle().fill(selected ? HabitatStyle.ink : .white.opacity(0.38))
-                        .frame(width: diameter(size), height: diameter(size))
-                        .frame(width: 24, height: 24)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).petPointer()
-                .help(size.title)
-                .accessibilityLabel(Text(size.title))
-                .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-                .accessibilityInputLabels([Text(size.title)])
-            }
-        }
-        .padding(.horizontal, 5)
-        .background(.black.opacity(0.5), in: Capsule())
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("\(name) 크기"))
-        .accessibilityValue(Text(selection.title))
-        .accessibilityAdjustableAction { direction in
-            let all = PetOutfitSize.allCases
-            guard let index = all.firstIndex(of: selection) else { return }
-            switch direction {
-            case .increment: if index + 1 < all.count { choose(all[index + 1]) }
-            case .decrement: if index > 0 { choose(all[index - 1]) }
-            @unknown default: break
-            }
-        }
-    }
-}
-
 // 보물상자 칸에만 "확률 보기" VoiceOver 동작을 단다.
 private struct PetOddsAction: ViewModifier {
     let chest: Bool
@@ -1238,16 +1165,6 @@ struct PetItemInfoStyle: LabelStyle {
             configuration.title.petFont(12)
         }
         .foregroundStyle(HabitatStyle.secondary)
-    }
-}
-
-extension PetOutfitSize {
-    var title: LocalizedStringKey {
-        switch self {
-        case .small: "작게"
-        case .medium: "중간"
-        case .large: "크게"
-        }
     }
 }
 

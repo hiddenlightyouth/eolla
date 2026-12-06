@@ -2071,6 +2071,22 @@ final class PetSceneController {
         // 앉는 동안 대신 보이는 걷던 몸통. 앉은 몸통을 걷는 몸 길이로 늘이면 등 무늬도 같이 늘어나
         // 점박이처럼 얼룩이 큰 털은 몸이 갑자기 더 칠해진 것처럼 보였다(EOLLA-293).
         var standIn: SCNNode? = nil
+        // 대신 보이는 동안 앉은 몸통의 원래 그림. 그동안 몸통에는 그리지 않는 재질을 단 복사본을 둔다(hideBody).
+        var shownGeometry: SCNGeometry? = nil
+    }
+
+    // 앉은 몸통을 그리지 않는다. 노드를 투명하게(opacity) 하면 몸통에 붙은 치장(attach "body")까지 같이 사라진다(EOLLA-298).
+    // 크기와 모양은 같은 복사본이라 무대 맞춤, 그림자, 맥북 자리 계산은 그대로다.
+    private static func hideBody(_ node: SCNNode) -> SCNGeometry? {
+        guard let original = node.geometry, let copy = original.copy() as? SCNGeometry else { return nil }
+        copy.materials = original.materials.map { material in
+            let hidden = material.copy() as? SCNMaterial ?? SCNMaterial()
+            hidden.colorBufferWriteMask = []
+            hidden.writesToDepthBuffer = false
+            return hidden
+        }
+        node.geometry = copy
+        return original
     }
 
     private var sittingParts: [SittingPart] = []
@@ -2084,7 +2100,7 @@ final class PetSceneController {
         for part in sittingParts {
             part.standIn?.removeFromParentNode()
             guard let node = part.joint.childNodes.first else { continue }
-            node.opacity = 1
+            if let shown = part.shownGeometry { node.geometry = shown }
             body.addChildNode(node)
             part.joint.removeFromParentNode()
         }
@@ -2159,8 +2175,8 @@ final class PetSceneController {
                 old.removeAllActions()
                 joint.addChildNode(old)
                 old.simdTransform = first.inverse * seen
-                // 숨기면(isHidden) 무대 맞춤, 그림자, 맥북 자리 계산에서 몸통이 빠진다. 보이지만 않게 한다.
-                node.opacity = 0
+                // 숨기면(isHidden) 무대 맞춤, 그림자, 맥북 자리 계산에서 몸통이 빠진다. 그림만 그리지 않는다(hideBody).
+                part.shownGeometry = Self.hideBody(node)
                 part.standIn = old
             }
             sittingParts.append(part)
@@ -2197,7 +2213,7 @@ final class PetSceneController {
             let weight = 1 - t * t * (3 - 2 * t)
             if let standIn = part.standIn, standIn.parent != nil, t >= Self.sittingSwap {
                 standIn.removeFromParentNode()
-                part.joint.childNodes.first?.opacity = 1
+                if let shown = part.shownGeometry { part.joint.childNodes.first?.geometry = shown }
             }
             var position = SCNVector3(part.offset.x * weight, part.offset.y * weight, part.offset.z * weight)
             if let tailRotation = part.tailRotation {
@@ -2794,8 +2810,11 @@ final class PetSceneController {
 
     private func worldBounds(excludingTail: Bool = false, includingOutfit: Bool = false) -> Bounds {
         var nodes = parts
-        if includingOutfit, let head = parts["head"] {
-            for (index, node) in head.childNodes.enumerated() where node.name == "outfit" { nodes["outfit\(index)"] = node }
+        // 머리뿐 아니라 치장을 붙이는 모든 부위(PetOutfits.attachParts)의 아이템을 넣는다. 몸통 치장이 몸 밖으로 나와도 잘리지 않는다(EOLLA-298).
+        if includingOutfit {
+            for part in PetOutfits.attachParts.sorted() {
+                for (index, node) in (parts[part]?.childNodes ?? []).enumerated() where node.name == "outfit" { nodes["outfit-\(part)-\(index)"] = node }
+            }
         }
         return Self.bounds(of: nodes, relativeTo: sway, excludingTail: excludingTail)
     }
