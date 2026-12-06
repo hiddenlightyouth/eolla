@@ -31,6 +31,7 @@
 22. [docs/feature-pet-look.md](docs/feature-pet-look.md): 어른 펫의 모습 고르기 (정한 것, 사용 흐름, 코드, 저장과 다른 버전, 번역, 검증)
 23. [docs/feature-coat-browsing.md](docs/feature-coat-browsing.md): 종 카드에서 색 넘겨 보기 (정한 것, 코드, 저장과 다른 버전, 손쉬운 사용과 번역, 검증)
 24. [docs/jira.md](docs/jira.md): Jira 운영 (세 스페이스 EOLLA, FB, MK, 상태, 라벨, 이슈 만들기, 피드백 처리, 스프린트 바꾸기, 에이전트가 쓰는 id와 방법, 기록). Jira 이슈, 라벨, 스프린트, 스페이스 설정을 다루기 전에 읽는다
+25. [docs/feature-chests.md](docs/feature-chests.md): 보물상자 (정한 것, 정의 형식, 관리자 커스텀 상자, 확률 공개, 여는 화면, 코드, 열기 순서와 막기, 이전 버전 사용자 보호, 검증). 상자 종류를 더하거나 서버 선물 계약을 바꿀 때 읽는다
 
 ## 문서 갱신 (필수)
 
@@ -52,6 +53,15 @@ macOS 앱은 이 저장소(`eolla`)에, Windows 앱은 별도 저장소 `eolla-w
 5. Windows 앱을 빌드하거나 실행할 수 없어 반영을 못 하면, 건너뛰지 말고 `docs/feature-windows.md`의 "Windows에 아직 반영되지 않은 변경" 표에 적고 최종 답변에서 알린다.
 6. 새 기능을 시작하기 전에 [docs/feature-windows.md](docs/feature-windows.md)를 읽는다. `../eolla-windows`가 없으면 사용자에게 알린다.
 7. Jira 이슈로 하는 작업은 그 이슈의 라벨에 붙은 운영체제(`macOS`, `Windows`)만 검토하고 고친다(사용자 결정, 2026-11-27). 위 1번과 2번보다 먼저다. 라벨이 `macOS`뿐이면 Windows는 고치지 않고, 사용자에게 보이는 변경이면 `docs/feature-windows.md`의 "Windows에 아직 반영되지 않은 변경" 표에 적는다. 라벨이 없으면 사용자에게 묻는다.
+
+## 관리자 페이지와 서버도 같이 맞춘다 (필수)
+
+관리자 페이지는 `../eolla-admin`(admin.eolla.hidly.dev), 서버는 `../eolla-server`(api.eolla.hidly.dev)에 있다. 관리자 페이지의 "종 목록", "서비스 구조", "API" 탭은 이 앱과 서버를 그대로 보여 주므로 앱이 바뀌면 같은 작업 안에서 맞춘다(사용자 결정, 2026-12-06).
+
+1. 종족, 종, 털색, 아이템(`eolla/Resources`의 JSON)을 더하거나 바꾸면 `../eolla-server`에서 `npm run catalog:sync`, `../eolla-admin`에서 `npm run thumbs:sync`를 돌려 커밋한다. 서버 목록이 선물 검사와 관리자 페이지의 종 목록을, 그림이 종 목록과 아이템 카드를 만든다.
+2. 화면, 탭, 메뉴, 설정 항목을 더하거나 빼면 `../eolla-admin/src/ia.ts`(서비스 구조)를 고친다. 원본은 이 저장소 `docs/architecture.md`의 화면 절이다.
+3. 서버 계약(피드백, 선물, 코드, 아이템 정의)이 바뀌면 `../eolla-server/docs/api.md`를 먼저 고치고 세 저장소를 같이 맞춘다. 관리자 페이지의 API 탭(`../eolla-admin/src/apis.ts`)도 고친다.
+4. 관리자 페이지는 `main`에 푸시하면 Cloudflare Pages가 배포한다. 서버는 `main`에 푸시하면 배포되므로 `npm test`를 먼저 돌린다. 커밋과 푸시 승인 규칙(Git 절 2번)은 같다.
 
 ## 이전 버전 사용자 보호 (필수)
 

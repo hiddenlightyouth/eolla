@@ -1,12 +1,13 @@
 import AppKit
 import SceneKit
 
-// 열린 알에서 아기 도마뱀이 빼꼼 내다보는 모습을 렌더링해 앱 아이콘 원본(1024 픽셀 PNG)을 만든다.
+// 열린 알에서 아기 강아지(진누렁)가 빼꼼 내다보는 모습을 렌더링해 앱 아이콘 원본(1024 픽셀 PNG)을 만든다.
 // 구도는 Dock 크기에서도 얼굴이 읽히게 가깝게 잡는다(B안). 볼은 머리 옆선 안에 있어야 잘려 보이지 않는다(scripts/models/build.mjs 검사).
 // 사용법은 docs/pet-development.md를 본다.
 @main
 struct AppIconMaker {
-    static let color = "iris"
+    static let color = "nureong/deep"
+    static let modelID = "dog-baby-nureong"
 
     @MainActor static func main() {
         _ = NSApplication.shared
@@ -20,7 +21,7 @@ struct AppIconMaker {
         }
         // 부화 연출의 눈 대신 아기 머리를 넣는다. 알 속은 어두운 판으로 가린다.
         for name in ["peek", "crack", "crack2"] { egg.childNode(withName: name, recursively: false)?.isHidden = true }
-        let tint = PetTint(color)
+        let tint = PetTint(color, coat: PetSceneController.model(modelID)?.coat)
         let inside = SCNNode(geometry: SCNBox(width: 9, height: 0.1, length: 9, chamferRadius: 0))
         inside.geometry?.materials = [material(tint.line)]
         inside.position = SCNVector3(0, 6.55, 0)
@@ -67,7 +68,7 @@ struct AppIconMaker {
 
     // 아기 모델의 머리와 볼만 떼어 낸 노드. 색은 앱의 PetTint 규칙을 그대로 쓴다.
     @MainActor static func babyHead(_ tint: PetTint) -> SCNNode {
-        guard let baby = PetSceneController.model("baby") else { fatalError("baby 모델이 필요합니다") }
+        guard let baby = PetSceneController.model(modelID) else { fatalError("\(modelID) 모델이 필요합니다") }
         var materials: [String: SCNMaterial] = [:]
         let group = SCNNode()
         for cell in baby.cells where cell.part == "head" || cell.part == "cheek" {
@@ -78,6 +79,8 @@ struct AppIconMaker {
             box.materials = [shared]
             let node = SCNNode(geometry: box)
             node.position = SCNVector3(cell.p[0], cell.p[1], cell.p[2])
+            // 강아지 귀처럼 기울어진 블록은 모델의 회전값을 따른다.
+            if let r = cell.r { node.simdEulerAngles = simd_float3(r[0], r[1], r[2]) }
             group.addChildNode(node)
         }
         return group.flattenedClone()

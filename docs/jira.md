@@ -37,8 +37,9 @@
    1. `macOS`: macOS 앱 저장소 `eolla`
    2. `Windows`: Windows 앱 저장소 `eolla-windows`
    3. `Server`: 서버 저장소 `eolla-server`
-   4. `Web`: 소개 사이트 저장소 `eolla-intro`
-   5. `Jira`: 저장소는 고치지 않고 Jira 설정만 바꾸는 일
+   4. `Admin`: 관리자 페이지 저장소 `eolla-admin`(2026-12-06, EOLLA-297)
+   5. `Web`: 소개 사이트 저장소 `eolla-intro`
+   6. `Jira`: 저장소는 고치지 않고 Jira 설정만 바꾸는 일
 2. FB: 피드백이 어디서 왔는지와 어느 앱에 대한 것인지. 두 라벨을 붙인다.
    1. `InApp`: 앱의 피드백 보내기로 온 것. 서버가 `macOS` 또는 `Windows`와 함께 자동으로 붙인다.
    2. `Direct`: 테스터나 지인에게 직접 듣고 사람이 적은 것. 만드는 사람이 붙인다. 설명 끝에 누가 말했는지 적는다(예: `by 이름`).

@@ -627,8 +627,12 @@ final class PetSceneController {
     private var modelYaw: CGFloat = 0
     // 걸을 때 몸이 향하는 각도(모델의 걷기 각도). 위아래로 오르내리는 걸음은 어색하다는 사용자 의견으로 뺐다(2026-11-19). 펫은 옆으로만 걷는다.
     private func walkYaw(_ extra: CGFloat = 0) -> CGFloat {
-        walkSide * (modelYaw + Self.walkYawExtra + extra)
+        if let heading { return heading * (modelYaw + Self.walkYawExtra) }
+        return walkSide * (modelYaw + Self.walkYawExtra + extra)
     }
+    // 걷거나 달리는 방향을 부르는 쪽이 정한다. 1은 오른쪽 옆으로, 0은 화면 쪽으로, -1은 왼쪽 옆으로 달린다(사이 값은 그 사이 방향).
+    // nil이면 바탕화면처럼 walking의 부호대로 옆으로 걷는다. 보물상자에서 화면 쪽으로 달려올 때 쓴다(EOLLA-295).
+    var heading: CGFloat?
     // 걸을 때의 앞 기울기와 더 옆으로 돌리는 각도. 시안 비교 때 그림 도구가 바꿔 본다.
     static var walkTilt: CGFloat = 0.12
     static var walkYawExtra: CGFloat = 0
@@ -787,7 +791,7 @@ final class PetSceneController {
         let lively = liveMood == .held || liveMood == .happy || liveWalking != 0 || mealID != nil || livePetting || quirk != nil
             || lean != .zero || boosted || spinLively
         // 잠깐 최대로 그리는 동안(boost)은 잠의 낮은 박자보다 앞선다. 전에는 자다 뒤척일 때 boost를 불러도 15장 그대로였다(EOLLA-207).
-        let resting = (liveMood == .asleep || liveMood == .sleepy) && mealID == nil && !livePetting && shownWeather == nil && !boosted && !spinLively
+        let resting = ((liveMood == .asleep || liveMood == .sleepy) && mealID == nil && !livePetting && shownWeather == nil || still) && !boosted && !spinLively
         // 30장으로 낮추는 것은 하루 종일 떠 있는 바탕화면 펫(roams)만이다. 관리 창 무대와 첫 만남 알은 가까이 크게 보여 평소에도 60장이다.
         // 크게 움직여도 60장까지만 그린다. 들고 끌 때만 화면 최대(ProMotion 120)로 그려 커서를 바로 따라오게 한다.
         // 배터리와 저전력 모드(발열 포함)에서는 바탕화면 펫을 덜 그린다(power, PetStore.updateRendering).
@@ -943,7 +947,8 @@ final class PetSceneController {
 
     // 바탕화면 펫 아래의 그림자. 뜬 높이만큼 작고 옅어진다.
     private func placeShadow(height: CGFloat, hidden: Bool, faint: Bool) {
-        guard roams, !silhouette else { return }
+        // 방향을 정해 달리는 장면(보물상자)도 발밑에 그림자를 둔다.
+        guard roams || heading != nil, !silhouette else { return }
         if shadow == nil {
             let image = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
                 NSGradient(colors: [NSColor.black, NSColor.black.withAlphaComponent(0.6), NSColor.black.withAlphaComponent(0)], atLocations: [0, 0.55, 1], colorSpace: .sRGB)?
@@ -1233,7 +1238,8 @@ final class PetSceneController {
                 body.position.y = abs(sin(stride)) * 0.6 * gait
                 parts["tail"]?.eulerAngles.y = -sin(stride) * 0.25 * gait
                 parts["head"]?.eulerAngles = SCNVector3Zero
-                if now >= nextTrail {
+                // 옆으로 날리는 흔적이라 방향을 정했을 때(보물상자)는 남기지 않는다. 먼지는 부르는 쪽이 그린다.
+                if heading == nil, now >= nextTrail {
                     nextTrail = now + 0.07
                     trail()
                 }
@@ -1301,7 +1307,7 @@ final class PetSceneController {
             wantYaw = workSide * modelYaw * 0.35
             workPose(work, t: t, dt: dt, now: now)
         } else {
-            if liveMood.roams {
+            if liveMood.roams, !still {
                 // 스스로 볼 곳을 고른다(attention). 고개 끄덕임은 다른 동작(하품)이 고개를 쓰는 동안은 쉰다.
                 let gaze = attention(now, rest: wantYaw)
                 wantYaw = gaze.yaw
@@ -1552,7 +1558,59 @@ final class PetSceneController {
         spinTouchedAt = CACurrentMediaTime()
         spinLively = true
         spinFast = true
+        reportRotation()
         return true
+    }
+
+    // 돌려 본 각도를 원래 방향으로 되돌린다(아이템 화면의 되돌리기 버튼). 끄는 중에는 받지 않는다.
+    func resetSpin() {
+        guard spinActive, !spinning else { return }
+        spinSpeed = 0
+        tiltSpeed = 0
+        if driving, !scene.isPaused {
+            beginReturn()
+            spinLively = true
+            reportRotation()
+        } else {
+            snapBack()
+        }
+    }
+
+    // 가까운 쪽으로 돌아오도록 보이는 각도와 목표를 같은 바퀴 수만큼 함께 옮긴 뒤 목표를 0에 둔다.
+    private func beginReturn() {
+        let turns = spin - spin.remainder(dividingBy: 2 * .pi)
+        spin -= turns
+        let tumbles = tilt - tilt.remainder(dividingBy: 2 * .pi)
+        tilt -= tumbles
+        spinGoal = 0
+        tiltGoal = 0
+        spinReturning = true
+    }
+
+    // 프레임 구동이 없을 때(움직임 줄이기, 멈춘 장면): 관성 없이 0.45초에 걸쳐 원래 방향으로 돌아온다.
+    private func snapBack() {
+        spin = spinGoal.remainder(dividingBy: 2 * .pi)
+        tilt = tiltGoal.remainder(dividingBy: 2 * .pi)
+        turn.eulerAngles.y = yaw + spin
+        applyTilt()
+        resetSpinState()
+        SCNTransaction.begin()
+        SCNTransaction.animationDuration = 0.45
+        SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        turn.eulerAngles.y = yaw
+        applyTilt()
+        SCNTransaction.commit()
+    }
+
+    // 돌려 본 각도가 남았는지 부르는 쪽(onRotated)에 알린다. 바뀔 때만, 화면을 그리는 도중이 아니게 다음 차례에 알린다.
+    var onRotated: ((Bool) -> Void)?
+    private var reportedRotation = false
+    private func reportRotation() {
+        let rotated = spinActive && !spinReturning
+        guard rotated != reportedRotation else { return }
+        reportedRotation = rotated
+        let report = onRotated
+        DispatchQueue.main.async { report?(rotated) }
     }
 
     // 돌려 본 각도가 남았거나 도는 중이다. 이 동안은 거울상과 스스로 몸 돌리기를 쉰다.
@@ -1586,18 +1644,13 @@ final class PetSceneController {
             if spinSpeed == 0, tiltSpeed == 0 { spinFast = false }
             return
         }
-        // 움직임 줄이기: 관성 없이 가까운 쪽으로 원래 방향에 돌아온다.
-        spin = spinGoal.remainder(dividingBy: 2 * .pi)
-        tilt = tiltGoal.remainder(dividingBy: 2 * .pi)
-        turn.eulerAngles.y = yaw + spin
-        applyTilt()
-        resetSpinState()
-        SCNTransaction.begin()
-        SCNTransaction.animationDuration = 0.45
-        SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        turn.eulerAngles.y = yaw
-        applyTilt()
-        SCNTransaction.commit()
+        // 움직임 줄이기: 관성 없이 가까운 쪽으로 원래 방향에 돌아온다. 가만히 둔 펫(still)은 돌린 각도에 그대로 둔다.
+        if still {
+            spinLively = false
+            spinFast = false
+            return
+        }
+        snapBack()
     }
 
     private func resetSpinState() {
@@ -1613,6 +1666,7 @@ final class PetSceneController {
         spinReturning = false
         spinLively = false
         spinFast = false
+        reportRotation()
     }
 
     // 오일러 각을 통째로 넣는다. 한 성분만 바꾸면 SceneKit이 90도를 넘은 회전을 다른 각으로 풀어 되돌릴 수 있다.
@@ -1655,22 +1709,20 @@ final class PetSceneController {
                 if abs(spinSpeed) < 0.05 { spinSpeed = 0 }
                 if abs(tiltSpeed) < 0.05 { tiltSpeed = 0 }
                 if spinSpeed == 0, tiltSpeed == 0 { spinTouchedAt = now; spinFast = false }
-            } else if !spinReturning, now - spinTouchedAt > Self.spinReturnDelay {
-                // 가까운 쪽으로 돌아오도록 보이는 각도와 목표를 같은 바퀴 수만큼 함께 옮긴 뒤 목표를 0에 둔다.
-                let turns = spin - spin.remainder(dividingBy: 2 * .pi)
-                spin -= turns
-                let tumbles = tilt - tilt.remainder(dividingBy: 2 * .pi)
-                tilt -= tumbles
-                spinGoal = 0
-                tiltGoal = 0
-                spinReturning = true
+            } else if !spinReturning, !still, now - spinTouchedAt > Self.spinReturnDelay {
+                beginReturn()
             }
         }
         let time = spinReturning ? Self.spinReturn : Self.spinFollow
         Self.follow(&spin, to: spinGoal, velocity: &spinVelocity, time: time, dt: dt)
         Self.follow(&tilt, to: tiltGoal, velocity: &tiltVelocity, time: time, dt: dt)
-        if spinReturning, abs(spin) < 0.002, abs(tilt) < 0.002, abs(spinVelocity) < 0.01, abs(tiltVelocity) < 0.01 {
+        let settled = abs(spin - spinGoal) < 0.002 && abs(tilt - tiltGoal) < 0.002 && abs(spinVelocity) < 0.01 && abs(tiltVelocity) < 0.01
+        if spinReturning, settled {
             resetSpinState()
+        } else if still, settled, !spinning, !spinReturning, spinSpeed == 0, tiltSpeed == 0, spinLively {
+            // 가만히 둔 펫은 돌린 각도에 멈춘 뒤 쉬는 박자로 낮춘다. 각도는 그대로 둔다.
+            spinLively = false
+            spinFast = false
         }
         applyTilt()
     }
@@ -1682,7 +1734,13 @@ final class PetSceneController {
         let (scale, angles) = (body.scale, body.eulerAngles)
         body.scale = SCNVector3(1, 1, 1)
         body.eulerAngles = SCNVector3Zero
-        let bounds = worldBounds()
+        // 입은 아이템(모자 등)도 넣어 잰다. 빼면 큰 무대에서 모자 끝이 잘렸다(EOLLA-292).
+        // outfitRoom이 있으면(아이템 화면) 입었든 안 입었든 머리 위에 펫 키의 그만큼을 늘 비워 둔다. 아이템에 포인터를 올려 입어 볼 때마다 펫 크기가 바뀌지 않는다.
+        var bounds = worldBounds(includingOutfit: true)
+        if let outfitRoom {
+            let pet = worldBounds()
+            bounds.maxY = max(bounds.maxY, pet.maxY + (pet.maxY - pet.minY) * outfitRoom)
+        }
         body.scale = scale
         body.eulerAngles = angles
         let height = bounds.maxY - bounds.minY, width = bounds.maxX - bounds.minX
@@ -1719,6 +1777,8 @@ final class PetSceneController {
     }
 
     func update(modelID: String, color: String, mood: PetMood, reduced: Bool, rare: Bool = false, egg: EggPhase? = nil, walking: Int = 0, meal: PetMeal? = nil, work: PetWork? = nil, petting: Bool = false, craving: [String] = []) {
+        // 가만히 둔 펫(still)은 움직임 줄이기처럼 숨쉬기, 깜빡임, 하품 같은 스스로 하는 동작을 하지 않는다. 끌어 돌리기는 그대로 된다.
+        let reduced = reduced || still
         paint = (color, rare)
         if self.craving.isEmpty, !craving.isEmpty { nextThought = CACurrentMediaTime() + (briskThoughts ? 0.3 : 2) }
         self.craving = craving
@@ -1818,6 +1878,41 @@ final class PetSceneController {
         if !reduced, CACurrentMediaTime() - wokeAt < 1, key == modelID, liveWork == nil { wokeAt = -10; playStretch() }
         // 기분 동작(animate)이 몸 크기를 되돌리므로 그 뒤에 튀어나오기를 건다.
         if switching { switching = false; if !scene.isPaused { popIn() } }
+    }
+
+    // 입은 치장 아이템들(EOLLA-292, PetOutfits). 자리마다 하나씩 여럿이다. 바뀌면 지금 머리에 바로 입히고, 모델이 바뀔 때(rebuild)마다 새 머리에 다시 입힌다.
+    private var outfits: [PetWornOutfit] = []
+    // 무대 맞춤에서 머리 위에 늘 비워 둘 높이(펫 키에 대한 비율). 아이템 화면만 준다. 바뀌면 다시 잰다.
+    var outfitRoom: CGFloat? {
+        didSet { if outfitRoom != oldValue { fitted = nil } }
+    }
+    // 가만히 앉아 있는 펫(아이템 화면). 스스로 움직이지 않고, 끌어 돌린 각도를 저절로 되돌리지 않는다(resetSpin으로만 되돌린다).
+    var still = false {
+        didSet { if still != oldValue { previousMood = nil; refreshFrameRate() } }
+    }
+    // 되돌리기를 누른 횟수(PetSceneView.spinResets). 바뀔 때마다 한 번 되돌린다.
+    var spinResets = 0
+    func dress(_ list: [PetWornOutfit]) {
+        guard list != outfits else { return }
+        outfits = list
+        dressHead()
+    }
+
+    // 머리에 붙은 아이템을 모두 떼고 지금 아이템들을 앉은 모델 기준으로 만들어 붙인다. 도감 그림자와 알은 입지 않는다.
+    // 아이템마다 정한 부위(PetOutfit.part, 기본 머리)에 붙인다.
+    private func dressHead(_ id: String? = nil) {
+        for part in PetOutfits.attachParts {
+            for node in parts[part]?.childNodes ?? [] where node.name == "outfit" { node.removeFromParentNode() }
+        }
+        // 무대 맞춤(fit)이 아이템까지 넣어 다시 재게 한다.
+        fitted = nil
+        let id = id ?? key
+        guard !silhouette, !id.isEmpty, id != "egg", let base = Self.model(Self.baseID(id)) else { return }
+        for worn in outfits {
+            guard let outfit = PetOutfits.find(worn.item), !PetOutfits.hidden(outfit, pose: id),
+                  let parent = parts[outfit.part], let node = PetOutfits.node(outfit, base: base, size: worn.size) else { continue }
+            parent.addChildNode(node)
+        }
     }
 
     // 지금 모델을 팔레트 색으로 칠한다. 색이나 모델이 바뀌었을 때만 다시 칠한다.
@@ -2203,6 +2298,8 @@ final class PetSceneController {
             }
         }
         finishRebuild(id)
+        // key는 rebuild가 끝난 뒤에 바뀌므로 새 모델 이름으로 입힌다.
+        dressHead(id)
         if sit { beginSitting(from: oldParts, oldBody: oldBody, id: id) }
         if let before = headBefore, let after = headPoint() {
             let dx = before.x - after.x, dy = before.y - after.y
@@ -2695,8 +2792,12 @@ final class PetSceneController {
     // 모델을 막 바꾼 직전에는 SCNNode.boundingBox가 아직 0이라 부위마다 도형의 상자를 직접 모은다.
     private typealias Bounds = (minX: CGFloat, maxX: CGFloat, minY: CGFloat, maxY: CGFloat, maxZ: CGFloat, floor: SCNVector3)
 
-    private func worldBounds(excludingTail: Bool = false) -> Bounds {
-        Self.bounds(of: parts, relativeTo: sway, excludingTail: excludingTail)
+    private func worldBounds(excludingTail: Bool = false, includingOutfit: Bool = false) -> Bounds {
+        var nodes = parts
+        if includingOutfit, let head = parts["head"] {
+            for (index, node) in head.childNodes.enumerated() where node.name == "outfit" { nodes["outfit\(index)"] = node }
+        }
+        return Self.bounds(of: nodes, relativeTo: sway, excludingTail: excludingTail)
     }
 
     private static func bounds(of parts: [String: SCNNode], relativeTo root: SCNNode?, excludingTail: Bool = false) -> Bounds {
@@ -3388,6 +3489,16 @@ struct PetSceneView: NSViewRepresentable {
     var spins = false
     // 생각 풍선을 곧바로 띄우고 쉬지 않고 번갈아 보여 준다(튜토리얼의 배고픔 단계).
     var briskThoughts = false
+    // 입은 치장 아이템과 크기(PetOutfits, EOLLA-292). 자리마다 하나씩 여럿이다. 입을 수 없는 아이템은 부르는 쪽이 빼고 준다(PetStore.sceneOutfits).
+    var outfits: [PetWornOutfit] = []
+    // 무대 맞춤에서 머리 위에 늘 비워 둘 높이(펫 키에 대한 비율, 아이템 화면). nil이면 입은 아이템만큼만 넣는다.
+    var outfitRoom: CGFloat? = nil
+    // 아이템 화면: 스스로 움직이지 않고 돌린 각도를 그대로 둔다. spinResets가 바뀌면 되돌리고, 돌린 각도가 남았는지 onRotated로 알린다.
+    var still = false
+    var spinResets = 0
+    var onRotated: ((Bool) -> Void)? = nil
+    // 걷거나 달리는 방향(PetSceneController.heading). 1 오른쪽, 0 화면 쪽, -1 왼쪽. nil이면 옆으로 걷는다.
+    var heading: CGFloat? = nil
 
     func makeCoordinator() -> PetSceneController { PetSceneController() }
     func makeNSView(context: Context) -> SCNView {
@@ -3424,6 +3535,15 @@ struct PetSceneView: NSViewRepresentable {
         context.coordinator.switchPet(petKey, reduced: reducedMotion)
         context.coordinator.upcoming = upcoming
         context.coordinator.briskThoughts = briskThoughts
+        context.coordinator.outfitRoom = outfitRoom
+        context.coordinator.still = still
+        context.coordinator.onRotated = onRotated
+        context.coordinator.heading = heading
+        if context.coordinator.spinResets != spinResets {
+            context.coordinator.spinResets = spinResets
+            context.coordinator.resetSpin()
+        }
+        context.coordinator.dress(outfits)
         context.coordinator.update(modelID: modelID, color: color, mood: mood, reduced: reducedMotion, rare: rare, egg: egg, walking: walking, meal: meal, work: work, petting: petting, craving: craving)
         context.coordinator.updateWeather(weather, reduced: reducedMotion)
         context.coordinator.celebrate(celebration, reduced: reducedMotion)
