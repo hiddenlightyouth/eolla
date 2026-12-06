@@ -2068,16 +2068,23 @@ final class PetSceneController {
         let delay: CGFloat
         let tailRotation: simd_quatf?
         let pivot: SIMD3<Float>
+        // 앉는 동안 대신 보이는 걷던 몸통. 앉은 몸통을 걷는 몸 길이로 늘이면 등 무늬도 같이 늘어나
+        // 점박이처럼 얼룩이 큰 털은 몸이 갑자기 더 칠해진 것처럼 보였다(EOLLA-293).
+        var standIn: SCNNode? = nil
     }
 
     private var sittingParts: [SittingPart] = []
+    // 걷던 몸통에서 앉은 몸통으로 바꾸는 때(부위의 앉기 진행 비율).
+    private static let sittingSwap: CGFloat = 0.7
     private var foldingLegs: [SCNNode] = []
     private var sittingAt: CFTimeInterval = 0
     private var sittingDuration: CGFloat = 0
 
     private func finishSitting() {
         for part in sittingParts {
+            part.standIn?.removeFromParentNode()
             guard let node = part.joint.childNodes.first else { continue }
+            node.opacity = 1
             body.addChildNode(node)
             part.joint.removeFromParentNode()
         }
@@ -2138,7 +2145,25 @@ final class PetSceneController {
             body.addChildNode(joint)
             joint.addChildNode(node)
             let delay: CGFloat = name == "tail" ? 0.16 : name == "body" && dog ? 0.1 : 0
-            sittingParts.append(SittingPart(joint: joint, offset: offset, scale: scale, delay: delay, tailRotation: tailRotation, pivot: node.simdPosition))
+            var part = SittingPart(joint: joint, offset: offset, scale: scale, delay: delay, tailRotation: tailRotation, pivot: node.simdPosition)
+            // 들렸다 내려놓을 때(landing)는 들림 전용 짧은 몸이라 늘이지 않고, 몸을 세우는 바깥 노드가 따로 있어 대신 보여 주지 않는다.
+            if name == "body", !landing {
+                // 걷던 몸통을 같은 관절에 매달아 처음에는 걷던 자리와 크기 그대로 보이게 한다(관절의 처음 변환을 되돌려 둔다).
+                // 관절이 풀리면 앉은 몸통 자리와 크기로 줄어들고, 거의 앉았을 때 앉은 몸통과 바꾼다.
+                var seen = oldBody.presentation.simdTransform * old.presentation.simdTransform
+                seen.columns.3.x -= Float(body.position.x)
+                var first = matrix_identity_float4x4
+                first.columns.1.y = Float(scale.y)
+                first.columns.2.z = Float(scale.z)
+                first.columns.3 = SIMD4<Float>(Float(offset.x), Float(offset.y), Float(offset.z), 1)
+                old.removeAllActions()
+                joint.addChildNode(old)
+                old.simdTransform = first.inverse * seen
+                // 숨기면(isHidden) 무대 맞춤, 그림자, 맥북 자리 계산에서 몸통이 빠진다. 보이지만 않게 한다.
+                node.opacity = 0
+                part.standIn = old
+            }
+            sittingParts.append(part)
         }
         // 앉은 모델은 뒷다리와 엉덩이가 한 부위다. 걷던 뒷발을 접어서 그 안으로 넣는다.
         if cat || dog, let rump = parts["tail"] {
@@ -2170,6 +2195,10 @@ final class PetSceneController {
         for part in sittingParts {
             let t = max(0, (progress - part.delay) / (1 - part.delay))
             let weight = 1 - t * t * (3 - 2 * t)
+            if let standIn = part.standIn, standIn.parent != nil, t >= Self.sittingSwap {
+                standIn.removeFromParentNode()
+                part.joint.childNodes.first?.opacity = 1
+            }
             var position = SCNVector3(part.offset.x * weight, part.offset.y * weight, part.offset.z * weight)
             if let tailRotation = part.tailRotation {
                 // 꼬리 뿌리를 축으로 걸을 때의 기울기에서 옆구리로 가져온다.
@@ -3103,7 +3132,7 @@ final class PetSceneController {
         var points: [SCNVector3] = []
         for node in parts.values where !node.isHidden {
             guard let (low, high) = node.geometry?.boundingBox else { continue }
-            for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { points.append(node.convertPosition(SCNVector3(x, y, z), to: turn)) } } }
+            for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { points.append(settledPoint(SCNVector3(x, y, z), of: node)) } } }
         }
         let ys = points.map(\.y), zs = points.map(\.z), xs = points.map(\.x)
         let floor = ys.min() ?? 0, height = (ys.max() ?? 20) - floor
@@ -3114,7 +3143,7 @@ final class PetSceneController {
         var hands: [SCNVector3] = []
         for name in ["armL", "armR"] {
             guard let arm = parts[name], let (low, high) = arm.geometry?.boundingBox else { continue }
-            for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { hands.append(arm.convertPosition(SCNVector3(x, y, z), to: turn)) } } }
+            for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { hands.append(settledPoint(SCNVector3(x, y, z), of: arm)) } } }
         }
         let reach = swimmer ? (zs.max() ?? 0) + 1.6 * k : hands.isEmpty ? (zs.max() ?? 0) - 2 : (hands.map(\.z).max() ?? 0) + 2.4
         let node = item.node
@@ -3139,6 +3168,16 @@ final class PetSceneController {
         item.lid.runAction(.sequence([.wait(duration: 0.3), lift]))
         item.light.runAction(.sequence([.wait(duration: 0.45), .customAction(duration: 0.4) { node, elapsed in node.light?.intensity = PetLaptop.glow * elapsed / 0.4 }]))
         effects.twinkle(around: node.convertPosition(SCNVector3(0, 3, 0), to: scene.rootNode), radius: Float(3 * k), count: 4, size: 0.6)
+    }
+
+    // 부위의 점을 펫 모델(turn) 좌표로 옮긴다. 앉는 중인 부위는 관절(beginSitting)이 아직 걷던 자리로 옮겨 두고 있으므로
+    // 관절을 빼고 앉은 뒤의 자리로 잰다. 걷다 멈추는 순간 맥북을 꺼내면 걷던 앞발 앞에 맥북이 놓여,
+    // 앉고 나면 앞발이 맥북 앞으로 튀어나왔다(EOLLA-294).
+    private func settledPoint(_ point: SCNVector3, of node: SCNNode) -> SCNVector3 {
+        if let joint = node.parent, sittingParts.contains(where: { $0.joint === joint }) {
+            return body.convertPosition(node.convertPosition(point, to: joint), to: turn)
+        }
+        return node.convertPosition(point, to: turn)
     }
 
     // 들어 올리면 열린 맥북을 놓친다. 현재 보이는 변환을 보존한 채 몸에서 분리한다.
@@ -3702,9 +3741,11 @@ final class PetSCNView: SCNView {
         guard containsPet(at: convert(event.locationInWindow, from: nil)) else { return }
         interaction.trackContextMenu {
             // 메뉴 항목의 target은 약한 참조라 메뉴가 닫힐 때까지 이 객체를 붙잡아 둔다(EOLLA-249, Release 빌드의 컴파일러 경고).
-            let menu = PetContextMenu(feed: { [weak interaction] in interaction?.feed($0) }, hide: { [weak interaction] in interaction?.hide() })
+            let menu = PetContextMenu(feed: { [weak interaction] in interaction?.feed($0) }, useItem: { [weak interaction] in interaction?.useItem($0) },
+                                      hide: { [weak interaction] in interaction?.hide() })
             withExtendedLifetime(menu) {
-                menu.pop(snacks: interaction.foods(.snack), drink: interaction.foods(.drink).first, canFeed: interaction.canFeed, with: event, for: self)
+                menu.pop(snacks: interaction.foods(.snack), drink: interaction.foods(.drink).first, items: interaction.menuFoods,
+                         canFeed: interaction.canFeed, with: event, for: self)
             }
         }
     }
@@ -3732,21 +3773,24 @@ final class FrameWatcher: NSObject, SCNSceneRendererDelegate {
 
 // 펫 우클릭 메뉴. 바탕화면 펫과 튜토리얼 카드(PetGuideView)가 같이 쓴다.
 // 먹이: 간식은 이 펫의 종족이 먹는 음식을 하위 메뉴로 펼치고, 물은 바로 준다. 알이면 없고, 먹이를 줄 수 없을 때(PetStore.canFeed)는 꺼진다.
+// 아이템: 가진 음식 아이템을 이름과 남은 개수로 펼치고 누르면 하나 먹인다(PetStore.menuFoods, useConsumable). 없거나 알이면 줄이 없다.
 // 메뉴가 닫힐 때까지 popUpContextMenu가 돌아오지 않는다. 항목의 target은 약한 참조라 부르는 쪽이 withExtendedLifetime으로 이 객체를 붙잡아 둔다(EOLLA-249).
 final class PetContextMenu: NSObject {
     private let feed: (String) -> Void
+    private let useItem: (PetMenuFood) -> Void
     private let hide: () -> Void
 
-    init(feed: @escaping (String) -> Void, hide: @escaping () -> Void) {
+    init(feed: @escaping (String) -> Void, useItem: @escaping (PetMenuFood) -> Void, hide: @escaping () -> Void) {
         self.feed = feed
+        self.useItem = useItem
         self.hide = hide
     }
 
-    func pop(snacks: [PetFood], drink: PetFood?, canFeed: Bool, with event: NSEvent, for view: NSView) {
-        NSMenu.popUpContextMenu(make(snacks: snacks, drink: drink, canFeed: canFeed), with: event, for: view)
+    func pop(snacks: [PetFood], drink: PetFood?, items: [PetMenuFood], canFeed: Bool, with event: NSEvent, for view: NSView) {
+        NSMenu.popUpContextMenu(make(snacks: snacks, drink: drink, items: items, canFeed: canFeed), with: event, for: view)
     }
 
-    func make(snacks: [PetFood], drink: PetFood?, canFeed: Bool) -> NSMenu {
+    func make(snacks: [PetFood], drink: PetFood?, items: [PetMenuFood], canFeed: Bool) -> NSMenu {
         let menu = NSMenu()
         if !snacks.isEmpty {
             let item = menu.addItem(withTitle: String(localized: "간식 주기"), action: nil, keyEquivalent: "")
@@ -3766,6 +3810,21 @@ final class PetContextMenu: NSObject {
             item.representedObject = drink.id
             item.isEnabled = canFeed
         }
+        // 가진 음식 아이템(슈퍼푸드 등)을 이름과 남은 개수로 펼친다. 하나도 없으면 줄을 두지 않는다.
+        if !items.isEmpty {
+            let item = menu.addItem(withTitle: String(localized: "아이템"), action: nil, keyEquivalent: "")
+            let submenu = NSMenu()
+            submenu.autoenablesItems = false
+            for food in items {
+                let entry = submenu.addItem(withTitle: String(localized: "\(food.name) \(food.count)개"), action: #selector(usePetItem(_:)), keyEquivalent: "")
+                entry.target = self
+                entry.representedObject = food.grantID
+                entry.isEnabled = food.usable
+            }
+            item.submenu = submenu
+            item.isEnabled = items.contains(where: \.usable)
+            menuItems = items
+        }
         // 숨기기는 알도 할 수 있다. 다시 보이기는 메뉴 막대와 관리 창에서 한다.
         if !menu.items.isEmpty { menu.addItem(.separator()) }
         let hideItem = menu.addItem(withTitle: String(localized: "잠시 숨기기"), action: #selector(hidePet), keyEquivalent: "")
@@ -3776,4 +3835,9 @@ final class PetContextMenu: NSObject {
 
     @objc private func hidePet() { hide() }
     @objc private func feedPet(_ sender: NSMenuItem) { (sender.representedObject as? String).map(feed) }
+    private var menuItems: [PetMenuFood] = []
+    @objc private func usePetItem(_ sender: NSMenuItem) {
+        guard let grant = sender.representedObject as? String, let food = menuItems.first(where: { $0.grantID == grant }) else { return }
+        useItem(food)
+    }
 }

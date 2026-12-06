@@ -370,6 +370,8 @@ final class DesktopPetController {
     var canFeed: Bool { store.canFeed }
     func foods(_ kind: PetFood.Kind) -> [PetFood] { store.foods(kind) }
     func feed(_ id: String) { store.feed(id, side: feedingSide) }
+    var menuFoods: [PetMenuFood] { store.menuFoods }
+    func useItem(_ food: PetMenuFood) { store.useMenuFood(food) }
 
     // 음식은 앵커 둘레와 화면 안에서 더 넓게 남은 쪽에 떨어진다. 걸어가도 범위를 벗어나지 않게 한다.
     var feedingSide: Int {
