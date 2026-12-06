@@ -881,6 +881,32 @@ struct PetStateChecks {
             local.removePersistentDomain(forName: suite)
         }
         print("Passed: chest refund after removal")
+        // EOLLA-300: 지운 펫은 상자 알이 아니어도 모두 남긴다. 아이템 기록이 잠긴 동안 재설정해도 풀린 뒤 상자를 돌려주지 않는다.
+        do {
+            let suite = "eolla.check.chest.locked"
+            let local = UserDefaults(suiteName: suite)!; local.removePersistentDomain(forName: suite)
+            let store = PetStore(defaults: local, startTimer: false)
+            store.adopt(species: "gecko", name: "첫째"); store.hatch(); store.save()
+            let first = store.current!.id
+            store.debugGrantConsumable("rare-chest", count: 1)
+            guard case .success(let egg) = store.openChest("rare-chest") else { preconditionFailure("보물상자 열기") }
+            store.save()
+            let readable = local.data(forKey: "eolla.items.v1")!
+            var newer = SavedItems(store.habitat); newer.revision = SavedItems.currentRevision + 1
+            local.set(try JSONEncoder().encode(newer), forKey: "eolla.items.v1")
+            let locked = PetStore(defaults: local, startTimer: false)
+            precondition(locked.itemsLocked, "아이템 잠김")
+            locked.abandon()
+            precondition(Set(local.stringArray(forKey: "eolla.items.pendingReleased") ?? []).isSuperset(of: [first.uuidString, egg.id.uuidString]), "잠긴 동안 지운 펫을 이 Mac에 적어 둠")
+            // 업데이트해 아이템 기록을 다시 읽을 수 있게 된 것처럼 되돌린다.
+            local.set(readable, forKey: "eolla.items.v1")
+            let updated = PetStore(defaults: local, startTimer: false)
+            updated.save()
+            precondition(updated.consumableCount("rare-chest") == 0 && updated.habitat.releasedPets?.contains(egg.id.uuidString) == true, "잠긴 동안 재설정한 상자 알은 돌려주지 않음")
+            precondition(local.stringArray(forKey: "eolla.items.pendingReleased") == nil, "옮긴 뒤 비움")
+            local.removePersistentDomain(forName: suite)
+        }
+        print("Passed: chest refund while items locked")
         // 아이템 점검(2026-12-05): 저장 확인, 아이템 기록만 잠그기, 상자와 알 연결, 효과별 조건, 자리별 입기, 선물 번호 합치기.
         do {
             precondition(PetOutfits.invalidEntries.isEmpty, "items.json의 모든 항목을 읽음: \(PetOutfits.invalidEntries)")

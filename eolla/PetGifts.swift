@@ -116,6 +116,8 @@ nonisolated enum PetGifts {
     struct Pending: Sendable {
         var gifts: [PetGift]
         var grants: [GrantBody.Grant]
+        // 이 버전이 읽지 못해 뺀 선물과 받은 기록의 수(EOLLA-300). 서버 형식이 어긋난 것을 통계로 알아챈다.
+        var unreadable = 0
     }
 
     static func pending(user: String) async throws(PetGiftError) -> Pending {
@@ -130,6 +132,7 @@ nonisolated enum PetGifts {
         let data = try await send(URLRequest(url: components.url!, timeoutInterval: 20))
         guard let body = try? decoder.decode(Body.self, from: data) else { throw .failed }
         var result = Pending(gifts: body.gifts.compactMap(\.value), grants: (body.grants ?? []).compactMap(\.value))
+        result.unreadable = body.gifts.count - result.gifts.count + (body.grants?.count ?? 0) - result.grants.count
         result.gifts = result.gifts.map { var gift = $0; gift.user = user; return gift }
         return result
     }
@@ -284,6 +287,7 @@ final class PetGiftInbox: ObservableObject {
                     continue
                 }
                 found += pending.gifts
+                if pending.unreadable > 0 { PetAnalytics.shared.log("gift_unreadable", ["count": pending.unreadable]) }
                 // 받기 응답을 받고 저장하기 전에 꺼졌거나 저장에 실패한 기록을 되찾는다. 이미 가진 기록은 그대로 둔다(receive).
                 for grant in pending.grants {
                     if let made = PetGifts.make(grant, source: grant.source ?? "gift") { store.receive(made) }
