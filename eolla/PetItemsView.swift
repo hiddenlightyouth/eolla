@@ -292,7 +292,8 @@ struct PetItemsView: View {
     }
 
     // 종류 단추. 전체와 모든 종류를 늘어놓는다. 수는 글자로 적지 않고(단추가 목록 폭을 넘었다) 읽어 주기만 하며, 빈 종류는 흐린 글자다.
-    // 다른 언어에서 폭을 넘으면 옆으로 넘긴다.
+    // 다른 언어에서 폭을 넘으면 옆으로 넘긴다. 얼굴 종류가 늘어 영어 줄이 475pt로 목록 폭(440)을 넘어서, 단추 안 옆 여백을 13에서 10으로 줄였다
+    // (EOLLA-302, 한국어 367, 영어 427, 중국어 392pt). 일본어는 그전부터 조금 넘어 옆으로 넘긴다.
     private func categoryBar(_ cards: [PetItemCard]) -> some View {
         ScrollView(.horizontal) {
             HStack(spacing: 6) {
@@ -561,7 +562,7 @@ private struct PetCategoryChip: View {
         Button(action: action) {
             Text(verbatim: title).petFont(13, .semibold)
             .foregroundStyle(selected ? Color.black.opacity(0.85) : count == 0 ? HabitatStyle.secondary : HabitatStyle.ink)
-            .padding(.horizontal, 13).frame(height: 30)
+            .padding(.horizontal, 10).frame(height: 30)
             .background(selected ? AnyShapeStyle(HabitatStyle.ink) : AnyShapeStyle(.white.opacity(0.08)), in: Capsule())
             .contentShape(Capsule())
         }
