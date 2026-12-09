@@ -259,11 +259,10 @@ final class DesktopPetController {
                 wanderTarget = plan.target
                 wanderReturn = plan.back
                 // 앉아 있을 때는 화면 가운데 쪽을 본다. 그 반대로 출발하면 먼저 제자리에서 돌아선다. 바로 걸으면 0.3초쯤 뒷걸음질했다.
+                // 같은 쪽으로 출발해도 일어서는 동안(PetSceneController.beginMorph, 0.3초쯤) 잠깐 기다린다. 창이 바로 움직이면 앉은 몸이 미끄러져 보였다.
                 let side: CGFloat = plan.target > wanderOffset ? 1 : -1
-                if gap != 0, (side > 0) != (gap > 0) {
-                    turnUntil = now + 0.35
-                    store.walking = Int(side) * (wanderRuns ? 2 : 1)
-                }
+                turnUntil = now + (gap != 0 && (side > 0) != (gap > 0) ? 0.35 : 0.2)
+                store.walking = Int(side) * (wanderRuns ? 2 : 1)
             } else {
                 restUntil = Date().addingTimeInterval(.random(in: 6...15))
             }
@@ -402,11 +401,13 @@ final class DesktopPetController {
 
     // 장면에서 먹이를 향해 걸어간 거리 가운데 창이 아직 옮기지 않은 만큼을 옮기고, 장면 안의 펫은 제자리로 돌아온다. shift는 창 높이에 대한 비율이다.
     // 걷는 동안 창이 따라가므로(mealWalk) 보통 0이다. 관리 창처럼 창이 따라가지 않는 화면에서 걸었을 때만 남는다.
+    // 창은 걸을 때처럼 정수 pt로 놓고 남는 소수는 walkNudge로 넘긴다. 전에는 계산 오차만 남아도 창을 소수 자리에 다시 놓아
+    // walkNudge가 0이 되면서 펫이 반 pt쯤 툭 움직였다.
     func mealEnded(_ id: Int, shift: CGFloat) {
         mealStart = nil
         if let panel, shift != 0 {
             wanderOffset += shift * panel.frame.height
-            panel.setFrameOrigin(placed(size: panel.frame.size))
+            moveWhileWalking(panel, to: placed(size: panel.frame.size))
         }
         restUntil = Date().addingTimeInterval(.random(in: 6...15))
         store.finishMeal(id)
