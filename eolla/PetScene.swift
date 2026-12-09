@@ -669,6 +669,33 @@ final class PetSceneController {
     private var raise: CGFloat = 0
     private var wasHeld = false
     private var releasedAt: CFTimeInterval = -10
+    // 놓은 뒤 떨어지는 몸. 놓은 시각, 그때 몸을 세운 정도, 몸을 다 눕히는 데 걸리는 시간, 그때 앞으로 숙인 기울기, 바닥 높이(sway 바깥 좌표),
+    // 놓을 때 발이 바닥보다 내려가 있던 만큼(음수), 놓을 때 무게 중심의 높이, 떨어지는 빠르기(장면 단위/초, 아래가 음수), 발을 바닥에 딛고 넘어가는 중인지,
+    // 다 눕혀 앉은 모델로 이었는지, 앉은 모델의 바닥으로 바꿨는지, 앞 프레임에 바닥이 받쳐 준 높이(바닥에 부딪는 빠르기를 측정한다), 바닥에 부딪쳐 눌렸는지.
+    private struct Drop {
+        let at: CFTimeInterval
+        let rise: CGFloat
+        let turnover: CGFloat
+        let tilt: CGFloat
+        var floor: CGFloat?
+        var sink: CGFloat?
+        var center: CGFloat?
+        var velocity: CGFloat = 0
+        var planted = false
+        var turnedOver = false
+        var seated = false
+        var support: CGFloat?
+        var landed = false
+        func turned(_ now: CFTimeInterval) -> Bool { now - at >= Double(turnover) }
+    }
+    private var drop: Drop?
+    // 떨어지는 빠르기가 1초에 붙는 양(장면 단위/초). 들어 올린 높이(6에서 12칸)만큼 떨어지는 데 0.23에서 0.33초 걸린다.
+    private static let gravity: CGFloat = 220
+    // 떨어지는 동안 미뤄 둔 모델 바꾸기. 놓을 때 앉은 모델로 바로 바꾸지 않고 들린 모델로 몸을 눕히며 떨어진 뒤,
+    // 다 눕히면 이 갱신을 불러 앉은 모델로 잇는다.
+    private var landingUpdate: (() -> Void)?
+    // 바닥에 닿아 눌렸다 펴지기 시작한 시각과 눌리는 정도.
+    private var touchdown: (at: CFTimeInterval, depth: CGFloat)?
     private var poseAt: CFTimeInterval = -10
     // 들린 시각과 버둥거림 박자. 처음 1초는 버둥대다가 차츰 늘어지고, 세게 흔들면 다시 버둥댄다(2026-11-22 사용자 결정).
     private var heldAt: CFTimeInterval = 0
@@ -880,6 +907,9 @@ final class PetSceneController {
             lift = 0
             rise = 0
             raise = 0
+            drop = nil
+            landingUpdate = nil
+            touchdown = nil
             sway.position = SCNVector3Zero
             swapOffset = SCNVector3Zero
             sway.scale = SCNVector3(1, 1, 1)
@@ -1118,6 +1148,13 @@ final class PetSceneController {
             }
         }
         if mealWalk != nil { stepMealWalk(now, interaction: (view as? PetSCNView)?.interaction) }
+        // 들린 모델을 다 눕혔으면(떨어지기를 멈췄을 때도) 미뤄 둔 갱신으로 앉은 모델로 잇는다. 떨어지기는 이어 가고 바닥은 settleDrop이 받친다.
+        // 갱신은 모델을 다시 만들고 기분 동작을 걸므로 장면 묶음(SCNTransaction) 밖에서 부른다.
+        if let fall = drop, !fall.turnedOver, fall.turned(now) { drop?.turnedOver = true }
+        if let pending = landingUpdate, drop?.turnedOver ?? true {
+            landingUpdate = nil
+            pending()
+        }
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
         defer { SCNTransaction.commit() }
@@ -1132,6 +1169,8 @@ final class PetSceneController {
         let swimmer = keySwims
         let hanging = held && walkModel && !swimmer
         let upright = hanging
+        // 놓아 떨어지는 동안 들린 모델이 남아 있으면 그대로 세운 몸을 눕힌다.
+        let dropping = !held && walkModel && !swimmer && drop != nil
         stepThought(now, dt: dt, awake: !busy && !held && !asleep && !walkModel)
 
         let windowX = view?.window?.frame.origin.x
@@ -1157,26 +1196,38 @@ final class PetSceneController {
         }
         lastWindowX = windowX
         if wasHeld, !held { releasedAt = now }
-        if held, !wasHeld { shakes = []; lastShake = 0; heldAt = now }
+        if held, !wasHeld { shakes = []; lastShake = 0; heldAt = now; drop = nil; touchdown = nil }
         wasHeld = held
         lift += ((held && !walkModel ? 0.8 : 0) - lift) * min(1, dt * (held ? 16 : 12))
         // 다 내려온 값은 0으로 맞춘다. 0에 끝없이 다가가기만 하면 쉬는 동안에도 몸 위치가 매 프레임 조금씩 바뀌어 다시 써졌다.
         if !held, abs(lift) < 0.0005 { lift = 0 }
         // 세운 몸 전체가 화면 가운데(카메라 높이 10)에 오도록 들어 올린다.
         // 세우면 머리가 앞 끝보다 6칸쯤 더 올라간다. 꼬리는 뒤 끝까지 내려간 뒤 등 쪽으로 말린다.
-        rise += ((upright ? 1 : 0) - rise) * min(1, dt * 14)
-        raise += ((upright ? 10 - (modelFront + 6 + modelBack) / 2 : 0) - raise) * min(1, dt * 12)
+        if var fall = drop {
+            // 놓은 몸은 세웠던 몸을 앞으로 눕힌다. 시간의 제곱으로 눕혀 넘어지는 나무처럼 처음에는 천천히, 끝에 가까울수록 빠르게 넘어간다.
+            // 바닥에 닿지 않은 몸은 중력으로 떨어진다. 바닥은 부위를 다 옮긴 뒤에 본다(settleDrop).
+            fall.velocity -= Self.gravity * dt
+            raise += fall.velocity * dt
+            let x = min(1, CGFloat(now - fall.at) / fall.turnover)
+            rise = fall.rise * (1 - x * x)
+            drop = fall
+        } else {
+            rise += ((upright ? 1 : 0) - rise) * min(1, dt * 14)
+            raise += ((upright ? 10 - (modelFront + 6 + modelBack) / 2 : 0) - raise) * min(1, dt * 12)
+        }
         if !upright {
             if abs(rise) < 0.0005 { rise = 0 }
             if abs(raise) < 0.0005 { raise = 0 }
         }
 
-        // 눌렸다 펴지기: 자세 모델이 바뀐 직후와 놓은 직후. 0에서 시작해 눌렸다가 펴진다.
+        // 눌렸다 펴지기: 자세 모델이 바뀐 직후와 놓아 바닥에 닿은 직후. 0에서 시작해 눌렸다가 펴진다.
         // 전에는 바뀐 첫 프레임부터 7% 눌린 채 시작해 몸이 한 프레임에 툭 줄어들어 깜빡이는 것처럼 보였다(EOLLA-287).
         let posing = CGFloat(now - poseAt) / 0.24
         var squash = posing > 0 && posing < 1 ? 1 - sin(posing * .pi) * 0.06 : 1
-        let landing = CGFloat(now - releasedAt - 0.12) / 0.22
-        if landing > 0, landing < 1 { squash = min(squash, 1 - sin(landing * .pi) * 0.14) }
+        if let touchdown {
+            let landing = CGFloat(now - touchdown.at) / 0.22
+            if landing > 0, landing < 1 { squash = min(squash, 1 - sin(landing * .pi) * touchdown.depth) }
+        }
         // 진자처럼 좌우로 흔들리는 움직임은 넣었다가 부자연스럽다는 사용자 의견으로 뺐다. 들면 그 자리에서 들려 올라가기만 한다.
         let settleSwap = exp(-dt / 0.09)
         swapOffset = SCNVector3(swapOffset.x * settleSwap, swapOffset.y * settleSwap, 0)
@@ -1193,6 +1244,8 @@ final class PetSceneController {
         // 먹이 연출은 방향과 자세를 직접 정한다. 끝나면 그 방향에서 이어 간다.
         let turnWeight = morphTurnWeight(now)
         guard !busy else {
+            // 떨어지던 중에 먹기 시작하면 남은 높이는 평소처럼 천천히 내린다.
+            drop = nil
             yaw = turn.eulerAngles.y
             // 음식 쪽으로 돌아설 때도 앉은 꼬리를 먼저 몸 뒤로 넘긴 뒤 거울상을 바꾼다.
             // 바로 바꾸면 옆으로 뻗은 꼬리가 한 프레임에 반대쪽으로 튀었다(2026-12-09 측정). 몸은 동작이 돌리므로 붙잡지 않는다.
@@ -1215,32 +1268,36 @@ final class PetSceneController {
         func pair(_ index: Int) -> CGFloat { index == 0 || index == 3 ? 0 : .pi }
         func outward(_ index: Int) -> CGFloat { index % 2 == 1 ? 1 : -1 }
         let stand = Self.stand
-        // 세운 동안은 머리를 몸통에 붙여 옮기고, 그 밖에는 제자리에 둔다.
+        // 세운 동안(놓아 눕히는 동안 포함)은 머리를 몸통에 붙여 옮기고, 그 밖에는 제자리에 둔다.
         if walkModel, let head = parts["head"], let base = basePositions["head"] {
-            let amount = upright ? rise : 0
+            let amount = upright || dropping ? rise : 0
             head.position = SCNVector3(base.x, base.y + neck.y * amount, base.z + neck.z * amount)
         }
         if key == "egg" {
             // 알은 방향을 바꾸지 않는다. 쓰다듬으면 하트만 떠오른다.
             if livePetting { floatHeart(now) }
-        } else if hanging {
+        } else if hanging || dropping {
             // 목덜미를 잡힌 것처럼: 머리는 위, 몸은 아래로 늘어진다. 앞발은 위로 허우적, 뒷발은 아래로 버둥거린다.
             // 처음 1초는 크게 버둥대고, 2.5초까지 차츰 체념한 듯 작고 느려진다(fuss).
+            // 놓으면 세웠던 몸을 앞으로 눕히며 떨어진다. 눕힌 만큼(rise) 다리 자세와 버둥거림을 줄여 네 발을 펴고 내려앉는다.
+            // 들렸을 때와 같은 식이라 놓는 순간에도 다리와 꼬리가 하던 움직임을 그대로 이어 간다(EOLLA-303).
             let fuss = max(0.25, min(1, 1 - CGFloat(now - heldAt - 1) / 1.5))
-            flail += dt * (0.55 + 0.45 * fuss)
-            wantYaw = facing * (0.15 + sin(t * 2.5) * 0.04 * fuss)
-            body.eulerAngles = SCNVector3(stand * rise, 0, sin(flail * 9) * 0.05 * fuss)
-            parts["head"]?.eulerAngles = SCNVector3(Self.headTurn * rise, 0, sin(flail * 9 + 1) * 0.05 * fuss)
+            let pose = hanging ? 1 : rise
+            let kick = fuss * pose
+            flail += dt * (0.55 + 0.45 * kick)
+            wantYaw = facing * (0.15 + sin(t * 2.5) * 0.04 * kick)
+            body.eulerAngles = SCNVector3(stand * rise, 0, sin(flail * 9) * 0.05 * kick)
+            parts["head"]?.eulerAngles = SCNVector3(Self.headTurn * rise, 0, sin(flail * 9 + 1) * 0.05 * kick)
             // 들림 전용 자세(-hold)는 앞발을 가슴 앞으로 살짝 내밀고 작게 허우적인다. 위로 세우고 바깥으로 벌리면
             // 좁힌 몸통에서 어깨가 떨어져 앞다리가 끊긴 토막처럼 보였다(2026-11-22, 사용자 점검).
             let hold = key.hasSuffix("-hold")
             for (index, name) in legs.enumerated() {
                 let front = index < 2
                 let phase: CGFloat = index % 2 == 1 ? .pi : 0
-                let lift = hold ? -0.55 - (1 - fuss) * 0.2 + sin(flail * 16 + phase) * 0.3 * fuss : stand + sin(flail * 16 + phase) * 0.55 * fuss
-                parts[name]?.eulerAngles = SCNVector3(front ? lift : -stand + sin(flail * 13 + phase) * 0.6 * fuss, 0, outward(index) * (front ? (hold ? 0.12 : 0.5) : 0.25))
+                let lift = hold ? (-0.55 - (1 - fuss) * 0.2) * pose + sin(flail * 16 + phase) * 0.3 * kick : stand * pose + sin(flail * 16 + phase) * 0.55 * kick
+                parts[name]?.eulerAngles = SCNVector3(front ? lift : -stand * pose + sin(flail * 13 + phase) * 0.6 * kick, 0, outward(index) * (front ? (hold ? 0.12 : 0.5) : 0.25) * pose)
             }
-            parts["tail"]?.eulerAngles.y = sin(flail * 7) * 0.35 * fuss
+            parts["tail"]?.eulerAngles.y = sin(flail * 7) * 0.35 * kick
             // 눈은 뜬 채 평소처럼 깜빡인다. 1.6초마다 질끈 감던 것은 눈 뜬 얼굴이 더 귀엽다는 의견으로 뺐다(2026-11-22, 사용자 결정).
         } else if held && swimmer && walkModel {
             // 바다거북을 들면 물속처럼 지느러미를 빠르게 저으며 버둥거린다. 몸은 수평 그대로 살짝 흔들린다.
@@ -1386,7 +1443,7 @@ final class PetSceneController {
         }
         // 버릇 도중에 들리거나 걷거나 잠들면 버릇을 바로 끝내고 원래 자세로 둔다.
         if quirk != nil, walkModel || held || asleep || busy || livePetting || liveWork != nil { endQuirk() }
-        if upright { body.position.y = 0 }
+        if upright || dropping { body.position.y = 0 }
         applyDroop()
         stepTears(now, walking: walkModel)
         // 발을 짚은 뒤에 방향을 바꾼다. 첫 프레임부터 빠르게 돌아서면 발이 미끄러져 보인다.
@@ -1401,14 +1458,128 @@ final class PetSceneController {
             turn.eulerAngles.x = 0.22 + leanNow.y * 0.18
         } else if mealID == nil, !held {
             // 옆으로 걸을 때는 앞으로 덜 숙여 등 윗면이 덜 보이게 한다. 0.22 그대로면 옆면과 등이 함께 보여 위아래로 두꺼워 보였다(사용자 피드백, 2026-11-20).
-            let tilt = walkModel ? Self.walkTilt : 0.22
-            if abs(turn.eulerAngles.x - tilt) > 0.001 { turn.eulerAngles.x += (tilt - turn.eulerAngles.x) * min(1, dt * 6) }
+            // 놓아 떨어지는 몸은 곧 앉으므로 몸을 다 눕히는 동안 앉은 기울기로 옮긴다. 다 눕히는 순간 앉은 기울기에 닿아야 앉은 모델의 바닥이
+            // 놓을 때 측정한 바닥(sittingFloor)과 같다. 걷다 들었을 때 덜 옮긴 채 앉은 모델로 이으면 몸이 1px쯤 떴다가 내려앉았다(EOLLA-303 측정).
+            if dropping, let fall = drop {
+                let x = min(1, CGFloat(now - fall.at) / fall.turnover)
+                turn.eulerAngles.x = fall.tilt + (0.22 - fall.tilt) * x * x * (3 - 2 * x)
+            } else {
+                let tilt = walkModel ? Self.walkTilt : 0.22
+                if abs(turn.eulerAngles.x - tilt) > 0.001 { turn.eulerAngles.x += (tilt - turn.eulerAngles.x) * min(1, dt * 6) }
+            }
         }
         if !spinActive { mirrorForYaw(dt: dt, want: wantYaw) }
         // 꼬리를 넘기는 정도(tuck)가 정해진 뒤에 자세 이어 주기를 옮긴다. 꼬리 이어 주기가 그 각도를 같이 쓴다.
         stepMorph(now)
         tuckTail()
-        placeShadow(height: height, hidden: false, faint: held)
+        // 놓아 떨어지는 몸은 부위를 다 옮긴 뒤에 바닥을 뚫지 않게 높이를 맞춘다.
+        height += settleDrop(now, dt: dt)
+        placeShadow(height: max(0, height), hidden: false, faint: held)
+    }
+
+    // 지금 보이는 몸(이어 주는 앞 부위 포함)의 가장 낮은 곳과 다 앉았을 때의 가장 낮은 곳(바닥). 둘 다 sway 좌표다.
+    // 꼬리는 뺀다. 이어 주는 동안 꼬리 끝이 잠깐 바닥 아래로 지나가도 몸 전체를 들어 올리지 않는다.
+    private func dropReach() -> (low: CGFloat, floor: CGFloat) {
+        var nodes = parts
+        for (index, track) in morphTracks.enumerated() where track.pivot == nil && track.sweep == nil { nodes["morph-\(index)"] = track.node }
+        return (Self.bounds(of: nodes, relativeTo: sway, excludingTail: true).minY, worldBounds(excludingTail: true, settled: true).minY)
+    }
+
+    // 다 앉았을 때 몸의 가장 낮은 곳(sway 좌표, 꼬리 제외). 놓는 순간 앉은 모델을 화면에 붙이지 않고 세워 측정한다.
+    // 들어 올리기 전 모습(걷기 모델)으로 측정하면 바닥이 3에서 6px 높게 나와, 다 눕힌 뒤 한 번 더 떨어졌다(EOLLA-303 측정).
+    // 뛰어오르는 중이거나 자는 중에 들어도 앉은 몸의 바닥은 같다. 앉은 몸의 바닥은 좌우로 돌린 정도(yaw)와 상관없다(측정).
+    private func sittingFloor() -> CGFloat? {
+        guard let model = Self.model(Self.baseID(key)) else { return nil }
+        let facing = SCNNode(), torso = SCNNode()
+        facing.addChildNode(torso)
+        facing.eulerAngles = SCNVector3(0.22, turn.eulerAngles.y, 0)
+        facing.scale = turn.scale
+        return Self.bounds(of: assemble(model, on: torso), relativeTo: nil, excludingTail: true).minY
+    }
+
+    // 놓은 몸을 바닥에 맞춘다. 자세 이어 주기를 옮긴 뒤(stepMorph)에 부르고, 높인 만큼을 돌려준다.
+    // 몸을 눕히는 동안(들린 모델)은 놓을 때 측정한 앉은 몸의 바닥(sittingFloor)을 쓴다. 바닥에 닿기 전에는 무게 중심이 중력으로 떨어지고,
+    // 발이 닿으면 몸의 가장 낮은 곳을 바닥에 붙여 둬 눕히며 뒷발이 올라가는 만큼 몸이 내려온다. 뒷발을 축으로 앞으로 넘어가고, 다 눕히면 앞발이 바닥에 닿는다.
+    // 몸통을 축으로 눕히며 높이만 중력으로 떨어뜨리면 처음 0.2초 동안 뒷발이 40px 들리고 몸 가운데가 오히려 올라가 놓은 몸이 잠깐 떠 보였다(EOLLA-303 측정).
+    // 앉은 모델로 이은 뒤에는 다 앉았을 때 몸의 가장 낮은 곳이 바닥이다. 아래로 가면 받쳐 올리고, 앉으며 몸이 낮아지면 같이 내려간다.
+    // 바닥에 부딪는 빠르기만큼 눌렸다 펴진다(touchdown). 바닥에 얹혀 있는 몸은 매 프레임 부딪는 것으로 세지 않는다.
+    private func settleDrop(_ now: CFTimeInterval, dt: CGFloat) -> CGFloat {
+        guard var fall = drop else { return 0 }
+        let before = raise
+        let reach = dropReach()
+        // 몸의 가장 낮은 곳이 sway 높이(raise)보다 얼마나 위에 있는지. 눌린 몸은 sway 자리를 기준으로 줄어들어 눌린 만큼 곱한다.
+        let low = lift + swapOffset.y + reach.low * CGFloat(sway.scale.y)
+        let support: CGFloat
+        if fall.turnedOver {
+            if !fall.seated {
+                // 바닥을 바꾼 첫 프레임은 받쳐 주는 높이의 빠르기를 새로 측정한다.
+                fall.seated = true
+                fall.support = nil
+                // 발을 딛고 넘어가 앞발이 바닥에 닿았으면 눌렸다 펴진다.
+                if fall.planted, !fall.landed {
+                    fall.landed = true
+                    touchdown = (now, 0.1 * min(1, fall.rise))
+                }
+            }
+            support = reach.floor - low
+        } else {
+            // 바닥을 측정하지 못했으면 놓은 자리의 발 높이를 바닥으로 삼는다.
+            let floor = fall.floor ?? raise + low
+            // 매달린 발이 앉은 몸의 바닥보다 조금 내려가 있을 때가 있다(웰시코기를 걷다 들면 6px쯤). 그만큼은 눕히는 동안 바닥으로 올린다.
+            // 몸을 눕히는 것과 같은 박자(시간의 제곱)로 올려, 몸이 아직 천천히 넘어가는 처음에 몸 가운데가 들리지 않게 한다.
+            let sink = fall.sink ?? min(0, raise + low - floor)
+            fall.floor = floor
+            fall.sink = sink
+            let x = min(1, CGFloat(now - fall.at) / fall.turnover)
+            support = floor + sink * (1 - x * x) - low
+            if !fall.planted {
+                // 바닥에 닿기 전에는 무게 중심이 중력으로 떨어지고, 몸은 무게 중심을 축으로 돌아 눕는다.
+                let center = lift + swapOffset.y + dropCenter() * CGFloat(sway.scale.y)
+                let start = fall.center ?? raise + center
+                fall.center = start
+                let t = CGFloat(now - fall.at)
+                raise = start - Self.gravity * t * t / 2 - center
+                fall.velocity = -Self.gravity * t
+            }
+        }
+        // 몸을 눕히는 동안 바닥에 닿은 발은 떼지 않는다. 그 밖에는 바닥이 아래에서 받쳐 주기만 한다.
+        let sticky = fall.planted && !fall.turnedOver
+        if raise < support + 0.0001 || sticky {
+            // 바닥이 받쳐 주는 높이가 바뀌는 빠르기. 앉으며 몸이 낮아지면 바닥이 몸 쪽으로 올라온다.
+            let rising = fall.support.map { dt > 0 ? (support - $0) / dt : 0 } ?? 0
+            // 이번 프레임에 더한 중력은 빼고 본다.
+            let impact = rising - (fall.velocity + Self.gravity * dt)
+            if !fall.landed, !sticky, impact > 12 {
+                fall.landed = true
+                touchdown = (now, min(0.14, impact * 0.003))
+            }
+            if !fall.turnedOver { fall.planted = true }
+            raise = support
+            // 내려가는 바닥에 얹힌 몸은 같이 내려간다. 올라오는 바닥이 몸을 위로 튕기지는 않는다.
+            fall.velocity = min(0, rising)
+        }
+        fall.support = support
+        drop = fall
+        // 앉은 모델로 잇고, 다 앉아 바닥에 얹혀 눌림도 끝나면 마친다. 남은 높이(거의 0)는 평소처럼 0으로 맞춘다.
+        let pressed = touchdown.map { now < $0.at + 0.22 } ?? false
+        if (landingUpdate == nil && fall.seated && morphTracks.isEmpty && raise <= support + 0.001 && !pressed) || now - fall.at > 2 { drop = nil }
+        let shift = raise - before
+        if shift != 0 { Self.place(sway, at: SCNVector3(swapOffset.x + walkNudge, raise + lift + swapOffset.y, 0)) }
+        return shift
+    }
+
+    // 몸(꼬리 제외)의 무게 중심 높이(sway 좌표). 부위 상자의 부피로 무게를 준다.
+    private func dropCenter() -> CGFloat {
+        var weight: Float = 0, sum: Float = 0
+        for (name, node) in parts where !node.isHidden && name != "tail" {
+            guard let (low, high) = node.geometry?.boundingBox else { continue }
+            let lo = SIMD3<Float>(low), hi = SIMD3<Float>(high)
+            let size = simd_max(hi - lo, SIMD3(repeating: 0.01))
+            let volume = size.x * size.y * size.z
+            weight += volume
+            sum += volume * node.simdConvertPosition((lo + hi) * 0.5, to: sway).y
+        }
+        return weight > 0 ? CGFloat(sum / weight) : 0
     }
 
     // 쓰다듬는 동안 머리 위에서 하트가 0.5초쯤마다 하나씩 떠오른다. 펫 키에 맞춰 크기를 정한다.
@@ -1848,15 +2019,28 @@ final class PetSceneController {
             // 쓰다듬기가 끝나면 자세와 눈을 다시 맞춘다.
             previousMood = nil
         }
-        // 놓는 순간: 세워서 들어 올렸던 높이를 바로 낮춘다. 그대로 두면 앉은 모델이 그 높이에서 한 프레임 창 위로 튀어 보인다.
+        // 새 갱신이 오면 떨어지는 동안 미뤄 둔 갱신은 버린다. 아직 떨어지는 중이면 아래에서 새 값으로 다시 미룬다.
+        landingUpdate = nil
         if (liveMood == .held && mood != .held) || (keyIsWalk && walking == 0 && mood != .held) {
             setLook(.rest, until: CACurrentMediaTime() + .random(in: 4...9))
         }
+        // 놓는 순간: 세워 들어 올렸던 몸은 들린 모델 그대로 둔다. 바닥에 닿은 뒷발을 축으로 몸을 앞으로 눕히고(tick, settleDrop),
+        // 다 눕혀 앞발이 닿으면 눌렸다 펴지며 앉은 모델로 잇는다. 전에는 높이를 2.5칸으로 바로 낮추고 세운 몸을 바로 눕혀
+        // 놓는 프레임에 몸 전체가 20에서 50px 내려앉았다(EOLLA-303).
         if liveMood == .held, mood != .held, driving {
-            raise = min(raise, 2.5)
-            rise = 0
-            sway.position.y = raise + lift + swapOffset.y
             releasedAt = CACurrentMediaTime()
+            if keyIsWalk, !keySwims {
+                // 몸을 다 눕히는 시간은 들어 올린 높이에서 중력으로 떨어지는 시간의 85%다. 큰 몸일수록 천천히 넘어간다.
+                let fall = sqrt(2 * max(0, raise) / Self.gravity)
+                drop = Drop(at: releasedAt, rise: rise, turnover: max(0.1, fall * 0.85), tilt: turn.eulerAngles.x, floor: sittingFloor())
+                touchdown = nil
+            } else {
+                // 세우지 않은 몸(바다거북, 알, 네 발 모델이 없는 모습)은 전처럼 놓고 조금 뒤에 눌렸다 펴진다.
+                raise = min(raise, 2.5)
+                rise = 0
+                sway.position.y = raise + lift + swapOffset.y
+                touchdown = (releasedAt + 0.12, 0.14)
+            }
             boost(0.8)
             wasHeld = false
         }
@@ -1886,6 +2070,16 @@ final class PetSceneController {
             // 고양이와 강아지는 몸통이 짧은 들림 전용 자세(-hold)를 쓴다. 걷기 몸을 세우면 상자처럼 길게 늘어났다(2026-11-22).
             : !reduced && mood == .held && Self.hasModel(modelID + "-hold") ? modelID + "-hold"
             : !reduced && mood == .held && Self.hasModel(modelID + "-walk") ? modelID + "-walk" : modelID
+        // 놓아 떨어지는 동안은 들린 모델을 그대로 두고 앉은 모델로 바꾸는 일을 미룬다. 몸을 다 눕히면 tick이 이 갱신을 다시 부른다.
+        // 기분 동작(animate)도 그때 건다. 지금 걸면 자세를 되돌려(resetPose) 세운 몸이 한 프레임 누울 수 있다.
+        if let fall = drop, !fall.turnedOver, keyIsWalk, shown == Self.baseID(key) {
+            landingUpdate = { [weak self] in
+                self?.update(modelID: modelID, color: color, mood: mood, reduced: reduced, rare: rare, egg: egg, walking: walking,
+                             meal: meal, work: work, petting: petting, craving: craving)
+            }
+            applyPaint()
+            return
+        }
         if key != shown {
             arriving = key == "egg" && previousEgg == .hatching
             // 단계가 올라 모델이 바뀔 때는 카메라 크기도 천천히 옮긴다(아기와 꼬마 18, 어른 19.5). 한 프레임에 바뀌면 펫이 툭 작아졌다.
@@ -2287,19 +2481,12 @@ final class PetSceneController {
 
     private func captureMorph() -> MorphSource {
         let inverse = turn.presentation.simdWorldTransform.inverse
-        // 들린 몸은 세워져 있고 바깥 노드(sway)가 들어 올린다. 내려놓을 때는 세우기 전 자세에서 잇고 착지 높이는 그 노드에 맡긴다.
-        let landing = key.hasSuffix("-hold")
+        // 들린 몸도 보이던 자세 그대로 잡는다. 놓으면 바닥에 닿을 때까지 몸을 눕힌 뒤 바꾸므로(tick의 dropping) 네 발로 선 자세에서 잇는다.
+        // 전에는 세우기 전 자세를 따로 만들어 이었는데, 놓는 순간 바로 바꿔 세운 몸이 한 프레임에 누웠다.
         var seen: [String: simd_float4x4] = [:]
         for name in Self.morphParts {
             guard let node = parts[name], !node.isHidden, node.geometry != nil else { continue }
-            if landing {
-                let base = basePositions[name] ?? node.position
-                var m = matrix_identity_float4x4
-                m.columns.3 = SIMD4(Float(body.position.x + base.x), Float(base.y), Float(base.z), 1)
-                seen[name] = m
-            } else {
-                seen[name] = inverse * node.presentation.simdWorldTransform
-            }
+            seen[name] = inverse * node.presentation.simdWorldTransform
         }
         let extras = morphTracks.filter { $0.pivot == nil && !$0.node.isHidden }.map { ($0.node, inverse * $0.node.presentation.simdWorldTransform) }
         return MorphSource(key: key, nodes: parts, seen: seen, extras: extras)
