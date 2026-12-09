@@ -1,6 +1,7 @@
 {
   "categories": [
     { "id": "head", "name": { "ko": "머리", "en": "Head", "ja": "あたま", "zh-Hans": "头部" } },
+    { "id": "face", "name": { "ko": "얼굴", "en": "Face", "ja": "かお", "zh-Hans": "脸部" } },
     { "id": "neck", "name": { "ko": "목", "en": "Neck", "ja": "くび", "zh-Hans": "颈部" } },
     { "id": "body", "name": { "ko": "몸통", "en": "Body", "ja": "からだ", "zh-Hans": "身体" } },
     { "id": "legs", "name": { "ko": "다리", "en": "Legs", "ja": "あし", "zh-Hans": "腿部" } },
@@ -25,6 +26,24 @@
       "name": { "ko": "산타 모자", "en": "Santa Hat", "ja": "サンタぼうし", "zh-Hans": "圣诞帽" },
       "description": { "ko": "끝에 하얀 방울이 달린 포근한 산타 모자", "en": "A cozy Santa hat with a white pom-pom", "ja": "先に白いぽんぽんがついた、ふんわりサンタぼうし", "zh-Hans": "顶端有白色绒球的暖和圣诞帽" },
       "colors": { "main": "D9373B", "accent": "F7F4EE" },
+      "minVersion": "1.2.0"
+    },
+    {
+      "id": "knit-hat",
+      "shape": "knit-hat",
+      "category": "head",
+      "name": { "ko": "털모자", "en": "Knit Beanie", "ja": "ニットぼうし", "zh-Hans": "毛线帽" },
+      "description": { "ko": "보송보송한 털 방울이 달린 포근한 털모자", "en": "A cozy knit beanie with a fluffy pom-pom", "ja": "ふわふわのぽんぽんがついた、あったかニットぼうし", "zh-Hans": "顶着蓬松绒球的暖和毛线帽" },
+      "colors": { "main": "E8D9BD", "accent": "9C7350" },
+      "minVersion": "1.2.0"
+    },
+    {
+      "id": "sunglasses",
+      "shape": "sunglasses",
+      "category": "face",
+      "name": { "ko": "선글라스", "en": "Sunglasses", "ja": "サングラス", "zh-Hans": "墨镜" },
+      "description": { "ko": "반짝이는 까만 렌즈의 멋쟁이 선글라스", "en": "Stylish shades with glossy black lenses", "ja": "つやつやの黒いレンズがかっこいいサングラス", "zh-Hans": "镜片乌黑发亮的时髦墨镜" },
+      "colors": { "main": "202027", "accent": "2E3A4F" },
       "minVersion": "1.2.0"
     }
   ],

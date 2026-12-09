@@ -880,6 +880,7 @@ final class PetSceneController {
             lift = 0
             rise = 0
             raise = 0
+            resetSway()
             sway.position = SCNVector3Zero
             swapOffset = SCNVector3Zero
             sway.scale = SCNVector3(1, 1, 1)
@@ -1205,6 +1206,7 @@ final class PetSceneController {
             stepMorph(now)
             tuckTail()
             placeShadow(height: 0, hidden: false, faint: false)
+            stepSway(dt: dt)
             return
         }
 
@@ -1409,6 +1411,8 @@ final class PetSceneController {
         stepMorph(now)
         tuckTail()
         placeShadow(height: height, hidden: false, faint: held)
+        // 몸과 고개를 모두 옮긴 뒤에 치장의 흔들리는 마디를 따라오게 한다.
+        stepSway(dt: dt)
     }
 
     // 쓰다듬는 동안 머리 위에서 하트가 0.5초쯤마다 하나씩 떠오른다. 펫 키에 맞춰 크기를 정한다.
@@ -1959,19 +1963,176 @@ final class PetSceneController {
     }
 
     // 머리에 붙은 아이템을 모두 떼고 지금 아이템들을 앉은 모델 기준으로 만들어 붙인다. 도감 그림자와 알은 입지 않는다.
-    // 아이템마다 정한 부위(PetOutfit.part, 기본 머리)에 붙인다.
+    // 아이템마다 정한 부위(PetOutfit.part, 기본 머리)에 붙인다. 목줄은 걷기 자세에서 걷기 모델로 맞춘다(PetOutfits.fitsPose).
+    // 흔들리는 마디(모자 끝, 방울)는 흔들림 목록(swayBobs)에 올린다. 자세를 바꿀 때마다 새로 입히므로 흔들리던 만큼을 넘겨받는다.
     private func dressHead(_ id: String? = nil) {
+        releaseSway()
         for part in PetOutfits.attachParts {
             for node in parts[part]?.childNodes ?? [] where node.name == "outfit" { node.removeFromParentNode() }
         }
-        // 무대 맞춤(fit)이 아이템까지 넣어 다시 재게 한다.
+        // 무대 맞춤(fit)이 아이템까지 넣어 다시 측정하게 한다.
         fitted = nil
         let id = id ?? key
         guard !silhouette, !id.isEmpty, id != "egg", let base = Self.model(Self.baseID(id)) else { return }
         for worn in outfits {
-            guard let outfit = PetOutfits.find(worn.item), !PetOutfits.hidden(outfit, pose: id),
-                  let parent = parts[outfit.part], let node = PetOutfits.node(outfit, base: base, size: worn.size) else { continue }
-            parent.addChildNode(node)
+            guard let outfit = PetOutfits.find(worn.item), !PetOutfits.hidden(outfit, pose: id), let parent = parts[outfit.part] else { continue }
+            let model = PetOutfits.fitsPose(outfit, pose: id) ? Self.model(id) ?? base : base
+            guard let made = PetOutfits.node(outfit, base: model, size: worn.size) else { continue }
+            parent.addChildNode(made.node)
+            for joint in made.joints {
+                guard let node = made.node.childNode(withName: joint.name, recursively: true) else { continue }
+                swayBobs.append(SwayBob(key: "\(outfit.id)/\(joint.name)", node: node, tip: joint.tip, sway: joint.sway))
+            }
+        }
+    }
+
+    // MARK: 치장 흔들림(EOLLA-302)
+    // 모자 끝과 방울이 몸을 늦게 따라오며 살랑살랑 출렁인다(사용자 요청, 2026-12-09).
+    // 마디 끝을 장면 좌표의 점 하나로 두고, 쉴 때 끝 자리로 당기는 용수철, 그 자리와의 빠르기 차이를 줄이는 감쇠,
+    // 꾸준히 움직일 때 반대로 미는 바람을 준다. 값은 PetOutfits의 흔들림 성질(santaBody 등)에 있다.
+    // 점은 마디 축에서 늘 같은 거리에 두고, 쉴 때 방향에서 limit보다 많이 벗어나지 못하게 막는다. 마디 노드는 쉴 때 방향을 지금 방향으로 돌린다.
+    private struct SwayBob {
+        // 아이템 id와 마디 이름. 다시 입혀도 같은 마디가 흔들림을 넘겨받는다.
+        let key: String
+        weak var node: SCNNode?
+        let tip: SIMD3<Float>
+        let sway: PetSway
+        // 끝의 자리와 빠르기. 장면 좌표에 바탕화면 창이 화면에서 옮겨진 만큼을 더한 좌표다.
+        var point = SIMD3<Float>.zero
+        var velocity = SIMD3<Float>.zero
+        // 앞 프레임의 쉴 때 끝 자리와 축 자리. 처음에는 없다.
+        var rest: SIMD3<Float>?
+        var pivot = SIMD3<Float>.zero
+        // 앞 프레임에 쉴 때 끝 자리가 움직인 빠르기. 다시 입힐 때 넘겨줄 흔들림을 이것에 대한 빠르기로 센다.
+        var drift = SIMD3<Float>.zero
+        // 쉴 때 자리가 한 번에 옮겨진 다음 프레임에 이어 갈 빠르기(쉴 때 자리가 움직이는 빠르기에 대한 값).
+        var resume: SIMD3<Float>?
+        // 축이 꾸준히 움직이는 빠르기(0.25초로 고른 값). 바람처럼 끝을 그 반대로 민다.
+        var wind = SIMD3<Float>.zero
+        // 노드에 마지막으로 준 끝 방향(부모 좌표). 거의 같으면 노드를 다시 쓰지 않는다.
+        var shown: SIMD3<Float>?
+    }
+    private var swayBobs: [SwayBob] = []
+    // 다시 입힐 때 넘겨줄 흔들림(쉴 때 자리에서 벗어난 만큼, 쉴 때 자리가 움직이는 빠르기에 대한 빠르기, 바람).
+    private var swayCarry: [String: (offset: SIMD3<Float>, relative: SIMD3<Float>, wind: SIMD3<Float>)] = [:]
+    private var swayMirror: CGFloat = 1
+
+    private func releaseSway() {
+        swayCarry = [:]
+        for bob in swayBobs {
+            if let rest = bob.rest { swayCarry[bob.key] = (bob.point - rest, bob.velocity - bob.drift, bob.wind) }
+        }
+        swayBobs = []
+    }
+
+    // 흔들림을 멈추고 마디를 모두 쉴 때 방향으로 되돌린다. 프레임 구동을 끌 때(동작 줄이기, 그리기 멈춤) 부른다.
+    private func resetSway() {
+        for index in swayBobs.indices {
+            swayBobs[index].node?.simdOrientation = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+            swayBobs[index].rest = nil
+            swayBobs[index].shown = nil
+            swayBobs[index].wind = .zero
+        }
+        swayCarry = [:]
+    }
+
+    // 프레임 구동(tick) 끝에서 부른다. 자세, 고개, 방향을 모두 정한 뒤라 마디의 부모 자리가 이번 프레임의 자리다.
+    // 바탕화면 펫은 창을 옮겨 걷고 들려 다니므로 창이 옮겨진 만큼을 더한다. 그래야 걸을 때 끝이 뒤로 처지고 멈추면 앞으로 출렁인다.
+    // 거울상이 바뀌거나(정면을 지나 돌아설 때) 창이 한 번에 멀리 옮겨지면 쉴 때 자리가 한 번에 옮겨진다. 그때는 벗어나 있던 만큼만 이어 가고 빠르기를 더하지 않는다.
+    private func stepSway(dt: CGFloat) {
+        guard !swayBobs.isEmpty, dt > 0 else { return }
+        let h = Float(dt)
+        var shift = SIMD3<Float>.zero
+        if roams, let view, let window = view.window, view.bounds.height > 0, let scale = camera.camera?.orthographicScale {
+            let perPoint = Float(2 * scale / view.bounds.height)
+            shift = SIMD3(Float(window.frame.origin.x) * perPoint, Float(window.frame.origin.y) * perPoint, 0)
+        }
+        let flipped = turn.scale.x != swayMirror
+        swayMirror = turn.scale.x
+        // 화면을 적게 그려도(바탕화면 30장) 같은 움직임이 되도록 240분의 1초 이하로 나눠 셈한다.
+        let steps = max(1, Int((h * 240).rounded(.up)))
+        let step = h / Float(steps)
+        for index in swayBobs.indices {
+            var bob = swayBobs[index]
+            guard let node = bob.node, let parent = node.parent else { continue }
+            let world = parent.simdWorldTransform
+            let linear = simd_float3x3(SIMD3(world.columns.0.x, world.columns.0.y, world.columns.0.z),
+                                       SIMD3(world.columns.1.x, world.columns.1.y, world.columns.1.z),
+                                       SIMD3(world.columns.2.x, world.columns.2.y, world.columns.2.z))
+            let origin = SIMD3(world.columns.3.x, world.columns.3.y, world.columns.3.z) + shift
+            let pivot = origin + linear * node.simdPosition
+            let rest = origin + linear * (node.simdPosition + bob.tip)
+            let length = simd_length(rest - pivot)
+            guard length > 0.01 else { continue }
+            var restVelocity = SIMD3<Float>.zero
+            if let before = bob.rest, !flipped, simd_length(rest - before) < max(12, 900 * h) {
+                restVelocity = (rest - before) / h
+                if let resume = bob.resume {
+                    bob.velocity = restVelocity + resume
+                    bob.resume = nil
+                }
+                let pivotVelocity = (pivot - bob.pivot) / h
+                // 걸음마다 통통 튀는 움직임이나 빠르게 돌아서는 움직임은 거르고, 바탕화면을 걷거나 끌려다니는 꾸준한 움직임만 남긴다.
+                // 공기 저항을 끝의 빠르기에 그대로 걸면 걸음의 들썩임과 돌아서기까지 키워 끝이 한계까지 튕겼다.
+                bob.wind += (pivotVelocity - bob.wind) * min(1, h / 0.25)
+                let w = 2 * Float.pi * bob.sway.frequency
+                let k = w * w, c = 2 * bob.sway.damping * w
+                var p = bob.point, v = bob.velocity
+                for s in 1...steps {
+                    let f = Float(s) / Float(steps)
+                    let target = before + (rest - before) * f
+                    let center = bob.pivot + (pivot - bob.pivot) * f
+                    v += (k * (target - p) - c * (v - restVelocity) - bob.sway.drag * bob.wind) * step
+                    p += v * step
+                    let arm = p - center
+                    let reach = simd_length(arm)
+                    if reach > 1e-5 {
+                        let direction = arm / reach
+                        p = center + direction * length
+                        v -= direction * simd_dot(v - pivotVelocity, direction)
+                    }
+                }
+                bob.point = p
+                bob.velocity = v
+            } else {
+                // 처음이거나 쉴 때 자리가 한 번에 옮겨졌다. 벗어나 있던 만큼(처음이면 앞 자세에서 넘겨받은 흔들림)에서 이어 간다.
+                // 빠르기는 다음 프레임에 쉴 때 자리가 움직이는 빠르기를 알고 나서 맞춘다(resume). 거울상이 바뀐 프레임의 빠르기를
+                // 그대로 두면 몸이 뒤집혀 반대로 움직이는 쉴 때 자리와 크게 어긋나, 돌아설 때마다 끝이 한계까지 튕겼다.
+                if let before = bob.rest {
+                    bob.point = rest + (bob.point - before)
+                    bob.resume = flipped ? .zero : bob.velocity - bob.drift
+                } else {
+                    let carry = swayCarry.removeValue(forKey: bob.key)
+                    bob.point = rest + (carry?.offset ?? .zero)
+                    bob.resume = carry?.relative ?? .zero
+                    bob.wind = carry?.wind ?? .zero
+                }
+                bob.velocity = .zero
+            }
+            bob.drift = restVelocity
+            let resting = (rest - pivot) / length
+            var direction = bob.point - pivot
+            let reach = simd_length(direction)
+            direction = reach > 1e-5 ? direction / reach : resting
+            if simd_dot(direction, resting) < cos(bob.sway.limit) {
+                // 너무 기울면 limit에서 멈추고, 그쪽으로 가던 기운은 반만 남긴다.
+                let axis = simd_cross(resting, direction)
+                direction = simd_length(axis) > 1e-6 ? simd_quatf(angle: bob.sway.limit, axis: simd_normalize(axis)).act(resting) : resting
+                bob.velocity = restVelocity + (bob.velocity - restVelocity) * 0.5
+            } else if simd_distance(direction, resting) < 1e-4, simd_length(bob.velocity - restVelocity) < 1e-3 {
+                // 다 멈추면 쉴 때 자리에 맞춘다. 0에 끝없이 다가가며 매 프레임 노드를 다시 쓰지 않는다.
+                direction = resting
+                bob.velocity = restVelocity
+            }
+            bob.point = pivot + direction * length
+            bob.rest = rest
+            bob.pivot = pivot
+            let shown = simd_normalize(linear.inverse * direction)
+            if bob.shown.map({ simd_distance($0, shown) > 2e-4 }) ?? true {
+                node.simdOrientation = simd_quatf(from: simd_normalize(bob.tip), to: shown)
+                bob.shown = shown
+            }
+            swayBobs[index] = bob
         }
     }
 
@@ -3120,7 +3281,15 @@ final class PetSceneController {
         // 머리뿐 아니라 치장을 붙이는 모든 부위(PetOutfits.attachParts)의 아이템을 넣는다. 몸통 치장이 몸 밖으로 나와도 잘리지 않는다(EOLLA-298).
         if includingOutfit {
             for part in PetOutfits.attachParts.sorted() {
-                for (index, node) in (parts[part]?.childNodes ?? []).enumerated() where node.name == "outfit" { nodes["outfit-\(part)-\(index)"] = node }
+                for (index, node) in (parts[part]?.childNodes ?? []).enumerated() where node.name == "outfit" {
+                    // 흔들리는 마디(PetOutfits.node의 sway 노드)는 따로 합친 노드라, 아래로 내려가며 도형이 있는 노드를 모두 넣는다(EOLLA-302).
+                    var count = 0
+                    node.enumerateHierarchy { child, _ in
+                        guard child.geometry != nil else { return }
+                        nodes["outfit-\(part)-\(index)-\(count)"] = child
+                        count += 1
+                    }
+                }
             }
         }
         guard settled, !morphTracks.isEmpty else { return Self.bounds(of: nodes, relativeTo: sway, excludingTail: excludingTail) }
