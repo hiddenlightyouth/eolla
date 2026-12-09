@@ -259,7 +259,7 @@ final class DesktopPetController {
                 wanderTarget = plan.target
                 wanderReturn = plan.back
                 // 앉아 있을 때는 화면 가운데 쪽을 본다. 그 반대로 출발하면 먼저 제자리에서 돌아선다. 바로 걸으면 0.3초쯤 뒷걸음질했다.
-                // 같은 쪽으로 출발해도 일어서는 동안(PetSceneController.beginMorph, 0.3초쯤) 잠깐 기다린다. 창이 바로 움직이면 앉은 몸이 미끄러져 보였다.
+                // 같은 쪽으로 출발해도 일어서는 동안(PetSceneController.beginMorph, 0.16초) 잠깐 기다린다. 창이 바로 움직이면 앉은 몸이 미끄러져 보였다.
                 let side: CGFloat = plan.target > wanderOffset ? 1 : -1
                 turnUntil = now + (gap != 0 && (side > 0) != (gap > 0) ? 0.35 : 0.2)
                 store.walking = Int(side) * (wanderRuns ? 2 : 1)
