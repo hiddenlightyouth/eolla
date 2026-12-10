@@ -389,25 +389,40 @@ final class DesktopPetController {
         let (low, high) = wanderLimits(size: panel.frame.size)
         return max(0, side > 0 ? high - wanderOffset : wanderOffset - low)
     }
+    // 음식을 떨어뜨리기 전에 창을 먼저 옮길 때도 쓴다(EOLLA-307).
     func mealWalk(to points: CGFloat) -> CGFloat {
         guard let panel else { return 0 }
         let start = mealStart ?? (wanderOffset, anchor(size: panel.frame.size))
         mealStart = start
+        // 끌기 시작하면 장면이 먹기를 끝낼 때까지 한두 프레임이 남는다. 그동안 창을 먹이 쪽 자리로 되돌려 커서와 다투지 않게 한다.
+        guard !isDragging else { return wanderOffset - start.offset }
         let (low, high) = wanderLimits(size: panel.frame.size)
+        let before = panel.frame.origin.x
         wanderOffset = min(high, max(low, start.offset + points))
         moveWhileWalking(panel, to: NSPoint(x: start.anchor.x + wanderOffset, y: start.anchor.y))
+        // 누르고 있는 동안 창이 옮겨지면 끌기 기준점도 같이 옮긴다. 그대로 두면 끌기 시작할 때 창이 누른 때 자리로 돌아가 펫이 커서에서 비켜났다.
+        if let press = pressOrigin { pressOrigin = NSPoint(x: press.x + panel.frame.origin.x - before, y: press.y) }
         return wanderOffset - start.offset
     }
 
     // 장면에서 먹이를 향해 걸어간 거리 가운데 창이 아직 옮기지 않은 만큼을 옮기고, 장면 안의 펫은 제자리로 돌아온다. shift는 창 높이에 대한 비율이다.
-    // 걷는 동안 창이 따라가므로(mealWalk) 보통 0이다. 관리 창처럼 창이 따라가지 않는 화면에서 걸었을 때만 남는다.
+    // 걷는 동안 창이 따라가므로(mealWalk) 보통 0이다. 관리 창처럼 창이 따라가지 않는 화면에서 걸었을 때와,
+    // 음식을 멀리 떨어뜨리려고 창을 먼저 옮긴 뒤 펫이 그만큼 걷기 전에 끝났을 때(끌기 등, EOLLA-307)만 남는다.
     // 창은 걸을 때처럼 정수 pt로 놓고 남는 소수는 walkNudge로 넘긴다. 전에는 계산 오차만 남아도 창을 소수 자리에 다시 놓아
     // walkNudge가 0이 되면서 펫이 반 pt쯤 툭 움직였다.
     func mealEnded(_ id: Int, shift: CGFloat) {
         mealStart = nil
         if let panel, shift != 0 {
-            wanderOffset += shift * panel.frame.height
-            moveWhileWalking(panel, to: placed(size: panel.frame.size))
+            let dx = shift * panel.frame.height
+            wanderOffset += dx
+            if isDragging {
+                // 끌어서 먹기가 끝났으면 창은 커서를 따라가는 중이다. 놓아 둔 자리로 돌리지 않고 지금 자리에서 옮긴다(EOLLA-307).
+                panel.setFrameOrigin(NSPoint(x: panel.frame.origin.x + dx, y: panel.frame.origin.y))
+            } else {
+                moveWhileWalking(panel, to: placed(size: panel.frame.size))
+            }
+            // 누르고 있으면 끌기 기준점도 같이 옮긴다. 그대로 두면 다음 끌기에서 창이 옮기기 전 자리로 돌아가 펫이 커서에서 그만큼 비켜났다.
+            if let press = pressOrigin { pressOrigin = NSPoint(x: press.x + dx, y: press.y) }
         }
         restUntil = Date().addingTimeInterval(.random(in: 6...15))
         store.finishMeal(id)
