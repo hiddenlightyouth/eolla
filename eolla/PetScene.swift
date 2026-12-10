@@ -533,8 +533,6 @@ final class PetSceneController {
     // 창 이동과 장면이 같은 화면 갱신에 들어가지 않으면 앉는 순간 한 프레임 옆으로 튀어 깜빡였다.
     // distance는 장면 단위, foodX는 출발할 때 음식의 장면 x다. 음식은 창이 옮겨진 만큼 반대로 옮겨 바탕화면에 그대로 둔다.
     private var mealWalk: (start: CFTimeInterval, duration: Double, distance: CGFloat, foodX: CGFloat)?
-    // 먹이까지 걷는 지금 속도(초당 5.5칸이 1). 출발과 도착에서 0에 가깝다. 발 박자에 곱한다.
-    private var mealPace: CGFloat = 0
     // 먹이 쪽으로 돌아서는 동안의 목표 각도. 프레임 구동이 거울상을 바꾸기 전에 앉은 꼬리를 넘기는 데 쓴다.
     private var mealFacing: CGFloat?
     // 먹이 쪽으로 고개를 돌리기 시작한 시각, 처음 고개 각도와 돌릴 옆 각도(모두 화면에서 보이는 값). 프레임 구동이 거울상에 맞춰 넣는다.
@@ -1414,7 +1412,7 @@ final class PetSceneController {
             // 헤엄(바다거북): 바닥에서 두 칸쯤 떠올라 위아래로 둥실거리고, 앞 지느러미를 크게 천천히 위아래로 저으며 뒤로 민다.
             // 뒤 지느러미는 작게 방향을 잡는다. 달릴 때(walking ±2)는 같은 동작을 빠르게 한다.
             gait += (1 - gait) * min(1, dt * 3)
-            stride += dt * (running ? 7.5 : 4.2) * (0.5 + 0.5 * gait) * (mealWalking ? max(0.3, mealPace) : 1)
+            stride += dt * (running ? 7.5 : 4.2) * (0.5 + 0.5 * gait)
             wantYaw = walkYaw()
             for (index, name) in legs.enumerated() {
                 if index < 2 {
@@ -1460,8 +1458,7 @@ final class PetSceneController {
                 // 먹이로 걸어갈 때는 돌아다닐 때보다 느리게 가므로(초당 5.5칸, 돌아다니기는 9칸) 발도 그만큼 천천히 딛는다.
                 // 배고프거나 목마르면(시무룩) 발도 느릿느릿 딛는다(sulky).
                 let cat = key.hasPrefix("cat-"), dog = key.hasPrefix("dog-")
-                // 먹이로 걸을 때는 출발과 도착에서 몸이 천천히 붙고 줄어드는 만큼(mealPace) 발도 느리게 딛는다.
-                stride += dt * (mealWalking ? 7 : sulky ? 7 : cat ? 9 : dog ? 12 : 11) * (0.5 + 0.5 * gait) * (mealWalking ? max(0.3, mealPace) : stridePace)
+                stride += dt * (mealWalking ? 7 : sulky ? 7 : cat ? 9 : dog ? 12 : 11) * (0.5 + 0.5 * gait) * (mealWalking ? 1 : stridePace)
                 wantYaw = walkYaw()
                 for (index, name) in legs.enumerated() {
                     parts[name]?.eulerAngles = SCNVector3(sin(stride + pair(index)) * (cat ? 0.55 : dog ? 0.75 : 0.7) * gait, 0, outward(index) * (cat || dog ? 0.1 : 0.3) * gait)
@@ -2620,8 +2617,7 @@ final class PetSceneController {
     // 블록 캐릭터답게 짧게 잇는다(EOLLA-304). 걷다 앉을 때 0.2초, 일어설 때 0.16초에 자세를 바꾸고 몸 전체가 통 눌렸다 펴진다(plopSquash).
     // 잠들 때와 깰 때는 0.42초와 0.32초로 조금 느리고 작게 눌린다. 전에는 앉기에 0.58에서 0.78초를 들여 뒷다리를 접고 몸통을 숙이는
     // 중간 모습이 다 보여 사실적인 동물처럼 보였다(사용자 제보).
-    // 먹이 장면(calm)만은 전의 길이로 잇고 눌림을 더하지 않는다(EOLLA-305). 다 먹고 선 채로 잠깐 머물다가 몸을 화면 쪽으로 돌리며
-    // 천천히 앉는 것이 배부르고 만족한 느낌을 줬는데, 0.2초로 줄였더니 반응이 끝나자마자 털썩 앉아 그 느낌이 사라졌다(사용자 제보, 2026-12-10).
+    // 먹이 연출에서 먹이로 일어서고 다 먹고 앉을 때는 잇지 않고 처음처럼 모델을 바로 바꾼다(startMeal, endMeal, EOLLA-306).
 
     // 이동, 회전, 축 크기로 나눈 변환. 두 자세 사이를 이을 때 셋을 따로 섞는다.
     private struct MorphPose {
@@ -2766,26 +2762,21 @@ final class PetSceneController {
         morphTracks.removeAll()
     }
 
-    private func beginMorph(from source: MorphSource, id: String, calm: Bool = false) {
+    private func beginMorph(from source: MorphSource, id: String) {
         finishMorph()
         guard let model = Self.model(id) else { return }
-        let cat = id.hasPrefix("cat-"), dog = id.hasPrefix("dog-")
+        let dog = id.hasPrefix("dog-")
         let standing = id.hasSuffix("-walk")
         let kind: Plop = standing ? .stand : id.hasSuffix("-sleep") ? .lie : source.key.hasSuffix("-sleep") ? .rise : .sit
-        if calm {
-            // 먹이 장면: 먹이로 일어설 때 고양이 0.36초(그 밖 0.3초), 앉을 때 고양이 0.78초, 강아지 0.58초, 그 밖 0.64초(EOLLA-301의 길이).
-            morphDuration = standing ? (cat ? 0.36 : 0.3) : (cat ? 0.78 : dog ? 0.58 : 0.64)
-        } else {
-            morphDuration = switch kind {
-            case .stand: 0.16
-            case .sit: 0.2
-            case .lie: 0.42
-            case .rise: 0.32
-            }
+        morphDuration = switch kind {
+        case .stand: 0.16
+        case .sit: 0.2
+        case .lie: 0.42
+        case .rise: 0.32
         }
         morphAt = CACurrentMediaTime()
-        // 놓아 내려앉을 때(drop)는 바닥에 닿아 눌리는 것(touchdown)이 이미 있으므로 더 누르지 않는다. 먹이 장면도 전처럼 누르지 않는다.
-        plop = drop == nil && !calm ? (morphAt, kind) : nil
+        // 놓아 내려앉을 때(drop)는 바닥에 닿아 눌리는 것(touchdown)이 이미 있으므로 더 누르지 않는다.
+        plop = drop == nil ? (morphAt, kind) : nil
         // bounce 좌표를 새 몸(body) 좌표로 옮긴다. 막 만든 새 몸은 가운데 맞춤(x)만 옮겨져 있다.
         let shift = SIMD3<Float>(-Float(body.position.x), 0, 0)
         func local(_ m: simd_float4x4) -> MorphPose {
@@ -2990,8 +2981,7 @@ final class PetSceneController {
 
     // sitting이면 같은 펫의 자세끼리 이어 준다(beginMorph). captured는 부르는 쪽(먹이 연출)이 미리 잡아 둔 앞 자세로,
     // 이때는 먹이 자리를 측정한 뒤에 부르는 쪽이 이어 주기를 시작한다.
-    // calm이면 자세 이어 주기를 먹이 장면의 길이로 한다(beginMorph).
-    private func rebuild(_ id: String, sitting: Bool = false, captured: MorphSource? = nil, calm: Bool = false) {
+    private func rebuild(_ id: String, sitting: Bool = false, captured: MorphSource? = nil) {
         let source = captured ?? (sitting && canMorph(into: id) ? captureMorph() : nil)
         finishMorph()
         let sit = source != nil
@@ -3077,7 +3067,7 @@ final class PetSceneController {
         finishRebuild(id)
         // key는 rebuild가 끝난 뒤에 바뀌므로 새 모델 이름으로 입힌다.
         dressHead(id)
-        if let source, captured == nil { beginMorph(from: source, id: id, calm: calm) }
+        if let source, captured == nil { beginMorph(from: source, id: id) }
         if let before = headBefore, let after = headPoint() {
             let dx = before.x - after.x, dy = before.y - after.y
             // 너무 멀면(알에서 깨기 등) 맞추지 않는다.
@@ -3889,11 +3879,11 @@ final class PetSceneController {
     static let silhouetteColor = NSColor(white: 0.24, alpha: 1)
 
     // 모델을 바꾸고 지금 색으로 칠한다.
-    private func show(_ id: String, sitting: Bool = false, captured: MorphSource? = nil, calm: Bool = false) {
+    private func show(_ id: String, sitting: Bool = false, captured: MorphSource? = nil) {
         guard key != id else { return }
         // 모델이 바뀌면(자람, 먹기, 펫 바꾸기) 돌려 본 각도를 버린다. 새 모델은 제 방향에서 크기를 측정한다(fit).
         dropSpin()
-        rebuild(id, sitting: sitting, captured: captured, calm: calm)
+        rebuild(id, sitting: sitting, captured: captured)
         key = id
         palette = ""
         previousMood = nil
@@ -3948,70 +3938,9 @@ final class PetSceneController {
         return (minX, maxX, minY, maxY, maxZ, SCNVector3((minX + maxX) / 2, minY, (minZ + maxZ) / 2))
     }
 
-    // 쉬고 있는 관절 위치로 마실 때의 입을 계산한다. 거울상인 노드에 행렬을 다시 대입하면
-    // SceneKit이 음수 배율을 다른 축으로 옮겨 다음 회전 동작에서 펫이 거꾸로 선다.
-    private func waterBowlPoint(parts: [String: SCNNode], bodyX: CGFloat, facing: SCNNode,
-                                walking: Bool, size: CGFloat) -> SCNVector3? {
-        guard let head = parts["head"], let tongue = parts["tongue"] else { return nil }
-        let axis = SIMD3<Float>(1, 0, 0)
-        let dip = simd_quatf(angle: Float(drinkingDip), axis: axis)
-        let lean = simd_quatf(angle: Float(Self.drinkingLean(walking: walking)), axis: axis)
-        let tip = tongue.simdPosition + SIMD3(0, 0, Float(2.5 * size))
-        let mouth = lean.act(head.simdPosition + dip.act(tip)) + SIMD3(Float(bodyX), 0, 0)
-        return SCNVector3(facing.simdConvertPosition(mouth, to: nil))
-    }
-
-    // 화면에 붙이지 않는 걷기 자세다. 같은 모델로 다시 먹을 때 측정 노드를 재사용한다.
+    // 먹이 자리를 측정하는 걷기 자세. 화면에 붙이지 않는다. 같은 모델로 다시 먹을 때 측정 노드를 재사용한다(EOLLA-285).
+    // 전에는 걷기 모델로 바꿔 측정하고 앉은 모델로 되돌려, 먹이를 줄 때마다 펫을 두 번 다시 만들었다.
     private var mealProbe: (id: String, turn: SCNNode, body: SCNNode, parts: [String: SCNNode])?
-
-    private static func drinkingLean(walking: Bool) -> CGFloat { walking ? 0.07 : 0.16 }
-    private var drinkingDip: CGFloat { key.hasPrefix("dog-") ? 0.36 : 0.32 }
-
-    private func lapWater(from bowl: SCNNode, meal: PetMeal) async -> Bool {
-        guard let head = parts["head"], let tongue = parts["tongue"], let parent = tongue.parent,
-              let tip = tongue.geometry?.boundingBox.max.z, tip > 0 else { return false }
-        let cat = key.hasPrefix("cat-"), dog = key.hasPrefix("dog-")
-        let pace = dog ? 0.24 : cat ? 0.29 : 0.34
-        let originalHead = head.position
-        defer {
-            tongue.removeAction(forKey: "lapping")
-            tongue.isHidden = true
-            tongue.scale = SCNVector3(1, 1, 1)
-            tongue.eulerAngles = SCNVector3Zero
-        }
-        play(body, .rotateTo(x: Self.drinkingLean(walking: keyIsWalk), y: 0, z: 0, duration: 0.22))
-        play(head, .rotateTo(x: drinkingDip, y: 0, z: 0, duration: 0.22))
-        guard await mealContinues(after: 0.24, id: meal.id) else { return false }
-        // 물 표면보다 입이 높으면 목을 가슴 쪽으로 낮춰 혀가 길게 늘어지지 않게 한다.
-        let surface = SCNVector3(0, 1.13, 0)
-        let water = bowl.presentation.convertPosition(surface, to: scene.rootNode)
-        let mouth = tongue.presentation.convertPosition(SCNVector3Zero, to: scene.rootNode)
-        let drop = max(-bowl.scale.y, mouth.y - water.y - 1.9 * bowl.scale.y)
-        let shift = body.presentation.convertVector(SCNVector3(0, -drop, 0), from: scene.rootNode)
-        play(head, .move(to: SCNVector3(originalHead.x + shift.x, originalHead.y + shift.y, originalHead.z + shift.z), duration: 0.18))
-        guard await mealContinues(after: 0.2, id: meal.id) else { return false }
-
-        // 혀의 뿌리는 입에 고정한다. 머리 좌표에서 물까지의 방향과 길이를 재므로 왼쪽 거울상에서도 혀끝이 물에 닿는다.
-        let target = bowl.presentation.simdConvertPosition(SIMD3(0, 1.13, 0), to: parent.presentation)
-        let reach = target - tongue.simdPosition
-        let length = simd_length(reach)
-        if length > 0.001 {
-            tongue.simdOrientation = simd_quatf(from: SIMD3(0, 0, 1), to: reach / length)
-            let width: CGFloat = dog ? 1.8 : cat ? 1.15 : 0.8
-            let lap = SCNAction.customAction(duration: pace) { node, elapsed in
-                let phase = min(1, elapsed / pace)
-                let extensionRatio = sin(.pi * phase)
-                node.isHidden = extensionRatio < 0.12
-                node.scale = SCNVector3(width, dog ? 1.5 : 1, CGFloat(length) / tip * extensionRatio)
-            }
-            play(tongue, .repeat(lap, count: 3), key: "lapping")
-        }
-        guard await mealContinues(after: pace * 3, id: meal.id) else { return false }
-        tongue.isHidden = true
-        play(head, .group([.move(to: originalHead, duration: 0.18), .rotateTo(x: 0, y: 0, z: 0, duration: 0.18)]))
-        play(body, .rotateTo(x: 0, y: 0, z: 0, duration: 0.18))
-        return await mealContinues(after: 0.2, id: meal.id)
-    }
 
     // 먹이 연출: 음식이 조금 떨어진 곳에 놓이고, 펫이 그것을 알아본 뒤 걸어가 먹고, 반응한다. 모두 5초 안팎이다.
     // 부위 이름(머리, 몸, 꼬리, 눈꺼풀)만 쓰므로 모든 종족이 같이 쓴다. 걷기 자세가 없거나 움직임 줄이기면 걷지 않는다.
@@ -4037,9 +3966,6 @@ final class PetSceneController {
         let walkID = modelID + "-walk"
         let walkModel = roams && !reduced ? Self.model(walkID) : nil
         let walkYaw = walkModel.map { side * CGFloat($0.yaw) }
-        let walks = walkModel != nil
-        let laps = item.kind == .drink && !reduced && meal.reaction != .full && !keySwims && parts["tongue"] != nil
-        var bowlPoint: SCNVector3?
         var bounds = sitting
         var distance: CGFloat = 0
         if let walkModel, let walkYaw {
@@ -4053,9 +3979,6 @@ final class PetSceneController {
                 probe.turn.scale = SCNVector3(side, 1, 1)
                 // 부모가 없는 측정 노드의 좌표를 장면 좌표로 쓴다.
                 bounds = Self.bounds(of: probe.parts, relativeTo: nil)
-                if laps {
-                    bowlPoint = waterBowlPoint(parts: probe.parts, bodyX: probe.body.position.x, facing: probe.turn, walking: true, size: k)
-                }
             }
             // 창 밖으로 나가지 않는 만큼만 멀리 둔다(멀어야 6칸).
             let aspect = view.map { $0.bounds.width / max(1, $0.bounds.height) } ?? 1.2
@@ -4063,27 +3986,13 @@ final class PetSceneController {
             let reach = side > 0 ? bounds.maxX : -bounds.minX
             distance = max(3, min(6, edge - reach - 5.2 * k))
             // 바탕화면 창이 화면 끝이나 놓아 둔 자리 둘레에 막혀 다 따라가지 못하면, 끝날 때 펫이 그만큼 튄다. 창이 갈 수 있는 만큼만 걷는다(EOLLA-288).
-            var room = CGFloat.infinity
             if let interaction = (view as? PetSCNView)?.interaction, let view, view.bounds.height > 0 {
                 let perPoint = (camera.camera?.orthographicScale ?? 18) * 2 / view.bounds.height
-                room = interaction.mealRoom(side: side) * perPoint
-                distance = min(distance, room)
-            }
-            // 물그릇도 간식이 떨어지는 자리(앞 끝에서 distance와 2.6칸 앞)에 떨어뜨리고, 입이 그릇에 닿을 때까지 더 걷는다(창이 갈 수 있는 만큼).
-            // 전에는 걸어간 뒤 입이 닿을 자리에 바로 떨어져, 앉아 있는 펫의 앞발과 꼬리에 겹쳐 너무 가까워 보였다(사용자 제보, EOLLA-305).
-            if let bowl = bowlPoint {
-                let landing = (side > 0 ? bounds.maxX : bounds.minX) + side * (distance + 2.6 * k)
-                distance = max(distance, min(room, (landing - bowl.x) * side))
+                distance = min(distance, interaction.mealRoom(side: side) * perPoint)
             }
         }
-        if laps && !walks {
-            let facing = SCNNode()
-            facing.eulerAngles = SCNVector3(0.22, side * (modelYaw + 0.45), 0)
-            facing.scale = SCNVector3(side, 1, 1)
-            bowlPoint = waterBowlPoint(parts: parts, bodyX: body.position.x, facing: facing, walking: false, size: k)
-        }
-        // 먹이 장면의 앉기는 전의 길이로 천천히 잇는다(EOLLA-305).
-        if let source { beginMorph(from: source, id: modelID, calm: true) }
+        // 걷다가 또는 자다가 받으면 돌아다니다 앉을 때처럼 짧게 앉는다(EOLLA-304).
+        if let source { beginMorph(from: source, id: modelID) }
         // 하던 버릇과 기지개는 그만두고, 하던 자세(쓰다듬기, 버릇, 시선, 맥북)에서 0.2초에 걸쳐 앉은 자세로 돌아온다.
         // 전에는 한 프레임에 0으로 돌아가 고개와 팔이 툭 튀었다(EOLLA-304).
         endQuirk()
@@ -4103,11 +4012,9 @@ final class PetSceneController {
         node.addChildNode(model.node())
         node.scale = SCNVector3(k, k, k)
         node.eulerAngles = SCNVector3(0.22, side > 0 ? -0.5 : 0.5, 0)
+        // 물그릇도 간식과 같은 자리에 떨어진다. 혀로 마시게 했을 때(EOLLA-280)는 걸어간 뒤 입 아래에 바로 떨어져
+        // 앉아 있는 펫의 앞발과 꼬리에 겹쳤고, 간식 자리로 옮기고 더 걷게 했을 때(EOLLA-305)는 처음 모습이 낫다는 의견이었다(EOLLA-306).
         node.position = SCNVector3(front + side * (distance + 2.6 * k), bounds.floor.y, bounds.floor.z + 2)
-        if let bowlPoint {
-            node.position.x = bowlPoint.x + side * distance
-            node.position.z = bowlPoint.z
-        }
         scene.rootNode.addChildNode(node)
         food = node
         if !reduced {
@@ -4159,15 +4066,16 @@ final class PetSceneController {
                 self.play(self.body, .sequence([.wait(duration: 0.2), hop, hop.reversed()]))
                 guard await pause(0.75) else { return }
             }
-            if walks, walkYaw != nil {
-                // 일어나 음식까지 걸어간다. 멀수록 오래 걷는다. 앉은 자세에서 걷는 자세로 이어 일어서고(beginMorph),
-                // 몸은 음식 쪽으로 돌아선 각도에서 걷는 각도로 천천히 돈다(tick). 전에는 걷는 모델로 한 프레임에 바꾸고 각도도 바로 맞춰
-                // 몸통이 50에서 105px, 꼬리가 200px 가까이 튀었다(2026-12-09 측정).
+            if let walkYaw {
+                // 일어나 음식까지 걸어간다. 멀수록 오래 걷는다. 처음 모습대로 걷기 모델로 바로 바꿔 걷는 방향을 보고 일정한 빠르기로 간다(EOLLA-306).
+                // 자세 이어 주기로 일어서고 출발과 도착에서 속도를 줄였을 때(EOLLA-301)는 먹이 장면이 늘어져 처음 모습이 낫다는 의견이었다.
                 self.turn.removeAllActions()
                 self.mealFacing = nil
                 self.mealGlance = nil
-                self.yaw = self.turn.eulerAngles.y
-                self.show(walkID, sitting: true, calm: true)
+                self.show(walkID)
+                self.turn.eulerAngles.y = walkYaw
+                self.yaw = walkYaw
+                self.mirrorForYaw()
                 self.resetPose()
                 self.blink()
                 // 걸음은 돌아다닐 때와 같은 프레임 구동이 그린다. 예전에는 따로 만든 걸음(walkCycle)을 틀어서
@@ -4175,17 +4083,17 @@ final class PetSceneController {
                 self.walkSide = side
                 self.running = false
                 self.mealWalking = true
-                // 일어서는 동안 잠깐 제자리에서 딛다가 출발한다. 출발과 도착에서는 천천히 붙고 줄어든다(stepMealWalk).
-                let rise = 0.12, time = Double(distance) / 5.5 + Self.mealWalkRamp
-                self.mealWalk = (CACurrentMediaTime() + rise, time, side * distance, node.position.x)
-                guard await pause(rise + time) else { return }
+                let time = Double(distance) / 5.5
+                self.mealWalk = (CACurrentMediaTime(), time, side * distance, node.position.x)
+                guard await pause(time) else { return }
                 self.stepMealWalk(.infinity, interaction: (self.view as? PetSCNView)?.interaction)
                 self.mealWalking = false
-                // 걷다 멈춘 다리와 꼬리, 떠 있던 몸(헤엄치는 바다거북, 통통 튀던 강아지)을 내려놓은 뒤에 먹는다.
-                // 전에는 resetPose가 걸음 도중의 다리를 한 프레임에 폈다. 몸 높이는 resetPose 전에 읽는다(EOLLA-269).
-                self.restPose(over: 0.18)
+                // 걷다 멈춘 다리와 꼬리, 떠 있던 몸(헤엄치는 바다거북, 통통 튀던 강아지)은 처음처럼 0.12초에 내려놓으며 바로 먹는다.
+                // resetPose만 하면 걸음 도중의 다리가 한 프레임에 펴졌다. 몸 높이는 resetPose 전에 읽는다(EOLLA-269, restPose).
+                // 고개는 곧바로 먹는 동작이 숙이므로 내려놓기에서 뺀다. 두 동작이 같이 돌면 서로 각도를 덮어쓴다.
+                self.restPose(over: 0.12)
+                self.parts["head"]?.removeAction(forKey: "rest")
                 self.blink()
-                guard await pause(0.18) else { return }
             } else if !reduced {
                 // 걸어갈 수 없는 화면(관리 창, 메뉴 막대)에서는 음식 쪽으로 몸을 기울여 다가간다.
                 self.mealGlance = nil
@@ -4217,18 +4125,15 @@ final class PetSceneController {
                 self.endMeal(sitting: true)
                 return
             }
-            // 먹기: 간식은 크게 두 입, 물은 작게 세 번 할짝인다. 한 입마다 음식이 줄어든다.
-            if laps {
-                guard await self.lapWater(from: node, meal: meal) else { return }
-            } else {
-                let bites = drink ? 3 : 2
-                let dip: CGFloat = drink ? 0.3 : 0.42
-                let pace = drink ? 0.13 : 0.2
-                for bite in 0..<bites {
-                    self.play(head, .sequence([.rotateTo(x: dip, y: 0, z: 0, duration: pace), .rotateTo(x: 0, y: 0, z: 0, duration: pace)]))
-                    guard await pause(pace * 2 + 0.06) else { return }
-                    if !drink { self.play(node, .scale(to: k * (bite == 0 ? 0.62 : 0.01), duration: 0.12)) }
-                }
+            // 먹기: 간식은 크게 두 입, 물은 고개를 작게 세 번 숙여 마신다. 간식은 한 입마다 줄어든다.
+            // 물을 혀로 핥게 했던 것(EOLLA-280)은 처음 모습이 낫다는 의견으로 뺐다(EOLLA-306).
+            let bites = drink ? 3 : 2
+            let dip: CGFloat = drink ? 0.3 : 0.42
+            let pace = drink ? 0.13 : 0.2
+            for bite in 0..<bites {
+                self.play(head, .sequence([.rotateTo(x: dip, y: 0, z: 0, duration: pace), .rotateTo(x: 0, y: 0, z: 0, duration: pace)]))
+                guard await pause(pace * 2 + 0.06) else { return }
+                if !drink { self.play(node, .scale(to: k * (bite == 0 ? 0.62 : 0.01), duration: 0.12)) }
             }
             self.play(node, .sequence([.scale(to: 0.01, duration: drink ? 0.3 : 0.1), .removeFromParentNode()]))
             self.food = nil
@@ -4452,10 +4357,8 @@ final class PetSceneController {
     // 창이 따라가지 않는 장면(확인용 렌더링)에서는 펫을 장면 안에서 옮긴다.
     private func stepMealWalk(_ now: CFTimeInterval, interaction: DesktopPetController?) {
         guard let walk = mealWalk else { return }
-        let elapsed = walk.duration > 0 ? CGFloat(now - walk.start) / CGFloat(walk.duration) : 1
-        let (progress, rate) = Self.mealWalkProgress(elapsed, duration: walk.duration)
-        // 걸음 박자는 실제 속도를 따른다. 초당 5.5칸이 1이다.
-        mealPace = walk.duration > 0 ? rate * abs(walk.distance) / CGFloat(walk.duration) / 5.5 : 0
+        // 처음 모습대로 일정한 빠르기(초당 5.5칸)로 걷는다(EOLLA-306).
+        let progress = walk.duration > 0 ? min(1, max(0, CGFloat(now - walk.start) / CGFloat(walk.duration))) : 1
         let want = walk.distance * progress
         if let interaction, let view, view.bounds.height > 0, let scale = camera.camera?.orthographicScale {
             let perPoint = 2 * scale / view.bounds.height
@@ -4467,25 +4370,7 @@ final class PetSceneController {
         } else {
             turn.position.x = want
         }
-        if elapsed >= 1 { mealWalk = nil; mealPace = 0 }
-    }
-
-    // 먹이까지 걸을 때 출발과 도착에서 속도가 붙고 줄어드는 시간(초). 전에는 첫 프레임부터 끝까지 같은 속도라 출발에서 미끄러지고 도착에서 뚝 멈췄다.
-    nonisolated static let mealWalkRamp: Double = 0.28
-
-    // 걸린 시간 비율(elapsed)에서 걸어간 거리 비율과, 그 거리 비율이 시간 비율에 대해 늘어나는 빠르기(rate)를 준다.
-    // 빠르기는 출발 구간에서 0부터 부드럽게(smoothstep) 붙고, 도착 구간에서 0까지 부드럽게 줄어든다.
-    nonisolated static func mealWalkProgress(_ elapsed: CGFloat, duration: Double) -> (distance: CGFloat, rate: CGFloat) {
-        let u = min(1, max(0, elapsed))
-        guard duration > 0 else { return (1, 0) }
-        let f = CGFloat(min(0.5, mealWalkRamp / duration))
-        // smoothstep의 적분. 0에서 1까지 0.5다.
-        func area(_ x: CGFloat) -> CGFloat { x * x * x - x * x * x * x / 2 }
-        func ease(_ x: CGFloat) -> CGFloat { x * x * (3 - 2 * x) }
-        let total = 1 - f
-        if u < f { let x = u / f; return (f * area(x) / total, ease(x) / total) }
-        if u > 1 - f { let x = (1 - u) / f; return (1 - f * area(x) / total, ease(x) / total) }
-        return ((f / 2 + u - f) / total, 1 / total)
+        if progress >= 1 { mealWalk = nil }
     }
 
     private func endMeal(sitting: Bool = false) {
@@ -4495,7 +4380,6 @@ final class PetSceneController {
         food?.removeFromParentNode()
         food = nil
         mealWalking = false
-        mealPace = 0
         mealFacing = nil
         mealGlance = nil
         mealCrouch = false
@@ -4507,8 +4391,10 @@ final class PetSceneController {
         turn.removeAllActions()
         turn.position.x = 0
         turn.eulerAngles.x = 0.22
-        // 다 먹고 앉을 때는 선 채로 잠깐 머물다 화면 쪽으로 돌며 천천히 앉는다(먹이 장면의 길이, EOLLA-305).
-        if sitting && keyIsWalk { show(Self.baseID(key), sitting: true, calm: true) }
+        // 다 먹고 앉을 때는 처음 모습대로 앉은 모델로 바로 바꾸고, 프레임 구동이 화면 쪽으로 돌린다(EOLLA-306).
+        // 바꾸는 순간 몸이 0에서 시작해 살짝 눌렸다 펴진다(poseAt, EOLLA-287). 선 채로 머물다 천천히 앉게 했을 때(EOLLA-305)와
+        // 0.2초에 털썩 앉게 했을 때(EOLLA-304)는 먹고 난 만족한 느낌이 처음과 달랐다(사용자 의견, 2026-12-10).
+        if sitting && keyIsWalk { show(Self.baseID(key)) }
         resetPose()
         previousMood = nil
         onMealEnd?(id, shift)
