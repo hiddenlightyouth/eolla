@@ -531,8 +531,14 @@ final class PetSceneController {
     private var mealWalking = false
     // 바탕화면에서 먹이까지 걷는 동안 창을 따라 옮긴다(EOLLA-288). 전에는 펫이 창 안에서 걸어가고 끝날 때 창을 한 번에 옮겼는데,
     // 창 이동과 장면이 같은 화면 갱신에 들어가지 않으면 앉는 순간 한 프레임 옆으로 튀어 깜빡였다.
-    // distance는 장면 단위, foodX는 출발할 때 음식의 장면 x다. 음식은 창이 옮겨진 만큼 반대로 옮겨 바탕화면에 그대로 둔다.
+    // distance는 장면 단위, foodX는 먹이 장면에서 창을 옮기기 전 자리 기준 음식의 장면 x다. 음식은 창이 옮겨진 만큼 반대로 옮겨 바탕화면에 그대로 둔다.
     private var mealWalk: (start: CFTimeInterval, duration: Double, distance: CGFloat, foodX: CGFloat)?
+    // 음식이 창 안에 다 들어가지 않을 만큼 멀면, 떨어뜨리기 전에 창을 먹이 쪽으로 먼저 옮겨 둔다(EOLLA-307). distance는 장면 단위이고 방향을 포함한다.
+    // 펫은 창이 옮겨진 만큼 장면 안에서 반대로 옮겨 바탕화면에 그대로 둔다. 걷기 시작하면 먼저 옮긴 만큼은 창 안에서 걷고, 그 뒤로는 창이 따라간다.
+    private var mealLead: (start: CFTimeInterval, duration: Double, distance: CGFloat, foodX: CGFloat)?
+    // 바탕화면에서 음식이 떨어지는 거리(장면 단위, 펫 앞 끝에서 걸어갈 만큼). 전에는 6칸까지였고 어른은 창 끝에 막혀 3칸에서 6칸(어른 개와 바다거북은 3칸 남짓)만 걸어,
+    // 음식이 가깝고 덜 걷는다는 의견이었다(EOLLA-307).
+    private static let mealDistance: CGFloat = 9
     // 먹이 쪽으로 돌아서는 동안의 목표 각도. 프레임 구동이 거울상을 바꾸기 전에 앉은 꼬리를 넘기는 데 쓴다.
     private var mealFacing: CGFloat?
     // 먹이 쪽으로 고개를 돌리기 시작한 시각, 처음 고개 각도와 돌릴 옆 각도(모두 화면에서 보이는 값). 프레임 구동이 거울상에 맞춰 넣는다.
@@ -1226,7 +1232,10 @@ final class PetSceneController {
                 walkNudge = interaction.walkNudge * 2 * scale / view.bounds.height
             }
         }
-        if mealWalk != nil { stepMealWalk(now, interaction: (view as? PetSCNView)?.interaction) }
+        // 창을 먼저 옮기는 동안과 걷는 동안만 맞춘다. 다 옮긴 뒤 걷기 전까지는 창, 펫, 음식이 그대로다.
+        if mealWalk != nil || mealLead.map({ now < $0.start + $0.duration }) == true {
+            stepMealWalk(now, interaction: (view as? PetSCNView)?.interaction)
+        }
         // 들린 모델을 다 눕혔으면(떨어지기를 멈췄을 때도) 미뤄 둔 갱신으로 앉은 모델로 잇는다. 떨어지기는 이어 가고 바닥은 settleDrop이 받친다.
         // 갱신은 모델을 다시 만들고 기분 동작을 걸므로 장면 묶음(SCNTransaction) 밖에서 부른다.
         if let fall = drop, !fall.turnedOver, fall.turned(now) { drop?.turnedOver = true }
@@ -3968,6 +3977,8 @@ final class PetSceneController {
         let walkYaw = walkModel.map { side * CGFloat($0.yaw) }
         var bounds = sitting
         var distance: CGFloat = 0
+        // 음식을 떨어뜨리기 전에 바탕화면 창을 먹이 쪽으로 먼저 옮길 거리(장면 단위, EOLLA-307). 창이 없거나 걷지 않으면 nil이다.
+        var lead: CGFloat?
         if let walkModel, let walkYaw {
             if mealProbe?.id != walkID {
                 let facing = SCNNode(), torso = SCNNode()
@@ -3980,15 +3991,18 @@ final class PetSceneController {
                 // 부모가 없는 측정 노드의 좌표를 장면 좌표로 쓴다.
                 bounds = Self.bounds(of: probe.parts, relativeTo: nil)
             }
-            // 창 밖으로 나가지 않는 만큼만 멀리 둔다(멀어야 6칸).
+            // 창을 옮길 수 없는 장면(확인용 렌더링)에서는 창 밖으로 나가지 않는 만큼만 멀리 둔다(멀어야 9칸).
             let aspect = view.map { $0.bounds.width / max(1, $0.bounds.height) } ?? 1.2
             let edge = (camera.camera?.orthographicScale ?? 18) * aspect
             let reach = side > 0 ? bounds.maxX : -bounds.minX
-            distance = max(3, min(6, edge - reach - 5.2 * k))
+            let fits = edge - reach - 5.2 * k
+            distance = max(3, min(Self.mealDistance, fits))
+            // 바탕화면에서는 9칸에 놓고, 지금 창 안에 다 들어가지 않으면(어른은 3칸에서 6칸까지 들어간다) 떨어뜨리기 전에 창을 그만큼 먼저 옮긴다(EOLLA-307).
             // 바탕화면 창이 화면 끝이나 놓아 둔 자리 둘레에 막혀 다 따라가지 못하면, 끝날 때 펫이 그만큼 튄다. 창이 갈 수 있는 만큼만 걷는다(EOLLA-288).
             if let interaction = (view as? PetSCNView)?.interaction, let view, view.bounds.height > 0 {
                 let perPoint = (camera.camera?.orthographicScale ?? 18) * 2 / view.bounds.height
-                distance = min(distance, interaction.mealRoom(side: side) * perPoint)
+                distance = min(Self.mealDistance, interaction.mealRoom(side: side) * perPoint)
+                lead = min(distance, max(0, distance - fits))
             }
         }
         // 걷다가 또는 자다가 받으면 돌아다니다 앉을 때처럼 짧게 앉는다(EOLLA-304).
@@ -4014,21 +4028,24 @@ final class PetSceneController {
         node.eulerAngles = SCNVector3(0.22, side > 0 ? -0.5 : 0.5, 0)
         // 물그릇도 간식과 같은 자리에 떨어진다. 혀로 마시게 했을 때(EOLLA-280)는 걸어간 뒤 입 아래에 바로 떨어져
         // 앉아 있는 펫의 앞발과 꼬리에 겹쳤고, 간식 자리로 옮기고 더 걷게 했을 때(EOLLA-305)는 처음 모습이 낫다는 의견이었다(EOLLA-306).
-        node.position = SCNVector3(front + side * (distance + 2.6 * k), bounds.floor.y, bounds.floor.z + 2)
-        scene.rootNode.addChildNode(node)
+        let foodX = front + side * (distance + 2.6 * k)
+        node.position = SCNVector3(foodX, bounds.floor.y, bounds.floor.z + 2)
         food = node
-        if !reduced {
-            node.position.y += 7
-            let fall = SCNAction.moveBy(x: 0, y: -7, z: 0, duration: 0.28)
-            fall.timingMode = .easeIn
-            let hop = SCNAction.moveBy(x: 0, y: 0.8, z: 0, duration: 0.1)
-            hop.timingMode = .easeOut
-            node.runAction(.sequence([fall, hop, hop.reversed()]))
-        }
+        // 창을 먼저 옮기면 다 옮긴 뒤에 떨어뜨린다. 창은 보이지 않고 펫은 바탕화면 제자리에 있어, 음식이 조금 늦게 떨어지는 것만 다르다.
+        // 한 번에 옮기면 창 이동과 장면이 같은 화면 갱신에 들어가지 않을 때 펫이 한 프레임 튀므로(EOLLA-288) 나눠서 옮긴다.
+        // 초당 10칸으로 옮기되 0.3초에서 0.6초 안에 끝낸다. 음식이 늦게 떨어질수록 누른 것이 안 먹힌 것처럼 보인다.
+        // 옮길 거리가 없어도 바탕화면이면 같은 계산으로 놓는다. 창의 소수 자리(walkNudge)를 빼고 놓으면 걷기 시작할 때 음식이 0.4pt 움직였다.
+        let leadTime = (lead ?? 0) > 0 ? min(0.6, max(0.3, Double(lead ?? 0) / 10)) : 0
+        if let lead { mealLead = (CACurrentMediaTime(), leadTime, side * lead, foodX) }
+        if leadTime == 0 { dropFood(node, reduced: reduced) }
         let drink = item.kind == .drink
         mealTask = Task { @MainActor [weak self] in
             guard let self else { return }
             let pause = { (seconds: Double) in await self.mealContinues(after: seconds, id: meal.id) }
+            if leadTime > 0 {
+                guard await pause(leadTime) else { return }
+                self.dropFood(node, reduced: reduced)
+            }
             if let wake {
                 // 깨어나기: 잠시 뒤 눈을 뜨고 고개를 든다. 푹 자던 중이면 기지개까지 켜고, 졸던 중이면 짧게 넘어간다.
                 guard await pause(wake == .asleep ? 0.6 : 0.3) else { return }
@@ -4084,7 +4101,7 @@ final class PetSceneController {
                 self.running = false
                 self.mealWalking = true
                 let time = Double(distance) / 5.5
-                self.mealWalk = (CACurrentMediaTime(), time, side * distance, node.position.x)
+                self.mealWalk = (CACurrentMediaTime(), time, side * distance, foodX)
                 guard await pause(time) else { return }
                 self.stepMealWalk(.infinity, interaction: (self.view as? PetSCNView)?.interaction)
                 self.mealWalking = false
@@ -4352,31 +4369,64 @@ final class PetSceneController {
         return !Task.isCancelled && mealID == id
     }
 
-    // 먹이 연출을 끝내거나 취소한다. 걸어간 만큼을 바탕화면 창에 넘기고 앉은 모습으로 돌아간다.
-    // 걸은 만큼 창을 옮기고, 창이 다 따라가지 못한 만큼(화면 끝)만 장면 안에서 펫을 옮긴다. now가 무한이면 도착으로 맞추고 끝낸다.
+    // 음식을 장면에 넣고 떨어뜨린다. 바닥에 닿으면 한 번 튄다. 창을 먼저 옮겼으면(mealLead) 다 옮긴 자리로 맞추고,
+    // 창이 옮겨진 만큼 음식을 반대로 옮겨 바탕화면의 제자리에 떨어뜨린다(stepMealWalk).
+    private func dropFood(_ node: SCNNode, reduced: Bool) {
+        scene.rootNode.addChildNode(node)
+        if mealLead != nil { stepMealWalk(.infinity, interaction: (view as? PetSCNView)?.interaction) }
+        guard !reduced else { return }
+        node.position.y += 7
+        let fall = SCNAction.moveBy(x: 0, y: -7, z: 0, duration: 0.28)
+        fall.timingMode = .easeIn
+        let hop = SCNAction.moveBy(x: 0, y: 0.8, z: 0, duration: 0.1)
+        hop.timingMode = .easeOut
+        node.runAction(.sequence([fall, hop, hop.reversed()]))
+    }
+
+    // 음식을 떨어뜨리기 전에 바탕화면 창을 먹이 쪽으로 먼저 옮기고(mealLead, EOLLA-307), 먹이까지 걷는 동안 창을 따라 옮긴다(mealWalk, EOLLA-288).
+    // 창이 다 따라가지 못한 만큼(화면 끝)만 장면 안에서 펫을 옮긴다. now가 무한이면 다 옮긴 자리로 맞춘다. 걷기가 끝나면 둘 다 끝낸다.
     // 창이 따라가지 않는 장면(확인용 렌더링)에서는 펫을 장면 안에서 옮긴다.
     private func stepMealWalk(_ now: CFTimeInterval, interaction: DesktopPetController?) {
-        guard let walk = mealWalk else { return }
+        // 프레임 구동이 먼저 걷기를 끝냈으면 걷기 끝의 부름(now가 무한)은 할 일이 없다. 그대로 두면 창을 출발 자리로 되돌린다.
+        guard mealWalk != nil || mealLead != nil else { return }
+        // 먼저 옮기는 창은 천천히 출발해 천천히 멈춘다. 한 프레임에 옮기는 거리가 작아야 펫이 제자리에서 흔들리지 않는다.
+        var lead: CGFloat = 0
+        if let plan = mealLead {
+            let p = plan.duration > 0 ? min(1, max(0, CGFloat(now - plan.start) / CGFloat(plan.duration))) : 1
+            lead = plan.distance * p * p * (3 - 2 * p)
+        }
         // 처음 모습대로 일정한 빠르기(초당 5.5칸)로 걷는다(EOLLA-306).
-        let progress = walk.duration > 0 ? min(1, max(0, CGFloat(now - walk.start) / CGFloat(walk.duration))) : 1
-        let want = walk.distance * progress
+        var want: CGFloat = 0
+        var progress: CGFloat = 0
+        if let walk = mealWalk {
+            progress = walk.duration > 0 ? min(1, max(0, CGFloat(now - walk.start) / CGFloat(walk.duration))) : 1
+            want = walk.distance * progress
+        }
+        // 창은 먼저 옮긴 만큼과 걸은 만큼 가운데 먼 쪽까지 간다. 먼저 옮긴 만큼은 펫이 창 안에서 걷는다.
+        let target = abs(want) > abs(lead) ? want : lead
         if let interaction, let view, view.bounds.height > 0, let scale = camera.camera?.orthographicScale {
             let perPoint = 2 * scale / view.bounds.height
-            let moved = interaction.mealWalk(to: want / perPoint) * perPoint
+            let moved = interaction.mealWalk(to: target / perPoint) * perPoint
             walkNudge = interaction.walkNudge * perPoint
             turn.position.x = want - moved
             // 창은 정수 pt로 옮겨지고 남은 소수(walkNudge)는 펫만 옮겨 그린다. 음식은 창이 실제로 옮겨진 만큼만 되돌린다.
-            food?.position.x = walk.foodX - (moved - walkNudge)
+            if let foodX = mealWalk?.foodX ?? mealLead?.foodX { food?.position.x = foodX - (moved - walkNudge) }
         } else {
             turn.position.x = want
         }
-        if progress >= 1 { mealWalk = nil }
+        if progress >= 1 {
+            mealWalk = nil
+            mealLead = nil
+        }
     }
 
+    // 먹이 연출을 끝내거나 취소한다. 걸어간 만큼을 바탕화면 창에 넘기고 앉은 모습으로 돌아간다.
+    // 창을 먼저 옮긴 뒤 걷기 전에 끝나면(끌기 등) 펫이 장면 안에서 옮겨진 만큼 창을 되돌려 펫은 바탕화면 제자리에 남는다.
     private func endMeal(sitting: Bool = false) {
         mealTask?.cancel()
         mealTask = nil
         mealWalk = nil
+        mealLead = nil
         food?.removeFromParentNode()
         food = nil
         mealWalking = false
