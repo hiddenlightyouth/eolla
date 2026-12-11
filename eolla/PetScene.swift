@@ -536,9 +536,9 @@ final class PetSceneController {
     // 음식이 창 안에 다 들어가지 않을 만큼 멀면, 떨어뜨리기 전에 창을 먹이 쪽으로 먼저 옮겨 둔다(EOLLA-307). distance는 장면 단위이고 방향을 포함한다.
     // 펫은 창이 옮겨진 만큼 장면 안에서 반대로 옮겨 바탕화면에 그대로 둔다. 걷기 시작하면 먼저 옮긴 만큼은 창 안에서 걷고, 그 뒤로는 창이 따라간다.
     private var mealLead: (start: CFTimeInterval, duration: Double, distance: CGFloat, foodX: CGFloat)?
-    // 바탕화면에서 음식이 떨어지는 거리(장면 단위, 펫 앞 끝에서 걸어갈 만큼). 전에는 6칸까지였고 어른은 창 끝에 막혀 3칸에서 6칸(어른 개와 바다거북은 3칸 남짓)만 걸어,
-    // 음식이 가깝고 덜 걷는다는 의견이었다(EOLLA-307).
-    private static let mealDistance: CGFloat = 9
+    // 바탕화면에서 음식이 떨어지는 거리(장면 단위, 펫 앞 끝에서 걸어갈 만큼). 전에는 어른이 창 끝에 막혀 3칸에서 6칸(어른 개와 바다거북은 3칸 남짓)만 걸어
+    // 음식이 가깝고 덜 걷는다는 의견이었다(EOLLA-307). 9칸은 너무 멀다는 의견으로 모두 아기와 같은 6칸을 걷게 했다(EOLLA-308).
+    private static let mealDistance: CGFloat = 6
     // 먹이 쪽으로 돌아서는 동안의 목표 각도. 프레임 구동이 거울상을 바꾸기 전에 앉은 꼬리를 넘기는 데 쓴다.
     private var mealFacing: CGFloat?
     // 먹이 쪽으로 고개를 돌리기 시작한 시각, 처음 고개 각도와 돌릴 옆 각도(모두 화면에서 보이는 값). 프레임 구동이 거울상에 맞춰 넣는다.
@@ -3991,13 +3991,13 @@ final class PetSceneController {
                 // 부모가 없는 측정 노드의 좌표를 장면 좌표로 쓴다.
                 bounds = Self.bounds(of: probe.parts, relativeTo: nil)
             }
-            // 창을 옮길 수 없는 장면(확인용 렌더링)에서는 창 밖으로 나가지 않는 만큼만 멀리 둔다(멀어야 9칸).
+            // 창을 옮길 수 없는 장면(확인용 렌더링)에서는 창 밖으로 나가지 않는 만큼만 멀리 둔다(멀어야 6칸).
             let aspect = view.map { $0.bounds.width / max(1, $0.bounds.height) } ?? 1.2
             let edge = (camera.camera?.orthographicScale ?? 18) * aspect
             let reach = side > 0 ? bounds.maxX : -bounds.minX
             let fits = edge - reach - 5.2 * k
             distance = max(3, min(Self.mealDistance, fits))
-            // 바탕화면에서는 9칸에 놓고, 지금 창 안에 다 들어가지 않으면(어른은 3칸에서 6칸까지 들어간다) 떨어뜨리기 전에 창을 그만큼 먼저 옮긴다(EOLLA-307).
+            // 바탕화면에서는 6칸에 놓고, 지금 창 안에 다 들어가지 않으면(어른은 3칸 남짓까지 들어간다) 떨어뜨리기 전에 창을 그만큼 먼저 옮긴다(EOLLA-307).
             // 바탕화면 창이 화면 끝이나 놓아 둔 자리 둘레에 막혀 다 따라가지 못하면, 끝날 때 펫이 그만큼 튄다. 창이 갈 수 있는 만큼만 걷는다(EOLLA-288).
             if let interaction = (view as? PetSCNView)?.interaction, let view, view.bounds.height > 0 {
                 let perPoint = (camera.camera?.orthographicScale ?? 18) * 2 / view.bounds.height
@@ -4156,31 +4156,30 @@ final class PetSceneController {
             self.food = nil
             guard await pause(0.15) else { return }
             // 반응이 끝나면 바로 앉는다. 전에는 반응 길이와 상관없이 1.1초를 기다려, 짧은 반응 뒤 펫이 0.3초쯤 완전히 멈춰 끊긴 것처럼 보였다(EOLLA-287).
+            // 다 먹으면 먼저 눈을 감고 고개를 갸웃하며 음미한다(EOLLA-308). 전에는 보통 간식의 반에서만 나왔고 좋아하는 간식에서는 나오지 않아,
+            // 간식이 둘뿐인 강아지는 거의 볼 수 없었다. 좋아하는 간식은 음미한 뒤 폴짝 뛰거나 꼬리를 흔든다.
+            self.parts["eyesClosed"]?.isHidden = false
+            self.play(head, .sequence([.rotateTo(x: 0, y: 0, z: 0.24, duration: 0.25), .wait(duration: 0.5), .rotateTo(x: 0, y: 0, z: 0, duration: 0.25)]))
+            guard await pause(meal.reaction == .favorite ? 1.0 : 1.05) else { return }
+            guard meal.reaction == .favorite else {
+                self.endMeal(sitting: true)
+                return
+            }
+            self.parts["eyesClosed"]?.isHidden = true
             let reaction: Double
-            switch (meal.reaction, meal.variant) {
-            case (.favorite, 0):
+            if meal.variant == 0 {
                 // 좋아하는 음식: 폴짝 두 번 뛰고 반짝임이 퍼진다.
                 let up = SCNAction.moveBy(x: 0, y: 1.3, z: 0, duration: 0.17)
                 up.timingMode = .easeOut
                 self.play(self.body, .sequence([up, up.reversed(), up, up.reversed()]))
                 self.burstAround()
                 reaction = 0.68
-            case (.favorite, _):
+            } else {
                 // 좋아하는 음식: 꼬리를 크게 흔들며 반짝임이 맴돈다.
                 self.play(self.parts["tail"], .repeat(.sequence([.rotateTo(x: 0, y: 0.45, z: 0, duration: 0.14), .rotateTo(x: 0, y: -0.45, z: 0, duration: 0.14)]), count: 3))
                 self.parts["eyesClosed"]?.isHidden = false
                 self.effects.twinkle(around: self.anchor(0.6), radius: self.halfWidth + 1.5, count: 7, size: 0.9)
                 reaction = 0.84
-            case (_, 0):
-                // 보통: 눈을 감고 맛있다는 듯 고개를 두 번 끄덕인다.
-                self.parts["eyesClosed"]?.isHidden = false
-                self.play(head, .sequence([.rotateTo(x: 0.16, y: 0, z: 0, duration: 0.2), .rotateTo(x: 0, y: 0, z: 0, duration: 0.2), .rotateTo(x: 0.16, y: 0, z: 0, duration: 0.2), .rotateTo(x: 0, y: 0, z: 0, duration: 0.2)]))
-                reaction = 0.8
-            default:
-                // 보통: 고개를 갸웃하며 음미한다.
-                self.parts["eyesClosed"]?.isHidden = false
-                self.play(head, .sequence([.rotateTo(x: 0, y: 0, z: 0.24, duration: 0.25), .wait(duration: 0.5), .rotateTo(x: 0, y: 0, z: 0, duration: 0.25)]))
-                reaction = 1.0
             }
             guard await pause(reaction + 0.05) else { return }
             self.endMeal(sitting: true)
