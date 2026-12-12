@@ -373,10 +373,18 @@ final class DesktopPetController {
     func useItem(_ food: PetMenuFood) { store.useMenuFood(food) }
 
     // 음식은 앵커 둘레와 화면 안에서 더 넓게 남은 쪽에 떨어진다. 걸어가도 범위를 벗어나지 않게 한다.
+    // 그 쪽에 먹이까지 다 걸어갈 자리(6칸, 기본 크기에서 30pt)가 있으면 앉아서 바라보는 쪽(화면 가운데 쪽, PetSceneController.updateFacing)에 떨어뜨린다.
+    // 전에는 넓은 쪽만 보고 정해, 화면 가운데의 반대쪽에서 먹으면 다 먹고 앉은 채로 반대쪽까지 통째로 돌아앉았다(EOLLA-308).
     var feedingSide: Int {
         guard let panel else { return 1 }
         let (low, high) = wanderLimits(size: panel.frame.size)
-        return high - wanderOffset >= wanderOffset - low ? 1 : -1
+        let right = high - wanderOffset, left = wanderOffset - low
+        if let screen = panel.screen ?? NSScreen.main, screen.frame.width > 0 {
+            let toward = screen.frame.midX >= panel.frame.midX ? 1 : -1
+            // 6칸은 창 높이(장면 36칸 남짓)의 6분의 1을 넘지 않는다. 크기 설정을 키우면 창과 함께 커진다.
+            if (toward > 0 ? right : left) >= panel.frame.height / 6 { return toward }
+        }
+        return right >= left ? 1 : -1
     }
 
     // 먹이까지 걷는 동안 창을 출발 자리에서 points만큼 옮긴다(EOLLA-288). 돌아다닐 때처럼 정수 pt로 옮기고 남는 소수는 walkNudge로 넘긴다.
