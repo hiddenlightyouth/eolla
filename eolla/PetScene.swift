@@ -1197,8 +1197,14 @@ final class PetSceneController {
         tail.eulerAngles.y += tuckApplied
     }
 
+    // 이 시각까지는 창 자리로 바라보는 쪽을 바꾸지 않는다(endMeal).
+    private var facingHeldUntil: CFTimeInterval = 0
+
     // 창이 놓인 자리로 바라보는 쪽을 정한다. 창이 화면에 붙은 뒤 처음에는 돌아서는 모습 없이 바로 맞춘다.
     private func updateFacing() {
+        // 다 먹고 화면 가운데의 반대쪽을 보며 앉았으면 한동안 그쪽을 본다(endMeal). 다시 걷거나 먹으면 그만 붙잡는다.
+        if keyIsWalk || mealID != nil { facingHeldUntil = 0 }
+        if CACurrentMediaTime() < facingHeldUntil { return }
         #if DEBUG
         // 확인용 렌더링에서 바라보는 쪽을 정해 본다(창이 없는 장면은 늘 오른쪽).
         if let forced = Self.debugFacing { facing = forced; return }
@@ -3965,7 +3971,9 @@ final class PetSceneController {
         mealID = meal.id
         // 먹이 연출은 방향을 직접 정하므로 돌려 본 각도를 버린다.
         dropSpin()
-        let side: CGFloat = meal.side < 0 ? -1 : 1
+        // 걷지 않는 화면(관리 창, 메뉴 막대)은 늘 오른쪽을 보고 앉으므로 음식도 오른쪽에 둔다. 바탕화면이 고른 쪽(meal.side)이 왼쪽이면
+        // 왼쪽으로 돌아섰다가 다 먹고 다시 오른쪽으로 통째로 돌아앉았다(EOLLA-308).
+        let side: CGFloat = roams ? (meal.side < 0 ? -1 : 1) : (facing < 0 ? -1 : 1)
         // 먹이 위치를 측정하는 임시 자세가 끝난 뒤, 실제로 화면에 보였던 자세에서 앉는다. 보였던 자세는 모델을 바꾸기 전에 잡아 둔다.
         let source = canMorph(into: modelID) ? captureMorph() : nil
         show(modelID, captured: source)
@@ -4443,7 +4451,47 @@ final class PetSceneController {
         // 다 먹고 앉을 때는 처음 모습대로 앉은 모델로 바로 바꾸고, 프레임 구동이 화면 쪽으로 돌린다(EOLLA-306).
         // 바꾸는 순간 몸이 0에서 시작해 살짝 눌렸다 펴진다(poseAt, EOLLA-287). 선 채로 머물다 천천히 앉게 했을 때(EOLLA-305)와
         // 0.2초에 털썩 앉게 했을 때(EOLLA-304)는 먹고 난 만족한 느낌이 처음과 달랐다(사용자 의견, 2026-12-10).
-        if sitting && keyIsWalk { show(Self.baseID(key)) }
+        // 앉은 모델은 걷던 각도(옆으로 1.15)가 아니라 앉아서 볼 각도로 바로 놓는다. 전에는 걷던 각도에서 앉은 각도까지
+        // 앉은 채 엉덩이를 축으로 빙 돌아 어색했다(사용자 의견, 2026-12-12, EOLLA-308). 모델이 바뀌는 순간이라 각도가 바뀌는 것은 보이지 않는다.
+        // 앉아서 볼 각도는 프레임 구동의 목표와 같다(스스로 고르는 시선이면 보던 쪽의 75%, sitPose와 attention).
+        // 그 각도가 지금 바라보는 쪽의 반대면(먹이를 화면 가운데의 반대쪽에 둘 수밖에 없었을 때) 거울상을 바로 바꾸지 않고 먹던 쪽의 같은 각도에 놓는다.
+        // 다 먹자마자 반대쪽이나 정면으로 시선을 옮기며 돌아앉지 않게, 한동안 보던 쪽을 본다. 걷지 않는 화면(관리 창, 메뉴 막대)도 같다.
+        if sitting {
+            look = .rest
+            lookUntil = CACurrentMediaTime() + .random(in: 4...9)
+        }
+        if sitting && keyIsWalk {
+            show(Self.baseID(key))
+            let rest = restYaw(key) * (liveMood.roams && !still ? 0.75 : 1)
+            let want = rest * mirrorSide >= 0 || abs(rest) <= 0.10 ? rest : -rest
+            // 반대면 바라보는 쪽도 먹던 쪽으로 잠시 붙잡는다. 붙잡지 않으면 프레임 구동이 곧바로 화면 가운데 쪽으로 돌아앉혔다.
+            if want != rest {
+                facing = -facing
+                facingHeldUntil = lookUntil
+            }
+            // 머리 자리는 show가 걷던 머리에 맞춰 두었다(swapOffset). 각도를 바꾼 만큼 머리가 옮겨지므로 그만큼 더 맞춘다.
+            let center = { () -> SCNVector3? in
+                guard let head = self.parts["head"] else { return nil }
+                let (lo, hi) = head.boundingBox
+                guard lo.x <= hi.x else { return nil }
+                return head.convertPosition(SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2), to: self.sway.parent ?? self.scene.rootNode)
+            }
+            let before = center(), walked = yaw
+            yaw = want
+            turn.eulerAngles.y = yaw
+            if let before, let after = center() {
+                let dx = before.x - after.x, dy = before.y - after.y
+                if hypot(dx + swapOffset.x, dy + swapOffset.y) < 14 {
+                    swapOffset.x += dx
+                    swapOffset.y += dy
+                    sway.position = SCNVector3(swapOffset.x + walkNudge, raise + lift + swapOffset.y, 0)
+                } else {
+                    // 머리를 다 이을 수 없을 만큼 멀면(show의 한도와 같다) 머리가 튀지 않게 걷던 각도에 두고 전처럼 천천히 돌린다.
+                    yaw = walked
+                    turn.eulerAngles.y = yaw
+                }
+            }
+        }
         resetPose()
         previousMood = nil
         onMealEnd?(id, shift)
