@@ -2,7 +2,9 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-12. 다 먹고 앉을 때 앉은 채 빙 돌지 않고 먹던 쪽의 앉은 각도로 바로 앉고, 음식은 자리가 있으면 앉아서 바라보는 쪽(화면 가운데 쪽)에 떨어진다(`DesktopPetController.feedingSide`, EOLLA-308).
+> 마지막 갱신 2026-12-13. 스스로 사라지는 장면 노드(하트, 거품, 반짝이, 눈물, 달리기 흔적, 꼬리 조각, 알 껍질, 먹이, 맥북)를 렌더 스레드의 `SCNAction.removeFromParentNode()` 대신 동작이 끝난 뒤 메인 스레드에서 뗀다(`SCNNode.runThenRemove`, EOLLA-325). 1.2.0(65)이 화면이 깨어난 뒤 `PetSceneController.tick`의 `SCNTransaction.commit`에서 장면 트리가 어긋나 강제 종료됐다. 재현하지 못해 이 수정으로 막히는지는 아직 확인하지 못했다(자세한 것은 pet-development.md 작업 기록). 저장하는 값은 없다.
+
+> 2026-12-12. 다 먹고 앉을 때 앉은 채 빙 돌지 않고 먹던 쪽의 앉은 각도로 바로 앉고, 음식은 자리가 있으면 앉아서 바라보는 쪽(화면 가운데 쪽)에 떨어진다(`DesktopPetController.feedingSide`, EOLLA-308).
 
 > 2026-12-11. 다 먹고 마시면 반응과 상관없이 늘 눈을 감고 고개를 갸웃하며 음미하고, 좋아하는 간식이면 이어서 폴짝 뛰거나 꼬리를 흔든다(EOLLA-308). 두 번 끄덕이기는 뺐다. 음식은 펫 앞 끝에서 6칸 걸어갈 만큼 떨어진다(`PetSceneController.mealDistance`, 9칸은 너무 멀다는 의견). 저장하는 값은 없다. 자세한 것은 [pet-development.md](pet-development.md)의 "2026-12-11 늘 갸웃하며 음미하기"에 있다.
 

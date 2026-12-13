@@ -350,6 +350,7 @@ WindowServer의 이벤트 대상 결정 전후에 포인터가 빠르게 경계�
 8. 장면 컨트롤러의 `anchor(_:)`는 지금 모델의 높이 비율 위치를, `halfWidth`는 절반 폭을 돌려준다. 효과 위치를 정할 때 숫자를 하드코딩하지 않고 이 값을 쓴다.
 9. 지금 쓰는 곳: 부화, 단계가 오를 때(`PetStore.celebration`), 펫 바꾸기, 디버그 창의 반짝임. 다음에 쓸 곳: 특별 무늬 펫의 가끔 반짝임.
 10. 한 번 나왔다 사라지는 효과(반짝임 터짐, 하트, 거품)는 이름 없는 노드로, 계속되는 상태(날씨 `weather`, 깜빡임 `twinkle`, 생각 풍선 `thought`)는 이름 붙은 묶음으로 둔다. 장면을 멈출 때(`pause`) `clearBursts`가 이름 없는 노드만 지운다. 새 효과를 만들 때 이 구분을 지킨다(EOLLA-275).
+11. 한 번 나왔다 사라지는 노드는 `runThenRemove`로 띄운다. 동작이 끝나면 메인 스레드에서 뗀다. `SCNAction.removeFromParentNode()`는 렌더 스레드에서 떼어 `clear`, `clearBursts`, 자세 이어 주기와 부딪쳐 앱이 죽었다(EOLLA-325).
 
 ## 치장 (PetOutfits)
 
@@ -2009,3 +2010,14 @@ EOLLA-261 조사 중 실기 로그로 찾았다.
 7. Windows판은 고치지 않았다(Jira 라벨이 macOS뿐이다). [feature-windows.md](feature-windows.md)에 적었다.
 8. 저장하는 값, iCloud, 구입, 성장, 리소스 JSON은 바꾸지 않았다. 이전 버전 사용자가 잃는 것은 없다.
 
+### 2026-12-13 장면 노드를 떼다 강제 종료 (EOLLA-325)
+
+1. 증상: 1.2.0(65) TestFlight 빌드를 13시간 켜 둔 뒤 2026-12-13 12:01에 강제 종료됐다(EXC_BAD_ACCESS, 주소 0x50). 12-10의 1.2.0(62)도 SceneKit 렌더 스레드에서 힙이 깨져 죽었다.
+2. 위치: 같은 커밋을 Release로 빌드하니 코드 크기가 설치된 앱과 같아 그 dSYM으로 풀었다. `FrameLink.step`, `PetSceneController.tick(at:)`, `tick`의 `defer { SCNTransaction.commit() }`, SceneKit `C3DNodeRemoveFromParentNode` 순서다. 디스어셈블하면 떼려는 노드는 부모를 가리키는데 부모의 첫 자식 칸(0x48)이 비어 있어 다음 형제 칸(0x50)을 읽다 죽었다. 장면 트리가 어긋난 상태다.
+3. 원인 추정: `SCNAction.removeFromParentNode()`는 렌더 스레드에서 노드를 뗀다. 하트, 거품, 반짝이, 달리기 흔적, 꼬리 조각, 눈물(머리에 붙음), 알 껍질, 먹이, 맥북이 이것으로 사라졌다. 같은 때 메인 스레드가 같은 부모 아래 다른 노드를 떼면(`effects.clear`, `clearBursts`, 자세 이어 주기의 `adopt`와 `finishMorph`, `dressHead`) 두 스레드가 같은 자식 목록을 고친다. 로그로는 어느 노드였는지 알 수 없다. 장면을 건드리는 다른 백그라운드 스레드는 찾지 못했다.
+4. 고친 것: `SCNNode.runThenRemove(_:)`(`PetEffects.swift`)를 두고 11곳을 모두 바꿨다. 동작을 다 마치면 완료 블록에서 `DispatchQueue.main.async`로 뗀다. 노드는 약하게 잡아, 먼저 다른 곳에서 떼어 풀렸으면 아무 일도 하지 않는다. 생각 풍선을 지우는 `stopThought`는 이미 이 방식이었고 노드를 약하게 잡게만 바꿨다. 사라지는 노드는 모두 끝에 0.01배로 줄거나 투명해지므로 한 프레임 늦게 떼도 보이지 않는다.
+5. 시스템 로그: SceneKit 경고 `child is already inserted in a tree`가 화면이 깨어나고(kCGSDisplayDidWake) 약 2초 뒤에 찍혔다(2026-12-10 18:58, 2026-12-13 12:00). 12-13에는 이어서 6초에서 11초마다 다시 찍히다가 35초 뒤 죽었다. 12-10 13:40 크래시도 화면이 깨어나고 2분 뒤였다. 외부 모니터를 쓰는 Mac이고, 그때 펫은 선글라스를 쓴 목마른 목도리도마뱀 어른이었다(생각 풍선과 눈물이 뜨는 상태).
+6. 재현 시도(측정 코드는 커밋하지 않음): 작은 SceneKit 프로그램으로 액션 떼기와 메인 스레드 형제 떼기를 겹친 것, 장면 코드를 창에 띄워 멈춤과 반기기와 걷기를 돈 것, macOS 27.2 VM(Tart)에서 1.2.0(65)과 같은 Release 빌드에 lldb 조건부 중단점(`C3DNodeAddChildNode`, `C3DNodeInsertChildNodeAfterChild`, `C3DNodeRemoveFromParentNode`)을 걸고 화면 끄고 켜기를 60번 넘게(맨몸 고양이, 아이템 셋, 위 목도리도마뱀, 켤 때 화면 배율 바꾸기) 돈 것 모두 경고가 나지 않았다. VM은 실제 외부 모니터가 빠졌다 붙는 것을 흉내 내지 못한다.
+7. 그래서 이 수정이 크래시를 막는다는 확인은 아직 없다. Debug 빌드는 성공했다. TestFlight에서 화면을 켠 뒤 같은 경고나 크래시가 다시 나는지 보고(`log show --predicate 'process == "Eolla" AND subsystem == "com.apple.scenekit"'`), 다시 나면 실제 Mac에 같은 중단점을 걸어 노드 이름과 스택을 잡는다.
+8. Windows판은 SceneKit을 쓰지 않고 Jira 라벨도 macOS뿐이라 고치지 않았다.
+9. 저장하는 값, iCloud, 구입, 성장, 리소스 JSON은 바꾸지 않았다. 이전 버전 사용자가 잃는 것은 없다.
