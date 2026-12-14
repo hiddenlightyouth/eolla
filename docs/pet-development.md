@@ -125,7 +125,7 @@ xcodebuild -project eolla.xcodeproj -scheme eolla -configuration Debug build
 | `peek` | 부화 중 눈과 안쪽 | 전체 모델 루트 |
 | `badge` | 알의 금빛 별(상점에서 산 품종의 알) | 전체 모델 루트 |
 
-Swift는 셀 위치에서 축 좌표를 빼서 부위 내부 좌표로 옮긴다. 같은 부위의 블록은 꼭짓점을 직접 계산해 한 도형으로 합치고(`PetSceneController.meshes`, 앱 전체에서 모델마다 한 번), 장면마다 제 재질만 끼워 부위 노드를 축 위치에 놓는다. 머리 장식(`frill`, `dewlap`, `beard`, `eyesClosed`, `eyesDroop`, `cheek`, `tongue`)은 head 아래로 옮겨서 머리 움직임을 따라가게 한다(`finishRebuild`).
+Swift는 셀 위치에서 축 좌표를 빼서 부위 내부 좌표로 옮긴다. 같은 부위의 블록은 꼭짓점을 직접 계산해 한 도형으로 합치고(`PetSceneController.meshes`, 앱 전체에서 모델마다 한 번), 장면마다 제 재질만 끼워 부위 노드를 축 위치에 놓는다. 머리 장식(`frill`, `dewlap`, `beard`, `eyesClosed`, `eyesDroop`, `cheek`, `tongue`)은 처음부터 head 아래에 붙여 머리 움직임을 따라가게 한다(`assemble`, `headDecorations`). 2026-12-14 전에는 몸에 붙였다가 떼어 head로 옮겼다.
 
 눈 깜빡임과 잠든 눈은 머리 위에 덮는 `eyesClosed` 부위를 보이거나 숨겨서 만든다(`blink`). 매 프레임 모델을 새로 만들지 않는다.
 
@@ -213,6 +213,7 @@ Swift는 셀 위치에서 축 좌표를 빼서 부위 내부 좌표로 옮긴다
 2. 떠 있는 창 레벨이며 클릭할 때 작업 중인 앱을 활성화 전환하지 않도록 nonactivatingPanel을 사용한다.
 3. 드래그는 화면 기준 마우스 좌표 차이로 계산한다. 창 이동으로 SwiftUI 로컬 좌표가 바뀌며 떨리는 문제를 피한다.
    끌기가 시작되면 펫 화면을 같은 자리의 두 번째 창으로 옮기고 그 창을 움직인다(`DesktopPetController.handOff`, EOLLA-162). macOS 타일링과 Rectangle 같은 창 정렬 앱은 누른 창이 버튼을 쥔 채 움직이면 창을 끄는 것으로 보기 때문이다. 누른 창은 빈 채로 제자리에 있다가 놓으면 내려가고(`settleHandOff`), 다음 끌기 때 다시 쓰인다.
+   숨겼던 펫을 다시 보일 때도 내렸던 창을 그대로 띄우지 않고 펫 화면을 같은 자리의 다른 창으로 옮겨 띄운다(`reattach`, 2026-12-14, EOLLA-331). 창이 보이고 장면이 멈추지 않았는데 2초 넘게 새 프레임이 오지 않으면(`PetSceneController.stalled`) 1초마다 도는 입력 전환 타이머가 같은 방식으로 옮긴다(`recoverStalledScene`). 누르거나 끄는 중에는 하지 않고, 10초에 한 번까지만 한다. 아래 작업 기록의 "2026-12-14 잠자기 뒤 다시 보인 펫이 굳음"을 본다.
 4. 드래그 종료 시 위치를 저장한다. 모니터 변경과 크기 변경 시 보이는 화면 범위 안으로 보정한다.
 5. `canJoinAllSpaces`, `fullScreenNone`을 설정했다. 전체 화면 공간과 Stage Manager의 실제 동작은 추가 검증해야 한다.
 6. 화면 공유에서 숨기기는 기본 꺼짐이다. `PetPreferences.hideInShares`가 `true`일 때만 바탕화면 펫 창의 `sharingType`을 `.none`으로 두며, 값이 없거나 `false`이면 캡처를 허용한다. 사용자가 저장한 선택은 유지한다. ScreenCaptureKit 기반 캡처에서 숨김 적용 여부는 실기 확인이 필요하다.
@@ -2021,3 +2022,19 @@ EOLLA-261 조사 중 실기 로그로 찾았다.
 7. 그래서 이 수정이 크래시를 막는다는 확인은 아직 없다. Debug 빌드는 성공했다. TestFlight에서 화면을 켠 뒤 같은 경고나 크래시가 다시 나는지 보고(`log show --predicate 'process == "Eolla" AND subsystem == "com.apple.scenekit"'`), 다시 나면 실제 Mac에 같은 중단점을 걸어 노드 이름과 스택을 잡는다.
 8. Windows판은 SceneKit을 쓰지 않고 Jira 라벨도 macOS뿐이라 고치지 않았다.
 9. 저장하는 값, iCloud, 구입, 성장, 리소스 JSON은 바꾸지 않았다. 이전 버전 사용자가 잃는 것은 없다.
+
+### 2026-12-14 잠자기 뒤 다시 보인 펫이 굳음 (EOLLA-331)
+
+1. 증상: 사용자 MacBook에서 바탕화면 펫을 숨긴 뒤 덮개를 닫아 잠자기에 들어갔다가, 깨어나서 다시 보이니 펫이 움직이지 않았다. 사용자는 전에도 같은 일을 겪었다.
+2. 로그로 본 순서(시스템 로그와 `pmset -g log`, 창 상태는 WindowServer의 `updated window N from X to Y` 줄): 09:34 앱 실행(전날 15:20 Debug 빌드), 11:17 덮개 닫아 잠자기, 11:38:45 깨어남, 11:38:50 메뉴로 숨기기(펫 창이 none으로), 13:09 숨긴 채 덮개 닫아 잠자기, 13:23:52 덮개 열어 깨어남, 13:47:38 메뉴로 다시 보이기(같은 창이 none에서 visible로), 13:48:33 사용자가 펫을 끌어 풀림. 55초 동안 굳어 있었다.
+3. 굳은 동안 SceneKit이 `child is already inserted in a tree`(`child->_nextSibling == NULL`, `child->_parent == NULL`) 오류를 13:47:41, 13:47:54, 13:48:00에 묶음으로 냈다. 끌기가 시작되면서(`handOff`로 다른 창에 옮김) 13:48:33에 한 번 더 내고 그 뒤로는 나지 않았다. 그 뒤 `sample`과 창 캡처로 걷고 앉는 것을 확인했다.
+4. 오류의 호출 기록을 Debug 빌드의 `Eolla.debug.dylib`로 풀면 `PetSceneView.updateNSView`, `PetSceneController.frame(scale:height:animated:)`의 `SCNTransaction.commit()` 순서다. 한 묶음의 오류 수(4, 2, 4, 4)가 모델마다 몸에 붙였다가 떼어 머리로 옮기던 얼굴 장식 수와 맞아, 다시 보이며 장면을 다시 지을 때 `assemble`의 옮기기가 낸 것으로 본다. EOLLA-325의 크래시 직전에도 같은 오류가 찍혔다.
+5. 같은 옛 빌드로 잠자기 없이 숨기기와 다시 보이기를 하면 굳지 않고 오류도 없었다(13:57). 숨긴 채 잠자기와 화면 재구성을 거친 창을 다시 띄울 때만 생긴다. 다른 창으로 옮기면 풀리므로, 장면 뷰가 내렸던 창에 붙은 채로는 새 프레임을 받지 못하는 것으로 본다. EOLLA-261(화면 꺼졌다 켜진 뒤 40초 굳음)도 같은 종류로 보인다.
+6. 고친 것:
+   1. 다시 보이기: `sync`가 이미 있던 창을 다시 띄울 때 `orderFrontRegardless` 대신 `reattach`로 펫 화면을 같은 자리의 다른 창(`spare`, 없으면 새로 만듦)으로 옮겨 띄운다. `handOff`처럼 새 창을 먼저 띄운 뒤 내용을 옮겨 장면 뷰가 창 없는 상태를 거치지 않는다. 화면 공유 숨기기와 입력 통과 상태도 넘긴다. 처음 만든 창은 그대로 띄운다.
+   2. 굳음 살피기: `PetSceneController.stalled`(display link가 있고 장면이 멈추지 않았는데 2초 넘게 `tick`이 없음)이면 1초마다 도는 입력 전환 타이머가 `recoverStalledScene`으로 같은 방식으로 옮긴다. 창이 보이고 장면 뷰가 그 창에 있을 때만, 누르거나 끄는 중이 아닐 때만, 10초에 한 번까지만 한다. 가장 느린 박자도 초당 10장이라 정상일 때는 걸리지 않는다. 화면이 잠기거나 가려지면 장면이 멈추므로(`refreshPlaying`) 그때도 걸리지 않는다.
+   3. 조립: `assemble`이 얼굴 장식(`frill`, `dewlap`, `beard`, `eyesClosed`, `eyesDroop`, `cheek`, `tongue`)을 몸에 붙였다 떼어 머리로 옮기지 않고 처음부터 머리에 붙인다(`headDecorations`). 머리 기준 위치는 전과 같다. 몸의 자식 순서에 기대는 코드는 없다.
+7. 확인: Debug 빌드 성공. 고친 빌드를 사용자 Mac에서 켜고 메뉴로 숨기기와 다시 보이기를 두 번 했다. 창이 번갈아 바뀌며(9777, 9782, 9777) 펫이 바로 움직였고 걷고 앉았으며 SceneKit 오류는 없었다. 30초 지켜보는 동안 창이 저절로 바뀌지 않았고 CPU는 6.4%였다. 화면이 잠기고 디스플레이가 꺼진 동안에도 창이 바뀌지 않았다. `check-pet-hit-testing.swift`는 바꾸기 전 코드에서도 "물그릇 방향" 조건에서 멈춰, 그 한 조건만 건너뛴 사본으로 바꾸기 전과 후를 돌려 결과가 같았다(투명 여백, 숨긴 도형, 효과와 먹이 제외, 상자 오탐 10141개 거름).
+8. 확인하지 못한 것: 고친 빌드로 진짜 잠자기(덮개 닫기)를 거친 다시 보이기는 보지 않았다. 다시 생기면 `log show --predicate 'process == "Eolla" AND subsystem == "com.apple.scenekit"'`로 오류가 다시 나는지, 펫 창 번호가 바뀌었는지 본다. 얼굴 장식 조립을 바꾼 것이 EOLLA-325 크래시를 줄이는지도 아직 모른다.
+9. Windows판은 SceneKit과 AppKit 창을 쓰지 않아 고치지 않았다.
+10. 저장하는 값, iCloud, 구입, 성장, 리소스 JSON은 바꾸지 않았다. 이전 버전 사용자가 잃는 것은 없다.
