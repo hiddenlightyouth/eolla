@@ -926,6 +926,10 @@ final class PetSceneController {
         if !paused { lastTick = CACurrentMediaTime() }
     }
 
+    // 화면 갱신 신호(link)로 돌고 멈추지 않았는데 2초 넘게 프레임이 오지 않았다. 가장 느린 박자도 초당 10장이다.
+    // 바탕화면 펫이 이때 창을 옮겨 다시 붙인다(DesktopPetController.recoverStalledScene).
+    var stalled: Bool { link != nil && !scene.isPaused && CACurrentMediaTime() - lastTick > 2 }
+
     func stopRendering() {
         pause(true)
         drive(false)
@@ -3196,6 +3200,8 @@ final class PetSceneController {
         return result
     }
 
+    private static let headDecorations: Set<String> = ["frill", "dewlap", "beard", "eyesClosed", "eyesDroop", "cheek", "tongue"]
+
     private func assemble(_ model: VoxelModel, on body: SCNNode) -> [String: SCNNode] {
         var parts: [String: SCNNode] = [:]
         for (part, template) in templates(for: model) {
@@ -3204,15 +3210,18 @@ final class PetSceneController {
             merged.name = part
             merged.position = SCNVector3(pivot[0], pivot[1], pivot[2])
             parts[part] = merged
-            body.addChildNode(merged)
         }
-        // 장식 부위는 머리를 부모로 삼아 고개를 움직일 때 함께 따라간다.
-        for name in ["frill", "dewlap", "beard", "eyesClosed", "eyesDroop", "cheek", "tongue"] {
-            if let node = parts[name], let head = parts["head"] {
-                let position = node.position
-                node.removeFromParentNode()
-                node.position = SCNVector3(position.x - head.position.x, position.y - head.position.y, position.z - head.position.z)
+        // 장식 부위는 머리를 부모로 삼아 고개를 움직일 때 함께 따라간다. 처음부터 머리에 붙인다.
+        // 전에는 몸에 붙였다가 떼어 머리로 옮겼는데, 화면이 깨어난 뒤 장면이 굳은 동안 이 옮기기가 SceneKit 오류
+        // "child is already inserted in a tree"를 냈다(EOLLA-331, 2026-12-14 실기 로그의 호출 기록: updateNSView, frame의 SCNTransaction.commit, 한 번에 장식 수만큼).
+        // 같은 오류 뒤에 장면 트리가 어긋나 앱이 죽은 일이 있어(EOLLA-325) 한 묶음 안에서 같은 노드를 붙였다 떼었다 다시 붙이지 않는다.
+        let head = parts["head"]
+        for (name, node) in parts {
+            if let head, Self.headDecorations.contains(name) {
+                node.position = SCNVector3(node.position.x - head.position.x, node.position.y - head.position.y, node.position.z - head.position.z)
                 head.addChildNode(node)
+            } else {
+                body.addChildNode(node)
             }
         }
         for name in ["crack", "crack2", "peek", "eyesClosed", "eyesDroop", "tongue"] { parts[name]?.isHidden = true }
