@@ -1228,6 +1228,8 @@ final class PetStore: ObservableObject {
         habitat.giftID = id
         habitat.updatedAt = Date()
         save()
+        // 번호를 만들자마자 푸시를 등록한다(EOLLA-330). 번호를 관리자에게 알려 주면 곧 선물이 오기 때문이다.
+        Task { await PetPush.shared.sync() }
         return id
     }
 

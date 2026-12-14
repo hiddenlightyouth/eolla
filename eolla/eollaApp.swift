@@ -204,6 +204,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppUpdate.shared.start()
         // 받을 선물을 하루에 한 번 서버에 묻고, 새 선물이 있으면 알린다(EOLLA-292). 알림을 누르면 아이템 화면을 열고 하루 규칙과 상관없이 바로 다시 묻는다.
         PetGiftInbox.shared.start(store: store)
+        // 관리자가 선물을 보내면 서버가 Apple 푸시로 바로 알린다(EOLLA-330). 토큰을 받으면 선물 받는 번호와 함께 서버에 등록한다.
+        PetPush.shared.start(store: store)
         PetCareNotifications.shared.onGift = { [weak self] in
             guard let self else { return }
             PetAnalytics.shared.log("gift_notification_opened")
@@ -228,6 +230,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { self?.updatePolicy(closing: window) }
         })
         if store.current == nil { NSApp.activate() }
+    }
+
+    // 선물 푸시(EOLLA-330, PetPush). 토큰은 실행할 때마다 오고, 바뀌었을 때만 서버에 다시 등록한다.
+    func application(_ application: NSApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        PetPush.shared.didRegister(deviceToken)
+    }
+
+    func application(_ application: NSApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
+        PetPush.shared.didFail(error)
+    }
+
+    // 앱이 켜져 있을 때 온 푸시. 앞에 있지 않아도 불린다. 선물 푸시면 선물함을 바로 새로 받는다.
+    func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
+        let userInfo = userInfo as [AnyHashable: Any]
+        guard PetPush.isGift(userInfo) else { return }
+        PetGiftInbox.shared.pushArrived(gift: PetPush.giftID(userInfo))
     }
 
     // 관리 창과 Debug 창. 바탕화면 펫(NSPanel)과 메뉴 막대 창은 세지 않는다.
