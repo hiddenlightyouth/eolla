@@ -91,6 +91,7 @@ struct DebugPanelView: View {
     @ObservedObject private var shop = BreedShop.shared
     @State private var copied = false
     @ObservedObject private var inbox = PetGiftInbox.shared
+    @ObservedObject private var push = PetPush.shared
     @State private var giftNotice: String?
     private static let tabs = ["상태", "동작", "환경", "아이템", "관리자"]
 
@@ -350,6 +351,10 @@ struct DebugPanelView: View {
                 tile("마지막 확인") { value(inbox.checkedAt.map { Self.stamp($0) } ?? "없음") }
                 tile("받을 선물") { value("\(inbox.gifts.count)개") }
                 tile("서버") { value(PetGifts.base.absoluteString) }
+                // 선물 푸시(EOLLA-330). 환경이 없으면 서명에 푸시 권한이 없어 하루 한 번 확인만 알린다.
+                tile("푸시 환경") { value(PetPush.environment ?? "없음") }
+                tile("푸시 토큰") { value(push.token.map { "\($0.prefix(12))..." } ?? push.failure ?? "아직 없음") }
+                tile("푸시 등록") { value(push.registeredAt.map { Self.stamp($0) } ?? "안 함") }
             }
             group("선물함", note: giftNotice) {
                 pill("하루 규칙대로 확인") { Task { await inbox.debugCheckIfDue(); giftNotice = "확인함" } }
@@ -362,6 +367,7 @@ struct DebugPanelView: View {
                         giftNotice = sent ? "보냄" : PetCareNotifications.shared.denied ? "권한 거절됨" : "보내지 못함"
                     }
                 }
+                pill("푸시 다시 등록") { Task { await push.sync(force: true); giftNotice = push.failure ?? (push.registeredAt == nil ? "등록할 것 없음" : "등록함") } }
                 pill("확인 기록 지우기", tint: DebugStyle.warn) { inbox.debugForget(); giftNotice = "지움" }
                 pill("번호 새로 만들기", tint: DebugStyle.warn) { store.debugResetGiftID(); inbox.debugForget(); _ = store.ensureGiftID() }
             }
