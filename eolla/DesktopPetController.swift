@@ -132,6 +132,7 @@ final class DesktopPetController {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.refreshMouseMonitor()
+                self.recoverStalledScene()
                 // 장면이 움직이는 동안은 display link가 매 프레임 검사하므로 건너뛴다. 프레임 구동이 없을 때만 일한다.
                 guard self.store.reducedMotion || self.store.renderRest else { return }
                 self.refreshMouseRouting()
@@ -453,6 +454,7 @@ final class DesktopPetController {
             return
         }
         let size = NSSize(width: 220 * store.habitat.preferences.size, height: 180 * store.habitat.preferences.size)
+        var created = false
         if panel == nil {
             let window = Self.makePanel(size: size)
             // 창 크기는 설정의 크기 배율로 직접 정한다. 호스팅 뷰가 내용 크기에 맞춘 제약을 창에 걸지 않게 한다.
@@ -461,6 +463,7 @@ final class DesktopPetController {
             hosting.sizingOptions = []
             window.contentView = hosting
             panel = window
+            created = true
         }
         guard let panel else { return }
         // 화면 공유와 녹화에서 숨기기(설정, 기본 꺼짐). 켜면 다른 앱이 이 창을 화면 캡처에 넣지 못한다.
@@ -474,7 +477,9 @@ final class DesktopPetController {
             panel.setFrame(frame, display: false)
             walkAnchor = anchor(size: size)
         }
-        if !panel.isVisible { panel.orderFrontRegardless() }
+        if !panel.isVisible {
+            if created { panel.orderFrontRegardless() } else { reattach(panel) }
+        }
         startMouseRouting()
         if store.reducedMotion { stopWandering() } else { startWandering() }
         refreshMouseRouting(force: true)
@@ -543,6 +548,45 @@ final class DesktopPetController {
             }
             return event
         }
+    }
+
+    // 펫 화면을 같은 자리의 다른 창(spare)으로 옮겨 띄우고 지금 창은 내린다. 숨겼던 펫을 다시 보일 때와
+    // 장면이 새 프레임을 받지 못할 때(recoverStalledScene) 부른다.
+    // 펫을 숨긴 채 Mac이 잠자기에 들어갔다 깨고 나서 같은 창을 다시 띄우면, 창은 보이는데 장면이 새 프레임을 그리지 않아
+    // 펫이 굳어 있었다(EOLLA-331, 2026-12-14 실기 로그: 11:38 숨김, 13:09 덮개 닫아 잠자기, 13:23 깨어남, 13:47 다시 보이기 뒤 55초 굳음).
+    // 그동안 SceneKit은 "child is already inserted in a tree" 오류를 냈고, 끌어서 다른 창으로 옮기자(handOff) 바로 풀렸다.
+    // 장면 뷰가 다른 창에 다시 붙으면 화면 갱신 신호와 그리기가 그 창의 화면에 새로 맞춰진다. 숨기기와 다시 보이기만으로는 생기지 않았다.
+    private func reattach(_ from: NSPanel) {
+        guard let content = from.contentView else {
+            from.orderFrontRegardless()
+            return
+        }
+        let to = spare ?? Self.makePanel(size: from.frame.size)
+        to.sharingType = from.sharingType
+        to.setFrame(from.frame, display: false)
+        to.ignoresMouseEvents = from.ignoresMouseEvents
+        // handOff처럼 새 창을 먼저 띄운 뒤 내용을 옮겨, 장면 뷰가 창 없는 상태를 거치지 않고 보이는 창에 바로 붙게 한다.
+        to.orderFrontRegardless()
+        to.contentView = content
+        from.contentView = NSView()
+        from.orderOut(nil)
+        from.ignoresMouseEvents = true
+        spare = from
+        panel = to
+    }
+
+    // 창이 보이고 장면이 멈추지 않았는데 2초 넘게 새 프레임이 오지 않으면 펫 화면을 다른 창으로 옮긴다(reattach).
+    // 다시 보일 때 말고도 같은 굳음이 생길 수 있어(EOLLA-261: 화면이 꺼졌다 켜진 뒤 40초 굳음) 1초마다 살핀다.
+    // 옮겨도 풀리지 않을 때 창을 계속 바꾸지 않도록 10초에 한 번만 한다.
+    private var lastReattach: TimeInterval = 0
+    private func recoverStalledScene() {
+        guard let panel, panel.isVisible, pressedPanel == nil, !isDragging,
+              sceneView?.window === panel, sceneView?.controller?.stalled == true else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastReattach >= 10 else { return }
+        lastReattach = now
+        reattach(panel)
+        refreshMouseRouting(force: true)
     }
 
     // 놓은 뒤 빈 창을 내린다. 빈 창은 움직이지 않았으므로 놓는 순간 창 정렬 앱이 맞출 창이 없다.
