@@ -21,13 +21,13 @@
 | --- | --- |
 | 코드(이벤트, 사용자 속성, 켜 둔 시간, 설정 토글) | 완료. Firebase가 없어도 빌드된다(`#if canImport(FirebaseAnalytics)`) |
 | 키체인 권한(`keychain-access-groups`) | 완료. macOS의 Firebase는 키체인에 설치 ID를 둔다 |
-| 개인정보 매니페스트 | 완료. 제품 상호작용, 구입 내역(분석 용도), 충돌 데이터, 성능 데이터, 기타 진단 데이터(앱 기능 용도, 2026-11-17 오류 보고와 함께 더함). 모두 사용자와 연결 안 함, 추적 안 함 |
+| 개인정보 매니페스트 | 완료. 제품 상호작용, 구입 내역(분석 용도), 충돌 데이터, 성능 데이터, 기타 진단 데이터(앱 기능 용도, 2026-11-17 오류 보고와 함께 더함). 추적 안 함. 2026-12-14 선물 푸시(EOLLA-330)로 사용자 ID(선물 받는 번호)를 더하고 기기 ID에 앱 기능 용도를 더해 둘 다 사용자와 연결됨으로 바꿨다. 지금 값은 아래 "App Store Connect 개인정보 라벨" 표와 같다 |
 | 오류 보고 | 완료(2026-11-17). 새 패키지 없이 앱이 잡은 오류는 `app_error`, 멈춤과 강제 종료는 MetricKit 진단(`PetDiagnostics`)으로 같은 사용 통계 길에 보낸다(아래 "오류 보고") |
 | Firebase 프로젝트와 `GoogleService-Info.plist` | 완료(2026-11-17). 프로젝트 `eolla-hidly`, 파일을 `eolla/`에 넣고 번들에 들어가는 것을 확인했다 |
 | Google 애널리틱스 연결 확인 | 사용자가 할 일. 받은 파일의 `IS_ANALYTICS_ENABLED`가 false다. 요즘 SDK는 이 값을 보지 않지만, Firebase 콘솔의 프로젝트 설정, 통합에서 Google 애널리틱스가 연결돼 있는지 한 번 본다 |
 | Swift Package 추가 | 완료(2026-11-17, 사용자가 Xcode에서 추가). Firebase 13.2.0을 넣은 Debug 빌드 성공 |
 | Xcode Cloud 설정 파일 | 스크립트 완료. 워크플로 비밀 환경 변수 `GOOGLE_SERVICE_INFO_PLIST_BASE64` 등록은 사용자가 할 일(아래 "설정 파일 관리") |
-| App Store Connect 개인정보 라벨과 개인정보처리방침 | 처리방침 갱신 완료(2026-11-17, eolla-intro). App Store Connect 라벨 아홉 가지 입력과 게시 완료(2026-11-30, EOLLA-213. 그 전까지는 "Data Not Collected"로 게시되어 있었다) |
+| App Store Connect 개인정보 라벨과 개인정보처리방침 | 처리방침 갱신 완료(2026-11-17, eolla-intro). App Store Connect 라벨 아홉 가지 입력과 게시 완료(2026-11-30, EOLLA-213. 그 전까지는 "Data Not Collected"로 게시되어 있었다). 1.2.0 제출 때 사용자 ID와 기기 ID를 고치고, 선물 절을 더한 처리방침(eolla-intro `feat/EOLLA-330-gift-privacy`)을 머지한다(아래 "1.2.0 제출 때 바꿀 것") |
 | GA4 맞춤 측정기준과 측정항목 등록 | 사용자가 할 일(아래 표) |
 
 ## 처음 켜는 순서
@@ -63,7 +63,7 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 
 1. 앱이 잡은 오류: `PetAnalytics.shared.error(area, error)`가 `app_error`를 보낸다. 값은 `area`(어디서), `error_domain`, `error_code`뿐이다. 오류 설명 글은 경로나 계정 이름이 섞일 수 있어 보내지 않는다. 같은 `area`는 한 시간에 한 번만 보낸다.
 2. 멈춤과 강제 종료: `PetDiagnostics`(MetricKit 구독)가 다음 실행 때 받은 진단을 `app_crash`, `app_hang`, `app_cpu_exception`으로 보낸다. 호출 기록(스택)은 보내지 않는다. MetricKit 진단은 App Store와 TestFlight판에서만 오고, 문제가 난 뒤 대개 하루 안에 온다.
-3. 지금 `area` 목록: `shop_load`, `purchase`, `purchase_restore`, `launch_at_login`, `notification_permission`, `notification_send`, `storage_read`, `storage_save`, `weather_fetch`, `location`. 새로 오류를 잡는 곳을 만들면 `error`를 부르고 이 목록을 갱신한다.
+3. 지금 `area` 목록: `shop_load`, `purchase`, `purchase_restore`, `launch_at_login`, `notification_permission`, `notification_send`, `storage_read`, `storage_save`, `weather_fetch`, `location`, `push_register`(Apple 푸시 등록 실패, EOLLA-330). 새로 오류를 잡는 곳을 만들면 `error`를 부르고 이 목록을 갱신한다.
 4. GA4에서 보려면 이벤트 범위 맞춤 측정기준 `area`, `error_domain`, `termination_reason`, `build`와 맞춤 측정항목 `error_code`, `hang_ms`를 등록한다. 호출 기록까지 봐야 하면 Xcode Organizer의 Crashes 탭(App Store와 TestFlight판)을 같이 본다.
 
 ## 켜 둔 시간
@@ -154,10 +154,23 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 > | 충돌 데이터, 성능 데이터 | 앱 기능 | 연결 안 됨 |
 > | 기기 ID, 구입 내역, 제품 상호작용, 대략적인 위치 | 분석 | 연결 안 됨 |
 
+> 1.2.0 제출 때 바꿀 것(2026-12-14 사용자 결정, EOLLA-330): 선물 받는 번호와 푸시 기기 토큰을 처리방침과 라벨에 넣는다. 매니페스트는 이미 바꿨다.
+>
+> 1. 식별자의 사용자 ID를 더한다. 용도는 앱 기능, 사용자와 연결됨, 추적 안 함. 선물 받는 번호(앱이 만든 무작위 번호)다. 서버가 이 번호로 선물 목록과 받은 기록을 두고, 사용자가 관리자에게 알려 주는 번호라 이메일과 묶일 수 있다.
+> 2. 기기 ID에 앱 기능 용도를 더하고 사용자와 연결됨으로 바꾼다. 선물 푸시의 기기 토큰을 선물 받는 번호와 함께 60일 두기 때문이다. 라벨은 데이터 종류마다 연결 여부가 하나라 Firebase 앱 인스턴스 ID(분석 용도)도 연결됨으로 보인다. 적게 신고하는 것보다 안전하다.
+> 3. 바꾼 뒤의 표:
+>
+> | 데이터 | 용도 | 사용자와 연결 |
+> | --- | --- | --- |
+> | 이메일 주소, 고객 지원, 기타 진단 데이터, 사용자 ID | 앱 기능 | 연결됨 |
+> | 기기 ID | 분석, 앱 기능 | 연결됨 |
+> | 충돌 데이터, 성능 데이터 | 앱 기능 | 연결 안 됨 |
+> | 구입 내역, 제품 상호작용, 대략적인 위치 | 분석 | 연결 안 됨 |
+
 1. 수집하는 데이터: 사용 데이터의 제품 상호작용, 구입 항목의 구입 내역, 식별자의 기기 ID(Firebase 앱 인스턴스 ID), 위치의 대략적인 위치, 진단의 충돌 데이터, 성능 데이터, 기타 진단 데이터(2026-11-17 오류 보고를 더하며 진단이 생김), 연락처 정보의 이메일 주소와 사용자 콘텐츠의 고객 지원(2026-11-30 피드백 보내기, EOLLA-213).
 2. 제품 상호작용, 구입 내역, 기기 ID, 대략적인 위치의 용도는 분석이고, 진단 셋의 용도는 앱 기능(충돌과 성능 문제 줄이기)이다. 모두 추적에 쓰지 않음. 이메일 주소와 고객 지원(피드백 본문)은 용도가 앱 기능이고 사용자와 연결됨이다. 피드백과 함께 보내는 진단 값이 남긴 이메일과 묶일 수 있어 기타 진단 데이터도 사용자와 연결됨으로 바꿨다(2026-11-30). 나머지는 사용자와 연결되지 않음.
 3. 대략적인 위치를 넣는 이유: 앱은 위치를 보내지 않지만 Google 문서에 "Analytics derives general location data from users' masked IP addresses"라고 되어 있다. 적게 신고하는 쪽이 심사에서 위험하므로 넣는다(2026-11-17 결정). 앱의 위치 기능(날씨)은 Apple이 처리하고 저장하지 않으므로 따로 넣지 않는다.
-4. 개인정보 매니페스트(`eolla/PrivacyInfo.xcprivacy`)도 위 아홉 가지와 같게 둔다. Firebase Analytics SDK는 자체 매니페스트에 수집 항목을 적지 않는다.
+4. 개인정보 매니페스트(`eolla/PrivacyInfo.xcprivacy`)도 라벨과 같게 둔다(2026-12-14부터 위 "1.2.0 제출 때 바꿀 것"의 열 가지). Firebase Analytics SDK는 자체 매니페스트에 수집 항목을 적지 않는다.
 5. 개인정보처리방침(https://eolla.hidly.dev/privacy/, eolla-intro 저장소의 `src/i18n/en.ts` `legal`)의 "Usage statistics and error reports" 절에 보내는 것과 보내지 않는 것, 끄는 법을 적었다(2026-11-17). 이벤트나 보내는 값이 바뀌면 그 절도 같이 고친다. 앱 설정의 개인정보 카드에 이 주소로 가는 링크가 있다.
 
 ## 새 이벤트를 더할 때
@@ -175,9 +188,10 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 4. `item_used`: 소모 아이템(슈퍼푸드)을 먹임. 펫 속성과 `item`, `left`(남은 수), `source`(items는 아이템 화면, menu는 펫 우클릭 메뉴).
 5. `item_deleted`: 카드를 지움. `item`, `kind`, 치장은 `expired`, 소모 아이템은 지운 지급 묶음의 `left`. 관리자 이름과 설명은 통계에 보내지 않는다.
 6. `item_hidden`, `item_unhidden`: 카드를 숨기거나 다시 보임.
-7. `gift_notified`: 하루 한 번 확인에서 새 선물을 찾아 알림을 보냄. `count`.
+7. `gift_notified`: 하루 한 번 확인에서 새 선물을 찾아 알림을 보냄. `count`. 서버가 푸시로 알린 선물(`pushedAt`)은 세지 않는다(EOLLA-330).
 8. `gift_notification_opened`: 선물 알림을 눌러 아이템 화면을 엶.
 9. `gift_unreadable`: 선물 목록에서 이 버전이 읽지 못해 뺀 선물과 받은 기록이 있음. `count`. 서버 형식이 어긋난 것을 알아채는 데 쓴다(EOLLA-300).
+10. `gift_push_received`: 앱이 켜져 있을 때 선물 푸시가 옴(EOLLA-330). 값은 없다. 같은 푸시가 두 곳으로 와도 10초 안에는 한 번만 남긴다. 앱이 꺼져 있을 때 온 푸시는 시스템이 보여 세지 않고, 눌러 열면 `gift_notification_opened`로 남는다.
 
 ### 보물상자 (EOLLA-295)
 

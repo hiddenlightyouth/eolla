@@ -1025,8 +1025,10 @@ final class PetStore: ObservableObject {
         updatePreferences { $0.careReminders = enabled }
     }
 
+    // 숨긴 펫은 먹일 수 없으므로(canFeed) 간식과 물을 달라고 알리지 않는다(EOLLA-329). 전에는 숨겨 둔 동안에도 알림이 왔다.
+    // 게이지는 숨긴 동안에도 그대로 줄고(성장과 같다), 다시 보이면 평소 규칙대로 알린다.
     private func checkCareReminder(_ now: TimeInterval) {
-        guard habitat.preferences.careReminders != false, !sleeping, !sessionLocked, lockedAt == nil,
+        guard habitat.preferences.careReminders != false, petShown, !sleeping, !sessionLocked, lockedAt == nil,
               meal == nil, let pet = current, pet.stage != .egg,
               careRequest == nil, now - lastCareAttempt >= 60 else { return }
         let care = careState
@@ -1226,6 +1228,8 @@ final class PetStore: ObservableObject {
         habitat.giftID = id
         habitat.updatedAt = Date()
         save()
+        // 번호를 만들자마자 푸시를 등록한다(EOLLA-330). 번호를 관리자에게 알려 주면 곧 선물이 오기 때문이다.
+        Task { await PetPush.shared.sync() }
         return id
     }
 
@@ -1723,7 +1727,10 @@ final class PetStore: ObservableObject {
     }
 
     func updatePreferences(_ change: (inout PetPreferences) -> Void) {
+        let wasShown = petShown
         change(&habitat.preferences)
+        // 숨기면 이미 보낸 돌봄 알림도 알림 센터에서 지운다(EOLLA-329). 보내는 중인 알림은 cancel이 세대를 올려 스스로 지운다.
+        if wasShown, !petShown { PetCareNotifications.shared.cancel() }
         save(toCloud: false)
         desktop?.sync()
     }
@@ -2873,11 +2880,11 @@ final class PetStore: ObservableObject {
     }
 
     // 실제 규칙대로 확인한다: 두 게이지를 0%로 만들고 1분 간격 제한을 풀어 바로 확인한다.
-    // 돌봄 알림 설정이 꺼져 있거나 자는 중, 먹는 중, 알이면 규칙대로 나가지 않는다.
+    // 돌봄 알림 설정이 꺼져 있거나 숨긴 중, 자는 중, 먹는 중, 알이면 규칙대로 나가지 않는다.
     func debugCareDue() {
         debugCare(fullness: 0, hydration: 0)
         lastCareAttempt = -60
-        debugNotice = habitat.preferences.careReminders != false ? "규칙 확인함" : "돌봄 알림이 꺼져 있음"
+        debugNotice = habitat.preferences.careReminders == false ? "돌봄 알림이 꺼져 있음" : petShown ? "규칙 확인함" : "펫이 숨어 있어 보내지 않음"
         checkCareReminder(ProcessInfo.processInfo.systemUptime)
     }
 

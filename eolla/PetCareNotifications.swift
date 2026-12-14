@@ -145,6 +145,7 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
     }
 
     // 새 선물 알림(PetGiftInbox, EOLLA-292). 돌봄 알림 권한을 같이 쓰고 새로 묻지 않는다. 누르면 아이템 화면을 연다(onGift).
+    // 관리자가 보낸 선물은 서버가 같은 문구로 푸시를 보낸다(EOLLA-330, PetPush). 푸시도 apns-collapse-id가 같은 식별자라 이 알림과 바뀐다.
     static let giftIdentifier = "eolla.gift"
     var onGift: (() -> Void)?
 
@@ -169,16 +170,24 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        // 앱이 앞에 있을 때 온 선물 푸시도 배너로 보이고, 선물함을 바로 새로 받는다(EOLLA-330).
+        let userInfo = notification.request.content.userInfo
+        if PetPush.isGift(userInfo) {
+            let gift = PetPush.giftID(userInfo)
+            Task { @MainActor in PetGiftInbox.shared.pushArrived(gift: gift) }
+        }
         completionHandler([.banner, .sound])
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         let identifier = response.notification.request.identifier
+        // 선물 푸시(EOLLA-330)는 식별자 대신 서버가 붙인 데이터로 가린다.
+        let gift = PetPush.isGift(response.notification.request.content.userInfo)
         Task { @MainActor in
             // 업데이트 알림을 누르면 App Store를 연다(EOLLA-234). 선물 알림은 아이템 화면을 연다(EOLLA-292). 나머지는 돌봄 알림이라 관리 화면을 연다.
             if identifier == PetCareNotifications.updateIdentifier {
                 AppUpdate.shared.openStore(from: "notification")
-            } else if identifier == PetCareNotifications.giftIdentifier {
+            } else if identifier == PetCareNotifications.giftIdentifier || gift {
                 PetCareNotifications.shared.onGift?()
             } else {
                 PetCareNotifications.shared.onOpen?()
