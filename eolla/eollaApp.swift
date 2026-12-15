@@ -70,6 +70,9 @@ private struct MenuBarLabel: View {
     @State private var cap: CGFloat = 1
     // 숨기기와 보이기 전환 동안 그릴 아이콘. 전환이 끝나면 nil로 돌아간다.
     @State private var transition: MenuBarIcon?
+    // 도는 전환이 끝난 뒤 보일 아이콘. 전환 도중에 상태가 또 바뀌면 이 값과 견주고 고친다(EOLLA-334).
+    // 전에는 아직 바뀌지 않은 icon과 견줘, 숨기는 전환 도중 다시 보이면 바뀐 것이 없다고 보고 전환이 끝나며 빈 껍데기로 남았다.
+    @State private var target: MenuBarIcon?
     // 새 알 느낌표. 아이콘 종류처럼 바뀔 때만 다시 그린다.
     @State private var newEgg: Bool?
     @State private var hops = 0
@@ -91,9 +94,14 @@ private struct MenuBarLabel: View {
             .onReceive(store.objectWillChange.receive(on: RunLoop.main)) { _ in
                 let next = store.menuBarIcon
                 if store.menuBarNewEgg != mark { newEgg = store.menuBarNewEgg }
-                if next != shown {
+                let settled = target ?? shown
+                if next != settled {
                     // 숨길 때는 알이 열려 빈 껍데기가 되고, 다시 보이면 뚜껑이 닫힌 뒤 폴짝 뛴다.
-                    if next == .away, shown != .away { change(to: next, through: .leave) } else if shown == .away, next != .away { change(to: next, through: .comeBack) } else { icon = next }
+                    if next == .away, settled != .away { change(to: next, through: .leave) }
+                    else if settled == .away, next != .away { change(to: next, through: .comeBack) }
+                    // 전환 도중에 숨김과 상관없는 것(자기, 부화 대기)만 바뀌면 전환이 끝날 때 그 아이콘으로 둔다.
+                    else if target != nil { target = next }
+                    else { icon = next }
                 }
                 if store.menuBarHops != hops {
                     hops = store.menuBarHops
@@ -104,6 +112,8 @@ private struct MenuBarLabel: View {
             .onDisappear {
                 player?.cancel()
                 player = nil
+                if let target { icon = target }
+                target = nil
                 transition = nil
                 tilt = 0
                 lift = 0
@@ -127,7 +137,8 @@ private struct MenuBarLabel: View {
         tilt = 0
         lift = 0
         cap = 1
-        guard !store.reducedMotion else { icon = next; return }
+        guard !store.reducedMotion else { icon = next; target = nil; return }
+        target = next
         player = Task { @MainActor in
             guard !Task.isCancelled else { return }
             transition = .away
@@ -143,9 +154,11 @@ private struct MenuBarLabel: View {
             tilt = 0
             lift = 0
             cap = 1
-            icon = next
+            let settled = target ?? next
+            icon = settled
+            target = nil
             player = nil
-            if motion == .comeBack { play(.hop, on: next) }
+            if motion == .comeBack { play(.hop, on: settled) }
         }
     }
 
