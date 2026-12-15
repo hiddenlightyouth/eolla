@@ -1,6 +1,7 @@
 import AppKit
 import SceneKit
 import SwiftUI
+import os
 
 @MainActor
 final class DesktopPetController {
@@ -575,16 +576,19 @@ final class DesktopPetController {
         panel = to
     }
 
-    // 창이 보이고 장면이 멈추지 않았는데 2초 넘게 새 프레임이 오지 않으면 펫 화면을 다른 창으로 옮긴다(reattach).
-    // 다시 보일 때 말고도 같은 굳음이 생길 수 있어(EOLLA-261: 화면이 꺼졌다 켜진 뒤 40초 굳음) 1초마다 살핀다.
-    // 옮겨도 풀리지 않을 때 창을 계속 바꾸지 않도록 10초에 한 번만 한다.
+    // 창이 보이고 장면이 멈추지 않았는데 2초 넘게 새 프레임이 오지 않거나, 프레임은 도는데 장면 뷰가 그리지 않으면
+    // 펫 화면을 다른 창으로 옮긴다(reattach, PetSceneController.stall).
+    // 다시 보일 때 말고도 같은 굳음이 생길 수 있어(EOLLA-261: 화면이 꺼졌다 켜진 뒤 40초 굳음, EOLLA-332: 다른 창을 연 뒤 굳은 채 미끄러짐) 1초마다 살핀다.
+    // 옮겨도 풀리지 않을 때 창을 계속 바꾸지 않도록 10초에 한 번만 한다. 원인을 좁힐 수 있게 풀어 준 때와 까닭을 시스템 로그에 남긴다(EOLLA-333).
     private var lastReattach: TimeInterval = 0
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "dev.hidly.eolla", category: "desktop")
     private func recoverStalledScene() {
         guard let panel, panel.isVisible, pressedPanel == nil, !isDragging,
-              sceneView?.window === panel, sceneView?.controller?.stalled == true else { return }
+              sceneView?.window === panel, let stall = sceneView?.controller?.stall else { return }
         let now = ProcessInfo.processInfo.systemUptime
         guard now - lastReattach >= 10 else { return }
         lastReattach = now
+        Self.log.notice("scene stalled (\(stall.rawValue, privacy: .public)), moving pet to another window. occlusion=\(panel.occlusionState.rawValue, privacy: .public) window=\(panel.windowNumber, privacy: .public)")
         reattach(panel)
         refreshMouseRouting(force: true)
     }
