@@ -582,11 +582,20 @@ final class DesktopPetController {
     // 옮겨도 풀리지 않을 때 창을 계속 바꾸지 않도록 10초에 한 번만 한다. 원인을 좁힐 수 있게 풀어 준 때와 까닭을 시스템 로그에 남긴다(EOLLA-333).
     private var lastReattach: TimeInterval = 0
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "dev.hidly.eolla", category: "desktop")
+    // 굳음을 처음 본 때와 이 살피기가 마지막으로 돈 때. 두 번 이어서 보여야 옮긴다.
+    // 메인 스레드가 2초 넘게 바쁘면(앱을 막 켰을 때 모델 풀기, 느린 Mac) 프레임도 이 타이머도 같이 밀려, 풀리자마자 한 번은 굳은 것처럼 보인다.
+    // 가상 머신에서 앱을 켤 때마다 한 번씩 창을 괜히 옮겼다(EOLLA-337). 타이머가 밀렸으면 이번 차례는 세지 않는다.
+    private var stallSeenAt: TimeInterval?
+    private var lastStallCheck: TimeInterval = 0
     private func recoverStalledScene() {
-        guard let panel, panel.isVisible, pressedPanel == nil, !isDragging,
-              sceneView?.window === panel, let stall = sceneView?.controller?.stall else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastReattach >= 10 else { return }
+        let late = now - lastStallCheck > 1.6
+        lastStallCheck = now
+        guard !late, let panel, panel.isVisible, pressedPanel == nil, !isDragging,
+              sceneView?.window === panel, let stall = sceneView?.controller?.stall else { stallSeenAt = nil; return }
+        guard let seen = stallSeenAt else { stallSeenAt = now; return }
+        guard now - seen >= 0.9, now - lastReattach >= 10 else { return }
+        stallSeenAt = nil
         lastReattach = now
         Self.log.notice("scene stalled (\(stall.rawValue, privacy: .public)), moving pet to another window. occlusion=\(panel.occlusionState.rawValue, privacy: .public) window=\(panel.windowNumber, privacy: .public)")
         reattach(panel)

@@ -2077,7 +2077,7 @@ EOLLA-261 조사 중 실기 로그로 찾았다.
 3. 고친 것:
    1. `PetSCNView`에 렌더러 대리자 `RenderWatch`를 늘 붙여 장면 뷰가 한 장을 그린 때(`lastRender`)를 적는다. 렌더 스레드에서는 잠금 안에서 시각만 적는다. 끌기의 그림 지우기(`afterFrames`)도 이것으로 옮기고 `FrameWatcher`는 지웠다.
    2. `PetSceneController.stall`: 1번(`tick`이 2초 넘게 없음) 말고도, `tick`이 0.5초 안에 돌았고 몸이 움직이는 중(걷기, 들림, 숨쉬기)이고 `isPlaying`인데 2초 넘게 그린 장이 없으면 `render`다. 알은 가만히 있으면 그릴 것이 없어 보지 않는다. 장면이 다시 돌거나(`pause(false)`, `drive`), 장면 뷰가 다른 창에 붙거나, `isPlaying`이 켜지면 세기를 처음부터 한다(`restartRenderWatch`).
-   3. `recoverStalledScene`은 둘 다 같은 방식(`reattach`)으로 푼다. 풀 때마다 까닭, 창 가려짐 상태, 창 번호를 시스템 로그에 남긴다. 보는 법: `log show --predicate 'process == "Eolla" AND category == "desktop"' --info`.
+   3. `recoverStalledScene`은 둘 다 같은 방식(`reattach`)으로 푼다. 풀 때마다 까닭, 창 가려짐 상태, 창 번호를 시스템 로그에 남긴다. 보는 법: `log show --predicate 'process == "Eolla" AND category == "desktop"' --info`. 굳음은 1초 간격의 두 차례 살피기에서 이어서 보여야 풀고, 살피기 타이머 자체가 1.6초 넘게 밀렸으면(메인 스레드가 바빴음) 그 차례는 세지 않는다. 가상 머신에서 앱을 켤 때마다 시작 직후 한 번씩 `tick` 굳음으로 잘못 보고 창을 옮겼다(EOLLA-337).
    4. `tick`은 신호의 시각이 실제 시각과 1초 넘게 어긋나면 실제 시각을 쓰고, `lastTick`이 실제 시각보다 1초 넘게 앞서 있으면 되돌린다.
 4. 확인: Debug 빌드 성공, `check-pet-state` 통과. 이 Mac은 밤새 잠겨 있어 실제 화면에서 굳음을 재현하고 풀리는지는 보지 못했다. 다시 생기면 위 로그에 `render`가 찍히는지, `tick`이 찍히는지로 원인을 가른다. 아무것도 찍히지 않고 굳으면 그림은 그려지는데 창 서버가 새 그림을 합성하지 않는 경우라 다른 방법이 필요하다.
 5. Windows판은 SceneKit과 AppKit 창을 쓰지 않고 Jira 라벨도 macOS뿐이라 고치지 않았다.
