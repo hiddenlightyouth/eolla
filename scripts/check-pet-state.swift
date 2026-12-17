@@ -424,9 +424,10 @@ struct PetStateChecks {
         precondition(store.resting.isEmpty && store.doorEgg == nil, "재설정하면 쉬는 펫과 문 앞 알도 비움")
         precondition(!store.grownPets.contains { $0.id == grownOut.id } && store.habitat.removedPetIDs?.contains(grownOut.id) == true, "재설정하면 데리고 나와 있던 다 자란 펫도 지우고 ID를 남김")
         store.adopt()
-        // 온보딩: 미리 뽑은 종과 지은 이름으로 분양한다.
+        // 온보딩: 미리 뽑은 종과 지은 이름으로 분양한다. 온보딩처럼 무료 종만 뽑는다(ContentView, allowPaid: false).
+        // 유료까지 뽑으면 3% 확률로 사지 않은 유료 품종이 걸려 adopt가 다른 무료 종으로 바꿔 주고, 이 검사가 가끔 멈췄다.
         store.abandon()
-        let drawn = store.drawSpecies()
+        let drawn = store.drawSpecies(allowPaid: false)
         store.adopt(species: drawn, color: "rose", name: "아주아주아주아주아주 긴 이름입니다")
         precondition(store.current?.color == PetContent.resolveColor(species: drawn, "rose") && (PetContent.colors(species: drawn).isEmpty || PetContent.colors(species: drawn).contains { $0.id == store.current?.color }), "온보딩에서 뽑은 색으로 분양(털색이 없는 시험 종족은 예전 팔레트)")
         precondition(store.current?.species == drawn && store.current?.name?.count == PetStore.nameLimit, "지정한 종과 이름으로 분양")
@@ -438,7 +439,7 @@ struct PetStateChecks {
         store.habitat.current?.family = "lizard"
         precondition(store.foods(.snack).map(\.id) == ["cricket", "fruit"] && store.foods(.drink).map(\.id) == ["water"], "도마뱀 음식 메뉴")
         precondition(PetFood.menu(family: "test-turtle").map(\.id) == ["sponge", "water"], "종족마다 다른 음식")
-        precondition(PetFood.menu(family: "cat").map(\.id) == ["fish", "chicken", "water"] && PetFood.menu(family: "dog").map(\.id) == ["bone", "sweetpotato", "water"] && PetFood.menu(family: "turtle").map(\.id) == ["sponge", "jellyfish", "water"], "고양이와 강아지 음식")
+        precondition(PetFood.menu(family: "cat").map(\.id) == ["fish", "chicken", "water"] && PetFood.menu(family: "dog").map(\.id) == ["bone", "sweetpotato", "water"] && PetFood.menu(family: "turtle").map(\.id) == ["jellyfish", "fruit", "water"], "고양이와 강아지 음식")
         precondition(PetContent.family(of: "cheese")?.id == "cat" && PetContent.family(of: "nureong")?.id == "dog", "종으로 종족 찾기")
         // 유료 품종: 무작위 알에서는 나오지 않고, 사지 않았으면 골라도 무료 종으로 받는다. 없앤 품종은 남은 무료 품종으로 옮긴다.
         for family in ["cat", "dog"] {
@@ -617,11 +618,57 @@ struct PetStateChecks {
         recovery.save()
         precondition(recovery.storageMessage != nil && recovery.current == nil)
         precondition(defaults.data(forKey: "eolla.habitat.v1") == corrupt, "손상 원본 보존")
-        // 개발자 전용 숨긴 종족(바다거북): 기록은 읽히지만 새 알, 도감 목록에는 나오지 않는다.
-        precondition(PetContent.family(of: "hawksbill")?.id == "turtle" && PetContent.allFamilies.contains { $0.id == "turtle" }, "숨긴 종족도 찾을 수 있어야 함")
-        precondition(!PetContent.families.contains { $0.id == "turtle" }, "숨긴 종족은 보이는 목록에서 빠져야 함")
-        for _ in 0..<200 { precondition(PetContent.drawSpecies(excluding: []) != "hawksbill", "숨긴 종은 새 알로 나오면 안 됨") }
+        // 거북은 공개한 종족이다(2026-12-17). 무료는 대모거북과 육지거북, 유료는 숲 정원과 산호 정원 거북이고 유료 둘은 전체 해금 묶음에 든다.
+        precondition(PetContent.family(of: "hawksbill")?.id == "turtle" && PetContent.families.contains { $0.id == "turtle" }, "거북 종족 공개")
+        precondition(PetContent.species("forest")?.paid == true && PetContent.species("coral")?.paid == true && PetContent.species("tortoise")?.paid == false && PetContent.species("hawksbill")?.paid == false, "거북 유료 둘, 무료 둘")
+        precondition(BreedShop.bundleSpecies.isSuperset(of: ["forest", "coral", "russianblue", "poodle"]), "전체 해금 묶음에 모든 유료 품종")
+        precondition(PetContent.allFamilies.filter { $0.hidden == true }.allSatisfy { family in family.species.allSatisfy { !BreedShop.bundleSpecies.contains($0.id) } }, "숨긴 종족의 유료 품종은 묶음에 넣지 않음")
         precondition(PetSceneController.hasModel("turtle-grown-hawksbill-walk") && PetSceneController.hasModel("turtle-baby-hawksbill-sleep"), "바다거북 자세 모델")
+        // 물범은 1.2.0부터 보이는 종족이다. 바다코끼리는 유료 품종이라 무료 알에서는 3%로만 나온다.
+        precondition(PetContent.families.contains { $0.id == "seal" } && PetContent.species("walrus")?.paid == true && PetContent.species("harp")?.paid == false, "물범 종족 공개, 바다코끼리 유료")
+        // 모든 종족(숨긴 종족 포함)의 종마다 단계 모델이 있어야 한다. 종족 JSON에 종을 더하고 pet-models.json을 다시 만들지 않으면 디버그 창에서 그 종으로 바꿨을 때 펫이 사라졌다(물범, 2026-12-17).
+        for family in PetContent.allFamilies { for item in family.species { for stage in PetStage.allCases where stage != .egg {
+            precondition(PetSceneController.hasModel(family.modelID(stage: stage, species: item.id)), "\(family.id)/\(item.id) \(stage.rawValue) 모델이 pet-models.json에 없음")
+        } } }
+        // 등 위 친구(숲 정원의 새, 산호 정원의 물고기)는 어른 앉기와 걷기 모델에만 있고, 길을 따라가는 동안 끊기지 않고 등 위의 어떤 칸도 뚫지 않는다(EOLLA-263).
+        for id in ["turtle-baby-forest", "turtle-little-coral", "turtle-grown-forest-sleep", "turtle-grown-coral-sleep", "turtle-grown-hawksbill"] {
+            precondition(PetSceneController.model(id)?.buddy == nil, "\(id)에는 등 위 친구가 없음")
+        }
+        for id in ["turtle-grown-forest", "turtle-grown-forest-walk", "turtle-grown-coral", "turtle-grown-coral-walk"] {
+            guard let model = PetSceneController.model(id), let plan = model.buddy else { preconditionFailure("\(id) 등 위 친구의 길") }
+            // 길이 여럿이면(무작위로 고르는 길) 모두 같은 첫 점에서 시작해 돌아오고, 하나하나 끊기거나 뚫지 않아야 한다.
+            precondition((plan.loops?.count ?? 1) >= 3, "\(id) 친구의 길은 여럿")
+            for index in 0..<(plan.loops?.count ?? 1) {
+                let total = PetSceneController.buddyLength(plan.loop(index))
+                let start = PetSceneController.buddyPose(plan, loop: index, at: 0)
+                precondition(simd_distance(start.position, SIMD3(plan.center[0], plan.center[1], plan.center[2])) < 0.001 && abs(start.yaw) < 0.001, "\(id) \(index)번 길 친구는 만든 자리에서 출발")
+                let loop = PetSceneController.buddyPose(plan, loop: index, at: total)
+                precondition(simd_distance(loop.position, start.position) < 0.001 && abs(remainder(loop.yaw, 2 * .pi)) < 0.001, "\(id) \(index)번 길 친구의 길은 한 바퀴 돌아 제자리와 처음 방향")
+                let mine = model.cells.filter { $0.part == "buddy" }, rest = model.cells.filter { $0.part != "buddy" }
+                var last = start
+                for k in 1...Int(total * 120) {
+                    let pose = PetSceneController.buddyPose(plan, loop: index, at: Double(k) / 120)
+                    precondition(simd_distance(pose.position, last.position) < 0.1 && abs(remainder(pose.yaw - last.yaw, 2 * .pi)) < 0.2, "\(id) \(index)번 길 친구가 \(Double(k) / 120)초에 튐")
+                    last = pose
+                    guard k % 6 == 0 else { continue }
+                    // 위에서 본 돌린 칸과 곧은 칸의 분리축 검사, 높이 구간 검사.
+                    let co = cos(pose.yaw), si = sin(pose.yaw)
+                    for cell in mine {
+                        let lx = cell.p[0] - plan.center[0], ly = cell.p[1] - plan.center[1], lz = cell.p[2] - plan.center[2]
+                        let c = SIMD2(pose.position.x + lx * co + lz * si, pose.position.z - lx * si + lz * co), y = pose.position.y + ly
+                        let h = SIMD2(cell.s[0] / 2, cell.s[2] / 2), u = SIMD2(co, -si), v = SIMD2(si, co)
+                        for other in rest where abs(other.p[1] - y) < (other.s[1] + cell.s[1]) / 2 - 0.02 {
+                            let d = SIMD2(other.p[0], other.p[2]) - c, oh = SIMD2(other.s[0] / 2, other.s[2] / 2)
+                            let apart = [SIMD2<Float>(1, 0), SIMD2(0, 1), u, v].contains { ax in
+                                let reach = h.x * abs(simd_dot(ax, u)) + h.y * abs(simd_dot(ax, v)) + oh.x * abs(ax.x) + oh.y * abs(ax.y)
+                                return abs(simd_dot(d, ax)) >= reach - 0.02
+                            }
+                            precondition(apart, "\(id) \(index)번 길 친구가 \(Double(k) / 120)초에 \(other.part) \(other.slot) 칸을 뚫음")
+                        }
+                    }
+                }
+            }
+        }
         do {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try Data().write(to: directory)
@@ -1066,6 +1113,6 @@ struct PetStateChecks {
             slots.removePersistentDomain(forName: suite)
         }
         print("Passed: full slots")
-        print("Passed: family data, deferred growth, feeding, weather, removed places data, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, friends at home and door egg, friend swap state, cloud merge of friends, chosen adoption, cloud consent, corrupt data preservation, hidden turtle, pet switching")
+        print("Passed: family data, deferred growth, feeding, weather, removed places data, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, friends at home and door egg, friend swap state, cloud merge of friends, chosen adoption, cloud consent, corrupt data preservation, turtle release, pet switching")
     }
 }

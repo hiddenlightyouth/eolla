@@ -2,7 +2,9 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-17. 종족마다 음식을 실제 식성에 맞춰 간식 둘과 물로 바꾸고 좋아하는 음식을 종족마다 하나로 맞췄다(FB-6, [feature-feeding.md](feature-feeding.md)의 "종족별 음식"). 고양이는 생선과 닭고기 퓨레, 강아지는 뼈 간식과 고구마, 도마뱀은 귀뚜라미와 과일 퓨레, 바다거북은 해면과 해파리를 먹는다. 채소는 뺐고 새 음식 모델 다섯(닭고기 퓨레, 고구마, 조개, 해면, 해파리)을 `scripts/food-models.mjs`에 더했다. 저장 형식은 그대로다.
+> 마지막 갱신 2026-12-17. 거북 종족 네 종(대모거북, 육지거북 무료, 숲 정원 거북, 산호 정원 거북 유료)을 1.2.0에 공개했다(EOLLA-263). 숲 정원 거북 어른의 새와 산호 정원 거북 어른의 물고기는 등 위 친구(`buddy` 부위)로, 생성기(`scripts/models/buddy.mjs`)가 미리 검사한 길 여러 개(`VoxelModel.Buddy.loops`) 가운데 한 바퀴마다 하나를 무작위로 골라 늘 돌아다닌다(`PetSceneController.moveBuddy`). 거북은 잠들고 깰 때 머리와 팔다리만 0.2초에 쏙 들어가고 나오며(`beginMorph`의 `shell`), 자는 동안 천천히 흔들거리고, 들면 평소 자세로 버둥거리고, 맥북을 75%로 줄여 뚜껑을 눕힌다. 전체 해금 묶음(`BreedShop.bundleSpecies`)은 보이는 종족의 유료 품종을 모두 담는다.
+
+> 2026-12-17. 종족마다 음식을 실제 식성에 맞춰 간식 둘과 물로 바꾸고 좋아하는 음식을 종족마다 하나로 맞췄다(FB-6, [feature-feeding.md](feature-feeding.md)의 "종족별 음식"). 고양이는 생선과 닭고기 퓨레, 강아지는 뼈 간식과 고구마, 도마뱀은 귀뚜라미와 과일 퓨레, 바다거북은 해면과 해파리를 먹는다. 채소는 뺐고 새 음식 모델 다섯(닭고기 퓨레, 고구마, 조개, 해면, 해파리)을 `scripts/food-models.mjs`에 더했다. 저장 형식은 그대로다.
 
 > 2026-12-17. 공지사항을 더했다(`PetNoticeBoard`, `PetNoticesView`, `PetMarkdown`, EOLLA-339, [feature-notices.md](feature-notices.md)). 관리자 페이지에서 마크다운으로 쓴 공지를 앱이 `GET /v1/notices`로 하루에 한 번(켤 때, 1시간마다, 공지사항을 열 때 10분이 지났으면) 받아 첫 화면 오른쪽 아래 "공지사항" 링크로 보여 준다. 안 읽은 새 공지(30일 안)가 있으면 링크와 목록에 금색 점을 찍는다. 이 Mac에만 `notices.checkedAt`, `notices.list`, `notices.read`를 새로 둔다. 같은 날 두 가지를 고쳤다. 관리 창 무대는 이제 다른 앱을 쓰는 동안에도 창이 화면에 보이면 계속 움직이고, 창이 가려지거나 최소화되거나 앱이 숨겨질 때만 멈춘다(`LivingPetView.resting`, 환경 값 `petGlassVisible`, 사용자 요청). 이벤트 자세히 보기는 창 전체를 덮는 화면으로 바꿔 테마 그림이 창의 왼쪽 끝부터 오른쪽 끝, 맨 위(신호등 단추 뒤)까지 펼쳐지고 그 위에 제목과 기간을 얹는다. 시작 전 이벤트의 보상 버튼 문구는 "아직 수령할 수 없음"이다. 앱이 서버를 쓰는 기능은 서버가 안 돼도 앱을 쓸 수 있어야 한다(`AGENTS.md` 코드 규칙 6).
 
@@ -161,16 +163,18 @@
 | `eolla/Resources/lizard.family.json` | 도마뱀 종족 데이터: 분류, 이름, 단계별 모델 규칙, 종 둘(볏도마뱀붙이, 목도리도마뱀)과 비중, 없앤 종을 옮기는 표(`retired`), 식성(먹는 음식과 종마다 좋아하는 음식) |
 | `eolla/PetEffects.swift` | 반짝임, 비와 눈, 하트, 거품 같은 겹침 효과. 모델과 무관하게 재사용하며 클릭 판정에서 제외. 먹이 블록의 클릭 제외 마스크(`foodMask`)도 여기 둔다 |
 | `eolla/DesktopPetController.swift` | 투명 NSPanel, 표면 기준 마우스 라우팅, 드래그와 화면 안 위치 보정, 놓아 둔 자리 둘레 옆으로 돌아다니기(110pt 안, 위아래 오르내리기는 2026-11-19에 뺐다), 클릭 통과는 값이 바뀔 때만 쓴다(`passThrough`), 먹이까지 걷는 동안과 그 전에 창을 정수 pt로 옮기고 남는 소수는 장면으로 넘기기(`mealRoom`, `mealWalk(to:)`, `mealEnded`, 누르거나 끄는 중이면 끌기 기준점 `pressOrigin`도 같이 옮기고 끄는 동안에는 먹이 장면이 창을 옮기지 않음, EOLLA-288, EOLLA-307) |
-| `eolla/Resources/pet-models.json` | 알, 도마뱀(아기, 꼬마, 어른 두 종), 고양이(무료 셋, 유료 넷)와 강아지(무료 셋, 유료 다섯), 바다거북(개발자 전용)의 단계 셋, 앉기, 걷기, 잠, 들림(`-hold`, 바다거북 제외) 자세, 총 206개 모델(강아지 96, 고양이 84, 도마뱀과 알 17, 바다거북 9). 칸 종류 표와 이어지는 칸 묶음으로 적은 압축 형식이라 약 2.2MB다(2026-11-25, EOLLA-43, 전에는 12.3MB). 모델마다 품종 버릇(`quirk`)을 담는다. 모델마다 단계(`stage`)와 품종 털색(`coat`)을 담는다. 눈꺼풀(감은 눈) 부위 포함. 생성물이라 직접 고치지 않는다 |
+| `eolla/Resources/pet-models.json` | 알, 도마뱀(아기, 꼬마, 어른 두 종), 고양이(무료 셋, 유료 넷)와 강아지(무료 셋, 유료 다섯), 거북(네 종)의 단계 셋, 앉기, 걷기, 잠, 들림(`-hold`, 바다거북 제외) 자세, 총 206개 모델(강아지 96, 고양이 84, 도마뱀과 알 17, 바다거북 9). 칸 종류 표와 이어지는 칸 묶음으로 적은 압축 형식이라 약 2.2MB다(2026-11-25, EOLLA-43, 전에는 12.3MB). 모델마다 품종 버릇(`quirk`)을 담는다. 모델마다 단계(`stage`)와 품종 털색(`coat`)을 담는다. 눈꺼풀(감은 눈) 부위 포함. 생성물이라 직접 고치지 않는다 |
 | `scripts/models/build.mjs` | 펫 모델 생성 입구. 종족 파일의 앉은 모델에 걷기, 잠, 들림 자세, 감은 눈, 혀를 더해 `pet-models.json`을 쓴다 (`node scripts/models/build.mjs`) |
 | `scripts/models/face.mjs` | 얼굴 공식(점 눈, 진한 볼, 감은 눈). 값 하나를 고치면 모든 종족에 반영된다 |
 | `scripts/models/voxel.mjs`, `shapes.mjs` | 블록 쌓기 도구와 여러 종족이 같이 쓰는 부품(꼬리 선, 둥근 꼬리, 발, 기울기) |
 | `scripts/models/poses.mjs` | 앉은 모델에서 걷기와 C자 잠 자세를 만든다(머리는 그대로 옮기고 몸통, 다리, 꼬리를 새로 쌓음). 걷는 고양이와 강아지의 품종 꼬리(`DOG_TAILS`, `breedTail`)도 여기 있다 |
-| `scripts/models/species/*.mjs` | 종족 파일(`egg`, `lizard`, `cat`, `dog`, `turtle`). 새 종족은 여기에 파일을 더하고 `build.mjs`의 목록에 넣는다 |
+| `scripts/models/species/*.mjs` | 종족 파일(`egg`, `lizard`, `cat`, `dog`, `turtle`, `seal`). 새 종족은 여기에 파일을 더하고 `build.mjs`의 목록에 넣는다 |
 | `scripts/models/mammal.mjs` | 네 발로 앉는 포유류 공용 몸(둥근 머리, 몸통, 앞다리 armL/armR, 뒷다리, 둥근 발). 고양이와 강아지가 같이 쓴다 |
 | `eolla/Resources/cat.family.json`, `dog.family.json` | 고양이, 강아지 종족 데이터(품종, 모델 이름 규칙, 먹이) |
 | `scripts/friend-rough-draft.mjs` | 코끼리, 거북이 러프 생성기(앱에는 아직 없음) |
-| `scripts/models/species/turtle.mjs`, `eolla/Resources/turtle.family.json` | 사용자 개인 캐릭터 바다거북(대모거북). 숨긴 종족이라 디버그 창에서만 고른다. 쉬기, 헤엄, 잠 자세를 직접 만들고 앱은 헤엄 걸음(`gait: swim`)과 거품 버릇을 쓴다 |
+| `scripts/models/species/seal.mjs`, `eolla/Resources/seal.family.json` | 물범 종족(1.2.0 공개): 점박이물범, 하프물범, 유료 바다코끼리(`dev.hidly.eolla.breed.walrus`). 앉기, 기어가기, 잠 모델을 직접 만든다(`custom.poses`). 앱은 `gait: undulate`(앉은 물범)와 `gait: lie`(엎드린 하프물범, `keyLies`), 버릇 `wave`, `banana`, `proud`를 쓴다 |
+| `scripts/models/buddy.mjs` | 등 위 친구(숲 정원 거북의 새, 산호 정원 거북의 물고기)가 다닐 길을 만든다. 새는 등 위 쉴 자리를 잇는 깡총 길, 물고기는 산호 위를 넘는 타원이고, 모두 같은 첫 점에서 시작해 돌아오는 길을 여럿 만든다. 앱과 같은 식으로 따라가며 다른 칸과 겹치지 않는지 검사한다 |
+| `scripts/models/seaTurtle.mjs`, `scripts/models/species/turtle.mjs`, `eolla/Resources/turtle.family.json` | 거북 종족(1.2.0 공개). 무료 대모거북과 육지거북, 유료 숲 정원 거북(`dev.hidly.eolla.breed.forest`)과 산호 정원 거북(`dev.hidly.eolla.breed.coral`). 공용 몸(`seaTurtle.mjs`)이 머리, 목, 얼굴, 구멍과 쉬기, 헤엄, 잠 자세를 만들고 종 파일은 등딱지, 지느러미만 정한다 앱은 헤엄 걸음(`gait: swim`)과 거품 버릇을 쓴다 |
 | `scripts/food-models.mjs` | 음식 블록 모델 생성기 |
 | `scripts/render/christmas-tree.py` | 이벤트 겨울 테마의 크리스마스 나무 그림(`Assets.xcassets/ChristmasTree.imageset`)을 만든다 |
 | `scripts/check-pet-hit-testing.swift` | 모든 모델(`PetSceneController.modelIDs`, 지금 206개)의 표면 판정, 투명 여백, 숨긴 모델, 효과와 먹이의 클릭 제외 검증 |

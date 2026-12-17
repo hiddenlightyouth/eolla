@@ -1,18 +1,359 @@
 {
   "id": "turtle",
   "class": "reptile",
-  "hidden": true,
-  "name": { "ko": "바다거북", "en": "Sea Turtle", "ja": "ウミガメ", "zh-Hans": "海龟" },
-  "models": { "egg": "egg", "baby": "turtle-baby-{species}", "little": "turtle-little-{species}", "grown": "turtle-grown-{species}" },
+  "name": {
+    "ko": "거북",
+    "en": "Turtle",
+    "ja": "カメ",
+    "zh-Hans": "龟"
+  },
+  "models": {
+    "egg": "egg",
+    "baby": "turtle-baby-{species}",
+    "little": "turtle-little-{species}",
+    "grown": "turtle-grown-{species}"
+  },
   "species": [
     {
       "id": "hawksbill",
-      "name": { "ko": "대모거북", "en": "Hawksbill Turtle", "ja": "タイマイ", "zh-Hans": "玳瑁" },
+      "name": {
+        "ko": "대모거북",
+        "en": "Hawksbill Turtle",
+        "ja": "タイマイ",
+        "zh-Hans": "玳瑁"
+      },
       "weight": 1,
       "colors": [
-        { "id": "amber", "name": { "ko": "대모", "en": "Tortoiseshell", "ja": "べっこう", "zh-Hans": "玳瑁色" }, "coat": { "body": "8E9A68", "belly": "F1E4C4", "stripe": "8A5A2B", "mark": "76825A", "carapace": "B4813F", "rim": "C99A5A", "streak": "5A3A1E", "moss": "6E8F3A", "moss2": "8DAE4C" } }
+        {
+          "id": "amber",
+          "name": {
+            "ko": "대모",
+            "en": "Tortoiseshell",
+            "ja": "べっこう",
+            "zh-Hans": "玳瑁色"
+          },
+          "coat": {
+            "body": "8E9A68",
+            "belly": "F1E4C4",
+            "stripe": "8A5A2B",
+            "mark": "76825A",
+            "carapace": "B4813F",
+            "rim": "C99A5A",
+            "streak": "5A3A1E",
+            "moss": "6E8F3A",
+            "moss2": "8DAE4C",
+            "nose": "4A4F38"
+          }
+        },
+        {
+          "id": "dark",
+          "name": {
+            "ko": "짙은 대모",
+            "en": "Dark Shell",
+            "ja": "黒べっこう",
+            "zh-Hans": "深玳瑁"
+          },
+          "coat": {
+            "body": "6F765A",
+            "belly": "E8DCBC",
+            "stripe": "4A2E18",
+            "mark": "5E6449",
+            "carapace": "7B5230",
+            "rim": "9A6E40",
+            "streak": "3A2412",
+            "moss": "6E8F3A",
+            "moss2": "8DAE4C",
+            "nose": "3C3F2E"
+          }
+        },
+        {
+          "id": "honey",
+          "name": {
+            "ko": "꿀빛",
+            "en": "Honey",
+            "ja": "はちみつ色",
+            "zh-Hans": "蜜色"
+          },
+          "coat": {
+            "body": "A9A47E",
+            "belly": "F4EBD2",
+            "stripe": "A77A3E",
+            "mark": "8F8B68",
+            "carapace": "D2A45C",
+            "rim": "DEB97A",
+            "streak": "8A5E2C",
+            "moss": "6E8F3A",
+            "moss2": "8DAE4C",
+            "nose": "55543E"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tortoise",
+      "name": {
+        "ko": "육지거북",
+        "en": "Tortoise",
+        "ja": "リクガメ",
+        "zh-Hans": "陆龟"
+      },
+      "weight": 1,
+      "colors": [
+        {
+          "id": "horn",
+          "name": {
+            "ko": "뿔빛",
+            "en": "Horn",
+            "ja": "角色",
+            "zh-Hans": "角色"
+          },
+          "coat": {
+            "body": "A99B7D",
+            "belly": "E3D7B8",
+            "stripe": "4E3A22",
+            "mark": "8E8166",
+            "carapace": "957446",
+            "rim": "B99B63",
+            "streak": "7A5D36",
+            "nose": "3E352A",
+            "toe": "DED3BA"
+          }
+        },
+        {
+          "id": "chestnut",
+          "name": {
+            "ko": "밤색",
+            "en": "Chestnut",
+            "ja": "栗色",
+            "zh-Hans": "栗色"
+          },
+          "coat": {
+            "body": "7E6E55",
+            "belly": "DCCDAA",
+            "stripe": "3A2918",
+            "mark": "685B44",
+            "carapace": "6E4F30",
+            "rim": "8C6A42",
+            "streak": "54391F",
+            "nose": "342C22",
+            "toe": "D2C4A6"
+          }
+        },
+        {
+          "id": "sand",
+          "name": {
+            "ko": "모래",
+            "en": "Sand",
+            "ja": "砂色",
+            "zh-Hans": "沙色"
+          },
+          "coat": {
+            "body": "C3B596",
+            "belly": "EEE5CC",
+            "stripe": "7A5B35",
+            "mark": "A99C7E",
+            "carapace": "A8692E",
+            "rim": "C38A4C",
+            "streak": "6E4220",
+            "nose": "4C4234",
+            "toe": "EDE5D0"
+          }
+        },
+        {
+          "id": "olive",
+          "name": {
+            "ko": "풀빛",
+            "en": "Olive",
+            "ja": "草色",
+            "zh-Hans": "草绿"
+          },
+          "coat": {
+            "body": "8FA066",
+            "belly": "ECE6C2",
+            "stripe": "3F4A22",
+            "mark": "76874F",
+            "carapace": "6B7F3A",
+            "rim": "8C9E55",
+            "streak": "485A24",
+            "nose": "39432A",
+            "toe": "E4E6C6"
+          }
+        }
+      ]
+    },
+    {
+      "id": "forest",
+      "name": {
+        "ko": "숲 정원 거북",
+        "en": "Forest Garden Tortoise",
+        "ja": "森の庭のカメ",
+        "zh-Hans": "森林花园龟"
+      },
+      "weight": 1,
+      "product": "dev.hidly.eolla.breed.forest",
+      "colors": [
+        {
+          "id": "spring",
+          "name": {
+            "ko": "봄",
+            "en": "Spring",
+            "ja": "春",
+            "zh-Hans": "春"
+          },
+          "coat": {
+            "body": "BBAA8A",
+            "belly": "EFE5CC",
+            "stripe": "5A4128",
+            "mark": "A39272",
+            "carapace": "7A5B3A",
+            "rim": "8E6B45",
+            "streak": "6B4A2E",
+            "moss": "7FAE5A",
+            "moss2": "A6CC74",
+            "leaf": "A6CC74",
+            "coral": "C5674E",
+            "coral2": "F2A7B8",
+            "nose": "4A3F30",
+            "toe": "EEE4CC",
+            "fish": "A9714A"
+          }
+        },
+        {
+          "id": "autumn",
+          "name": {
+            "ko": "가을",
+            "en": "Autumn",
+            "ja": "秋",
+            "zh-Hans": "秋"
+          },
+          "coat": {
+            "body": "9E8464",
+            "belly": "EFE2C8",
+            "stripe": "4A2E1A",
+            "mark": "846C4E",
+            "carapace": "6F4C30",
+            "rim": "875E3C",
+            "streak": "5E3E24",
+            "moss": "B98A3A",
+            "moss2": "B9472E",
+            "leaf": "D7863A",
+            "coral": "A8473A",
+            "coral2": "E3B45A",
+            "nose": "4A3A2A",
+            "toe": "EDE1C8",
+            "fish": "6B7F8F"
+          }
+        },
+        {
+          "id": "winter",
+          "name": {
+            "ko": "겨울",
+            "en": "Winter",
+            "ja": "冬",
+            "zh-Hans": "冬"
+          },
+          "coat": {
+            "body": "A8A493",
+            "belly": "ECE8D8",
+            "stripe": "4A4A40",
+            "mark": "8F8B7A",
+            "carapace": "6E6B5E",
+            "rim": "868272",
+            "streak": "5A574C",
+            "moss": "EEF0EC",
+            "moss2": "D5DBDD",
+            "leaf": "EEF0EC",
+            "coral": "C5674E",
+            "coral2": "E8E4D6",
+            "nose": "3F3E36",
+            "toe": "E8E4D6",
+            "fish": "A9714A"
+          }
+        }
+      ]
+    },
+    {
+      "id": "coral",
+      "name": {
+        "ko": "산호 정원 거북",
+        "en": "Coral Garden Turtle",
+        "ja": "サンゴ庭のカメ",
+        "zh-Hans": "珊瑚花园龟"
+      },
+      "weight": 1,
+      "product": "dev.hidly.eolla.breed.coral",
+      "colors": [
+        {
+          "id": "lagoon",
+          "name": {
+            "ko": "라군",
+            "en": "Lagoon",
+            "ja": "ラグーン",
+            "zh-Hans": "泻湖"
+          },
+          "coat": {
+            "body": "A7C4B5",
+            "belly": "F2EBD3",
+            "stripe": "23504F",
+            "mark": "8DAE9F",
+            "carapace": "356F70",
+            "rim": "5E9592",
+            "nose": "3A5048",
+            "coral": "E58C7C",
+            "coral2": "D8A24E",
+            "coral3": "9A86C2",
+            "fish": "EE8A45"
+          }
+        },
+        {
+          "id": "deep",
+          "name": {
+            "ko": "심해",
+            "en": "Deep Sea",
+            "ja": "深海",
+            "zh-Hans": "深海"
+          },
+          "coat": {
+            "body": "9EB0BF",
+            "belly": "EEEAD8",
+            "stripe": "1F3550",
+            "mark": "8597A8",
+            "carapace": "2F4D6E",
+            "rim": "54728F",
+            "nose": "34404E",
+            "coral": "E3958A",
+            "coral2": "9CC7B0",
+            "coral3": "A99BD0",
+            "fish": "F0B24A"
+          }
+        },
+        {
+          "id": "seagrass",
+          "name": {
+            "ko": "해초",
+            "en": "Seagrass",
+            "ja": "海草",
+            "zh-Hans": "海草"
+          },
+          "coat": {
+            "body": "8FAA7A",
+            "belly": "F0E9CF",
+            "stripe": "4A3520",
+            "mark": "789466",
+            "carapace": "7A5A3A",
+            "rim": "957250",
+            "nose": "3C4A34",
+            "coral": "E58C7C",
+            "coral2": "D8A24E",
+            "coral3": "9A86C2",
+            "fish": "5E9BC9"
+          }
+        }
       ]
     }
   ],
-  "diet": { "eats": ["sponge", "jellyfish", "water"], "favorites": { "hawksbill": "sponge" } }
+  "diet": {
+    "eats": ["jellyfish", "fruit", "water"],
+    "favorites": { "hawksbill": "jellyfish", "tortoise": "jellyfish", "forest": "jellyfish", "coral": "jellyfish" }
+  }
 }
