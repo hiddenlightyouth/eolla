@@ -118,7 +118,7 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `purchase_started`, `purchase_completed`, `purchase_cancelled`, `purchase_pending`, `purchase_failed` | 상점 결제. 1.0은 상점을 숨겨(`BreedShop.enabled = false`, 2026-11-18) 이 줄부터 `shop_load_failed`까지 구매 이벤트가 오지 않는다. 1.1에서 상점을 켜면 다시 온다 | `species`(전체 해금 묶음은 `all`), `product`, `price`, `owned`, `reason` |
 | `purchase`(Firebase 표준) | 결제 성공 | `Analytics.logTransaction`이 금액과 통화를 채운다 |
 | `purchase_restored`, `purchase_restore_failed`, `shop_load_failed` | 복원, 상점 오류 | `owned_before` |
-| `update_opened` | 업데이트 누름 | `from`, `to`, `source`(home, menu_bar, settings, notification, 2026-12-01 EOLLA-234) |
+| `update_opened` | 업데이트 누름 | `from`, `to`, `source`(home, menu_bar, settings, notification, 2026-12-01 EOLLA-234, event는 이벤트 보상 줄의 "앱 업데이트 필요", EOLLA-338) |
 | `update_notified` | 새 버전 시스템 알림을 보냄(7일에 한 번, EOLLA-234) | `from`, `to` |
 | `storage_read_failed`, `cloud_quota_exceeded`, `cloud_record_unreadable` | 저장 오류. `cloud_record_unreadable`은 iCloud 기록을 읽을 수 없을 때(2026-11-17). `reason`이 `newer`면 다른 Mac의 새 버전 기록이라 올리기를 멈췄고, `corrupt`면 깨진 기록이라 원본을 이 Mac에 보관하고 덮었다. 아이템 기록(EOLLA-292, 키 `eolla.items.v1`)은 `items_newer`(아이템만 올리기를 멈춤), `items_corrupt`(iCloud 원본을 보관하고 다음 저장 때 덮음), `local_items_corrupt`(이 Mac의 원본을 보관하고 덮음). 이 Mac의 아이템 기록이 더 새로운 앱의 것이라 아이템만 잠그면 `storage_items_newer` | |
 | `app_error` | 앱이 잡은 오류(같은 곳은 한 시간에 한 번) | `area`, `error_domain`, `error_code` |
@@ -182,7 +182,7 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 
 ### 아이템 메뉴 (EOLLA-292)
 
-1. `item_received`: 선물이나 코드로 아이템을 받음. `item`, `kind`(outfit, consumable), `count`, `source`(gift, code, debug), `days`(무기한은 -1).
+1. `item_received`: 선물, 코드, 이벤트 보상으로 아이템을 받음. `item`, `kind`(outfit, consumable), `count`, `source`(gift, code, event, debug), `days`(무기한은 -1).
 2. `outfit_worn`, `outfit_removed`: 치장을 입거나 벗음. 펫 속성과 `outfit`, `slot`, `worn_count`(입은 자리 수).
 3. `outfit_resized`: 쓰지 않는다. 크기 고르기를 뺐다(EOLLA-298).
 4. `item_used`: 소모 아이템(슈퍼푸드)을 먹임. 펫 속성과 `item`, `left`(남은 수), `source`(items는 아이템 화면, menu는 펫 우클릭 메뉴).
@@ -192,6 +192,17 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 8. `gift_notification_opened`: 선물 알림을 눌러 아이템 화면을 엶.
 9. `gift_unreadable`: 선물 목록에서 이 버전이 읽지 못해 뺀 선물과 받은 기록이 있음. `count`. 서버 형식이 어긋난 것을 알아채는 데 쓴다(EOLLA-300).
 10. `gift_push_received`: 앱이 켜져 있을 때 선물 푸시가 옴(EOLLA-330). 값은 없다. 같은 푸시가 두 곳으로 와도 10초 안에는 한 번만 남긴다. 앱이 꺼져 있을 때 온 푸시는 시스템이 보여 세지 않고, 눌러 열면 `gift_notification_opened`로 남는다.
+
+### 공지사항 (EOLLA-339)
+
+1. `notice_opened`: 공지 카드를 눌러 본문을 엶. `notice`(공지 id), `pinned`(고정 여부).
+2. `notice_unreadable`: 공지 목록에서 이 버전이 읽지 못해 뺀 공지가 있음. `count`.
+
+### 이벤트 (EOLLA-338)
+
+1. `event_opened`: 이벤트 카드를 눌러 자세히 보기를 엶. `event`(이벤트 id), `status`(live, upcoming, ended).
+2. `event_claimed`: 이벤트 보상을 받아 저장까지 마침. `event`, `item`. 같은 받기로 남는 `item_received`의 `source`는 event다.
+3. `event_unreadable`: 이벤트 목록에서 이 버전이 읽지 못해 뺀 이벤트가 있음. `count`. 서버 형식이 어긋난 것을 알아채는 데 쓴다.
 
 ### 보물상자 (EOLLA-295)
 
