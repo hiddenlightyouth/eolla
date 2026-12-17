@@ -1239,6 +1239,11 @@ final class PetStore: ObservableObject {
         return Array(Set(all)).sorted { $0 == habitat.giftID ? true : $1 == habitat.giftID ? false : $0 < $1 }
     }
 
+    // 이 받은 기록(선물, 코드, 이벤트 보상의 id)을 이미 가졌거나 가졌다가 지웠는지.
+    func hasGrant(_ id: String) -> Bool {
+        (habitat.removedItems ?? []).contains(id) || ownedOutfits.contains(where: { $0.id == id }) || ownedConsumables.contains(where: { $0.id == id })
+    }
+
     // 받은 아이템을 보관함에 넣는다. 같은 기록(id)은 두 번 넣지 않고, 지운 기록도 다시 넣지 않는다.
     // 치장은 같은 아이템이어도 기록이 하나 더 생긴다. 소모 아이템은 묶음 하나가 생겨 남은 수가 count만큼 는다.
     // 이 Mac에 저장까지 끝나야 true다. 이미 가진 기록과 지운 기록도 true다(서버의 받기는 같은 사람이 다시 해도 같은 기록을 준다).
@@ -1246,8 +1251,7 @@ final class PetStore: ObservableObject {
     @discardableResult
     func receive(_ grant: PetGrant) -> Bool {
         guard canEditItems else { return false }
-        if (habitat.removedItems ?? []).contains(grant.id) || ownedOutfits.contains(where: { $0.id == grant.id })
-            || ownedConsumables.contains(where: { $0.id == grant.id }) { return true }
+        if hasGrant(grant.id) { return true }
         switch grant.kind {
         case .outfit:
             habitat.outfits = ownedOutfits + [PetOwnedOutfit(id: grant.id, item: grant.item, receivedAt: grant.receivedAt, expiresAt: grant.expiresAt, name: grant.name, description: grant.description, source: grant.source, message: grant.message)]
