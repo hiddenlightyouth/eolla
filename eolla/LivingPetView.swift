@@ -30,9 +30,10 @@ struct LivingPetView: View {
     var heading: CGFloat? = nil
     var onEggTap: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
-    // 다른 앱을 쓰는 동안(창이 뒤에 보이는 채로) 관리 화면 무대를 계속 그리면 바탕화면 펫과 장면 둘을 그리게 된다(출시 전 점검, 2026-11-17).
-    // 앱이 앞에 있을 때만 움직이고, 뒤로 가면 그 자세로 멈춘다.
-    @Environment(\.appearsActive) private var appearsActive
+    // 관리 창이 화면에 보이면 다른 앱을 쓰는 동안에도 움직인다(사용자 요청, 2026-12-17). 전에는 앱이 뒤로 가면 그 자세로 멈춰
+    // 앱이 굳은 것처럼 보였다(2026-11-17에는 바탕화면 펫과 장면 둘을 그리지 않으려고 멈췄다). 창을 닫았거나 다른 창에 다 가려졌거나
+    // 앱을 숨겼으면 멈춘다. 값은 관리 창 맨 바깥(ContentView)이 PetWindowVisibility로 읽어 넣는다.
+    @Environment(\.petGlassVisible) private var windowVisible
     @State private var mood: PetMood = .idle
     @State private var celebration = 0
     @State private var cheer: Task<Void, Never>?
@@ -41,7 +42,7 @@ struct LivingPetView: View {
     @State private var greets = 0
     @State private var greetLevel = 0
 
-    private var resting: Bool { paused || scenePhase != .active || !appearsActive }
+    private var resting: Bool { paused || scenePhase == .background || !windowVisible }
 
     var body: some View {
         PetSceneView(modelID: modelID, color: color, mood: mood, reducedMotion: calm,

@@ -16,12 +16,12 @@ struct HabitatStyle {
 }
 
 // feedback은 피드백 보내기(EOLLA-213). 설정이나 메뉴 막대에서 연다.
-// items는 아이템(치장, EOLLA-292).
-enum PetHomePage { case settings, collection, shop, pets, feedback, items }
+// items는 아이템(치장, EOLLA-292). events는 관리자 페이지에서 만든 이벤트(EOLLA-338).
+enum PetHomePage { case settings, collection, shop, pets, feedback, items, events, notices }
 
 struct ContentView: View {
     @EnvironmentObject private var store: PetStore
-    // 설정, 도감, 상점, 내 펫은 따로 작은 창을 띄우지 않고 이 창 전체에 펼친다(사용자 결정, 2026-11-12).
+    // 설정, 도감, 상점, 내 펫, 아이템, 이벤트는 따로 작은 창을 띄우지 않고 이 창 전체에 펼친다(사용자 결정, 2026-11-12).
     private var page: PetHomePage? {
         get { store.homePage }
         nonmutating set { store.homePage = newValue }
@@ -70,6 +70,8 @@ struct ContentView: View {
                     case .shop: PetShopView { self.page = nil }
                     case .pets: PetMyPetsView { self.page = nil }
                     case .items: PetItemsView { self.page = nil }
+                    case .events: PetEventsView { self.page = nil }
+                    case .notices: PetNoticesView { self.page = nil }
                     case .feedback: PetFeedbackView { self.page = feedbackReturn }
                     }
                 }
@@ -97,7 +99,8 @@ struct ContentView: View {
         .frame(minWidth: HabitatStyle.window.width, maxWidth: .infinity, minHeight: HabitatStyle.window.height, maxHeight: .infinity)
     }
 
-    // 위쪽 줄: 오른쪽에 둥근 유리 버튼(내 펫, 도감, 상점, 설정, 공유). 도움말은 뺐다(사용자 결정, 2026-11-17). 이벤트 화면은 나중에 다시 만들기로 하고 뺐다(사용자 결정, 2026-11-18). 로고와 앱 이름은 두지 않는다(사용자 결정, 2026-11-12). 온보딩에는 이 줄이 없다.
+    // 위쪽 줄: 오른쪽에 둥근 유리 버튼(내 펫, 아이템, 도감, 이벤트, 상점, 설정, 공유). 도움말은 뺐다(사용자 결정, 2026-11-17).
+    // 이벤트 화면은 2026-11-18에 뺐다가 관리자 페이지에서 만든 이벤트를 보여 주도록 되살렸다(EOLLA-338). 로고와 앱 이름은 두지 않는다(사용자 결정, 2026-11-12). 온보딩에는 이 줄이 없다.
     private var header: some View {
         HStack(spacing: 10) {
             Spacer()
@@ -123,6 +126,8 @@ struct ContentView: View {
                 // 아이템(치장, EOLLA-292). 펫에게 입힐 아이템을 고르고 크게 미리 본다.
                 PetHeaderButton("tshirt", "아이템") { page = .items }
                 PetHeaderButton("square.grid.2x2", "도감") { page = .collection }
+                // 이벤트(EOLLA-338). 열린 이벤트가 없어도 늘 두어 날짜에 따라 숨는 기능으로 보이지 않게 한다(심사, docs/app-review.md).
+                EventsHeaderButton { page = .events }
                 // 1.0은 앱 내 구입 없이 내므로 상점 버튼을 숨긴다(BreedShop.enabled, 사용자 결정 2026-11-18).
                 // 상점 상태는 이 작은 뷰만 지켜본다. 관리 창 전체가 결제 상태가 바뀔 때마다 다시 그려지지 않게 한다.
                 ShopHeaderButton { PetHeaderButton("bag", "상점") { page = .shop } }
@@ -155,6 +160,8 @@ struct ContentView: View {
     // 공식 홈페이지와 튜토리얼이다(EOLLA-46, 2026-11-27에 "튜토리얼 다시 보기"를 "튜토리얼"로 줄임). 개발자 소개는 설정 맨 아래로 옮겼다. 튜토리얼은 알이면 숨긴다.
     private var links: some View {
         HStack(spacing: 18) {
+            // 공지사항(EOLLA-339). 안 읽은 새 공지가 있으면 앞에 금빛 점을 찍는다.
+            NoticesLink { page = .notices }
             Link("공식 홈페이지", destination: Self.homepage).petPointer()
             // 피드백 보내기(EOLLA-213). 위쪽 버튼 줄에 두었다가 너무 커서 이 작은 글자 링크로 옮겼다(사용자 요청, 2026-11-30).
             // 설정의 피드백 카드도 그대로 둔다.
@@ -1123,6 +1130,48 @@ private struct PrivacyNoteButton: View {
 #Preview { PrivacyNoteButton(message: "키를 누른 횟수만 세며, 어떤 키를 눌렀는지는 읽지도 보내지도 않습니다.").padding() }
 
 // 위쪽 버튼 줄의 상점 버튼. 상점이 열려 있을 때만(BreedShop.isOpen) 보인다.
+// 이벤트 버튼. 진행 중이고 아직 받지 않은 보상이 있으면 오른쪽 위에 금빛 점을 찍는다(색만으로 알리지 않게 VoiceOver 값에도 적는다).
+// 이벤트 목록은 이 작은 뷰만 지켜본다. 관리 창 전체가 목록이 바뀔 때마다 다시 그려지지 않게 한다.
+private struct EventsHeaderButton: View {
+    @EnvironmentObject private var store: PetStore
+    @ObservedObject private var board = PetEventBoard.shared
+    let action: () -> Void
+
+    var body: some View {
+        let fresh = board.hasNewReward(store: store)
+        PetHeaderButton("gift", "이벤트", action: action)
+            .overlay(alignment: .topTrailing) {
+                if fresh {
+                    Circle().fill(HabitatStyle.gold).frame(width: 9, height: 9)
+                        .overlay { Circle().strokeBorder(HabitatStyle.paper, lineWidth: 1.5) }
+                        .offset(x: -2, y: 2).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .accessibilityValue(fresh ? Text("받을 보상 있음") : Text(verbatim: ""))
+            .accessibilityInputLabels([Text("이벤트")])
+    }
+}
+
+// 첫 화면 오른쪽 아래의 "공지사항" 글자 링크. 안 읽은 새 공지가 있으면 앞에 금빛 점을 찍고 VoiceOver 값에 "새 공지 있음"을 적는다.
+// 공지 목록은 이 작은 뷰만 지켜본다. 관리 창 전체가 목록이 바뀔 때마다 다시 그려지지 않게 한다.
+private struct NoticesLink: View {
+    @ObservedObject private var board = PetNoticeBoard.shared
+    let action: () -> Void
+
+    var body: some View {
+        let fresh = board.hasNew()
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if fresh { Circle().fill(HabitatStyle.gold).frame(width: 6, height: 6).accessibilityHidden(true) }
+                Text("공지사항").foregroundStyle(fresh ? HabitatStyle.ink : HabitatStyle.muted)
+            }
+        }
+        .buttonStyle(.plain).petPointer()
+        .accessibilityValue(fresh ? Text("새 공지 있음") : Text(verbatim: ""))
+        .accessibilityInputLabels([Text("공지사항"), Text("공지")])
+    }
+}
+
 private struct ShopHeaderButton<Content: View>: View {
     @ObservedObject private var shop = BreedShop.shared
     @ViewBuilder var content: Content
