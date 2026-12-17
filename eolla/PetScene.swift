@@ -3524,7 +3524,7 @@ final class PetSceneController {
             workTail = Self.approach(workTail, pose.tail, dt: dt, tau: 0.06)
             workLift = pose.lift
             let lean = SCNVector3(-0.06, 0, 0.2 + sin(t * 3.2) * 0.06)
-            let paws = keyLies ? (left: SCNVector3Zero, right: SCNVector3Zero) : keyUndulates ? (left: SCNVector3(-0.55, 0, Self.sealFold), right: SCNVector3(-0.55, 0, -Self.sealFold)) : keySwims ? (left: SCNVector3(0, Self.flipperFold, 0), right: SCNVector3(0, -Self.flipperFold, 0)) : (left: SCNVector3(-0.7, 0, 0), right: SCNVector3(-0.7, 0, 0))
+            let paws = keyLies ? (left: SCNVector3Zero, right: SCNVector3Zero) : keyUndulates ? (left: SCNVector3(Self.sealReach, Self.sealTwist, Self.sealFold), right: SCNVector3(Self.sealReach, -Self.sealTwist, -Self.sealFold)) : keySwims ? (left: SCNVector3(0, Self.flipperFold, 0), right: SCNVector3(0, -Self.flipperFold, 0)) : (left: SCNVector3(-0.7, 0, 0), right: SCNVector3(-0.7, 0, 0))
             headRest = Self.mix(pose.head, lean, pet)
             headExtra = SCNVector3Zero
             armRest = (Self.mix(pose.armL, paws.left, pet), Self.mix(pose.armR, paws.right, pet))
@@ -3548,7 +3548,7 @@ final class PetSceneController {
             // 팔: 맥북 앞에서 쓰다듬으면 손을 자판에 얹고, 그 밖에는 내린다. 버릇(꾹꾹이, 조르기)과 기지개는 그 위에 더한다.
             var rest = (left: SCNVector3Zero, right: SCNVector3Zero)
             if laptop != nil {
-                rest = keyLies ? (SCNVector3Zero, SCNVector3Zero) : keyUndulates ? (SCNVector3(-0.55, 0, Self.sealFold), SCNVector3(-0.55, 0, -Self.sealFold)) : keySwims ? (SCNVector3(0, Self.flipperFold, 0), SCNVector3(0, -Self.flipperFold, 0)) : (SCNVector3(-0.7, 0, 0), SCNVector3(-0.7, 0, 0))
+                rest = keyLies ? (SCNVector3Zero, SCNVector3Zero) : keyUndulates ? (SCNVector3(Self.sealReach, Self.sealTwist, Self.sealFold), SCNVector3(Self.sealReach, -Self.sealTwist, -Self.sealFold)) : keySwims ? (SCNVector3(0, Self.flipperFold, 0), SCNVector3(0, -Self.flipperFold, 0)) : (SCNVector3(-0.7, 0, 0), SCNVector3(-0.7, 0, 0))
             }
             armRest = (Self.approach(armRest.left, rest.left, rate: (14, 14, 14), dt: dt), Self.approach(armRest.right, rest.right, rate: (14, 14, 14), dt: dt))
             if let armL, !armL.hasActions { Self.orient(armL, to: SCNVector3(armRest.left.x + habit.armL.x, armRest.left.y + habit.armL.y, armRest.left.z + habit.armL.z - 0.45 * stretch)) }
@@ -4523,8 +4523,11 @@ final class PetSceneController {
     // 4. 기지개: 두 팔을 번쩍 들고 눈을 감는다
     // 바다거북이 자판을 칠 때 앞 지느러미를 앞쪽 안으로 모으는 각도(라디안).
     private static let flipperFold: CGFloat = -1.05
-    // 물범이 자판을 칠 때 바닥을 짚던 앞지느러미를 안쪽으로 모으는 각도(라디안).
-    private static let sealFold: CGFloat = 1.05
+    // 물범이 자판을 칠 때 앞지느러미 각도(라디안): 가슴 앞으로 내밀고(reach), 판을 자판 쪽으로 비틀고(twist), 안쪽으로 모은다(fold).
+    // 안쪽 아래로만 접으면 큰 지느러미(바다코끼리)가 맥북 양옆 아래로 V자로 삐져나와 어색했다(사용자 의견, 2026-12-17).
+    private static let sealFold: CGFloat = 1.1
+    private static let sealReach: CGFloat = -0.85
+    private static let sealTwist: CGFloat = 0.5
 
     // 맥북 앞 자세(치기, 빨리, 생각). 고개와 앞발의 각도, 몸이 통통 튀는 높이, 꼬리 흔들림을 돌려주고 sitPose가 쓰다듬기와 섞어 넣는다.
     // 자세는 그때그때 바로 정하고, 바뀌면(치기, 빨리, 생각 사이) 그때 보이던 자세에서 0.2초에 걸쳐 섞어 옮긴다(workSwitch).
@@ -4544,12 +4547,11 @@ final class PetSceneController {
             let tapL = max(0, sin(t * rate)) * lift, tapR = max(0, sin(t * rate + .pi)) * lift
             pose = (SCNVector3(0.1 + sin(t * rate / 2) * 0.03, 0, 0), SCNVector3(-tapL, 0, -tapL), SCNVector3(-tapR, 0, tapR), 0)
         case .typing where keyUndulates, .fast where keyUndulates:
-            // 물범: 바닥을 짚던 앞지느러미를 안쪽 앞으로 모아 자판 위에 얹고 번갈아 톡톡 친다.
-            // 바다거북처럼 옆으로 접으면 손 판이 맥북 양옆으로 삐져나와 보였다(2026-12-16).
+            // 물범: 앞지느러미를 가슴 앞으로 내밀어 자판 위에 얹고 번갈아 톡톡 친다(sealReach, sealTwist, sealFold).
             let rate: CGFloat = work == .fast ? 20 : 11, lift: CGFloat = work == .fast ? 0.3 : 0.2
             pose = (SCNVector3(0.12 + sin(t * rate / 2) * 0.03, 0, 0),
-                    SCNVector3(-1.05 - max(0, sin(t * rate)) * lift, 0, 0.35),
-                    SCNVector3(-1.05 - max(0, sin(t * rate + .pi)) * lift, 0, -0.35),
+                    SCNVector3(Self.sealReach - max(0, sin(t * rate)) * lift, Self.sealTwist, Self.sealFold),
+                    SCNVector3(Self.sealReach - max(0, sin(t * rate + .pi)) * lift, -Self.sealTwist, -Self.sealFold),
                     work == .fast ? abs(sin(t * rate)) * 0.15 : 0)
         case .typing where keySwims, .fast where keySwims:
             // 바다거북: 고개를 숙여 화면을 보고, 옆으로 뻗은 앞 지느러미를 안쪽으로 모아 자판 위에 얹은 채 끝만 번갈아 톡톡 친다.
