@@ -14,5 +14,5 @@
       ]
     }
   ],
-  "diet": { "eats": ["greens", "fish", "water"], "favorites": { "hawksbill": "greens" } }
+  "diet": { "eats": ["sponge", "jellyfish", "water"], "favorites": { "hawksbill": "sponge" } }
 }
