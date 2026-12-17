@@ -41,6 +41,9 @@ const fin = (ang, lift) => { const M = mul(Ry(ang), Rx(-lift)); return [Math.ata
 function face(b, stage, H, eye, K = KINDS.spotted) {
   const D = STAGES[stage]
   roundHead(b, H, () => 'body')
+  // roundHead는 머리 아래 모서리를 메운 반 칸을 배 색으로 칠한다. 물범은 배를 칠하지 않아 옆에서 턱선에 밝은 줄이 보였고,
+  // 바다코끼리는 배 색이 상아 색이라 볼에서 상아가 옆으로 삐져나온 것처럼 보였다(2026-12-17).
+  for (const c of b.extras) if (c.part === 'head' && c.slot === 'belly') c.slot = 'body'
   // 얼굴 앞면의 위 모서리와 양옆을 반 칸 깎는다. 깎지 않으면 옆에서 볼 때 얼굴이 절벽처럼 서 있었다(거북 시안, 2026-12-13).
   for (const [k, c] of [...b.cells]) {
     if (c.z !== H.z1 || c.part !== 'head') continue
@@ -56,7 +59,7 @@ function face(b, stage, H, eye, K = KINDS.spotted) {
 
   // 주둥이: 반 칸 블록 한 덩어리. 아래를 머리 바닥에 붙이고 위는 볼 아래 끝까지만 올린다. 칸을 쌓지 않는다.
   // 앞면을 반 칸 좁힌 판을 한 겹 더 붙여 모서리가 둥글게 넘어가 보이게 한다.
-  const sy0 = H.y0 - 0.4, sy1 = eye.y - 1.45, sh = sy1 - sy0, sw = D.snout.w * (K.snoutW ?? 1), sd = D.snout.d
+  const sy0 = H.y0 - 0.4, sy1 = eye.y - 1.45, sh = sy1 - sy0, sw = D.snout.w * (K.snoutW ?? 1), sd = D.snout.d * (K.snoutD ?? 1)
   b.half(0, sy0 + sh / 2, front + (sd - 0.3) / 2, [sw, sh, sd - 0.3], 'snout', 'head')
   b.half(0, sy0 + sh / 2 + 0.05, front + sd - 0.15, [sw - 0.45, sh - 0.4, 0.3], 'snout', 'head')
   // 코: 주둥이 앞면 위쪽 가운데. 윗변을 주둥이 윗면에 맞춘다.
@@ -65,17 +68,21 @@ function face(b, stage, H, eye, K = KINDS.spotted) {
   // 바다코끼리: 주둥이 아래에서 아래로 뻗는 상아 둘(배 색 칸, 물범 몸은 배를 칠하지 않는다). 아기는 작은 이 두 개처럼, 어른은 길게 둔다(사용자 결정, 2026-12-16).
   if (K.tusks) {
     const tl = { baby: 0.9, little: 1.6, grown: 2.7 }[stage], tw = { baby: 0.45, little: 0.55, grown: 0.7 }[stage]
-    for (const s of [-1, 1]) b.half(s * sw * 0.22, sy0 - tl / 2 + 0.15, front + sd * 0.7, [tw, tl, tw], 'belly', 'head', [0.12, 0, -s * 0.08])
+    // 잘 때는 턱이 바닥에 닿아 아래로 뻗은 상아가 바닥을 뚫었다. 앞으로 눕혀 바닥을 따라 뻗게 한다(2026-12-17).
+    const lay = K.sleeping ? -1.25 : 0.12, top = sy0 + 0.15
+    for (const s of [-1, 1]) b.half(s * sw * 0.22, top - Math.cos(lay) * tl / 2, front + sd * 0.7 - Math.sin(lay) * tl / 2, [tw, tl, tw], 'belly', 'head', [lay, 0, -s * 0.08])
   }
   // 수염: 주둥이 옆면에서 바깥으로 비스듬히 뻗는 가는 막대 둘씩. 위는 살짝 올라가고 아래는 살짝 처진다.
   // 어른은 수염이 확실히 길다. 꼬마와 어른을 가르는 표시다(사용자 결정, 2026-12-16).
   const wl = { baby: 1, little: 1.2, grown: 2.1 }[stage] * (K.whisker ?? 1)
   // 바다코끼리: 주둥이 앞을 좌우 두 볼록(콧수염 자리)으로 부풀리고, 긴 수염 대신 짧은 수염 점을 찍는다.
   if (K.tusks) {
-    const pw = sw * 0.5, ph = sh * 0.95, pz = front + sd + 0.2
+    // 볼록은 두 겹(앞 겹은 반 칸 좁고 낮게)으로 둥글게 앞으로 부풀린다. 한 겹 판이면 얼굴에 붙인 스티커처럼 납작했다(사용자 의견, 2026-12-17).
+    const pw = sw * 0.5, ph = sh * 0.95, pz = front + sd + 0.1, pd = { baby: 0.6, little: 0.8, grown: 1 }[stage]
     for (const s of [-1, 1]) {
-      b.half(s * pw / 2, sy0 + ph / 2, pz, [pw, ph, 0.7], 'snout', 'head')
-      for (const [dx, dy] of [[0.25, 0.25], [0.6, 0.05], [0.4, -0.2], [0.75, -0.25]]) b.half(s * pw * dx * 1.1, sy0 + ph / 2 + dy * ph, pz + 0.37, [0.18, 0.18, 0.06], 'dark', 'head')
+      b.half(s * pw / 2, sy0 + ph / 2, pz, [pw, ph, pd], 'snout', 'head')
+      b.half(s * pw / 2, sy0 + ph / 2, pz + pd / 2 + 0.2, [pw - 0.5, ph - 0.5, 0.4], 'snout', 'head')
+      for (const [dx, dy] of [[0.25, 0.25], [0.6, 0.05], [0.4, -0.2], [0.75, -0.25]]) b.half(s * pw * dx * 1.1, sy0 + ph / 2 + dy * (ph - 0.5), pz + pd / 2 + 0.42, [0.18, 0.18, 0.06], 'dark', 'head')
     }
     return front
   }
@@ -102,7 +109,7 @@ const SPHINX = { baby: { k: 0.55, kx: 0.7, len: 1, bulk: 1 }, little: { k: 0.75,
 const KINDS = {
   spotted: { name: '점박이물범', quirk: 'wave', cluster: true, spots: { baby: 5, little: 10, grown: 18 }, gap: 2.6 },
   harp: { name: '하프물범', quirk: 'banana', gait: 'lie', spots: { baby: 0, little: 0, grown: 0 }, lie: true, round: true, snoutW: 0.72, whisker: 0.7, len: 0.95, kx: 1.1, bulk: 1.1 },
-  walrus: { name: '바다코끼리', quirk: 'proud', spots: { baby: 0, little: 0, grown: 0 }, kx: 1.4, bulk: 1.3, len: 0.8, snoutW: 1.75, tusks: true, headW: 1, sink: 1, folds: true, flip: 1.4 },
+  walrus: { name: '바다코끼리', quirk: 'proud', spots: { baby: 0, little: 0, grown: 0 }, kx: 1.4, bulk: 1.3, len: 0.8, snoutW: 1.75, tusks: true, headW: 1, sink: 1, folds: true, flip: 1.4, dome: true, snoutD: 1.35 },
 }
 
 // pose 'sleep'은 같은 몸으로 가슴을 내려 배를 깔고 턱을 바닥에 댄 잠 자세다. 따로 그린 엎드린 몸은 평소 몸과 비율이 달라 다른 동물처럼 보였다(사용자 의견, 2026-12-16).
@@ -143,9 +150,10 @@ function seal(stage, pose = 'sit', kind = 'spotted') {
   // 바다코끼리는 머리를 한 칸 넓히고 한 칸 더 묻어 목 없이 몸에 얹힌 큰 얼굴로 보이게 한다.
   const hw = K.headW ?? 0, sk = K.sink ?? 0
   // 하프물범은 머리 폭을 넓히지 않고 위로 한 칸만 키워 둥근 공처럼 둔다. 폭을 넓히면 얼굴이 납작하고 몸에 비해 컸다(사용자 의견, 2026-12-16).
-  const ht = K.round ? { baby: 0, little: 1, grown: 1 }[stage] : 0
-  const H = { ...D.H, ...(K.round ? { r: 2.8, rb: 1.5 } : {}), x: D.H.x + hw, y0: D.H.y0 + dy - sk, y1: D.H.y1 + dy - sk + ht, z0: D.H.z0 + dz, z1: D.H.z1 + dz }
-  face(b, stage, H, { x: D.eye.x + hw * 0.5, y: D.eye.y + dy - sk + ht * 0.35 }, K)
+  const ht = K.round ? { baby: 0, little: 1, grown: 1 }[stage] : K.dome ? 1 : 0
+  // 바다코끼리는 머리 윗면을 둥근 지붕처럼 깎는다. 네모 상자 머리에 얼굴 앞면만 있으면 납작해 보였다(사용자 의견, 2026-12-17).
+  const H = { ...D.H, ...(K.round ? { r: 2.8, rb: 1.5 } : K.dome ? { r: { baby: 1.8, little: 2.3, grown: 2.8 }[stage] } : {}), x: D.H.x + hw, y0: D.H.y0 + dy - sk, y1: D.H.y1 + dy - sk + ht, z0: D.H.z0 + dz, z1: D.H.z1 + dz }
+  face(b, stage, H, { x: D.eye.x + hw * 0.5, y: D.eye.y + dy - sk + ht * 0.35 }, sleep ? { ...K, sleeping: true } : K)
 
   // 배는 칠하지 않는다. 세로로 길면 드레스 앞판이나 가오나시 몸처럼, 작은 아기에서는 십자 모양으로 깨져 보였다. 실제 점박이물범과 마메고마도 한 색이다.
 
