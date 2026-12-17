@@ -52,6 +52,8 @@ Eolla is a desktop pet that lives in the menu bar (no Dock icon) and on the desk
 5. Location is requested as approximate only, and only for reacting to the weather (WeatherKit). The location is not stored.
 6. Anonymous usage statistics (Firebase Analytics) are off until the user chooses Send in onboarding or turns them on in Settings, Privacy. Firebase is not configured before that. The privacy policy is linked in Settings, Privacy.
 7. Send Feedback (Settings, Feedback, or the menu bar) sends the message only when the user clicks Send, together with the app and macOS versions, computer model, the current pet's state and main settings. Everything that is sent is listed under "Information sent with your feedback" before sending. An email address is sent only if the user checks "Email me when it's resolved", and is used only to reply.
+9. Notices (the Notices link at the bottom right of the main window) are short text posts from us, such as update notes or server maintenance. They are plain text with links, written on our server. They do not unlock anything.
+8. Events (the Events button at the top of the main window, always visible) are announced from our server, not hidden in the app. Each event has a title, a description, dates and one of the built-in pictures. Some events include a free item that can be claimed once per event with Claim Reward. Nothing is sold, and nothing unlocks by date inside the app. If no event is open, the screen says so.
 ```
 
 ## 반려 회신 초안 (1.0, EOLLA-38)
@@ -84,6 +86,8 @@ We also made anonymous usage statistics opt-in. Nothing is collected until the u
 12. 마우스 위치는 전역 이벤트 감시(`NSEvent.addGlobalMonitorForEvents`, 마우스 이동과 끌기만)로 읽는다. 손쉬운 사용이나 입력 모니터링 권한이 필요 없다. 배터리는 IOKit 전원 정보(`IOPSCopyPowerSourcesInfo`), 발열은 `ProcessInfo.thermalState`로 읽는다. 둘 다 공개 API이고 권한이 없다.
 13. `PrivacyInfo.xcprivacy`에 구입 내역(PurchaseHistory)이 남아 있다. 1.0과 1.1.0은 구입이 없어 실제로 보내지 않지만 구입 버전에서 다시 쓰고, 신고를 넉넉히 하는 것은 반려 사유가 아니다. App Store Connect 라벨과 같게 둔다.
 14. 1.1.0 심사 점검(2026-12-01): Release 빌드가 성공하고, 빌드한 Info.plist에 위치 사용 이유 두 키, `ITSAppUsesNonExemptEncryption` NO, `LSUIElement`가 있다. 바이너리에 개발용 서버 주소(`EOLLA_API_BASE`)가 없고 디버그 창은 열 길이 없다. entitlement는 샌드박스, 바깥 네트워크, 위치, WeatherKit, iCloud 키 값 저장소, 키체인뿐이다. 매니페스트의 이메일, 고객 지원, 기타 진단(사용자와 연결됨)이 11월 30일 게시한 라벨과 같다. 위치는 `kCLLocationAccuracyReduced`로만 받는다. 재설정이 지우는 범위와 업데이트 확인에 보내는 값이 처리방침과 같다. 처리방침 네 언어가 12월 1일 시행이고 장소 문장이 없으며 피드백 절이 있다. 화면 문구는 네 언어가 모두 있다.
+16. 공지사항(EOLLA-339): 오른쪽 아래 "공지사항" 링크는 늘 보이고 내용은 서버가 내려 주는 글과 링크뿐이다. 앱 기능을 켜거나 숨은 화면을 여는 데 쓰지 않는다(2.3.1). 새 권한은 없다.
+15. 이벤트(EOLLA-338): 위쪽 "이벤트" 버튼은 열린 이벤트가 없어도 늘 보이고, 이벤트 내용과 날짜는 서버가 내려 준다. 앱 안에 날짜로 열리는 숨은 화면이나 콘텐츠는 없다(2.3.1). 보상은 무료이고 이벤트마다 한 번 받는 아이템이며 팔지 않는다. 보상이 보물상자면 다른 상자처럼 칸 설명 창에 확률을 적는다(3.1.1). 심사 중에 이벤트를 보이려면 심사 기간에 걸친 이벤트를 하나 열어 둔다. 바깥 네트워크 권한 말고 새 권한은 없다.
 
 ## 구입 버전에서 할 것 (앱 내 구입)
 

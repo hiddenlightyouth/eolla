@@ -204,6 +204,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppUpdate.shared.start()
         // 받을 선물을 하루에 한 번 서버에 묻고, 새 선물이 있으면 알린다(EOLLA-292). 알림을 누르면 아이템 화면을 열고 하루 규칙과 상관없이 바로 다시 묻는다.
         PetGiftInbox.shared.start(store: store)
+        // 관리자 페이지에서 만든 이벤트 목록을 하루에 한 번 받는다(EOLLA-338). 이벤트 화면을 열면 10분마다 다시 받는다.
+        PetEventBoard.shared.start(store: store)
+        // 공지사항(EOLLA-339). 하루에 한 번 묻는다. 서버가 답하지 않아도 앱은 기다리지 않는다.
+        PetNoticeBoard.shared.start()
         // 관리자가 선물을 보내면 서버가 Apple 푸시로 바로 알린다(EOLLA-330). 토큰을 받으면 선물 받는 번호와 함께 서버에 등록한다.
         PetPush.shared.start(store: store)
         PetCareNotifications.shared.onGift = { [weak self] in
@@ -260,7 +264,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
         // 창이 모두 닫히면 도감과 상점이 풀어 둔 모델과 그림을 그리던 렌더러를 비운다.
         // 그려 둔 그림(NSCache)도 버린다. 상점이 품종 아홉의 세 단계와 털색을 돌려 쓰게 되면서 한도를 112MiB로 올렸기 때문에
-        // 메뉴 막대로만 사는 동안 쥐고 있지 않는다. 펼쳐 둔 화면(상점 등)도 닫아 보이지 않는 채로 타임라인이 돌지 않게 한다(출시 전 점검, 2026-11-18).
+        // 메뉴 막대로만 사는 동안 쥐고 있지 않는다. 펼쳐 둔 화면(상점, 이벤트 등)도 닫아 보이지 않는 채로 타임라인이 돌지 않게 한다(출시 전 점검, 2026-11-18).
         if !open {
             PetSceneController.trimCaches(keeping: store.modelID)
             PetPortrait.releaseRenderer()

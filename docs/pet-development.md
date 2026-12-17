@@ -2067,3 +2067,13 @@ EOLLA-261 조사 중 실기 로그로 찾았다.
 14. 이전 버전: 선물 한 줄에 선택 필드 `pushedAt`이 붙고 이 Mac에 `push.registered`를 새로 둔다. 이전 버전 앱은 모르는 필드를 무시하고 전처럼 하루 확인으로 알린다. 펫 기록, 아이템 기록, iCloud, 구입, 성장, 리소스 JSON은 바꾸지 않아 잃는 것은 없다.
 15. 개인정보: 선물 받는 번호와 푸시 토큰을 처리방침과 라벨에 넣기로 했다(사용자 결정). `PrivacyInfo.xcprivacy`에 사용자 ID(앱 기능, 연결됨)를 더하고 기기 ID에 앱 기능 용도를 더해 연결됨으로 바꿨다. 처리방침은 eolla-intro `feat/EOLLA-330-gift-privacy`에 있고 1.2.0 제출 날 머지한다. App Store Connect 라벨은 제출 때 [analytics.md](analytics.md)대로 고친다.
 16. 서버의 APNs 키: 팀 전체용 "Sandbox & Production" 키는 한도(두 개)가 차 있어 eolla 전용(Topic Specific) 키를 운영(`2V49QL7Y8Z`)과 개발(`F93KH89JR5`)로 하나씩 만들어 SSM `/eolla-server/apns`에 넣었다. 서버는 환경마다 그 키로 서명한다. 두 키 모두 실제 APNs에 가짜 토큰으로 보내 인증이 통과하는 것(400 `BadDeviceToken`)을 확인했다.
+
+### 2026-12-17 다른 앱을 쓰는 동안 관리 창 무대가 멈춤 (EOLLA-339)
+
+1. 증상: 관리 창을 띄워 둔 채 다른 앱을 누르면 무대의 펫이 그 자세로 굳었다. 사용자는 창이 보이는데 펫이 멈춘 것을 앱이 멈춘 것으로 느꼈다.
+2. 원인: 2026-11-17에 정한 대로 `LivingPetView.resting`이 `appearsActive`(앱이 앞에 있는지)를 보고 있었다.
+3. 고친 것: `resting`이 `appearsActive` 대신 창이 화면에 보이는지(환경 값 `petGlassVisible`, `PetWindowVisibility`가 창의 `occlusionState`로 정함)를 본다. 다른 창에 다 가려지거나 최소화되거나 앱을 숨기면 지금처럼 멈추고(`settleTransitions`로 한 번 나온 효과를 지움), 보이는 동안은 다른 앱을 써도 움직인다. 다른 페이지가 무대를 덮을 때 멈추는 것(`paused`)은 그대로다.
+4. 비용: 창이 보이는 동안만 그리므로 가려진 동안에는 전처럼 쉰다. 다른 앱을 쓰는 동안 보이는 창이 계속 그리는 만큼만 늘었다.
+5. 확인: Debug 빌드 성공. 실기에서는 관리 창을 띄워 두고 다른 앱을 눌러 펫이 계속 숨 쉬고 둘러보는지, 다른 창으로 다 덮으면 멈추는지 본다.
+6. Windows판은 Jira 라벨이 macOS뿐이라 고치지 않았다. [feature-windows.md](feature-windows.md)의 미반영 표에 적었다.
+7. 저장하는 값, iCloud, 구입, 성장, 리소스 JSON은 바꾸지 않았다. 이전 버전 사용자가 잃는 것은 없다.
