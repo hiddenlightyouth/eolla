@@ -146,10 +146,11 @@
 | `scripts/models/face.mjs` | 얼굴 공식(점 눈, 진한 볼, 감은 눈). 값 하나를 고치면 모든 종족에 반영된다 |
 | `scripts/models/voxel.mjs`, `shapes.mjs` | 블록 쌓기 도구와 여러 종족이 같이 쓰는 부품(꼬리 선, 둥근 꼬리, 발, 기울기) |
 | `scripts/models/poses.mjs` | 앉은 모델에서 걷기와 C자 잠 자세를 만든다(머리는 그대로 옮기고 몸통, 다리, 꼬리를 새로 쌓음). 걷는 고양이와 강아지의 품종 꼬리(`DOG_TAILS`, `breedTail`)도 여기 있다 |
-| `scripts/models/species/*.mjs` | 종족 파일(`egg`, `lizard`, `cat`, `dog`, `turtle`). 새 종족은 여기에 파일을 더하고 `build.mjs`의 목록에 넣는다 |
+| `scripts/models/species/*.mjs` | 종족 파일(`egg`, `lizard`, `cat`, `dog`, `turtle`, `seal`). 새 종족은 여기에 파일을 더하고 `build.mjs`의 목록에 넣는다 |
 | `scripts/models/mammal.mjs` | 네 발로 앉는 포유류 공용 몸(둥근 머리, 몸통, 앞다리 armL/armR, 뒷다리, 둥근 발). 고양이와 강아지가 같이 쓴다 |
 | `eolla/Resources/cat.family.json`, `dog.family.json` | 고양이, 강아지 종족 데이터(품종, 모델 이름 규칙, 먹이) |
 | `scripts/friend-rough-draft.mjs` | 코끼리, 거북이 러프 생성기(앱에는 아직 없음) |
+| `scripts/models/species/seal.mjs`, `eolla/Resources/seal.family.json` | 물범 종족(1.2.0 공개): 점박이물범, 하프물범, 유료 바다코끼리(`dev.hidly.eolla.breed.walrus`). 앉기, 기어가기, 잠 모델을 직접 만든다(`custom.poses`). 앱은 `gait: undulate`(앉은 물범)와 `gait: lie`(엎드린 하프물범, `keyLies`), 버릇 `wave`, `banana`, `proud`를 쓴다 |
 | `scripts/models/species/turtle.mjs`, `eolla/Resources/turtle.family.json` | 사용자 개인 캐릭터 바다거북(대모거북). 숨긴 종족이라 디버그 창에서만 고른다. 쉬기, 헤엄, 잠 자세를 직접 만들고 앱은 헤엄 걸음(`gait: swim`)과 거품 버릇을 쓴다 |
 | `scripts/food-models.mjs` | 음식 블록 모델 생성기 |
 | `scripts/check-pet-hit-testing.swift` | 모든 모델(`PetSceneController.modelIDs`, 지금 206개)의 표면 판정, 투명 여백, 숨긴 모델, 효과와 먹이의 클릭 제외 검증 |

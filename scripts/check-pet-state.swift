@@ -622,6 +622,12 @@ struct PetStateChecks {
         precondition(!PetContent.families.contains { $0.id == "turtle" }, "숨긴 종족은 보이는 목록에서 빠져야 함")
         for _ in 0..<200 { precondition(PetContent.drawSpecies(excluding: []) != "hawksbill", "숨긴 종은 새 알로 나오면 안 됨") }
         precondition(PetSceneController.hasModel("turtle-grown-hawksbill-walk") && PetSceneController.hasModel("turtle-baby-hawksbill-sleep"), "바다거북 자세 모델")
+        // 물범은 1.2.0부터 보이는 종족이다. 바다코끼리는 유료 품종이라 무료 알에서는 3%로만 나온다.
+        precondition(PetContent.families.contains { $0.id == "seal" } && PetContent.species("walrus")?.paid == true && PetContent.species("harp")?.paid == false, "물범 종족 공개, 바다코끼리 유료")
+        // 모든 종족(숨긴 종족 포함)의 종마다 단계 모델이 있어야 한다. 종족 JSON에 종을 더하고 pet-models.json을 다시 만들지 않으면 디버그 창에서 그 종으로 바꿨을 때 펫이 사라졌다(물범, 2026-12-17).
+        for family in PetContent.allFamilies { for item in family.species { for stage in PetStage.allCases where stage != .egg {
+            precondition(PetSceneController.hasModel(family.modelID(stage: stage, species: item.id)), "\(family.id)/\(item.id) \(stage.rawValue) 모델이 pet-models.json에 없음")
+        } } }
         do {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try Data().write(to: directory)

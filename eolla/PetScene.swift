@@ -160,7 +160,8 @@ struct PetTint {
 
     // 재질 이름. 뒤에 있을수록 겹친 자리에서 위에 그려진다.
     // carapace, rim, streak, moss, moss2는 바다거북의 등딱지, 테, 대모 무늬, 이끼다(종족 파일 털색에 있는 색).
-    static let slots = ["body", "belly", "stripe", "mark", "toe", "dark", "earIn", "cheek", "nose", "line", "eye", "tongue", "gold", "carapace", "rim", "streak", "moss", "moss2"]
+    // snout는 물범의 주둥이 색이다.
+    static let slots = ["body", "belly", "stripe", "mark", "toe", "dark", "earIn", "cheek", "nose", "line", "eye", "tongue", "gold", "carapace", "rim", "streak", "moss", "moss2", "snout"]
 
     private static func hsl(_ color: NSColor) -> (CGFloat, CGFloat, CGFloat) {
         let c = color.usingColorSpace(.sRGB) ?? color
@@ -502,13 +503,19 @@ final class PetSceneController {
             keyIsWalk = key.hasSuffix("-walk") || key.hasSuffix("-hold")
             keyIsSleep = key.hasSuffix("-sleep")
             let model = Self.model(key)
-            keySwims = model?.gait == "swim"
+            // 물범(undulate)도 바다 종족이라 들림, 맥북 자리, 먹기는 바다거북과 같이 다룬다. 움직임(기어가기), 맥북 치는 손, 버릇은 따로 한다.
+            // 하프물범(lie)은 배를 깔고 엎드린 물범이다. 기어가기는 같고, 앞지느러미는 바닥에 옆으로 펼쳐 둔다(앉은 물범의 모은 각도를 쓰지 않는다).
+            keySwims = model?.gait == "swim" || model?.gait == "undulate" || model?.gait == "lie"
+            keyUndulates = model?.gait == "undulate" || model?.gait == "lie"
+            keyLies = model?.gait == "lie"
             keySheds = model?.sheds == true
         }
     }
     private var keyIsWalk = false
     private var keyIsSleep = false
     private var keySwims = false
+    private var keyUndulates = false
+    private var keyLies = false
     private var keySheds = false
     private var previousMood: PetMood?
     // 지금 하고 있는 품종 버릇 동작과 시작 시각. 버릇은 매 프레임(tick) 자세를 정하고, 끝나면 원래 자세로 돌아간다.
@@ -1423,6 +1430,23 @@ final class PetSceneController {
             parts["armL"]?.eulerAngles.z = -(0.9 + sin(t * 17) * 0.45)
             parts["armR"]?.eulerAngles.z = 0.9 + sin(t * 17 + 2) * 0.45
             parts["tail"]?.eulerAngles.y = sin(t * 7) * 0.35
+        } else if walkModel && swimmer && keyUndulates {
+            // 기어가기(물범): 배를 바닥에 대고 애벌레처럼 출렁이며 간다. 가슴을 들 때 앞지느러미로 바닥을 뒤로 밀고, 내려놓을 때 지느러미를 앞으로 가져온다.
+            // 떠서 헤엄치면 다리 없는 몸이 떠다녀 유령처럼 보였다(사용자 의견, 2026-12-16). 몸은 발 쪽(가슴)을 들며 꼬리 쪽을 축으로 까딱이고, 머리는 앞을 계속 본다.
+            gait += (1 - gait) * min(1, dt * 3)
+            stride += dt * (running ? 9 : 5.5) * (0.5 + 0.5 * gait)
+            wantYaw = walkYaw()
+            // 들 때는 빠르게, 내려놓을 때는 천천히(pow). 머리는 몸보다 늦게 따라와 출렁임이 이어져 보인다.
+            let hump = pow(max(0, sin(stride)), 0.7)
+            for (index, name) in legs.enumerated() where index < 2 {
+                parts[name]?.eulerAngles = SCNVector3((0.1 + sin(stride + 0.5) * 0.4) * gait, 0, outward(index) * hump * 0.12 * gait)
+            }
+            parts["tail"]?.eulerAngles = SCNVector3(sin(stride + .pi) * 0.14 * gait, sin(stride * 0.5) * 0.18 * gait, 0)
+            body.position.y = hump * 0.9 * gait
+            body.eulerAngles.x = -hump * 0.11 * gait
+            body.eulerAngles.z = sin(stride * 0.5) * 0.035 * gait
+            parts["head"]?.eulerAngles = SCNVector3((max(0, sin(stride - 0.7)) * 0.09 - 0.02) * gait, sin(stride * 0.5 - 0.5) * 0.09 * gait, 0)
+            height += body.position.y
         } else if walkModel && swimmer {
             // 헤엄(바다거북): 바닥에서 두 칸쯤 떠올라 위아래로 둥실거리고, 앞 지느러미를 크게 천천히 위아래로 저으며 뒤로 민다.
             // 뒤 지느러미는 작게 방향을 잡는다. 달릴 때(walking ±2)는 같은 동작을 빠르게 한다.
@@ -3347,7 +3371,7 @@ final class PetSceneController {
             workTail = Self.approach(workTail, pose.tail, dt: dt, tau: 0.06)
             workLift = pose.lift
             let lean = SCNVector3(-0.06, 0, 0.2 + sin(t * 3.2) * 0.06)
-            let paws = keySwims ? (left: SCNVector3(0, Self.flipperFold, 0), right: SCNVector3(0, -Self.flipperFold, 0)) : (left: SCNVector3(-0.7, 0, 0), right: SCNVector3(-0.7, 0, 0))
+            let paws = keyLies ? (left: SCNVector3Zero, right: SCNVector3Zero) : keyUndulates ? (left: SCNVector3(-0.55, 0, Self.sealFold), right: SCNVector3(-0.55, 0, -Self.sealFold)) : keySwims ? (left: SCNVector3(0, Self.flipperFold, 0), right: SCNVector3(0, -Self.flipperFold, 0)) : (left: SCNVector3(-0.7, 0, 0), right: SCNVector3(-0.7, 0, 0))
             headRest = Self.mix(pose.head, lean, pet)
             headExtra = SCNVector3Zero
             armRest = (Self.mix(pose.armL, paws.left, pet), Self.mix(pose.armR, paws.right, pet))
@@ -3371,7 +3395,7 @@ final class PetSceneController {
             // 팔: 맥북 앞에서 쓰다듬으면 손을 자판에 얹고, 그 밖에는 내린다. 버릇(꾹꾹이, 조르기)과 기지개는 그 위에 더한다.
             var rest = (left: SCNVector3Zero, right: SCNVector3Zero)
             if laptop != nil {
-                rest = keySwims ? (SCNVector3(0, Self.flipperFold, 0), SCNVector3(0, -Self.flipperFold, 0)) : (SCNVector3(-0.7, 0, 0), SCNVector3(-0.7, 0, 0))
+                rest = keyLies ? (SCNVector3Zero, SCNVector3Zero) : keyUndulates ? (SCNVector3(-0.55, 0, Self.sealFold), SCNVector3(-0.55, 0, -Self.sealFold)) : keySwims ? (SCNVector3(0, Self.flipperFold, 0), SCNVector3(0, -Self.flipperFold, 0)) : (SCNVector3(-0.7, 0, 0), SCNVector3(-0.7, 0, 0))
             }
             armRest = (Self.approach(armRest.left, rest.left, rate: (14, 14, 14), dt: dt), Self.approach(armRest.right, rest.right, rate: (14, 14, 14), dt: dt))
             if let armL, !armL.hasActions { Self.orient(armL, to: SCNVector3(armRest.left.x + habit.armL.x, armRest.left.y + habit.armL.y, armRest.left.z + habit.armL.z - 0.45 * stretch)) }
@@ -3390,6 +3414,7 @@ final class PetSceneController {
             let own = workTail + flick + habit.tail
             let wag = sin(t * 10) * 0.22
             tail.eulerAngles.y = own + (wag - own) * pet
+            if keyUndulates { tail.eulerAngles.x = habit.tailUp }
         }
         // 몸 기울기와 높이. 바뀔 때만 써서 몸에 건 동작(추위 떨림)을 덮지 않는다.
         let tilt = SCNVector3(habit.tilt.x, habit.tilt.y, habit.tilt.z + sin(t * 3.2) * 0.04 * pet)
@@ -3644,7 +3669,7 @@ final class PetSceneController {
     // 무료 고양이는 꾹꾹이, 무료 강아지는 꼬리 흔들기, 유료 품종은 품종마다 다르다. 이름은 모델 JSON의 quirk.
     static let quirkLength: [String: CFTimeInterval] = [
         "knead": 2.6, "wag": 2.0, "slowblink": 2.2, "puff": 1.8, "sweep": 2.4,
-        "flop": 2.8, "bounce": 1.3, "wiggle": 1.6, "beg": 2.2, "spin": 1.1, "blep": 2.0, "bubble": 2.0,
+        "flop": 2.8, "bounce": 1.3, "wiggle": 1.6, "beg": 2.2, "spin": 1.1, "blep": 2.0, "bubble": 2.0, "wave": 2.4, "banana": 2.6, "proud": 2.4,
     ]
 
     func playQuirk() {
@@ -3656,7 +3681,8 @@ final class PetSceneController {
         quirkStart = CACurrentMediaTime()
         refreshFrameRate()
         // 바다거북의 버릇: 머리 위로 작은 물방울 거품이 보글보글 올라간다.
-        if name == "bubble" { bubbles() }
+        // 바다거북과 물범은 버릇을 할 때 거품이 올라온다(사용자 결정, 2026-12-16).
+        if ["bubble", "wave", "banana", "proud"].contains(name) { bubbles() }
     }
 
     private func bubbles() {
@@ -3674,6 +3700,8 @@ final class PetSceneController {
         var armL = SCNVector3Zero
         var armR = SCNVector3Zero
         var tail: CGFloat = 0
+        // 꼬리를 위아래로 드는 각도(물범 바나나 자세). 물범만 쓴다.
+        var tailUp: CGFloat = 0
         var tilt = SCNVector3Zero
         var lift: CGFloat = 0
         var puff: CGFloat = 1
@@ -3707,6 +3735,25 @@ final class PetSceneController {
         case "bubble":
             // 거품을 따라 고개를 살짝 들었다 내린다.
             habit.head.x = -0.12 * ease
+        case "banana":
+            // 바나나 자세(하프물범): 엎드린 채 고개와 꼬리를 함께 들어 몸을 바나나처럼 휘고, 옆에 펼친 앞지느러미를 파닥이며 몸을 좌우로 흔든다.
+            let flap = max(0, sin(clock * 9)) * 0.35 * ease
+            // 고개만 크게 들면 머리 아래가 몸에서 떠 보여, 고개는 조금만 들고 몸 앞을 함께 든다.
+            habit.head.x = -0.18 * ease
+            habit.tailUp = 0.45 * ease
+            habit.tilt = SCNVector3(-0.09 * ease, 0, sin(clock * 5) * 0.05 * ease)
+            habit.armL = SCNVector3(0, 0, -flap)
+            habit.armR = SCNVector3(0, 0, flap)
+        case "proud":
+            // 상아 자랑(바다코끼리): 턱을 들어 상아를 내보이고 고개를 천천히 좌우로 돌리며 가슴을 부풀린다.
+            habit.head = SCNVector3(-0.28 * ease, sin(clock * 4) * 0.18 * ease, 0)
+            habit.puff = 1 + 0.06 * ease
+        case "wave":
+            // 인사(점박이물범): 오른쪽 앞지느러미를 바깥 위로 들어 흔들고, 고개를 그쪽으로 갸웃하며 몸은 반대쪽으로 살짝 기운다.
+            // 팔이 짧아 몸 앞으로 모으는 동작(배 톡톡, 박수)은 몸에 가려 알아보기 어려웠다(사용자 의견, 2026-12-17). 옆으로 들면 짧아도 크게 보인다.
+            habit.armR = SCNVector3(-0.25 * ease, 0, (1.35 + sin(clock * 10) * 0.35) * ease)
+            habit.head = SCNVector3(-0.06 * ease, 0, 0.16 * ease)
+            habit.tilt.z = -0.05 * ease
         case "slowblink":
             // 천천히 눈을 감았다 뜨는 고양이 인사. 고개를 살짝 숙이고 꼬리 끝을 톡톡.
             lids?.isHidden = !(p > 0.3 && p < 0.7)
@@ -4313,6 +4360,8 @@ final class PetSceneController {
     // 4. 기지개: 두 팔을 번쩍 들고 눈을 감는다
     // 바다거북이 자판을 칠 때 앞 지느러미를 앞쪽 안으로 모으는 각도(라디안).
     private static let flipperFold: CGFloat = -1.05
+    // 물범이 자판을 칠 때 바닥을 짚던 앞지느러미를 안쪽으로 모으는 각도(라디안).
+    private static let sealFold: CGFloat = 1.05
 
     // 맥북 앞 자세(치기, 빨리, 생각). 고개와 앞발의 각도, 몸이 통통 튀는 높이, 꼬리 흔들림을 돌려주고 sitPose가 쓰다듬기와 섞어 넣는다.
     // 자세는 그때그때 바로 정하고, 바뀌면(치기, 빨리, 생각 사이) 그때 보이던 자세에서 0.2초에 걸쳐 섞어 옮긴다(workSwitch).
@@ -4326,6 +4375,19 @@ final class PetSceneController {
         var pose: WorkAngles
         var tail: CGFloat = 0
         switch work {
+        case .typing where keyLies, .fast where keyLies:
+            // 하프물범: 엎드린 채 고개를 살짝 숙이고, 옆에 펼친 앞지느러미 끝을 번갈아 들었다 바닥을 톡톡 친다.
+            let rate: CGFloat = work == .fast ? 20 : 11, lift: CGFloat = work == .fast ? 0.32 : 0.22
+            let tapL = max(0, sin(t * rate)) * lift, tapR = max(0, sin(t * rate + .pi)) * lift
+            pose = (SCNVector3(0.1 + sin(t * rate / 2) * 0.03, 0, 0), SCNVector3(-tapL, 0, -tapL), SCNVector3(-tapR, 0, tapR), 0)
+        case .typing where keyUndulates, .fast where keyUndulates:
+            // 물범: 바닥을 짚던 앞지느러미를 안쪽 앞으로 모아 자판 위에 얹고 번갈아 톡톡 친다.
+            // 바다거북처럼 옆으로 접으면 손 판이 맥북 양옆으로 삐져나와 보였다(2026-12-16).
+            let rate: CGFloat = work == .fast ? 20 : 11, lift: CGFloat = work == .fast ? 0.3 : 0.2
+            pose = (SCNVector3(0.12 + sin(t * rate / 2) * 0.03, 0, 0),
+                    SCNVector3(-0.55 - max(0, sin(t * rate)) * lift, 0, Self.sealFold),
+                    SCNVector3(-0.55 - max(0, sin(t * rate + .pi)) * lift, 0, -Self.sealFold),
+                    work == .fast ? abs(sin(t * rate)) * 0.15 : 0)
         case .typing where keySwims, .fast where keySwims:
             // 바다거북: 고개를 숙여 화면을 보고, 옆으로 뻗은 앞 지느러미를 안쪽으로 모아 자판 위에 얹은 채 끝만 번갈아 톡톡 친다.
             // 빨리 칠 때는 파닥파닥 빨라진다.
@@ -4345,8 +4407,9 @@ final class PetSceneController {
             tail = sin(t * (work == .fast ? 6 : 2)) * 0.08
         case .thinking:
             // 화면을 보며 고개를 갸웃하고 앞발을 내린다. 바다거북은 지느러미를 모은 채 둔다.
-            let fold: CGFloat = keySwims ? Self.flipperFold : 0
-            pose = (SCNVector3(-0.04, 0, 0.2 + sin(t * 0.8) * 0.03), SCNVector3(0, fold, -0.05), SCNVector3(0, -fold, 0.05), 0)
+            let fold: CGFloat = keySwims && !keyUndulates ? Self.flipperFold : 0
+            let sitSeal = keyUndulates && !keyLies, sealArm: CGFloat = sitSeal ? Self.sealFold : 0, sealDown: CGFloat = sitSeal ? -0.45 : 0
+            pose = (SCNVector3(-0.04, 0, 0.2 + sin(t * 0.8) * 0.03), SCNVector3(sealDown, fold, -0.05 + sealArm), SCNVector3(sealDown, -fold, 0.05 - sealArm), 0)
         }
         if typing, work != .thinking, now >= nextScribble {
             nextScribble = now + (work == .fast ? 0.1 : 0.28)
