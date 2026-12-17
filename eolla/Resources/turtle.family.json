@@ -353,17 +353,7 @@
     }
   ],
   "diet": {
-    "eats": [
-      "greens",
-      "fruit",
-      "fish",
-      "water"
-    ],
-    "favorites": {
-      "hawksbill": "fish",
-      "tortoise": "greens",
-      "forest": "fruit",
-      "coral": "greens"
-    }
+    "eats": ["jellyfish", "fruit", "water"],
+    "favorites": { "hawksbill": "jellyfish", "tortoise": "jellyfish", "forest": "jellyfish", "coral": "jellyfish" }
   }
 }
