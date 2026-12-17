@@ -30,6 +30,9 @@ import SwiftUI
 //    "definition"(items.json의 consumables 항목과 같은 모양, effect "open-chest"와 chest)을 같이 보낸다. 앱은 받은 기록에 그 정의를 저장하고 그대로 연다.
 // 5. 아이템마다 쓸 수 있는 가장 낮은 앱 버전(minVersion)을 서버가 안다. 옛 앱은 모르는 아이템을 받아도 그릴 수 없으므로,
 //    서버는 목록에서는 선물을 보여 주되 minVersion을 붙이고, 받기와 코드는 426으로 거절한다. 앱은 그 선물에 "업데이트하면 받을 수 있어요"를 보인다.
+// 7. 선물 푸시(EOLLA-330, PetPush): POST /v1/devices {"users": [번호 1에서 10개], "token"(16진수), "environment"("production" 또는 "development"),
+//    "platform": "macos", "version"} 200 {"ok": true}. 관리자가 선물을 보내면 서버가 등록된 기기에 APNs로 알리고, 받아 준 선물에는
+//    목록의 선물 한 줄에 "pushedAt"(ISO 8601, 선택)을 붙인다. 푸시는 aps 옆에 "eolla": "gift", "gift": "<선물 id>"를 담는다.
 // 받은 선물 목록은 이 Mac에 기억해 둔다(PetGiftInbox). 서버를 하루에 한 번만 묻기 때문이다.
 nonisolated struct PetGift: Codable, Identifiable, Equatable, Sendable {
     let id: String
@@ -51,6 +54,9 @@ nonisolated struct PetGift: Codable, Identifiable, Equatable, Sendable {
     var definition: PetConsumable? = nil
     // 이 선물을 물어본 선물 받는 번호. 서버는 보내지 않고 앱이 채운다. 받을 때 이 번호로 받는다(번호가 여럿일 수 있다).
     var user: String? = nil
+    // 서버가 이 선물을 푸시로 알린 때(EOLLA-330). 있으면 하루 한 번 확인에서 다시 알리지 않는다. 있는지만 보므로 글자 그대로 둔다
+    // (날짜로 읽다 형식이 어긋나면 선물 한 줄을 통째로 읽지 못한다).
+    var pushedAt: String? = nil
 }
 
 nonisolated enum PetGiftError: Error, Equatable {
@@ -142,13 +148,24 @@ nonisolated enum PetGifts {
         return try await grant(base.appending(path: "v1/gifts/\(gift.id)/claim"), ["user": user, "platform": platform, "version": version], source: "gift")
     }
 
+    // 푸시 기기 토큰을 선물 받는 번호들에 등록한다(EOLLA-330, PetPush).
+    static func registerDevice(token: String, users: [String], environment: String) async throws(PetGiftError) {
+        struct Body: Encodable { let users: [String]; let token: String; let environment: String; let platform: String; let version: String }
+        var request = URLRequest(url: base.appending(path: "v1/devices"), timeoutInterval: 20)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONEncoder().encode(Body(users: users, token: token, environment: environment, platform: platform, version: version))
+        _ = try await send(request)
+    }
+
     // 프로모션 코드를 쓴다. 앞뒤 공백은 빼고 대문자로 보낸다.
     static func redeem(_ code: String, user: String) async throws(PetGiftError) -> PetGrant {
         let code = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         return try await grant(base.appending(path: "v1/codes/redeem"), ["user": user, "code": code, "platform": platform, "version": version], source: "code")
     }
 
-    private static func grant(_ url: URL, _ body: [String: String], source: String) async throws(PetGiftError) -> PetGrant {
+    // 이벤트 보상 받기(PetEvents.swift)도 같이 쓴다.
+    static func grant(_ url: URL, _ body: [String: String], source: String) async throws(PetGiftError) -> PetGrant {
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -177,7 +194,7 @@ nonisolated enum PetGifts {
     // 선물의 kind를 이 버전이 아는지(선물함 줄이 "앱 업데이트 필요"를 보일지).
     static func knowsKind(_ value: String?) -> Bool { value.map { PetGrant.Kind(rawValue: $0) != nil } ?? true }
 
-    private static func send(_ request: URLRequest) async throws(PetGiftError) -> Data {
+    static func send(_ request: URLRequest) async throws(PetGiftError) -> Data {
         let data: Data, response: URLResponse
         do { (data, response) = try await session.data(for: request) } catch { throw .offline }
         switch (response as? HTTPURLResponse)?.statusCode {
@@ -197,6 +214,8 @@ nonisolated enum PetGifts {
 // 24시간이 지났는지 보고, 지났을 때만 묻는다. 받은 목록은 이 Mac에 기억해 두고 아이템 화면을 열 때는 그 목록을 보인다.
 // 선물함의 새로 고침 버튼과 선물 알림 누르기는 하루 규칙과 상관없이 바로 묻는다. 선물 받는 번호가 아직 없으면(아이템 화면을 연 적 없음) 묻지 않는다. 받을 선물이 있을 수 없다.
 // 저절로 확인해서 처음 보는 선물이 있으면 "깜짝 선물이 도착했어요" 알림을 보낸다(돌봄 알림 권한을 같이 쓴다). 누르면 아이템 화면을 연다.
+// 관리자가 보낸 선물은 서버가 푸시로 바로 알린다(EOLLA-330, PetPush). 푸시한 선물(pushedAt)은 여기서 다시 알리지 않는다.
+// 앱이 켜져 있을 때 푸시가 오면 그 선물을 알린 것으로 기억하고 목록을 바로 새로 받는다(pushArrived).
 @MainActor
 final class PetGiftInbox: ObservableObject {
     static let shared = PetGiftInbox()
@@ -213,6 +232,8 @@ final class PetGiftInbox: ObservableObject {
     private weak var store: PetStore?
     private var timer: Timer?
     private var observers: [NSObjectProtocol] = []
+    // 같은 푸시를 AppDelegate와 알림 대리자가 둘 다 알려도 목록은 한 번만 받는다.
+    private var pushRefreshedAt: Date?
     static let interval: TimeInterval = 24 * 3600
     private static let checkedKey = "gifts.checkedAt"
     private static let cacheKey = "gifts.pending"
@@ -264,6 +285,8 @@ final class PetGiftInbox: ObservableObject {
     // 마지막 확인에서 하루가 지났을 때만 묻는다. 시계를 되돌려 마지막 확인이 미래가 되었으면 지난 것으로 본다.
     func checkIfDue() async {
         guard let store, store.habitat.giftID != nil else { return }
+        // 푸시 등록도 여기서 챙긴다(켤 때, 1시간마다, 깨어날 때). 등록할 것이 없으면 서버에 묻지 않는다.
+        await PetPush.shared.sync()
         let sameUsers = UserDefaults.standard.stringArray(forKey: Self.checkedUsersKey) == store.giftIDs
         if sameUsers, let checkedAt, checkedAt <= Date(), Date().timeIntervalSince(checkedAt) < Self.interval { return }
         await refresh(store, announce: true)
@@ -301,7 +324,8 @@ final class PetGiftInbox: ObservableObject {
             UserDefaults.standard.set(store.giftIDs, forKey: Self.checkedUsersKey)
             saveCache(user: user)
             let notified = Set(UserDefaults.standard.stringArray(forKey: Self.notifiedKey) ?? [])
-            let fresh = gifts.filter { !notified.contains($0.id) }
+            // 서버가 푸시로 이미 알린 선물(pushedAt)은 다시 알리지 않는다(EOLLA-330).
+            let fresh = gifts.filter { !notified.contains($0.id) && $0.pushedAt == nil }
             // 지금 목록에 없는 선물은 기억에서 지워 목록이 끝없이 늘지 않게 한다.
             UserDefaults.standard.set(gifts.map(\.id), forKey: Self.notifiedKey)
             if announce, !fresh.isEmpty, await PetCareNotifications.shared.sendGift() {
@@ -311,6 +335,24 @@ final class PetGiftInbox: ObservableObject {
             // 저절로 확인하다 실패하면 선물함에 오류를 띄우지 않는다. 1시간 뒤 타이머가 다시 해 본다.
             if !announce { giftMessage = Self.text(error, code: false) }
         }
+    }
+
+    // 선물 푸시가 왔다(EOLLA-330). 앱이 켜져 있으면 AppDelegate(didReceiveRemoteNotification)와 알림 대리자(willPresent)가 부른다.
+    // 그 선물을 알린 것으로 기억해 하루 한 번 확인이 다시 알리지 않게 하고, 선물함 개수가 맞도록 목록을 바로 새로 받는다.
+    func pushArrived(gift id: String?) {
+        if let id {
+            var notified = UserDefaults.standard.stringArray(forKey: Self.notifiedKey) ?? []
+            if !notified.contains(id) {
+                notified.append(id)
+                UserDefaults.standard.set(notified, forKey: Self.notifiedKey)
+            }
+        }
+        let now = Date()
+        if let pushRefreshedAt, abs(now.timeIntervalSince(pushRefreshedAt)) < 10 { return }
+        pushRefreshedAt = now
+        PetAnalytics.shared.log("gift_push_received")
+        guard let store, store.habitat.giftID != nil else { return }
+        Task { await refresh(store) }
     }
 
     // 이 Mac에 저장까지 끝나야 목록에서 뺀다. 저장에 실패하면 선물을 남겨 다시 받기로 이어 받는다(서버의 받기는 같은 기록을 다시 준다).

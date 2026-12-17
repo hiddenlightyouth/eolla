@@ -91,6 +91,10 @@ struct DebugPanelView: View {
     @ObservedObject private var shop = BreedShop.shared
     @State private var copied = false
     @ObservedObject private var inbox = PetGiftInbox.shared
+    // 이벤트 목록(EOLLA-338).
+    @ObservedObject private var events = PetEventBoard.shared
+    @ObservedObject private var notices = PetNoticeBoard.shared
+    @ObservedObject private var push = PetPush.shared
     @State private var giftNotice: String?
     private static let tabs = ["상태", "동작", "환경", "아이템", "관리자"]
 
@@ -350,6 +354,10 @@ struct DebugPanelView: View {
                 tile("마지막 확인") { value(inbox.checkedAt.map { Self.stamp($0) } ?? "없음") }
                 tile("받을 선물") { value("\(inbox.gifts.count)개") }
                 tile("서버") { value(PetGifts.base.absoluteString) }
+                // 선물 푸시(EOLLA-330). 환경이 없으면 서명에 푸시 권한이 없어 하루 한 번 확인만 알린다.
+                tile("푸시 환경") { value(PetPush.environment ?? "없음") }
+                tile("푸시 토큰") { value(push.token.map { "\($0.prefix(12))..." } ?? push.failure ?? "아직 없음") }
+                tile("푸시 등록") { value(push.registeredAt.map { Self.stamp($0) } ?? "안 함") }
             }
             group("선물함", note: giftNotice) {
                 pill("하루 규칙대로 확인") { Task { await inbox.debugCheckIfDue(); giftNotice = "확인함" } }
@@ -362,8 +370,21 @@ struct DebugPanelView: View {
                         giftNotice = sent ? "보냄" : PetCareNotifications.shared.denied ? "권한 거절됨" : "보내지 못함"
                     }
                 }
+                pill("푸시 다시 등록") { Task { await push.sync(force: true); giftNotice = push.failure ?? (push.registeredAt == nil ? "등록할 것 없음" : "등록함") } }
                 pill("확인 기록 지우기", tint: DebugStyle.warn) { inbox.debugForget(); giftNotice = "지움" }
                 pill("번호 새로 만들기", tint: DebugStyle.warn) { store.debugResetGiftID(); inbox.debugForget(); _ = store.ensureGiftID() }
+            }
+            // 이벤트(EOLLA-338). 관리자 페이지에서 만든 이벤트를 하루 규칙과 상관없이 바로 받는다.
+            group("이벤트 \(events.events.count)개 (마지막 확인 \(events.checkedAt.map { Self.stamp($0) } ?? "없음"))", note: events.listMessage) {
+                pill("지금 확인", disabled: events.loading) { Task { await events.refresh() } }
+                pill("확인 기록 지우기", tint: DebugStyle.warn) { events.debugForget() }
+                pill("이벤트 화면 열기") { store.homePage = .events; store.showHome?("debug") }
+            }
+            // 공지사항(EOLLA-339). 관리자 페이지에서 쓴 공지를 하루 규칙과 상관없이 바로 받는다.
+            group("공지 \(notices.notices.count)개 (마지막 확인 \(notices.checkedAt.map { Self.stamp($0) } ?? "없음"))", note: notices.message) {
+                pill("지금 확인", disabled: notices.loading) { Task { await notices.refresh() } }
+                pill("확인과 읽음 기록 지우기", tint: DebugStyle.warn) { notices.debugForget() }
+                pill("공지사항 화면 열기") { store.homePage = .notices; store.showHome?("debug") }
             }
         }
     }

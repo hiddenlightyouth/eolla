@@ -1025,8 +1025,10 @@ final class PetStore: ObservableObject {
         updatePreferences { $0.careReminders = enabled }
     }
 
+    // 숨긴 펫은 먹일 수 없으므로(canFeed) 간식과 물을 달라고 알리지 않는다(EOLLA-329). 전에는 숨겨 둔 동안에도 알림이 왔다.
+    // 게이지는 숨긴 동안에도 그대로 줄고(성장과 같다), 다시 보이면 평소 규칙대로 알린다.
     private func checkCareReminder(_ now: TimeInterval) {
-        guard habitat.preferences.careReminders != false, !sleeping, !sessionLocked, lockedAt == nil,
+        guard habitat.preferences.careReminders != false, petShown, !sleeping, !sessionLocked, lockedAt == nil,
               meal == nil, let pet = current, pet.stage != .egg,
               careRequest == nil, now - lastCareAttempt >= 60 else { return }
         let care = careState
@@ -1226,6 +1228,8 @@ final class PetStore: ObservableObject {
         habitat.giftID = id
         habitat.updatedAt = Date()
         save()
+        // 번호를 만들자마자 푸시를 등록한다(EOLLA-330). 번호를 관리자에게 알려 주면 곧 선물이 오기 때문이다.
+        Task { await PetPush.shared.sync() }
         return id
     }
 
@@ -1235,6 +1239,11 @@ final class PetStore: ObservableObject {
         return Array(Set(all)).sorted { $0 == habitat.giftID ? true : $1 == habitat.giftID ? false : $0 < $1 }
     }
 
+    // 이 받은 기록(선물, 코드, 이벤트 보상의 id)을 이미 가졌거나 가졌다가 지웠는지.
+    func hasGrant(_ id: String) -> Bool {
+        (habitat.removedItems ?? []).contains(id) || ownedOutfits.contains(where: { $0.id == id }) || ownedConsumables.contains(where: { $0.id == id })
+    }
+
     // 받은 아이템을 보관함에 넣는다. 같은 기록(id)은 두 번 넣지 않고, 지운 기록도 다시 넣지 않는다.
     // 치장은 같은 아이템이어도 기록이 하나 더 생긴다. 소모 아이템은 묶음 하나가 생겨 남은 수가 count만큼 는다.
     // 이 Mac에 저장까지 끝나야 true다. 이미 가진 기록과 지운 기록도 true다(서버의 받기는 같은 사람이 다시 해도 같은 기록을 준다).
@@ -1242,8 +1251,7 @@ final class PetStore: ObservableObject {
     @discardableResult
     func receive(_ grant: PetGrant) -> Bool {
         guard canEditItems else { return false }
-        if (habitat.removedItems ?? []).contains(grant.id) || ownedOutfits.contains(where: { $0.id == grant.id })
-            || ownedConsumables.contains(where: { $0.id == grant.id }) { return true }
+        if hasGrant(grant.id) { return true }
         switch grant.kind {
         case .outfit:
             habitat.outfits = ownedOutfits + [PetOwnedOutfit(id: grant.id, item: grant.item, receivedAt: grant.receivedAt, expiresAt: grant.expiresAt, name: grant.name, description: grant.description, source: grant.source, message: grant.message)]
@@ -1723,7 +1731,10 @@ final class PetStore: ObservableObject {
     }
 
     func updatePreferences(_ change: (inout PetPreferences) -> Void) {
+        let wasShown = petShown
         change(&habitat.preferences)
+        // 숨기면 이미 보낸 돌봄 알림도 알림 센터에서 지운다(EOLLA-329). 보내는 중인 알림은 cancel이 세대를 올려 스스로 지운다.
+        if wasShown, !petShown { PetCareNotifications.shared.cancel() }
         save(toCloud: false)
         desktop?.sync()
     }
@@ -2873,11 +2884,11 @@ final class PetStore: ObservableObject {
     }
 
     // 실제 규칙대로 확인한다: 두 게이지를 0%로 만들고 1분 간격 제한을 풀어 바로 확인한다.
-    // 돌봄 알림 설정이 꺼져 있거나 자는 중, 먹는 중, 알이면 규칙대로 나가지 않는다.
+    // 돌봄 알림 설정이 꺼져 있거나 숨긴 중, 자는 중, 먹는 중, 알이면 규칙대로 나가지 않는다.
     func debugCareDue() {
         debugCare(fullness: 0, hydration: 0)
         lastCareAttempt = -60
-        debugNotice = habitat.preferences.careReminders != false ? "규칙 확인함" : "돌봄 알림이 꺼져 있음"
+        debugNotice = habitat.preferences.careReminders == false ? "돌봄 알림이 꺼져 있음" : petShown ? "규칙 확인함" : "펫이 숨어 있어 보내지 않음"
         checkCareReminder(ProcessInfo.processInfo.systemUptime)
     }
 

@@ -526,9 +526,10 @@ enum PetItemCard: Identifiable {
         switch source {
         case "gift": return "관리자"
         case "code": return "프로모션 코드"
+        case "event": return "이벤트"
         case "debug": return "개발 도구"
         case nil: return "기록 없음"
-        // 이 버전이 모르는 경로(나중에 더할 이벤트, 상점 등)는 기타로 적는다.
+        // 이 버전이 모르는 경로(나중에 더할 상점 등)는 기타로 적는다. 이벤트 보상(EOLLA-338)은 1.2.0 앱에서 기타로 보인다.
         default: return "기타"
         }
     }
@@ -1069,7 +1070,7 @@ private struct PetItemRowTraits: ViewModifier {
 
 // 아이템 그림. 치장은 착용에 쓰는 블록만, 소모 아이템은 음식 블록 모델을 별도 장면에서 찍는다. 선물함, 카드, 크기 판이 같은 그림을 쓴다.
 // 하나로 합친(flattenedClone) 음식 노드는 boundingSphere가 0이라 카메라가 비었다(2026-12-05). 그래서 크기는 블록 칸에서 직접 잰다.
-private struct PetItemArtwork: View {
+struct PetItemArtwork: View {
     private let key: String
     private let make: () -> (node: SCNNode, center: SCNVector3, radius: CGFloat)?
     private static let cache = NSCache<NSString, NSImage>()

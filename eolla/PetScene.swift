@@ -1004,6 +1004,10 @@ final class PetSceneController {
         if !paused { lastTick = CACurrentMediaTime() }
     }
 
+    // 화면 갱신 신호(link)로 돌고 멈추지 않았는데 2초 넘게 프레임이 오지 않았다. 가장 느린 박자도 초당 10장이다.
+    // 바탕화면 펫이 이때 창을 옮겨 다시 붙인다(DesktopPetController.recoverStalledScene).
+    var stalled: Bool { link != nil && !scene.isPaused && CACurrentMediaTime() - lastTick > 2 }
+
     func stopRendering() {
         pause(true)
         drive(false)
@@ -1110,7 +1114,7 @@ final class PetSceneController {
             let amount = 0.35 * (1 - CGFloat(step) / 18)
             wiggle.append(.rotateBy(x: 0, y: (step % 2 == 0 ? 1 : -1) * amount, z: 0, duration: 0.13))
         }
-        piece.runAction(.sequence([fall] + wiggle + [.scale(to: 0.01, duration: 0.3), .removeFromParentNode()]))
+        piece.runThenRemove(.sequence([fall] + wiggle + [.scale(to: 0.01, duration: 0.3)]))
         Self.tailGoneAt = CACurrentMediaTime()
         tail.isHidden = true
         effects.burst(at: piece.position, count: 6, distance: 3...6, size: 0.7)
@@ -1136,7 +1140,7 @@ final class PetSceneController {
         node.categoryBitMask = PetEffects.effectMask
         node.position = SCNVector3(-walkSide * (shadowHalf * 0.8), CGFloat.random(in: 1...6), modelFront + 4)
         scene.rootNode.addChildNode(node)
-        node.runAction(.sequence([.group([.moveBy(x: -walkSide * CGFloat.random(in: 2...5), y: 0, z: 0, duration: 0.45), .rotateBy(x: 0, y: 0, z: CGFloat.random(in: -2...2), duration: 0.45), .scale(to: 0.01 * size, duration: 0.45)]), .removeFromParentNode()]))
+        node.runThenRemove(.group([.moveBy(x: -walkSide * CGFloat.random(in: 2...5), y: 0, z: 0, duration: 0.45), .rotateBy(x: 0, y: 0, z: CGFloat.random(in: -2...2), duration: 0.45), .scale(to: 0.01 * size, duration: 0.45)]))
     }
 
     // 바탕화면 펫 아래의 그림자. 뜬 높이만큼 작고 옅어진다.
@@ -1894,7 +1898,7 @@ final class PetSceneController {
         let fall = SCNAction.moveBy(x: 0, y: -2.1, z: 0.05, duration: 1.2)
         fall.timingMode = .easeIn
         let fade = SCNAction.sequence([.wait(duration: 0.65), .fadeOut(duration: 0.45)])
-        tear.runAction(.sequence([grow, .group([fall, fade]), .removeFromParentNode()]))
+        tear.runThenRemove(.sequence([grow, .group([fall, fade])]))
     }
 
     // MARK: 스스로 하는 시선
@@ -3190,7 +3194,7 @@ final class PetSceneController {
             // 반투명하게 겹치면 블록 안쪽 면이 비쳐 지저분하므로, 투명도 대신 빠르게 오므라들고 반짝임이 그 순간을 가린다.
             let shrink = SCNAction.scale(to: 0.01, duration: 0.16)
             shrink.timingMode = .easeIn
-            shell.runAction(.sequence([shrink, .removeFromParentNode()]))
+            shell.runThenRemove(shrink)
             leaving = leaving.filter { $0.parent != nil } + [shell]
         } else {
             body.removeFromParentNode()
@@ -3364,6 +3368,8 @@ final class PetSceneController {
         return result
     }
 
+    private static let headDecorations: Set<String> = ["frill", "dewlap", "beard", "eyesClosed", "eyesDroop", "cheek", "tongue"]
+
     private func assemble(_ model: VoxelModel, on body: SCNNode) -> [String: SCNNode] {
         var parts: [String: SCNNode] = [:]
         for (part, template) in templates(for: model) {
@@ -3372,15 +3378,18 @@ final class PetSceneController {
             merged.name = part
             merged.position = SCNVector3(pivot[0], pivot[1], pivot[2])
             parts[part] = merged
-            body.addChildNode(merged)
         }
-        // 장식 부위는 머리를 부모로 삼아 고개를 움직일 때 함께 따라간다.
-        for name in ["frill", "dewlap", "beard", "eyesClosed", "eyesDroop", "cheek", "tongue"] {
-            if let node = parts[name], let head = parts["head"] {
-                let position = node.position
-                node.removeFromParentNode()
-                node.position = SCNVector3(position.x - head.position.x, position.y - head.position.y, position.z - head.position.z)
+        // 장식 부위는 머리를 부모로 삼아 고개를 움직일 때 함께 따라간다. 처음부터 머리에 붙인다.
+        // 전에는 몸에 붙였다가 떼어 머리로 옮겼는데, 화면이 깨어난 뒤 장면이 굳은 동안 이 옮기기가 SceneKit 오류
+        // "child is already inserted in a tree"를 냈다(EOLLA-331, 2026-12-14 실기 로그의 호출 기록: updateNSView, frame의 SCNTransaction.commit, 한 번에 장식 수만큼).
+        // 같은 오류 뒤에 장면 트리가 어긋나 앱이 죽은 일이 있어(EOLLA-325) 한 묶음 안에서 같은 노드를 붙였다 떼었다 다시 붙이지 않는다.
+        let head = parts["head"]
+        for (name, node) in parts {
+            if let head, Self.headDecorations.contains(name) {
+                node.position = SCNVector3(node.position.x - head.position.x, node.position.y - head.position.y, node.position.z - head.position.z)
                 head.addChildNode(node)
+            } else {
+                body.addChildNode(node)
             }
         }
         for name in ["crack", "crack2", "peek", "eyesClosed", "eyesDroop", "tongue"] { parts[name]?.isHidden = true }
@@ -4342,7 +4351,7 @@ final class PetSceneController {
                     self.play(self.body, .sequence([puff, .scale(to: 1, duration: 0.18), puff, .scale(to: 1, duration: 0.25)]))
                 }
                 self.parts["eyesClosed"]?.isHidden = false
-                self.play(node, .sequence([.wait(duration: 0.5), .scale(to: 0.01, duration: 0.35), .removeFromParentNode()]))
+                node.runThenRemove(.sequence([.wait(duration: 0.5), .scale(to: 0.01, duration: 0.35)]))
                 guard await pause(1.4) else { return }
                 self.endMeal(sitting: true)
                 return
@@ -4357,7 +4366,7 @@ final class PetSceneController {
                 guard await pause(pace * 2 + 0.06) else { return }
                 if !drink { self.play(node, .scale(to: k * (bite == 0 ? 0.62 : 0.01), duration: 0.12)) }
             }
-            self.play(node, .sequence([.scale(to: 0.01, duration: drink ? 0.3 : 0.1), .removeFromParentNode()]))
+            node.runThenRemove(.scale(to: 0.01, duration: drink ? 0.3 : 0.1))
             self.food = nil
             guard await pause(0.15) else { return }
             // 반응이 끝나면 바로 앉는다. 전에는 반응 길이와 상관없이 1.1초를 기다려, 짧은 반응 뒤 펫이 0.3초쯤 완전히 멈춰 끊긴 것처럼 보였다(EOLLA-287).
@@ -4481,10 +4490,7 @@ final class PetSceneController {
         let fall = SCNAction.moveBy(x: 0, y: -24, z: 0, duration: 0.45)
         fall.timingMode = .easeIn
         let tumble = SCNAction.rotateBy(x: 0.35, y: 0, z: 0.25, duration: 0.45)
-        node.runAction(.sequence([
-            .group([fall, tumble, .sequence([.wait(duration: 0.28), .fadeOut(duration: 0.17)])]),
-            .removeFromParentNode()
-        ]))
+        node.runThenRemove(.group([fall, tumble, .sequence([.wait(duration: 0.28), .fadeOut(duration: 0.17)])]))
     }
 
     // 뚜껑을 닫고 쏙 줄어들며 사라진다.
@@ -4498,7 +4504,7 @@ final class PetSceneController {
         let close = SCNAction.rotateTo(x: 0, y: 0, z: PetLaptop.closed, duration: 0.25)
         close.timingMode = .easeIn
         item.lid.runAction(close)
-        item.node.runAction(.sequence([.wait(duration: 0.35), .scale(to: 0.01, duration: 0.2), .removeFromParentNode()]))
+        item.node.runThenRemove(.sequence([.wait(duration: 0.35), .scale(to: 0.01, duration: 0.2)]))
     }
 
     private func resetWorkPose() {
