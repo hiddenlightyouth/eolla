@@ -7,5 +7,5 @@
     { "id": "box", "name": { "ko": "상자거북", "en": "Box turtle" }, "weight": 3 },
     { "id": "sea", "name": { "ko": "바다거북", "en": "Sea turtle" }, "weight": 1 }
   ],
-  "diet": { "eats": ["greens", "water"], "favorites": { "box": "greens" } }
+  "diet": { "eats": ["sponge", "water"], "favorites": { "box": "sponge" } }
 }
