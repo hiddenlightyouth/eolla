@@ -163,8 +163,17 @@ struct PetStateChecks {
         store.greet()
         precondition(store.greetLevel == 0 && store.mood == .happy && store.greeting, "첫 인사는 폴짝과 말풍선")
         let greetsBefore = store.greets
-        store.greet(); store.greet(); store.greet()
+        // 동작은 작아져도 말은 누를 때마다 바뀌고, 세 번째부터는 장난 말을 한다(FB-19).
+        var said = [store.greetingLine]
+        for _ in 0..<3 { store.greet(); said.append(store.greetingLine); precondition(store.greeting, "연달아 눌러도 말풍선") }
         precondition(store.greetLevel == 2 && store.greets == greetsBefore + 3, "연달아 누르면 갸웃 뒤 깜빡임으로 작아짐")
+        precondition(zip(said, said.dropFirst()).allSatisfy { $0 != $1 }, "누를 때마다 다른 말: \(said)")
+        // 한 바퀴를 다 말하기 전에는 같은 말을 다시 하지 않는다.
+        let pool = PetStore.playfulLines(stage: store.current?.shownStage)
+        var round = Array(said[2...])
+        while round.count < pool.count { store.greet(); round.append(store.greetingLine) }
+        precondition(round.allSatisfy(pool.contains), "세 번째부터 장난 말: \(said)")
+        precondition(Set(round).count == pool.count, "장난 말 한 바퀴에 겹치지 않음: \(round)")
         for _ in 0..<1 {
             store.habitat.current?.activeSeconds = 259200
             store.habitat.current?.hatched = true
@@ -1058,6 +1067,12 @@ struct PetStateChecks {
             precondition(Set(effects.root.childNodes.compactMap(\.name)) == ["weather", "twinkle"] && effects.root.childNodes.count == 2, "멈출 때 효과 정리")
         }
         print("Passed: paused effects")
+        // EOLLA-342: 모델의 버릇 이름이 버릇 길이 목록에 없으면 시작하자마자 끝나 아무 동작도 하지 않았다(산호 정원 거북 fish).
+        for id in PetSceneController.modelIDs {
+            guard let quirk = PetSceneController.model(id)?.quirk else { continue }
+            precondition(PetSceneController.quirkLength[quirk] != nil, "버릇 길이 없음: \(id) \(quirk)")
+        }
+        print("Passed: quirk lengths")
         // EOLLA-45: 자리가 꽉 차면 새 알은 오지 않고 나중에 다시 주지도 않는다. 꼬마가 되어도 오지 않고, 어른이 되면 자리가 비어 온다.
         do {
             let suite = "eolla.checks.full-slots"

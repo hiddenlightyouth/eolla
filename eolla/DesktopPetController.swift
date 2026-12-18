@@ -690,7 +690,9 @@ struct DesktopPetView: View {
                             .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
                     } else if store.greeting {
                         // 말풍선(높이 약 32)을 머리 바로 위에 둔다. 인사할 때 뛰는 높이만큼 틈을 남긴다.
+                        // 말이 바뀔 때마다 말풍선이 다시 톡 튀어나온다(FB-19).
                         SpeechBubble(text: store.greetingLine)
+                            .id(store.greetingLine)
                             .frame(maxWidth: .infinity)
                             .offset(y: max(0, geometry.size.height * PetSceneController.headroom(modelID: store.modelID) - 42))
                             .transition(.scale(scale: 0.7, anchor: .bottom).combined(with: .opacity))
@@ -699,6 +701,7 @@ struct DesktopPetView: View {
                 .allowsHitTesting(false)
                 .animation(store.reducedMotion ? nil : .spring(duration: 0.35, bounce: 0.4), value: store.isEggWaiting)
                 .animation(store.reducedMotion ? nil : .spring(duration: 0.3, bounce: 0.45), value: store.greeting)
+                .animation(store.reducedMotion ? nil : .spring(duration: 0.3, bounce: 0.45), value: store.greetingLine)
             }
             .accessibilityElement()
             .accessibilityLabel(store.isEggWaiting ? Text("알이 깨어나려고 해요") : Text(verbatim: store.name))
