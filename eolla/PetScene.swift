@@ -163,7 +163,8 @@ struct PetTint {
     // carapace, rim, streak, moss, moss2는 거북의 등딱지, 테, 대모 무늬(설카타는 나이테), 이끼다(종족 파일 털색에 있는 색).
     // snout는 물범의 주둥이 색이다.
     // coral, coral2, coral3, fish는 산호 정원 거북의 분홍 가지 산호, 노란 뇌 산호, 보라 말미잘, 물고기다.
-    static let slots = ["body", "belly", "stripe", "mark", "toe", "dark", "earIn", "cheek", "nose", "line", "eye", "tongue", "gold", "carapace", "rim", "streak", "moss", "moss2", "snout", "coral", "coral2", "coral3", "fish", "leaf"]
+    // back은 물범의 등 그림자 색이다(몸보다 살짝 진하다).
+    static let slots = ["body", "belly", "stripe", "mark", "toe", "dark", "earIn", "cheek", "nose", "line", "eye", "tongue", "gold", "carapace", "rim", "streak", "moss", "moss2", "snout", "coral", "coral2", "coral3", "fish", "leaf", "back"]
 
     private static func hsl(_ color: NSColor) -> (CGFloat, CGFloat, CGFloat) {
         let c = color.usingColorSpace(.sRGB) ?? color
@@ -1331,7 +1332,8 @@ final class PetSceneController {
         let now = max(lastTick, target)
         let dt = CGFloat(min(0.05, now - lastTick))
         lastTick = now
-        moveBuddy(dt)
+        // 산호 정원 거북 버릇(fish) 동안은 등 위 물고기가 세 배 빠르게 헤엄친다.
+        moveBuddy(quirk == "fish" && quirkCut == nil ? dt * 3 : dt)
         // 창 이동도 발 동작과 같은 화면 박자에서 갱신한다.
         if let interaction = (view as? PetSCNView)?.interaction {
             interaction.advanceWandering()
@@ -1566,7 +1568,8 @@ final class PetSceneController {
             for (index, name) in legs.enumerated() {
                 if index < 2 {
                     // 위로 들었다가(z) 내리며 뒤로 민다(y). 바다거북은 양쪽 앞 지느러미를 함께 젓는다.
-                    parts[name]?.eulerAngles = SCNVector3(0, -outward(index) * cos(stride) * 0.35 * gait, outward(index) * sin(stride) * 0.55 * gait)
+                    // 크게 들면 그늘진 지느러미 밑면이 등딱지 옆에 검은 판처럼 보여서 0.55에서 0.38로 줄였다(EOLLA-342).
+                    parts[name]?.eulerAngles = SCNVector3(0, -outward(index) * cos(stride) * 0.35 * gait, outward(index) * sin(stride) * 0.38 * gait)
                 } else {
                     parts[name]?.eulerAngles = SCNVector3(0, outward(index) * sin(stride * 0.5) * 0.2 * gait, outward(index) * 0.08 * gait)
                 }
@@ -3515,7 +3518,7 @@ final class PetSceneController {
         // 바라보는 쪽과 고개의 바탕 자세. 맥북 앞에서는 화면 쪽으로 돌아 앉는다. 옆으로 많이 돌면 눈이 옆얼굴에 붙어 어색하고 맥북에 몸이 가린다.
         // 쓰다듬는 동안에도 맥북을 본 채 손을 자판에 얹고 멈춘다(FB-21). 맥북이 없으면 쓰다듬는 동안은 시선을 고르지 않는다.
         if laptop != nil {
-            wantYaw = workSide * modelYaw * 0.35
+            wantYaw = workSide * modelYaw * Self.workTurn
         } else if roaming, !petting {
             // 스스로 볼 곳을 고른다(attention). 비가 오면 고개를 조금 든 채로 비를 구경하며 둘러본다(숙이면 시무룩해 보였다).
             // 시무룩(배고프거나 목마름): 고개를 떨구고 가끔 한숨 쉬듯 더 숙였다가 든다. 갸웃도 작다. 추우면 고개를 조금 숙여 웅크린다(x가 양수면 숙인다).
@@ -3862,7 +3865,7 @@ final class PetSceneController {
     static let quirkLength: [String: CFTimeInterval] = [
         "knead": 2.6, "wag": 2.0, "slowblink": 2.2, "puff": 1.8, "sweep": 2.4,
         "flop": 2.8, "bounce": 1.3, "wiggle": 1.6, "beg": 2.2, "spin": 1.1, "blep": 2.0, "bubble": 2.0, "wave": 2.4, "banana": 2.6, "proud": 2.4,
-        "rustle": 1.8,
+        "rustle": 1.8, "fish": 2.4,
     ]
 
     func playQuirk() {
@@ -3875,7 +3878,7 @@ final class PetSceneController {
         refreshFrameRate()
         // 바다거북의 버릇: 머리 위로 작은 물방울 거품이 보글보글 올라간다.
         // 바다거북과 물범은 버릇을 할 때 거품이 올라온다(사용자 결정, 2026-12-16).
-        if ["bubble", "wave", "banana", "proud"].contains(name) { bubbles() }
+        if ["bubble", "wave", "banana", "proud", "fish"].contains(name) { bubbles() }
     }
 
     private func bubbles() {
@@ -3930,15 +3933,23 @@ final class PetSceneController {
             habit.head.x = -0.12 * ease
         case "rustle":
             // 나뭇잎 살랑(숲 정원 거북): 몸을 좌우로 빠르게 흔들어 등 위 나무와 풀을 살랑인다. 몸(장면 몸 노드)째 흔들어 등 위 새도 같이 흔들린다.
-            habit.tilt.z = sin(clock * 22) * 0.035 * ease
-            habit.tilt.y = sin(clock * 11 + 0.8) * 0.03 * ease
+            // 2도쯤 떨던 때는 바탕화면 크기에서 거의 안 보였다(EOLLA-342). 강아지가 물 털듯 4도쯤 흔들며 흔들 때마다 살짝 들썩인다.
+            habit.tilt.z = sin(clock * 18) * 0.07 * ease
+            habit.tilt.y = sin(clock * 9 + 0.8) * 0.04 * ease
+            habit.lift = abs(sin(clock * 9)) * 0.35 * ease
+            habit.head.z = -sin(clock * 18) * 0.05 * ease
+        case "fish":
+            // 물고기 구경(산호 정원 거북): 등 위 물고기가 빨리 헤엄치는 동안(moveBuddy) 고개를 들어 좌우로 따라 본다.
+            // 버릇 길이 목록에 이름이 없어 버릇이 시작하자마자 끝나 아무 동작도 없었다(EOLLA-342).
+            habit.head = SCNVector3(-0.2 * ease, sin(clock * 3.5) * 0.25 * ease, 0)
         case "banana":
             // 바나나 자세(하프물범): 엎드린 채 고개와 꼬리를 함께 들어 몸을 바나나처럼 휘고, 옆에 펼친 앞지느러미를 파닥이며 몸을 좌우로 흔든다.
-            let flap = max(0, sin(clock * 9)) * 0.35 * ease
+            // 정면에서는 꼬리가 몸에 가려 고개만 살짝 드는 것처럼 약했다(EOLLA-342). 몸 앞을 더 들고 지느러미를 크게 파닥인다.
+            let flap = max(0, sin(clock * 9)) * 0.6 * ease
             // 고개만 크게 들면 머리 아래가 몸에서 떠 보여, 고개는 조금만 들고 몸 앞을 함께 든다.
-            habit.head.x = -0.18 * ease
-            habit.tailUp = 0.45 * ease
-            habit.tilt = SCNVector3(-0.09 * ease, 0, sin(clock * 5) * 0.05 * ease)
+            habit.head.x = -0.2 * ease
+            habit.tailUp = 0.6 * ease
+            habit.tilt = SCNVector3(-0.16 * ease, 0, sin(clock * 5) * 0.06 * ease)
             habit.armL = SCNVector3(0, 0, -flap)
             habit.armR = SCNVector3(0, 0, flap)
         case "proud":
@@ -4442,8 +4453,14 @@ final class PetSceneController {
     // 펫 바로 앞에 맥북이 퐁 나타나고 뚜껑이 열린다. 펫은 맥북 뒤에 앉아 화면을 보고, 보는 사람에게는 뚜껑 너머로 얼굴과 손이 보인다.
     // 펫 모델 안(turn)에 붙여 펫이 바라보는 쪽을 따라 함께 돈다. 크기는 펫 키에 맞춘다(키 20칸 기준 2.4배, 상한 없음. 머리가 커서 작으면 장난감처럼 보인다).
     // 키보드가 앞으로 내민 손 바로 아래에 오도록 팔 끝에 맞춰 놓는다. 팔이 없는 종족은 몸 앞 끝에 놓는다.
-    // 거북 맥북의 뚜껑 각도. 기본(PetLaptop.open)보다 뒤로 눕혀 화면 위 끝이 눈 아래에 온다.
-    private static let shellLid: CGFloat = -1.05
+    // 맥북 앞에서 돌아 앉는 정도. 쉴 때 모델 각도(modelYaw)에 곱한다.
+    private static let workTurn: CGFloat = 0.35
+    // 맥북 너비(바닥판 6칸)를 머리 너비의 몇 배로 할지. 모든 종족이 같다(EOLLA-342).
+    // 예전에는 몸 키로 정해서 종마다 머리 대비 0.85배(강아지)에서 1.48배(목도리도마뱀, 목도리까지 키로 잡힘)까지 들쭉날쭉했다.
+    private static let laptopFit: CGFloat = 0.95
+    // 얼굴이 낮은 종족(거북, 하프물범)의 맥북을 앞으로 미는 거리(맥북 배율 k 기준). 뚜껑이 눈을 덮지 않게 앞으로 놓는다.
+    private static let shellPush: CGFloat = 3
+    private static let harpPush: CGFloat = 2
 
     private func takeOutLaptop(reduced: Bool) {
         let item = PetLaptop()
@@ -4459,30 +4476,51 @@ final class PetSceneController {
             for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { points.append(settledPoint(SCNVector3(x, y, z), of: node)) } } }
         }
         let ys = points.map(\.y), zs = points.map(\.z), xs = points.map(\.x)
-        let floor = ys.min() ?? 0, height = (ys.max() ?? 20) - floor
+        let floor = ys.min() ?? 0
+        // 크기는 머리 너비에 맞춘다(laptopFit). 머리가 없으면 몸 너비의 절반을 머리로 본다.
+        var headXs: [CGFloat] = []
+        if let head = parts["head"], let (low, high) = head.geometry?.boundingBox {
+            for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { headXs.append(settledPoint(SCNVector3(x, y, z), of: head).x) } } }
+        }
+        let headWidth = headXs.isEmpty ? ((xs.max() ?? 10) - (xs.min() ?? 0)) / 2 : (headXs.max() ?? 0) - (headXs.min() ?? 0)
+        let k = Self.laptopFit * headWidth / 6
         // 헤엄치는 종족(바다거북)은 머리가 앞 지느러미보다 훨씬 앞으로 나와 있어 손 앞에 두면 맥북이 머리 밑에 깔린다.
         // 머리 바로 앞에 놓고, 지느러미는 옆에서 파닥이며 친다(workPose). 처음엔 작게 두었는데 너무 작아 보인다는 사용자 의견으로 키웠다(2026-11-14).
         let swimmer = keySwims
-        // 거북은 얼굴이 낮아 화면 뚜껑이 얼굴을 덮었다. 맥북을 75%로 줄이고 뚜껑을 뒤로 눕히고(shellLid),
-        // 눕힌 뚜껑이 얼굴에 닿지 않게 그만큼 앞으로 놓는다(사용자 결정, 2026-12-17).
+        // 거북과 하프물범은 얼굴이 낮아 화면 뚜껑이 얼굴을 덮었다. 처음엔 거북 뚜껑을 뒤로 눕혔는데 위에서 보면 판처럼 보였다(EOLLA-342).
+        // 뚜껑은 다른 종과 같은 각도로 세우고, 눈이 보이도록 앞으로 더 민다. 볼과 입은 조금 가려져도 된다(사용자 결정, 2026-12-18).
         let shelled = key.hasPrefix("turtle-")
-        let k = (swimmer ? 1.55 * max(0.7, height / 9) : 2.4 * max(0.55, height / 20)) * (shelled ? 0.75 : 1)
+        let push = shelled ? Self.shellPush : keyLies ? Self.harpPush : 0
         var hands: [SCNVector3] = []
         for name in ["armL", "armR"] {
             guard let arm = parts[name], let (low, high) = arm.geometry?.boundingBox else { continue }
             for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { hands.append(settledPoint(SCNVector3(x, y, z), of: arm)) } } }
         }
-        let reach = (swimmer ? (zs.max() ?? 0) + 1.6 * k : hands.isEmpty ? (zs.max() ?? 0) - 2 : (hands.map(\.z).max() ?? 0) + 2.4) + (shelled ? 1.6 * k : 0)
-        let lidOpen = shelled ? Self.shellLid : PetLaptop.open
+        let reach = (swimmer ? (zs.max() ?? 0) + 1.6 * k : hands.isEmpty ? (zs.max() ?? 0) - 2 : (hands.map(\.z).max() ?? 0) + 2.4) + push * k
         let node = item.node
         // 맥북은 펫이 -x에서 +x를 본다고 두고 만들었다. 펫 모델은 +z를 보므로 돌려서 화면이 펫을 보게 한다.
         node.eulerAngles = SCNVector3(0, -CGFloat.pi / 2, 0)
         let centerX = swimmer ? 0 : hands.isEmpty ? ((xs.min() ?? 0) + (xs.max() ?? 0)) / 2 : ((hands.map(\.x).min() ?? 0) + (hands.map(\.x).max() ?? 0)) / 2
         node.position = SCNVector3(centerX, floor, reach - 0.6 * k)
+        if swimmer || shelled {
+            // 거북(육지거북 포함)과 물범의 맥북은 머리 앞 멀리 놓여서, 펫이 비스듬히 앉은 만큼 얼굴 옆으로 밀리고 비틀려 보였다.
+            // 맥북 앞에서 앉는 각도(workTurn)를 기준으로 몸의 좌우 회전만 빼서, 얼굴 바로 앞에 화면 정면을 보게 놓는다.
+            // 앞 숙임은 몸과 같게 둔다. 거울상(scale.x = -1) 안에서는 y, z 회전 부호가 바뀐다.
+            let settled = SCNNode(), level = SCNNode()
+            settled.eulerAngles = SCNVector3(turn.eulerAngles.x, workSide * modelYaw * Self.workTurn, turn.eulerAngles.z)
+            level.eulerAngles = SCNVector3(turn.eulerAngles.x, 0, turn.eulerAngles.z)
+            var q = settled.simdOrientation.inverse * level.simdOrientation
+            let m = Float(workSide)
+            q = simd_quatf(ix: q.imag.x, iy: q.imag.y * m, iz: q.imag.z * m, r: q.real)
+            node.simdOrientation = q * node.simdOrientation
+            let front = zs.max() ?? 0
+            let ahead = q.act(SIMD3<Float>(0, 0, Float(reach - 0.6 * k - front)))
+            node.position = SCNVector3(centerX + CGFloat(ahead.x), floor, front + CGFloat(ahead.z))
+        }
         turn.addChildNode(node)
         if reduced {
             node.scale = SCNVector3(k, k, k)
-            item.lid.eulerAngles.z = lidOpen
+            item.lid.eulerAngles.z = PetLaptop.open
             item.light.light?.intensity = PetLaptop.glow
             return
         }
@@ -4491,7 +4529,7 @@ final class PetSceneController {
         let pop = SCNAction.scale(to: k * 1.12, duration: 0.18)
         pop.timingMode = .easeOut
         node.runAction(.sequence([pop, .scale(to: k, duration: 0.1)]))
-        let lift = SCNAction.rotateTo(x: 0, y: 0, z: lidOpen, duration: 0.4)
+        let lift = SCNAction.rotateTo(x: 0, y: 0, z: PetLaptop.open, duration: 0.4)
         lift.timingMode = .easeOut
         item.lid.runAction(.sequence([.wait(duration: 0.3), lift]))
         item.light.runAction(.sequence([.wait(duration: 0.45), .customAction(duration: 0.4) { node, elapsed in node.light?.intensity = PetLaptop.glow * elapsed / 0.4 }]))
@@ -4559,8 +4597,9 @@ final class PetSceneController {
     // 2. 빨리 치기: 손이 빨라지고 몸이 통통 튄다
     // 3. 생각: 손을 내리고 고개를 갸웃
     // 4. 기지개: 두 팔을 번쩍 들고 눈을 감는다
-    // 바다거북이 자판을 칠 때 앞 지느러미를 앞쪽 안으로 모으는 각도(라디안).
-    private static let flipperFold: CGFloat = -1.05
+    // 바다거북이 자판을 칠 때 앞 지느러미를 앞쪽 안으로 모으는 각도(라디안). 0이면 헤엄칠 때처럼 옆으로 펼친다.
+    // 앞으로 60도쯤 접으면(-1.05) 지느러미 끝이 카메라 쪽을 향해 정면에서 잘린 토막처럼 보였다(사용자 의견, EOLLA-342).
+    private static let flipperFold: CGFloat = 0
     // 물범이 자판을 칠 때 앞지느러미 각도(라디안): 가슴 앞으로 내밀고(reach), 판을 자판 쪽으로 비틀고(twist), 안쪽으로 모은다(fold).
     // 안쪽 아래로만 접으면 큰 지느러미(바다코끼리)가 맥북 양옆 아래로 V자로 삐져나와 어색했다(사용자 의견, 2026-12-17).
     private static let sealFold: CGFloat = 1.1
@@ -4592,9 +4631,9 @@ final class PetSceneController {
                     SCNVector3(Self.sealReach - max(0, sin(t * rate + .pi)) * lift, -Self.sealTwist, -Self.sealFold),
                     work == .fast ? abs(sin(t * rate)) * 0.15 : 0)
         case .typing where keySwims, .fast where keySwims:
-            // 바다거북: 고개를 숙여 화면을 보고, 옆으로 뻗은 앞 지느러미를 안쪽으로 모아 자판 위에 얹은 채 끝만 번갈아 톡톡 친다.
+            // 바다거북: 고개를 숙여 화면을 보고, 옆으로 펼친 앞 지느러미를 번갈아 파닥인다. 다리가 짧아 자판에 닿지 않으니 치는 시늉만 한다.
             // 빨리 칠 때는 파닥파닥 빨라진다.
-            let rate: CGFloat = work == .fast ? 20 : 10, lift: CGFloat = work == .fast ? 0.32 : 0.22
+            let rate: CGFloat = work == .fast ? 20 : 10, lift: CGFloat = work == .fast ? 0.32 : 0.28
             pose = (SCNVector3(0.12 + sin(t * rate / 2) * 0.03, 0, 0),
                     SCNVector3(0, Self.flipperFold, -max(0, sin(t * rate)) * lift),
                     SCNVector3(0, -Self.flipperFold, max(0, sin(t * rate + .pi)) * lift),
