@@ -16,9 +16,10 @@ extension PetServerEvent.Status {
         }
     }
 
-    var symbol: String {
+    // 진행 중은 글자만 둔다. 왼쪽 점을 뺐다(사용자 요청, 2026-12-19).
+    var symbol: String? {
         switch self {
-        case .live: "circle.fill"
+        case .live: nil
         case .upcoming: "calendar"
         case .ended: "checkmark"
         }
@@ -43,7 +44,9 @@ struct PetEventStatusBadge: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: status.symbol).font(.system(size: status == .live ? 7 : (large ? 11 : 10), weight: .bold))
+            if let symbol = status.symbol {
+                Image(systemName: symbol).font(.system(size: large ? 11 : 10, weight: .bold))
+            }
             Text(status.title).petFont(large ? 13 : 12, .bold)
         }
         .foregroundStyle(status.ink)
@@ -298,7 +301,7 @@ private struct PetEventDetail: View {
 }
 
 // 보상 한 줄. 선물함의 줄(PetGiftRow)과 같은 모양이고, 오른쪽 버튼이 상태에 따라 바뀐다.
-// 진행 중이고 받지 않았으면 "보상 받기", 받았으면 "아이템 보기", 시작 전이면 "아직 수령할 수 없음", 끝났으면 "기간이 끝났어요"다.
+// 진행 중이고 받지 않았으면 "보상 받기", 받았으면 "아이템 보기"만 둔다("받았어요" 표시는 뺐다, 사용자 요청 2026-12-19). 시작 전이면 "아직 수령할 수 없음", 끝났으면 "기간이 끝났어요"다.
 // 이 버전이 모르는 아이템이면 흐리게 하고 "앱 업데이트 필요"를 둔다.
 private struct PetEventRewardRow: View {
     let reward: PetServerEvent.Reward
@@ -388,14 +391,12 @@ private struct PetEventRewardRow: View {
 
     @ViewBuilder private var action: some View {
         if claimed {
-            HStack(spacing: 10) {
-                Label("받았어요", systemImage: "checkmark").petFont(13, .semibold).foregroundStyle(HabitatStyle.green)
-                Button(action: openItems) {
-                    Text("아이템 보기").petFont(13, .semibold).padding(.horizontal, 18).frame(height: 36).contentShape(Capsule())
-                }
-                .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
-                .accessibilityInputLabels([Text("아이템 보기"), Text("아이템")])
+            Button(action: openItems) {
+                Text("아이템 보기").petFont(13, .semibold).padding(.horizontal, 18).frame(height: 36).contentShape(Capsule())
             }
+            .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
+            .accessibilityValue(Text("받았어요"))
+            .accessibilityInputLabels([Text("아이템 보기"), Text("아이템")])
         } else {
             switch status {
             case .live:
