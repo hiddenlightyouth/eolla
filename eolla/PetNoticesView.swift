@@ -28,19 +28,25 @@ struct PetNoticesView: View {
         .task { await board.opened() }
     }
 
-    private var list: some View {
+    @ViewBuilder private var list: some View {
         let notices = board.visible()
-        return VStack(alignment: .leading, spacing: 10) {
+        if notices.isEmpty {
+            // 글이 없으면 선 아이콘과 한 줄을 창 가운데에 둔다(EOLLA-341, PetBoardEmpty).
+            PetBoardEmpty(text: board.loading && board.checkedAt == nil ? "공지사항을 확인하는 중" : "공지사항이 없어요", message: board.message)
+                .petPageCentered()
+        } else {
+            rows(notices)
+        }
+    }
+
+    private func rows(_ notices: [PetNotice]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(notices) { notice in
                 PetNoticeRow(notice: notice, fresh: board.isNew(notice)) {
                     board.markRead(notice)
                     PetAnalytics.shared.log("notice_opened", ["notice": notice.id, "pinned": notice.pinned])
                     selected = notice.id
                 }
-            }
-            if notices.isEmpty {
-                Text(board.loading && board.checkedAt == nil ? LocalizedStringKey("공지사항을 확인하는 중") : "아직 공지사항이 없어요.")
-                    .petFont(14).foregroundStyle(HabitatStyle.muted)
             }
             if let message = board.message {
                 Text(verbatim: message).petFont(12, .semibold).foregroundStyle(HabitatStyle.secondary).padding(.top, 6)
