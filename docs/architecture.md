@@ -2,7 +2,9 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-17. 공지사항을 더했다(`PetNoticeBoard`, `PetNoticesView`, `PetMarkdown`, EOLLA-339, [feature-notices.md](feature-notices.md)). 관리자 페이지에서 마크다운으로 쓴 공지를 앱이 `GET /v1/notices`로 하루에 한 번(켤 때, 1시간마다, 공지사항을 열 때 10분이 지났으면) 받아 첫 화면 오른쪽 아래 "공지사항" 링크로 보여 준다. 안 읽은 새 공지(30일 안)가 있으면 링크와 목록에 금색 점을 찍는다. 이 Mac에만 `notices.checkedAt`, `notices.list`, `notices.read`를 새로 둔다. 같은 날 두 가지를 고쳤다. 관리 창 무대는 이제 다른 앱을 쓰는 동안에도 창이 화면에 보이면 계속 움직이고, 창이 가려지거나 최소화되거나 앱이 숨겨질 때만 멈춘다(`LivingPetView.resting`, 환경 값 `petGlassVisible`, 사용자 요청). 이벤트 자세히 보기는 창 전체를 덮는 화면으로 바꿔 테마 그림이 창의 왼쪽 끝부터 오른쪽 끝, 맨 위(신호등 단추 뒤)까지 펼쳐지고 그 위에 제목과 기간을 얹는다. 시작 전 이벤트의 보상 버튼 문구는 "아직 수령할 수 없음"이다. 앱이 서버를 쓰는 기능은 서버가 안 돼도 앱을 쓸 수 있어야 한다(`AGENTS.md` 코드 규칙 6).
+> 마지막 갱신 2026-12-17. 관리자가 관리자 페이지에서 이벤트 사진을 올릴 수 있게 했다(EOLLA-340, [feature-events.md](feature-events.md)). 이벤트에 선택 필드 `image`(경로)가 붙으면 카드와 자세히 보기가 테마 대신 사진을 채워 그린다(`PetEventPhoto`). 사진은 `https://api.eolla.hidly.dev/media/...`(CloudFront와 S3)에서 받아 이 Mac의 캐시 폴더에 두고, 받는 동안과 받지 못하면 테마 그림을 그린다. 새 권한은 없고 저장 형식도 바뀌지 않았다.
+
+> 2026-12-17. 공지사항을 더했다(`PetNoticeBoard`, `PetNoticesView`, `PetMarkdown`, EOLLA-339, [feature-notices.md](feature-notices.md)). 관리자 페이지에서 마크다운으로 쓴 공지를 앱이 `GET /v1/notices`로 하루에 한 번(켤 때, 1시간마다, 공지사항을 열 때 10분이 지났으면) 받아 첫 화면 오른쪽 아래 "공지사항" 링크로 보여 준다. 안 읽은 새 공지(30일 안)가 있으면 링크와 목록에 금색 점을 찍는다. 이 Mac에만 `notices.checkedAt`, `notices.list`, `notices.read`를 새로 둔다. 같은 날 두 가지를 고쳤다. 관리 창 무대는 이제 다른 앱을 쓰는 동안에도 창이 화면에 보이면 계속 움직이고, 창이 가려지거나 최소화되거나 앱이 숨겨질 때만 멈춘다(`LivingPetView.resting`, 환경 값 `petGlassVisible`, 사용자 요청). 이벤트 자세히 보기는 창 전체를 덮는 화면으로 바꿔 테마 그림이 창의 왼쪽 끝부터 오른쪽 끝, 맨 위(신호등 단추 뒤)까지 펼쳐지고 그 위에 제목과 기간을 얹는다. 시작 전 이벤트의 보상 버튼 문구는 "아직 수령할 수 없음"이다. 앱이 서버를 쓰는 기능은 서버가 안 돼도 앱을 쓸 수 있어야 한다(`AGENTS.md` 코드 규칙 6).
 
 > 2026-12-17. 이벤트 화면을 서버에서 받아 다시 열었다(`PetEventBoard`, `PetEventsView`, EOLLA-338, [feature-events.md](feature-events.md)). 관리자 페이지에서 만든 이벤트를 앱이 `GET /v1/events`로 하루에 한 번(켤 때, 1시간마다 하루가 지났는지 보고, 이벤트 화면을 열 때 10분이 지났으면) 받아 진행 중, 예정, 종료됨으로 보여 준다. 그림은 앱에 든 테마(`winter`: 크리스마스 나무와 눈, `plain`: 선물 상자)에서 고른다. 보상이 붙은 이벤트는 기간 안에 선물 받는 번호마다 한 번 "보상 받기"로 받고(`POST /v1/events/{id}/claim`), 받은 것은 선물처럼 아이템에 들어간다(받은 기록 id `event-<이벤트 id>`, 획득 경로 "이벤트"). 위쪽 버튼 줄의 도감 오른쪽에 "이벤트" 버튼을 늘 두고, 받을 보상이 있으면 금빛 점을 찍는다. 이 Mac에만 `events.checkedAt`과 `events.list`를 새로 둔다. 펫 기록과 아이템 기록의 형식은 바뀌지 않았다. Windows에는 아직 없다.
 
@@ -132,6 +134,7 @@
 | `eolla/PetNotices.swift` | 공지 받기(EOLLA-339). 공지 한 줄(`PetNotice`: 제목, 마크다운 본문, 게시와 내리는 때, 고정), 목록 요청(`PetGifts.notices`), 화면이 같이 보는 상태(`PetNoticeBoard.shared`: 하루에 한 번 확인, 이 Mac에 목록과 읽은 공지 기억, 새 공지 점) |
 | `eolla/PetNoticesView.swift` | 공지사항 화면(`PetHomePage.notices`). 목록 카드(안 읽음 점, 고정, 제목, 날짜)와 본문 |
 | `eolla/PetMarkdown.swift` | 공지 본문 마크다운을 SwiftUI로 그린다(제목, 문단, 목록, 번호, 인용, 구분선, 굵게, 기울임, 취소선, 코드, 링크). 규칙은 관리자 페이지 `src/markdown.tsx`와 서버 `docs/api.md`와 같다. 링크는 https와 mailto만 연다 |
+| `eolla/PetEventPhoto.swift` | 관리자가 올린 이벤트 사진(EOLLA-340). 받기와 캐시(`PetEventPhotos.shared`, 이 Mac의 `Caches/EventPhotos`), 그리기(`PetEventPhoto`, 받기 전과 실패 때 테마 그림) |
 | `eolla/PetEventsView.swift` | 이벤트 화면(`PetHomePage.events`). 이벤트 카드 격자, 창 전체를 덮는 자세히 보기(`PetEventDetail`), 보상 줄(`PetEventRewardRow`: 보상 받기, 받는 중, 받았어요와 아이템 보기, 시작 전, 끝남, 앱 업데이트 필요), 테마 그림(`ChristmasScene`, `Snowfall`, `PlainEventScene`) |
 | `eolla/PetFeedbackView.swift` | 피드백 화면(`PetHomePage.feedback`). 입력란(2,000자), "처리 결과를 이메일로 받기" 체크박스와 이메일 입력란, "함께 전송되는 정보" 접이식 목록, 이메일 도메인 추천, 전송을 누르면 바로 감사 화면(낙관적 처리) |
 | `eolla/PetCoatPicker.swift` | 종 카드에서 같은 종의 다른 색 펫을 넘겨 보는 부품(EOLLA-39). 넘겨 보는 순서(`PetCoats`)와 털색 동그라미 줄(`PetCoatPicker`). 도감 칸과 내 펫 어른 카드가 쓴다 |

@@ -422,6 +422,16 @@ private struct PetEventArt: View {
     static let column: CGFloat = PetEventDetail.column + 80
 
     var body: some View {
+        // 관리자가 올린 사진이 있으면 사진을 채워 그리고(EOLLA-340), 받는 동안과 받지 못하면 테마 그림을 그린다.
+        // 큰 그림은 위에 제목을 얹으므로 아래쪽을 어둡게 한다. 작은 카드는 제목이 그림 밖에 있다.
+        if let image = event.image {
+            PetEventPhoto(path: image, shade: !compact) { theme }
+        } else {
+            theme
+        }
+    }
+
+    @ViewBuilder private var theme: some View {
         switch event.art {
         case .winter: ChristmasScene(compact: compact, moving: moving)
         case .plain: PlainEventScene(compact: compact)
