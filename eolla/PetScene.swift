@@ -1,5 +1,6 @@
 import SwiftUI
 import SceneKit
+import os
 
 // 펫 색 아홉 가지. 원본 시안의 여섯 색에 노랑, 갈색, 회색을 더했다. 색이 확실하게 자기주장을 하는 쪽을 골랐다.
 // 펫에는 이 색을 그대로 칠하지 않고 PetTint 규칙(원본 시안의 paint)으로 몸, 줄무늬, 배를 같은 색상의 단계로 칠한다.
@@ -1001,12 +1002,27 @@ final class PetSceneController {
         scene.isPaused = paused
         link?.isPaused = paused
         driver?.fireDate = paused ? .distantFuture : Date()
-        if !paused { lastTick = CACurrentMediaTime() }
+        if !paused { lastTick = CACurrentMediaTime(); restartRenderWatch() }
     }
 
-    // 화면 갱신 신호(link)로 돌고 멈추지 않았는데 2초 넘게 프레임이 오지 않았다. 가장 느린 박자도 초당 10장이다.
-    // 바탕화면 펫이 이때 창을 옮겨 다시 붙인다(DesktopPetController.recoverStalledScene).
-    var stalled: Bool { link != nil && !scene.isPaused && CACurrentMediaTime() - lastTick > 2 }
+    // 장면이 굳었는지와 그 까닭. 바탕화면 펫이 이때 창을 옮겨 다시 붙인다(DesktopPetController.recoverStalledScene).
+    // 1. tick: 화면 갱신 신호(link)로 돌고 멈추지 않았는데 2초 넘게 프레임이 오지 않았다. 가장 느린 박자도 초당 10장이다(EOLLA-331).
+    // 2. render: tick은 돌며 몸을 움직이는데(걷기, 들림, 숨쉬기) 장면 뷰가 2초 넘게 한 장도 그리지 않았다. 창은 tick이 옮기므로
+    //    굳은 자세 그대로 미끄러지듯 걸었고, tick이 도니 1번에 걸리지 않아 앱을 다시 켜야 풀렸다(EOLLA-333, EOLLA-332).
+    //    알은 숨을 쉬지 않아 가만히 있으면 그릴 것이 없으므로 보지 않는다.
+    enum Stall: String { case tick, render }
+    var stall: Stall? {
+        guard link != nil, !scene.isPaused else { return nil }
+        let now = CACurrentMediaTime()
+        if now - lastTick > 2 { return .tick }
+        guard let view = view as? PetSCNView, view.isPlaying, now - lastTick < 0.5, key != "egg",
+              keyIsWalk || liveMood == .held || breathDepth > 0.002 else { return nil }
+        return now - max(view.lastRender, renderSince) > 2 ? .render : nil
+    }
+    var stalled: Bool { stall != nil }
+    // 그림 멈춤을 다시 세기 시작한 때. 장면이 다시 돌거나 장면 뷰가 다른 창에 붙으면 그 전에 그리지 않은 시간은 세지 않는다.
+    private var renderSince: CFTimeInterval = 0
+    func restartRenderWatch() { renderSince = CACurrentMediaTime() }
 
     func stopRendering() {
         pause(true)
@@ -1019,6 +1035,7 @@ final class PetSceneController {
     private func drive(_ on: Bool) {
         if on, driver == nil, link == nil {
             lastTick = CACurrentMediaTime()
+            restartRenderWatch()
             if let view {
                 linkTarget.onFrame = { [weak self] in self?.tick(at: $0) }
                 let link = view.displayLink(target: linkTarget, selector: #selector(FrameLink.step(_:)))
@@ -1306,7 +1323,12 @@ final class PetSceneController {
     private func tick(at frameTime: CFTimeInterval? = nil) {
         guard !scene.isPaused else { return }
         // 화면 갱신 신호가 오면 그 프레임이 화면에 나올 시각으로 센다. 앞 프레임보다 앞설 수는 없게 막는다.
-        let now = max(lastTick, frameTime ?? CACurrentMediaTime())
+        // 신호의 시각이 실제 시각과 1초 넘게 어긋나면(크게 앞서거나 멈춤) 실제 시각을 쓴다. 한 번이라도 크게 앞선 값을 받으면
+        // 그 뒤로 dt가 0이 되어 자세가 굳은 채, 다른 시계로 걷는 창만 미끄러지듯 움직였다(EOLLA-333, EOLLA-332).
+        let wall = CACurrentMediaTime()
+        if lastTick > wall + 1 { lastTick = wall }
+        let target = frameTime.map { $0.isFinite && abs($0 - wall) <= 1 ? $0 : wall } ?? wall
+        let now = max(lastTick, target)
         let dt = CGFloat(min(0.05, now - lastTick))
         lastTick = now
         moveBuddy(dt)
@@ -3183,9 +3205,12 @@ final class PetSceneController {
             shell.removeFromParentNode()
             shell.transform = world
             shell.enumerateHierarchy { node, _ in
-                node.categoryBitMask = PetEffects.effectMask
-                // 앞 펫은 재질을 복사해 둔다. 같은 재질을 쓰면 새 펫의 털색으로 칠해진 채 줄어들었다.
-                if switching, let geometry = node.geometry?.copy() as? SCNGeometry {
+                // 빛은 받되 클릭 판정에서는 빠진다(떨어진 꼬리와 같다). 효과(effectMask)로 두면 조명을 받지 않아
+                // 줄어드는 동안 윗면과 옆면이 한 색으로 납작해 보였다(EOLLA-335).
+                node.categoryBitMask = PetEffects.foodMask
+                // 앞 모델은 재질을 복사해 둔다. 같은 재질을 쓰면 새 펫의 털색으로 칠해진 채 줄어들었다.
+                // 알 껍질도 같다. 복사하지 않으면 아기 색(알이 아닌 칠)으로 다시 칠해져 깨는 순간 껍질 색이 바뀌었다(EOLLA-335).
+                if let geometry = node.geometry?.copy() as? SCNGeometry {
                     geometry.materials = geometry.materials.map { $0.copy() as? SCNMaterial ?? $0 }
                     node.geometry = geometry
                 }
@@ -3761,6 +3786,8 @@ final class PetSceneController {
     private func resetPose() {
         tuckApplied = 0
         let soft = driving && key != "egg" && !keyIsWalk && !keyIsSleep && mealID == nil
+        // 펼친 목도리(기뻐할 때 1.15배)의 지금 크기. 동작을 지운 뒤 한 번에 접지 않고 이어서 접는다(EOLLA-336).
+        let frillScale = parts["frill"]?.scale
         body.removeAllActions()
         if !soft {
             // 폴짝(moveBy)은 몸을 상대 위치로 올렸다 내리므로, 도중에 동작을 지우면 올라간 높이가 그대로 남는다(EOLLA-261). 앉은 몸의 높이는 늘 0이다.
@@ -3779,8 +3806,19 @@ final class PetSceneController {
         }
         glow.light?.removeAllAnimations()
         effects.stopTwinkle()
-        parts["frill"]?.scale = SCNVector3(0.85, 0.85, 1)
-        parts["frill"]?.eulerAngles.x = -0.35
+        // 목도리는 접힌 크기로 둔다. 기쁨이 접기(1.4초)보다 일찍 끝나면(내려놓은 뒤 1초, 쓰다듬은 뒤와 알이 깬 뒤 1.5초)
+        // 펼친 목도리가 한 프레임에 툭 줄었다(EOLLA-336). 프레임 구동 중이고 펼쳐져 있었으면 0.25초에 걸쳐 접는다.
+        if let frill = parts["frill"] {
+            frill.scale = SCNVector3(0.85, 0.85, 1)
+            if driving, let from = frillScale, abs(from.x - 0.85) > 0.01 {
+                frill.scale = from
+                let fold = SCNAction.scale(to: 0.85, duration: 0.25)
+                fold.timingMode = .easeInEaseOut
+                frill.runAction(fold, forKey: "fold")
+                boost(0.35)
+            }
+            frill.eulerAngles.x = -0.35
+        }
         parts["eyesClosed"]?.isHidden = true
         // 혀를 날름하던 도중에 동작을 지우면 혀가 나온 채 남았다.
         parts["tongue"]?.isHidden = true
@@ -4994,6 +5032,9 @@ final class PetSCNView: SCNView {
     // 그 잠금을 기다리느라 앱 전체가 버벅였다(sample로 확인, 2026-11-14). 보이지 않는 동안은 그리기와 프레임 구동을 멈춘다.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        if delegate !== renderWatch { delegate = renderWatch }
+        // 다른 창에 붙으면 그 전에 그리지 않은 시간은 세지 않는다.
+        controller?.restartRenderWatch()
         if let occlusion { NotificationCenter.default.removeObserver(occlusion) }
         occlusion = nil
         awaitingOcclusion = false
@@ -5022,12 +5063,13 @@ final class PetSCNView: SCNView {
     // 이 뷰가 프레임을 몇 번 더 그린 뒤 한 번 부른다. 끌기를 시작하며 창을 옮길 때 누른 창에 남겨 둔 그림을 지우는 데 쓴다
     // (DesktopPetController.handOff). 옮기는 순간 이미 그리던 프레임이 있을 수 있어 기본으로 두 번을 기다린다.
     func afterFrames(_ count: Int = 2, _ action: @escaping () -> Void) {
-        frameWatcher.view = self
-        frameWatcher.remaining = count
-        frameWatcher.action = action
-        delegate = frameWatcher
+        renderWatch.after(count, action)
+        if delegate !== renderWatch { delegate = renderWatch }
     }
-    private let frameWatcher = FrameWatcher()
+    // 그린 때를 기록하는 렌더러 대리자. 늘 붙여 둔다(EOLLA-333). 전에는 끌기를 시작할 때만 잠깐 붙였다(FrameWatcher).
+    private let renderWatch = RenderWatch()
+    // 장면 뷰가 마지막으로 한 장을 그린 때(CACurrentMediaTime). 그림이 멈췄는지 살피는 데 쓴다(PetSceneController.stall).
+    var lastRender: CFTimeInterval { renderWatch.lastRender }
 
     func refreshPlaying() {
         // 화면 주사율에 맞춰 내보내기를 기다리지 않는다. 기다리게 두면 바탕화면 펫과 관리 창처럼 장면 둘이 함께 그려질 때
@@ -5036,7 +5078,10 @@ final class PetSCNView: SCNView {
         if let metal = layer as? CAMetalLayer, metal.displaySyncEnabled { metal.displaySyncEnabled = false }
         let shown = awaitingOcclusion || (window?.occlusionState.contains(.visible) ?? false)
         let playing = wantsPlaying && !wantsPause && shown
-        if isPlaying != playing { isPlaying = playing }
+        if isPlaying != playing {
+            isPlaying = playing
+            if playing { controller?.restartRenderWatch() }
+        }
         controller?.pause(wantsPause || !shown)
     }
 
@@ -5151,23 +5196,45 @@ final class PetSCNView: SCNView {
     }
 }
 
-// 렌더 스레드에서 프레임을 그릴 때마다 불린다. 정한 횟수를 채우면 메인 스레드에서 할 일을 한 번 하고 물러난다(PetSCNView.afterFrames).
-final class FrameWatcher: NSObject, SCNSceneRendererDelegate {
-    weak var view: SCNView?
-    var remaining = 0
-    var action: (() -> Void)?
+// 렌더 스레드에서 프레임을 그릴 때마다 불린다. 그린 때를 기록하고(PetSCNView.lastRender, EOLLA-333),
+// 기다리는 일이 있으면 정한 횟수를 채운 뒤 메인 스레드에서 한 번 한다(PetSCNView.afterFrames).
+// 렌더 스레드에서는 잠금 안에서 시각만 적고, 기다리는 일이 없으면 메인 스레드로 넘기지 않는다.
+final class RenderWatch: NSObject, SCNSceneRendererDelegate {
+    private struct State {
+        var last: CFTimeInterval = 0
+        var waiting = false
+    }
+    private nonisolated let state = OSAllocatedUnfairLock(initialState: State())
+    private var remaining = 0
+    private var action: (() -> Void)?
+
+    nonisolated var lastRender: CFTimeInterval { state.withLock { $0.last } }
+
+    func after(_ count: Int, _ action: @escaping () -> Void) {
+        remaining = count
+        self.action = action
+        state.withLock { $0.waiting = true }
+    }
 
     nonisolated func renderer(_ renderer: any SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
-        DispatchQueue.main.async { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, let action = self.action else { return }
-                self.remaining -= 1
-                guard self.remaining <= 0 else { return }
-                self.action = nil
-                if self.view?.delegate === self { self.view?.delegate = nil }
-                action()
-            }
+        let now = CACurrentMediaTime()
+        let waiting = state.withLock { state -> Bool in
+            state.last = now
+            return state.waiting
         }
+        guard waiting else { return }
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated { self?.frameDrawn() }
+        }
+    }
+
+    private func frameDrawn() {
+        guard let action else { return }
+        remaining -= 1
+        guard remaining <= 0 else { return }
+        self.action = nil
+        state.withLock { $0.waiting = false }
+        action()
     }
 }
 
