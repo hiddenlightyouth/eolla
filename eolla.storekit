@@ -183,6 +183,46 @@
       "type": "NonConsumable"
     },
     {
+      "displayPrice": "990",
+      "familyShareable": true,
+      "internalID": "6700000201",
+      "localizations": [
+        {
+          "description": "숲 정원 거북 알을 골라 받아요",
+          "displayName": "숲 정원 거북",
+          "locale": "ko"
+        },
+        {
+          "description": "Choose a Forest Garden Tortoise egg",
+          "displayName": "Forest Garden Tortoise",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.hidly.eolla.breed.forest",
+      "referenceName": "Forest Garden Tortoise",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "990",
+      "familyShareable": true,
+      "internalID": "6700000202",
+      "localizations": [
+        {
+          "description": "산호 정원 거북 알을 골라 받아요",
+          "displayName": "산호 정원 거북",
+          "locale": "ko"
+        },
+        {
+          "description": "Choose a Coral Garden Turtle egg",
+          "displayName": "Coral Garden Turtle",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.hidly.eolla.breed.coral",
+      "referenceName": "Coral Garden Turtle",
+      "type": "NonConsumable"
+    },
+    {
       "displayPrice": "5900",
       "familyShareable": true,
       "internalID": "6700000010",

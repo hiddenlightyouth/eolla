@@ -8063,30 +8063,30 @@
         }
       }
     },
-    "아직 공지사항이 없어요." : {
+    "공지사항이 없어요" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No notices yet."
+            "value" : "No notices"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "まだお知らせはありません。"
+            "value" : "お知らせはありません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "아직 공지사항이 없어요."
+            "value" : "공지사항이 없어요"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂无公告。"
+            "value" : "暂无公告"
           }
         }
       }
@@ -8119,30 +8119,30 @@
         }
       }
     },
-    "아직 열린 이벤트가 없어요." : {
+    "이벤트가 없어요" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No events yet."
+            "value" : "No events"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "まだ開催中のイベントはありません。"
+            "value" : "イベントはありません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "아직 열린 이벤트가 없어요."
+            "value" : "이벤트가 없어요"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂时没有活动。"
+            "value" : "暂无活动"
           }
         }
       }

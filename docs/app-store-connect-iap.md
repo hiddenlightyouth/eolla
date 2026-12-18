@@ -49,9 +49,13 @@
 | `dev.hidly.eolla.breed.corgi` | Welsh Corgi | 990원 | 웰시코기 | 웰시코기 알을 골라 받아요 | Welsh Corgi | Choose a Welsh Corgi egg |
 | `dev.hidly.eolla.breed.poodle` | Poodle | 1,500원 | 푸들 | 푸들 알을 골라 받아요 | Poodle | Choose a Poodle egg |
 | `dev.hidly.eolla.breed.pomeranian` | Pomeranian | 1,500원 | 포메라니안 | 포메라니안 알을 골라 받아요 | Pomeranian | Choose a Pomeranian egg |
+| `dev.hidly.eolla.breed.forest` | Forest Garden Tortoise | 990원 | 숲 정원 거북 | 숲 정원 거북 알을 골라 받아요 | Forest Garden Tortoise | Choose a Forest Garden Tortoise egg |
+| `dev.hidly.eolla.breed.coral` | Coral Garden Turtle | 990원 | 산호 정원 거북 | 산호 정원 거북 알을 골라 받아요 | Coral Garden Turtle | Choose a Coral Garden Turtle egg |
 | `dev.hidly.eolla.breed.all` | All Breeds | 5,900원 | 모든 품종 한 번에 | 지금 있는 품종 9종을 모두 열어요 | All Breeds | Unlock all 9 current breeds |
 
 전체 해금 묶음(`breed.all`, 사용자 결정 2026-11-18)은 위 아홉 품종을 한 번에 여는 비소모성 상품이다. 따로 사면 10,950원이라 약 46% 싸다. 2,000원 한도는 품종 하나의 기준이고 묶음은 예외다. 나중에 더하는 품종은 들어가지 않는다(대상은 `BreedShop.bundleSpecies`에 적혀 있다). 이미 몇 종을 산 사람도 같은 값을 낸다(차액 할인 기능이 없다). 5,900원이 가격 목록에 없으면 가장 가까운 값을 고르지 말고 사용자에게 묻는다. 앱은 이 상품의 가격을 받았을 때만 상점 맨 위에 묶음 칸을 보인다.
+
+2026-12-17: 거북 유료 둘(`breed.forest`, `breed.coral`)을 `eolla.storekit`과 위 표에 더했다(털색 셋이라 990원). 전체 해금 묶음은 이제 보이는 종족의 유료 품종 모두를 연다(`BreedShop.bundleSpecies`, 사용자 결정). 묶음 상품의 설명 "9종"과 가격은 상점을 열 때 다시 정한다. 사업자 등록과 상점 기능 전까지는 유료 품종이 새 알에서 3%로 나온다.
 
 이 표는 `eolla.storekit`과 종족 파일(`eolla/Resources/cat.family.json`, `dog.family.json`의 `product`)과 같아야 한다. 품종이나 가격을 바꾸면 세 곳을 함께 고친다.
 

@@ -474,18 +474,18 @@
   "diet": {
     "eats": [
       "bone",
-      "fruit",
+      "sweetpotato",
       "water"
     ],
     "favorites": {
       "nureong": "bone",
-      "baekgu": "fruit",
+      "baekgu": "bone",
       "spotty": "bone",
-      "bichon": "fruit",
+      "bichon": "bone",
       "chowchow": "bone",
       "corgi": "bone",
-      "poodle": "fruit",
-      "pomeranian": "fruit"
+      "poodle": "bone",
+      "pomeranian": "bone"
     }
   }
 }
