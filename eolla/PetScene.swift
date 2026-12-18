@@ -3205,9 +3205,12 @@ final class PetSceneController {
             shell.removeFromParentNode()
             shell.transform = world
             shell.enumerateHierarchy { node, _ in
-                node.categoryBitMask = PetEffects.effectMask
-                // 앞 펫은 재질을 복사해 둔다. 같은 재질을 쓰면 새 펫의 털색으로 칠해진 채 줄어들었다.
-                if switching, let geometry = node.geometry?.copy() as? SCNGeometry {
+                // 빛은 받되 클릭 판정에서는 빠진다(떨어진 꼬리와 같다). 효과(effectMask)로 두면 조명을 받지 않아
+                // 줄어드는 동안 윗면과 옆면이 한 색으로 납작해 보였다(EOLLA-335).
+                node.categoryBitMask = PetEffects.foodMask
+                // 앞 모델은 재질을 복사해 둔다. 같은 재질을 쓰면 새 펫의 털색으로 칠해진 채 줄어들었다.
+                // 알 껍질도 같다. 복사하지 않으면 아기 색(알이 아닌 칠)으로 다시 칠해져 깨는 순간 껍질 색이 바뀌었다(EOLLA-335).
+                if let geometry = node.geometry?.copy() as? SCNGeometry {
                     geometry.materials = geometry.materials.map { $0.copy() as? SCNMaterial ?? $0 }
                     node.geometry = geometry
                 }
