@@ -131,12 +131,12 @@ export function mammalEntry(kind, stage, breed, extra) {
 export function shapeSize(base, shape) {
   const size = JSON.parse(JSON.stringify(base))
   // dims: 품종 전용 머리와 몸 치수(어른 기준 칸 수 차이). 꼬마는 그대로, 아기는 절반만 적용한다.
-  //   headX 머리 반폭, eyeX 눈 간격(반폭, 비숑은 눈이 가운데로 모인다), headY 머리 높이(위로), headZ 머리 깊이(뒤로), hw 몸통 반폭, leg 다리와 몸 높이, depth 몸통 깊이(뒤로)
+  //   headX 머리 반폭, eyeX 눈 간격(반폭, 비숑은 눈이 가운데로 모인다. 아기와 꼬마는 눈이 커서 다 모으면 두 눈과 코가 붙어 보여 꼬마는 반, 아기는 모으지 않는다), headY 머리 높이(위로), headZ 머리 깊이(뒤로), hw 몸통 반폭, leg 다리와 몸 높이, depth 몸통 깊이(뒤로)
   if (shape.dims) {
     const d = shape.dims, f = size.trait >= 0.75 ? 1 : 0.5, n = (v) => Math.round((v ?? 0) * f)
     const lift = n(d.leg)
     size.head.x += n(d.headX); size.head.y1 += n(d.headY) + lift; size.head.y0 += lift; size.head.z0 -= n(d.headZ)
-    size.eye.y += lift; size.eye.x += n(d.headX) * (d.headX < 0 ? 0.75 : 0.5) + (d.eyeX ?? 0) * (size.trait >= 0.75 ? 1 : 0.5)
+    size.eye.y += lift; size.eye.x += n(d.headX) * (d.headX < 0 ? 0.75 : 0.5) + (d.eyeX ?? 0) * (size.trait >= 1 ? 1 : size.trait >= 0.75 ? 0.5 : 0)
     if (lift) {
       // 다리가 길면 몸통 위쪽 줄을 늘린다.
       const last = size.torso.length - 1
@@ -154,8 +154,9 @@ export function shapeSize(base, shape) {
     let prev = 0
     size.torso = size.torso.map(([, y1, ...rest]) => { const y0 = prev + 1; prev = Math.max(y0, Math.round(y1 * f)); return [y0, prev, ...rest] })
     size.head.y0 -= n; size.head.y1 -= n; size.eye.y -= n; size.leg.top = Math.max(1, size.leg.top - n)
-    // 짧은 다리 품종은 몸이 옆으로 통통하다. 걷기 자세에서도 다리가 짧다(shortLegs).
-    size.torso = size.torso.map(([y0, y1, hw, ...rest]) => [y0, y1, hw + 1, ...rest]); size.hip.x1 += 1
+    // 걷기 자세에서도 다리가 짧다(shortLegs).
+    // 앉은 뒷다리(엉덩이 상자)가 머리보다 옆으로 튀어나와 부담스러웠다(EOLLA-343). 몸통은 넓히지 않고 엉덩이는 한 칸 좁힌다.
+    size.hip.x1 = Math.max(size.hip.x0 + 1, size.hip.x1 - 1)
     size.shortLegs = true
   }
   return size
