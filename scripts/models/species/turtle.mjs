@@ -173,6 +173,18 @@ const GARDEN = {
   little: [['branch', -1, -1, 3], ['brain', 2, 1]],
   grown: [['branch', -2, -2, 4], ['brain', 2, 0], ['anemone', -1, 3], ['branch', 3, -4, 2]],
 }
+// 산호 정원 거북 등 얼룩의 자리(등딱지 반지름에 대한 비율 u, v와 칸 단위 반지름 r)와 진한 점 자리. 어른일수록 많다.
+const DAPPLES = {
+  baby: [[-0.35, 0.3, 0.8], [0.4, -0.15, 0.7], [-0.1, -0.5, 0.6]],
+  little: [[-0.4, 0.35, 1.1], [0.35, 0.45, 0.8], [0.45, -0.25, 1], [-0.3, -0.35, 0.9], [0.05, -0.65, 0.7]],
+  grown: [[-0.45, 0.4, 1.3], [0.3, 0.55, 1], [0.5, -0.1, 1.2], [-0.2, -0.3, 1.1], [0.1, -0.65, 0.9], [-0.6, -0.05, 0.8], [0.05, 0.15, 0.7]],
+}
+const FRECKLES = {
+  baby: [[0.25, 0.4], [-0.45, -0.2]],
+  little: [[0, 0.1], [-0.55, 0], [0.55, 0.15], [0.2, -0.5]],
+  grown: [[-0.1, 0.45], [0.55, 0.3], [-0.45, -0.55], [0.35, -0.45], [-0.3, 0.05], [0.2, -0.25]],
+}
+
 const CORAL = {
   id: 'coral', name: '산호 정원 거북', quirk: 'fish', buddy: 'swim',
   stages: {
@@ -182,8 +194,15 @@ const CORAL = {
   },
   finWidth: HAWKSBILL.finWidth,
   swim: [1.15, 0.12],
-  shell: (D, { stage, tops }) => ({
-    surface: () => ({ lift: 0, paint: 'carapace' }),
+  shell: (D, { S, stage, tops }) => ({
+    // 등 무늬: 물속으로 들어온 햇빛이 일렁이는 것처럼 밝은 얼룩(mark)이 둥글게 흩어지고, 사이사이 진한 점(stripe)이 하나씩 찍힌다.
+    // 대모거북의 판 무늬(칸마다 솟은 판과 테두리)와 겹치지 않게 판 모양 없이 둥근 얼룩으로 한다(EOLLA-342, 사용자 의견 2026-12-18).
+    surface: (x, z) => {
+      const u = x / S.rx, v = z / S.rz
+      if (DAPPLES[stage].some(([cu, cv, r]) => Math.hypot((u - cu) * S.rx, (v - cv) * S.rz) <= r)) return { lift: 0, paint: 'mark' }
+      if (FRECKLES[stage].some(([cu, cv]) => Math.round(cu * S.rx) === x && Math.round(cv * S.rz) === z)) return { lift: 0, paint: 'stripe' }
+      return { lift: 0, paint: 'carapace' }
+    },
     decorate: (b) => {
       const topAt = (x, z) => tops.get(`${x},${z}`) ?? 4
       for (const [kind, x, z, n] of GARDEN[stage]) {

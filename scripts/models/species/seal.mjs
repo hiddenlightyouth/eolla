@@ -103,12 +103,12 @@ const SPHINX = { baby: { k: 0.55, kx: 0.7, len: 1, bulk: 1 }, little: { k: 0.75,
 
 // 물범 종(사용자 결정, 2026-12-16). 무료 둘(점박이물범, 하프물범), 유료 하나(바다코끼리)다.
 // 몸과 색만 바꾸면 종끼리 똑같아 보였다(사용자 의견, 2026-12-16). 종마다 실루엣에서 보이는 특징을 둔다.
-// 점박이물범은 앉은 자세에 점이 많다. 하프물범은 무늬 없는 깨끗한 몸으로 배를 깔고 일자로 엎드려 있고(lie), 머리가 크고 둥글며 주둥이가 작다.
+// 점박이물범은 앉은 자세에 점이 많다. 하프물범은 무늬 없는 깨끗한 몸으로 배를 깔고 일자로 엎드려 있고(lie), 머리가 크고 둥글며 주둥이는 볼록하고 넓다(좁고 길면 명함처럼 보였다, 2026-12-19).
 // 실제 물범은 물개처럼 앉지 못하고 엎드려 지낸다(사용자 의견, 2026-12-16). 등 무늬, 털갈이, 솜털 시안은 어색해서 뺐다. 바다코끼리는 만두 몸, 큰 얼굴, 콧수염, 상아, 목 주름(folds), 큰 앞지느러미(flip).
 // 같은 몸에 폭(kx), 높이(bulk), 길이(len), 주둥이 폭(snoutW) 배율과 점 수(spots)만 바꾼다. cluster는 어른 점을 크게, tusks는 상아다.
 const KINDS = {
-  spotted: { name: '점박이물범', quirk: 'wave', cluster: true, spots: { baby: 5, little: 10, grown: 18 }, gap: 2.6 },
-  harp: { name: '하프물범', quirk: 'banana', gait: 'lie', spots: { baby: 0, little: 0, grown: 0 }, lie: true, round: true, snoutW: 0.72, whisker: 0.7, len: 0.95, kx: 1.1, bulk: 1.1 },
+  spotted: { name: '점박이물범', quirk: 'wave', cluster: true, shade: true, tummy: true, spots: { baby: 5, little: 10, grown: 18 }, gap: 2.6 },
+  harp: { name: '하프물범', quirk: 'banana', gait: 'lie', spots: { baby: 0, little: 0, grown: 0 }, lie: true, round: true, snoutW: 1.05, whisker: 0.7, len: 0.95, kx: 1.1, bulk: 1.1 },
   walrus: { name: '바다코끼리', quirk: 'proud', spots: { baby: 0, little: 0, grown: 0 }, kx: 1.4, bulk: 1.3, len: 0.8, snoutW: 1.75, tusks: true, headW: 1, sink: 1, folds: true, flip: 1.4, dome: true, snoutD: 1.35 },
 }
 
@@ -154,11 +154,24 @@ function seal(stage, pose = 'sit', kind = 'spotted') {
   // 바다코끼리는 머리 윗면을 둥근 지붕처럼 깎는다. 네모 상자 머리에 얼굴 앞면만 있으면 납작해 보였다(사용자 의견, 2026-12-17).
   const H = { ...D.H, ...(K.round ? { r: 2.8, rb: 1.5 } : K.dome ? { r: { baby: 1.8, little: 2.3, grown: 2.8 }[stage] } : {}), x: D.H.x + hw, y0: D.H.y0 + dy - sk, y1: D.H.y1 + dy - sk + ht, z0: D.H.z0 + dz, z1: D.H.z1 + dz }
   face(b, stage, H, { x: D.eye.x + hw * 0.5, y: D.eye.y + dy - sk + ht * 0.35 }, sleep ? { ...K, sleeping: true } : K)
+  // 점박이물범은 정수리와 머리 옆에도 작은 점을 둔다. 등에만 점이 있으면 가장 오래 보는 앉은 정면에서 점이 하나도 안 보였다.
+  // 얼굴 앞면(눈, 볼, 주둥이)과 가슴에는 두지 않는다(EOLLA-342 물범 퀄 시안).
+  if (K.cluster) {
+    const spots = { baby: [[-1, 0, -1]], little: [[-2, 0, -1], [2, 0, -2]], grown: [[-3, 0, -1], [2, 0, -2], [0, 0, -3], [4, -2, 0]] }[stage]
+    for (const [sx, sy, sz] of spots) {
+      const x = sx, z = (H.z0 + H.z1) / 2 + sz
+      const cands = [...b.cells.values()].filter((c) => c.part === 'head' && c.slot === 'body' && c.x === x && c.z === Math.round(z) && c.z < H.z1 - 0.5)
+      const c = sy < 0 ? cands.filter((c) => Math.abs(c.x) === H.x).sort((p, q) => q.y - p.y)[1] : cands.sort((p, q) => q.y - p.y)[0]
+      if (c) c.slot = 'mark'
+    }
+  }
 
   // 배는 칠하지 않는다. 세로로 길면 드레스 앞판이나 가오나시 몸처럼, 작은 아기에서는 십자 모양으로 깨져 보였다. 실제 점박이물범과 마메고마도 한 색이다.
 
-  // 점: 등과 옆구리 윗면 겉 칸 몇 개, 서로 3칸 넘게 띄운다. 가슴과 얼굴에는 두지 않는다.
-  const outer = [...b.cells.values()].filter((c) => c.part === 'body' && c.slot === 'body' && c.y >= 1 && c.z < blobs[0].c[2] - 1 && (!b.cells.has(`${c.x},${c.y + 1},${c.z}`) || (K.cluster && c.y >= 2 && !b.cells.has(`${c.x + Math.sign(c.x)},${c.y},${c.z}`))))
+  // 점: 등과 옆구리 윗면 겉 칸 몇 개, 서로 3칸 넘게 띄운다. 가슴 앞면과 얼굴에는 두지 않는다.
+  // 점박이물범은 옆구리 앞쪽(앞을 보지 않는 옆면)에도 둔다. 등에만 있으면 앉은 정면에서 점이 안 보였다(EOLLA-342 물범 퀄 시안).
+  const sideOut = (c) => c.x !== 0 && !b.cells.has(`${c.x + Math.sign(c.x)},${c.y},${c.z}`) && b.cells.has(`${c.x},${c.y},${c.z + 1}`)
+  const outer = [...b.cells.values()].filter((c) => c.part === 'body' && c.slot === 'body' && c.y >= 1 && ((c.z < blobs[0].c[2] - 1 && (!b.cells.has(`${c.x},${c.y + 1},${c.z}`) || (K.cluster && c.y >= 2 && sideOut(c)))) || (K.cluster && c.y >= 2 && c.y < H.y0 - 1 && sideOut(c))))
   const hash = (c) => (((c.x * 73856093) ^ (c.y * 19349663) ^ (c.z * 83492791)) >>> 0) % 997
   const picked = []
   for (const c of outer.sort((p, q) => hash(p) - hash(q))) {
@@ -169,9 +182,41 @@ function seal(stage, pose = 'sit', kind = 'spotted') {
   // 어른의 점은 이웃 한 칸까지 칠해 크고 진하게 한다. 실제 점박이물범도 자라며 무늬가 또렷해진다(사용자 결정, 2026-12-16).
   if (stage === 'grown' && K.cluster) for (const c of [...picked]) for (const [dx, dz] of [[1, 0], [0, -1]]) { const n = b.cells.get(`${c.x + dx},${c.y},${c.z + dz}`); if (n && n.slot === 'body' && !b.cells.has(`${n.x},${n.y + 1},${n.z}`)) picked.push(n) }
   for (const c of picked) c.slot = 'mark'
+  // 등 그림자 색(back): 위를 향한 등과 꼬리 몸 겉면을 몸보다 살짝 진하게 칠한다. 실제 물범처럼 등이 진하고 아래가 밝아져 둥근 몸이 입체로 읽힌다.
+  // 가슴 앞판을 칠하던 배 색(드레스 앞판처럼 보여 뺐다)과 달리 정면 가슴은 그대로 둔다. 흰 하프물범이 흰 바탕에서 윤곽이 사라지던 것도 막는다(EOLLA-342 물범 퀄 시안).
+  const backY = blobs[1].c[1] + blobs[1].r[1] * 0.35
+  for (const c of [...b.cells.values(), ...b.extras]) {
+    if (!K.shade || c.part !== 'body' || c.slot !== 'body') continue
+    const x = Math.round(c.x), y = Math.round(c.y), z = Math.round(c.z)
+    // 위를 향한 등(가슴 뒤)과, 앞을 보지 않는 옆구리. 정면 가슴은 밝게 남아 배처럼 읽힌다.
+    const upBack = c.z <= blobs[0].c[2] - 1.5 && c.y >= backY && !b.cells.has(`${x},${y + 1},${z}`)
+    const side = c.y >= 1 && x !== 0 && !b.cells.has(`${x + Math.sign(x)},${y},${z}`) && b.cells.has(`${x},${y},${z + 1}`)
+    if (upBack || side) c.slot = 'back'
+  }
+  // 점박이물범 아랫배: 가슴 아래쪽에만 둥글고 짧은 밝은 배(belly)를 둔다. 예전 세로로 긴 배는 드레스 앞판처럼 보여 뺐다.
+  // 가슴 높이의 절반쯤까지만 올리고 폭도 가슴의 절반으로 둬서 인형 같은 둥근 배로 읽히게 한다. 가슴 위쪽 양옆에는 작은 점을 둬
+  // 앉은 정면에서도 점박이로 읽히게 한다(EOLLA-342 물범 퀄 시안, 2026-12-19).
+  if (K.tummy) {
+    const bw = blobs[0].r[0] * 0.5, by = blobs[0].c[1] * 0.5, bh = blobs[0].c[1] * 0.62
+    const fronts = [...b.cells.values()].filter((c) => c.part === 'body' && c.y >= 0 && !b.cells.has(`${c.x},${c.y},${c.z + 1}`) && c.z > blobs[0].c[2])
+    for (const c of fronts) if ((c.x / bw) ** 2 + ((c.y - by) / bh) ** 2 <= 1) c.slot = 'belly'
+    if (K.cluster) {
+      const pts = { baby: [[-1.6, 0.72]], little: [[-2.2, 0.7], [2.4, 0.82]], grown: [[-2.6, 0.7], [2.8, 0.8], [-3.2, 0.9], [1.9, 0.62]] }[stage]
+      const topY = H.y0 - 0.5
+      for (const [px, py] of pts) {
+        const want = Math.round(topY * py)
+        const c = fronts.filter((c) => c.slot !== 'belly' && c.x === Math.round(px * kx) && c.y === want)[0]
+        if (c) c.slot = 'mark'
+      }
+    }
+  }
   // 바다코끼리 목 주름: 머리 바로 아래 가슴 겉 칸 두 줄을 진하게 칠한다.
+  // 주름은 가운데가 한 칸 처진 곡선으로 둔다(군데군데 끊으면 얼룩처럼 지저분했다). 반듯한 가로띠는 주름보다 허리띠처럼 보였다(EOLLA-342 물범 퀄 시안 2단계).
+  // 앞판에서만 칠하면 모서리에서 끊겨 턱받이 무늬처럼 보여, 실제 주름처럼 옆구리까지 감는다(2026-12-19).
+  const foldW = Math.max(1, ...[...b.cells.values()].filter((c) => c.part === 'body' && c.y === H.y0 - 1).map((c) => Math.abs(c.x)))
   if (K.folds) for (const c of b.cells.values()) {
-    if (c.part !== 'body' || c.slot !== 'body' || (c.y !== H.y0 - 1 && c.y !== H.y0 - 3) || c.z < blobs[0].c[2] - 2) continue
+    const sag = Math.max(0, Math.round(1 - (c.x / foldW) ** 2))
+    if (c.part !== 'body' || c.slot !== 'body' || (c.y !== H.y0 - 1 - sag && c.y !== H.y0 - 3 - sag) || c.z < blobs[0].c[2] - 5) continue
     if (!b.cells.has(`${c.x},${c.y},${c.z + 1}`) || !b.cells.has(`${c.x + 1},${c.y},${c.z}`) || !b.cells.has(`${c.x - 1},${c.y},${c.z}`)) c.slot = 'mark'
   }
 
@@ -191,6 +236,11 @@ function seal(stage, pose = 'sit', kind = 'spotted') {
     const part = lie ? (s < 0 ? 'armL' : 'armR') : 'body'
     b.half(...at(len * 0.4), [(lie ? 2.2 : 1.8) * kx + 0.5, lie ? 1.1 : 0.7, len * 0.8], lie ? 'mark' : 'body', part, [0, s * ang, 0])
     b.half(...at(len * 0.88), [1.7 * kx + 0.5, 0.62, len * 0.26], 'mark', part, [0, s * ang, 0])
+    // 엎드린 앞지느러미 끝 위에 발톱 셋. 실제 하프물범도 발톱이 뚜렷하고, 흰 지느러미가 바탕에 묻히지 않는다(2026-12-19).
+    if (lie) {
+      const ca = s * ang, ax = [Math.cos(ca), 0, -Math.sin(ca)], w = 1.7 * kx + 0.5, tip = at(len * 0.97)
+      for (const t of [-0.3, 0, 0.3]) b.half(tip[0] + ax[0] * t * w, tip[1] + 0.33, tip[2] + ax[2] * t * w, [0.3, 0.12, 0.36], 'dark', part, [0, ca, 0])
+    }
     if (lie) pivots[part] = root
   }
   for (const s of sleep || lie ? [] : [-1, 1]) {
@@ -198,6 +248,11 @@ function seal(stage, pose = 'sit', kind = 'spotted') {
     b.half(s * (sh[0] + foot[0]) / 2, sh[1] / 2 + 0.2, (sh[2] + foot[2]) / 2, [1.5 * kx + 0.2, armLen, 1.3 * k + 0.3], 'body', part, [tiltX, 0, s * tiltZ])
     b.half(s * (foot[0] + 0.3), 0.22, foot[2] + 0.7 * k, [(2 * kx + 0.3) * fp, 0.44, 2.4 * k * fp], 'body', part, [0, s * 0.45, 0])
     b.half(s * (foot[0] + 0.3 + Math.sin(0.45) * 1.1 * k * fp), 0.2, foot[2] + 0.7 * k + Math.cos(0.45) * 1.1 * k * fp, [(1.9 * kx + 0.3) * fp, 0.42, 0.6], 'mark', part, [0, s * 0.45, 0])
+    // 발톱: 바닥을 짚은 손 끝 위에 작은 진한 점 셋. 판 하나뿐이던 지느러미가 종이나 막대처럼 보여 손으로 읽히게 한다(EOLLA-342 물범 퀄 시안 2단계).
+    const tip = [s * (foot[0] + 0.3 + Math.sin(0.45) * 1.1 * k * fp), 0.2, foot[2] + 0.7 * k + Math.cos(0.45) * 1.1 * k * fp], tw = (1.9 * kx + 0.3) * fp
+    const ca = s * 0.45, ax = [Math.cos(ca), 0, -Math.sin(ca)], az = [Math.sin(ca), 0, Math.cos(ca)]
+    // 바다코끼리 앞지느러미 발톱은 아주 작게 퇴화해 거의 안 보여서 두지 않는다(2026-12-19).
+    if (!K.tusks) for (const t of [-0.3, 0, 0.3]) b.half(tip[0] + ax[0] * t * tw + az[0] * 0.12, 0.45, tip[2] + ax[2] * t * tw + az[2] * 0.12, [0.3, 0.12, 0.36], 'dark', part, [0, ca, 0])
     pivots[part] = [s * sh[0], sh[1], sh[2]]
   }
 

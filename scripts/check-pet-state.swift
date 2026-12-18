@@ -1058,6 +1058,12 @@ struct PetStateChecks {
             precondition(Set(effects.root.childNodes.compactMap(\.name)) == ["weather", "twinkle"] && effects.root.childNodes.count == 2, "멈출 때 효과 정리")
         }
         print("Passed: paused effects")
+        // EOLLA-342: 모델의 버릇 이름이 버릇 길이 목록에 없으면 시작하자마자 끝나 아무 동작도 하지 않았다(산호 정원 거북 fish).
+        for id in PetSceneController.modelIDs {
+            guard let quirk = PetSceneController.model(id)?.quirk else { continue }
+            precondition(PetSceneController.quirkLength[quirk] != nil, "버릇 길이 없음: \(id) \(quirk)")
+        }
+        print("Passed: quirk lengths")
         // EOLLA-45: 자리가 꽉 차면 새 알은 오지 않고 나중에 다시 주지도 않는다. 꼬마가 되어도 오지 않고, 어른이 되면 자리가 비어 온다.
         do {
             let suite = "eolla.checks.full-slots"
