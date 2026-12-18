@@ -3786,6 +3786,8 @@ final class PetSceneController {
     private func resetPose() {
         tuckApplied = 0
         let soft = driving && key != "egg" && !keyIsWalk && !keyIsSleep && mealID == nil
+        // 펼친 목도리(기뻐할 때 1.15배)의 지금 크기. 동작을 지운 뒤 한 번에 접지 않고 이어서 접는다(EOLLA-336).
+        let frillScale = parts["frill"]?.scale
         body.removeAllActions()
         if !soft {
             // 폴짝(moveBy)은 몸을 상대 위치로 올렸다 내리므로, 도중에 동작을 지우면 올라간 높이가 그대로 남는다(EOLLA-261). 앉은 몸의 높이는 늘 0이다.
@@ -3804,8 +3806,19 @@ final class PetSceneController {
         }
         glow.light?.removeAllAnimations()
         effects.stopTwinkle()
-        parts["frill"]?.scale = SCNVector3(0.85, 0.85, 1)
-        parts["frill"]?.eulerAngles.x = -0.35
+        // 목도리는 접힌 크기로 둔다. 기쁨이 접기(1.4초)보다 일찍 끝나면(내려놓은 뒤 1초, 쓰다듬은 뒤와 알이 깬 뒤 1.5초)
+        // 펼친 목도리가 한 프레임에 툭 줄었다(EOLLA-336). 프레임 구동 중이고 펼쳐져 있었으면 0.25초에 걸쳐 접는다.
+        if let frill = parts["frill"] {
+            frill.scale = SCNVector3(0.85, 0.85, 1)
+            if driving, let from = frillScale, abs(from.x - 0.85) > 0.01 {
+                frill.scale = from
+                let fold = SCNAction.scale(to: 0.85, duration: 0.25)
+                fold.timingMode = .easeInEaseOut
+                frill.runAction(fold, forKey: "fold")
+                boost(0.35)
+            }
+            frill.eulerAngles.x = -0.35
+        }
         parts["eyesClosed"]?.isHidden = true
         // 혀를 날름하던 도중에 동작을 지우면 혀가 나온 채 남았다.
         parts["tongue"]?.isHidden = true
