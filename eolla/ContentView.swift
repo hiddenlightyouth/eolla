@@ -1440,6 +1440,14 @@ struct PetPage<Content: View, Trailing: View>: View {
     }
 }
 
+extension View {
+    // PetPage 안의 내용을 스크롤 영역 가운데에 둔다. 빈 화면 표시가 쓴다(EOLLA-341).
+    // PetPage가 내용 위아래에 두는 여백(위 20, 아래 48)을 빼서 스크롤이 생기지 않게 한다.
+    func petPageCentered() -> some View {
+        containerRelativeFrame(.vertical) { height, _ in max(height - 68, 0) }
+    }
+}
+
 extension PetPage where Trailing == EmptyView {
     init(title: LocalizedStringKey, width: CGFloat = 520, onClose: @escaping () -> Void, @ViewBuilder content: () -> Content) {
         self.init(title: title, width: width, onClose: onClose, content: content, trailing: { EmptyView() })

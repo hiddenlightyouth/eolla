@@ -414,6 +414,8 @@ final class PetStore: ObservableObject {
     @Published var greeting = false
     // 인사할 때 말풍선에 띄우는 한마디. 같은 말이 연달아 나오지 않게 고른다(greetingLines).
     @Published private(set) var greetingLine = ""
+    // 말풍선이 떠 있을 때까지. 기쁜 표정(reactionUntil)과 따로 둔다. 연달아 누를 때는 표정은 그대로 두고 말만 바뀐다(FB-19).
+    private var bubbleUntil = Date.distantPast
     // 첫 만남이 끝나 바탕화면에 알이 처음 나왔을 때 한 번 콩닥 뛰게 한다(연출 1번).
     @Published private(set) var welcomeBeats = 0
     // 4초 안에 다시 누르면 반응이 점점 작아진다. 0은 폴짝과 버릇, 1은 갸웃, 2는 깜빡이며 살짝 돌아앉기(2026-11-22 사용자 결정).
@@ -1872,14 +1874,31 @@ final class PetStore: ObservableObject {
         let now = Date()
         greetLevel = current?.stage != .egg && now.timeIntervalSince(greetedAt) < 4 ? min(greetLevel + 1, 2) : 0
         greetedAt = now
+        // 말은 누를 때마다 한다. 연달아 누를 때 작아지는 건 동작뿐이다. 1.1.0에서 말까지 같이 막혀 가끔만 말한다는 의견이 있었다(FB-19).
+        // 인사말은 보이는 모습을 따른다. 아기 모습을 고른 어른은 아기 말을 한다(EOLLA-204).
+        let stage = current?.shownStage
+        let lines = greetLevel == 2 ? Self.playfulLines(stage: stage)
+            : Self.greetingLines(stage: stage, at: now, hungry: hungerPercent >= 100, thirsty: thirstPercent >= 100)
+        greetingLine = pickLine(lines)
+        bubbleUntil = now.addingTimeInterval(2)
+        greeting = true
         guard greetLevel == 0 else { greets += 1; return }
         menuBarHops += 1
-        reactionUntil = Date().addingTimeInterval(2)
+        reactionUntil = now.addingTimeInterval(2)
         mood = .happy
-        // 인사말은 보이는 모습을 따른다. 아기 모습을 고른 어른은 아기 말을 한다(EOLLA-204).
-        let lines = Self.greetingLines(stage: current?.shownStage, at: Date())
-        greetingLine = lines.filter { $0 != greetingLine }.randomElement() ?? lines[0]
-        greeting = true
+    }
+
+    // 한 바퀴를 다 말하기 전에는 같은 말을 다시 하지 않는다. 바로 전 말만 피하면 서너 마디가 금방 되풀이됐다(FB-19).
+    private var spokenLines: Set<String> = []
+    private func pickLine(_ lines: [String]) -> String {
+        var fresh = lines.filter { !spokenLines.contains($0) && $0 != greetingLine }
+        if fresh.isEmpty {
+            spokenLines.subtract(lines)
+            fresh = lines.filter { $0 != greetingLine }
+        }
+        let line = fresh.randomElement() ?? lines[0]
+        spokenLines.insert(line)
+        return line
     }
 
     // 말풍선에 한 줄을 띄우고 잠깐 기뻐한다. 인사, 잠금 해제, 충전이 같이 쓴다.
@@ -1890,6 +1909,7 @@ final class PetStore: ObservableObject {
         reactionUntil = Date().addingTimeInterval(2)
         mood = .happy
         greetingLine = lines.filter { $0 != greetingLine }.randomElement() ?? lines[0]
+        bubbleUntil = .distantPast
         greeting = true
     }
 
@@ -2060,20 +2080,39 @@ final class PetStore: ObservableObject {
     }
 
     // 펫이 직접 하는 짧은 말. 단계와 시간대마다 몇 줄씩 섞어서 누를 때마다 다르게 들린다.
-    static func greetingLines(stage: PetStage?, at date: Date) -> [String] {
+    // 짧은 해요체로, 꾸미거나 설명하지 않는다. 처음 만든 말(헤헤, 왔어요?, 꼬리 봐요)의 결을 따른다(FB-19).
+    static func greetingLines(stage: PetStage?, at date: Date, hungry: Bool = false, thirsty: Bool = false) -> [String] {
         switch stage {
         case .egg, nil:
-            return [String(localized: "톡."), String(localized: "…톡톡"), String(localized: "안에 누가 있을까요?")]
+            return [String(localized: "톡."), String(localized: "…톡톡"), String(localized: "안에 누가 있을까요?"),
+                    String(localized: "꼼지락"), String(localized: "…톡?")]
         case .baby:
-            return [String(localized: "응!"), String(localized: "꺄"), String(localized: "…?"), String(localized: "헤헤")]
+            var lines = [String(localized: "응!"), String(localized: "꺄"), String(localized: "…?"), String(localized: "헤헤"),
+                         String(localized: "우와"), String(localized: "음?"), String(localized: "히히"), String(localized: "나 여기!")]
+            if hungry { lines.append(String(localized: "냠…?")) }
+            if thirsty { lines.append(String(localized: "물…")) }
+            return lines
         default:
             var lines = [String(localized: "헤헤"), String(localized: "왔어요?"), String(localized: "여기 있어요!"),
-                         String(localized: "심심했어요"), String(localized: "반가워요"), String(localized: "꼬리 봐요")]
+                         String(localized: "심심했어요"), String(localized: "반가워요"), String(localized: "꼬리 봐요"),
+                         String(localized: "불렀어요?"), String(localized: "뭐 해요?"), String(localized: "옆에 있을게요"),
+                         String(localized: "오늘도 수고해요"), String(localized: "좋아요"), String(localized: "같이 있어요")]
             let hour = Calendar.current.component(.hour, from: date)
             if (6..<11).contains(hour) { lines.append(String(localized: "좋은 아침이에요!")) }
             if hour >= 23 || hour < 5 { lines.append(String(localized: "아직 안 자요?")) }
+            // 배고프거나 목마를 때 섞는다. 한 바퀴에 한 번씩만 나와 조르지 않는다.
+            if hungry { lines.append(String(localized: "배고파요")) }
+            if thirsty { lines.append(String(localized: "목말라요")) }
             return lines
         }
+    }
+
+    // 4초 안에 세 번째부터 누르면 하는 장난 말. 계속 누르는 재미가 있게 한다(FB-19).
+    static func playfulLines(stage: PetStage?) -> [String] {
+        stage == .baby
+            ? [String(localized: "꺄르르"), String(localized: "히히 또!"), String(localized: "간질간질")]
+            : [String(localized: "간지러워요!"), String(localized: "히히 또요?"), String(localized: "알았어요, 알았어요"),
+               String(localized: "그만 그만"), String(localized: "그러다 정들어요")]
     }
 
     // 연출은 2초 안에 끝낸다. 연출 중에 앱이 꺼져도 알은 그대로 기다리고, 다시 누르면 부화한다.
@@ -2487,8 +2526,8 @@ final class PetStore: ObservableObject {
         let wantsWork = canWork && meal == nil && !petting && now >= workRestUntil
             && typing.quietSeconds(at: now) < TypingMeter.thinkAfter
             && (work != nil || typing.keys(in: TypingMeter.window) >= TypingMeter.startKeys)
+        if greeting, Date() > max(reactionUntil, bubbleUntil) { greeting = false }
         if Date() > reactionUntil {
-            if greeting { greeting = false }
             if restingRub && !petting && now - lastRubAt > 0.5 {
                 restingRub = false
                 idleBeforeRub = 0

@@ -102,7 +102,17 @@ struct PetEventsView: View {
         .frame(width: 40, height: 40)
     }
 
-    private func list(now: Date) -> some View {
+    @ViewBuilder private func list(now: Date) -> some View {
+        if board.events.isEmpty {
+            // 이벤트가 없으면 선 아이콘과 한 줄을 창 가운데에 둔다(EOLLA-341, PetBoardEmpty).
+            PetBoardEmpty(text: board.loading && board.checkedAt == nil ? "이벤트를 확인하는 중" : "이벤트가 없어요", message: board.listMessage)
+                .petPageCentered()
+        } else {
+            groups(now: now)
+        }
+    }
+
+    private func groups(now: Date) -> some View {
         let groups: [(PetServerEvent.Status, [PetServerEvent])] = [PetServerEvent.Status.live, .upcoming, .ended].map { status in
             (status, board.events.filter { $0.status(at: now) == status }.sorted { $0.startsAt < $1.startsAt })
         }
@@ -121,10 +131,6 @@ struct PetEventsView: View {
                         }
                     }
                 }
-            }
-            if board.events.isEmpty {
-                Text(board.loading && board.checkedAt == nil ? LocalizedStringKey("이벤트를 확인하는 중") : "아직 열린 이벤트가 없어요.")
-                    .petFont(14).foregroundStyle(HabitatStyle.muted)
             }
             if let message = board.listMessage {
                 Text(message).petFont(12, .semibold).foregroundStyle(HabitatStyle.secondary)

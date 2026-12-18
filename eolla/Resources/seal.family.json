@@ -1,0 +1,213 @@
+{
+  "id": "seal",
+  "class": "mammal",
+  "name": {
+    "ko": "물범",
+    "en": "Seal",
+    "ja": "アザラシ",
+    "zh-Hans": "海豹"
+  },
+  "models": {
+    "egg": "egg",
+    "baby": "seal-baby-{species}",
+    "little": "seal-little-{species}",
+    "grown": "seal-grown-{species}"
+  },
+  "diet": {
+    "eats": [
+      "fish",
+      "water"
+    ],
+    "favorites": {
+      "spotted": "fish",
+      "harp": "fish",
+      "walrus": "fish"
+    }
+  },
+  "species": [
+    {
+      "id": "spotted",
+      "name": {
+        "ko": "점박이물범",
+        "en": "Spotted Seal",
+        "ja": "ゴマフアザラシ",
+        "zh-Hans": "斑海豹"
+      },
+      "weight": 1,
+      "colors": [
+        {
+          "id": "gray",
+          "name": {
+            "ko": "회색",
+            "en": "Gray",
+            "ja": "グレー",
+            "zh-Hans": "灰色"
+          },
+          "coat": {
+            "body": "A8ACA6",
+            "belly": "DCDAD1",
+            "mark": "6A6761",
+            "snout": "CBCAC2",
+            "nose": "2E2B29",
+            "back": "999D96"
+          }
+        },
+        {
+          "id": "graybrown",
+          "name": {
+            "ko": "갈회색",
+            "en": "Gray Brown",
+            "ja": "はいいろちゃ",
+            "zh-Hans": "灰褐"
+          },
+          "coat": {
+            "body": "9A8670",
+            "belly": "D9D3CA",
+            "mark": "5A4C3E",
+            "snout": "C8BBAA",
+            "nose": "2A2624",
+            "back": "8A7761"
+          }
+        },
+        {
+          "id": "beige",
+          "name": {
+            "ko": "베이지",
+            "en": "Beige",
+            "ja": "ベージュ",
+            "zh-Hans": "米色"
+          },
+          "coat": {
+            "body": "C9BBA4",
+            "belly": "EDE4D3",
+            "mark": "8E7E68",
+            "snout": "E3D9C7",
+            "nose": "2E2B29",
+            "back": "BEAD91"
+          }
+        }
+      ]
+    },
+    {
+      "id": "harp",
+      "name": {
+        "ko": "하프물범",
+        "en": "Harp Seal",
+        "ja": "タテゴトアザラシ",
+        "zh-Hans": "竖琴海豹"
+      },
+      "weight": 1,
+      "colors": [
+        {
+          "id": "white",
+          "name": {
+            "ko": "흰색",
+            "en": "White",
+            "ja": "しろ",
+            "zh-Hans": "白色"
+          },
+          "coat": {
+            "body": "F3F5F6",
+            "belly": "FFFFFF",
+            "mark": "D5DADD",
+            "snout": "FFFFFF",
+            "nose": "2A2A2E"
+          }
+        },
+        {
+          "id": "cream",
+          "name": {
+            "ko": "크림",
+            "en": "Cream",
+            "ja": "クリーム",
+            "zh-Hans": "奶油"
+          },
+          "coat": {
+            "body": "F0E0C2",
+            "belly": "FFF8EA",
+            "mark": "D6C39F",
+            "snout": "FBF1DF",
+            "nose": "2E2824"
+          }
+        },
+        {
+          "id": "lightgray",
+          "name": {
+            "ko": "연회색",
+            "en": "Light Gray",
+            "ja": "うすグレー",
+            "zh-Hans": "浅灰"
+          },
+          "coat": {
+            "body": "CDD3D9",
+            "belly": "F2F4F6",
+            "mark": "A9B1BA",
+            "snout": "EEF1F4",
+            "nose": "2A2C30"
+          }
+        }
+      ]
+    },
+    {
+      "id": "walrus",
+      "name": {
+        "ko": "바다코끼리",
+        "en": "Walrus",
+        "ja": "セイウチ",
+        "zh-Hans": "海象"
+      },
+      "weight": 1,
+      "product": "dev.hidly.eolla.breed.walrus",
+      "colors": [
+        {
+          "id": "brown",
+          "name": {
+            "ko": "갈색",
+            "en": "Brown",
+            "ja": "ちゃいろ",
+            "zh-Hans": "棕色"
+          },
+          "coat": {
+            "body": "B98965",
+            "belly": "FFF3DC",
+            "mark": "94694A",
+            "snout": "DDBB9C",
+            "nose": "3A2820"
+          }
+        },
+        {
+          "id": "dark",
+          "name": {
+            "ko": "진갈색",
+            "en": "Dark Brown",
+            "ja": "こげちゃ",
+            "zh-Hans": "深棕"
+          },
+          "coat": {
+            "body": "8E6A55",
+            "belly": "FFF1DA",
+            "mark": "6C4E3D",
+            "snout": "C2A08A",
+            "nose": "2A1E18"
+          }
+        },
+        {
+          "id": "light",
+          "name": {
+            "ko": "연갈색",
+            "en": "Light Brown",
+            "ja": "うすちゃ",
+            "zh-Hans": "浅棕"
+          },
+          "coat": {
+            "body": "D2B190",
+            "belly": "FFF6E6",
+            "mark": "A98A6B",
+            "snout": "EBD5BD",
+            "nose": "3A2A20"
+          }
+        }
+      ]
+    }
+  ]
+}
