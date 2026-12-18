@@ -25,13 +25,14 @@
 16. [docs/accessibility.md](docs/accessibility.md): 손쉬운 사용 (App Store Connect 표시 상태, 구현한 것, 대비, 화면을 만들 때 지킬 것, 실기 점검 순서). 화면을 만들거나 바꾸기 전에 읽는다
 17. [docs/analytics.md](docs/analytics.md): 사용 통계 (Firebase Analytics 진행 상태, 처음 켜는 순서, 원칙, 켜 둔 시간, 이벤트와 사용자 속성, GA4 등록, 개인정보 라벨). 새 이벤트를 더하거나 사용자 행동을 바꾸면 갱신한다
 18. [docs/app-review.md](docs/app-review.md): App Store 심사 준비 (고친 것, 남은 일, 심사 메모 초안, 문제없음으로 확인한 것, 새 기능을 만들 때 지킬 것). 권한, 개인정보, 결제, 숨은 기능에 닿는 작업 전에 읽는다
-19. [docs/feature-events.md](docs/feature-events.md): 이벤트 (지운 크리스마스 이벤트, 화면 동작, 되살릴 파일과 명령, 다시 이어 붙일 곳, 번역, 되살리기 전에 정할 것). 출시 뒤 이벤트를 검토할 때 읽는다
+19. [docs/feature-events.md](docs/feature-events.md): 이벤트 (정한 것, 서버와 관리자 페이지, 앱 화면, 코드, 저장과 다른 버전, 새 테마를 더하는 법, 번역, 검증, 남은 것). 이벤트는 관리자 페이지에서 열고 서버가 내려 준다. 이벤트 테마나 보상 계약을 바꿀 때 읽는다
 20. [docs/github-release.md](docs/github-release.md): GitHub 릴리스 (원칙, 버전 규칙, 태그와 제목, 순서, 노트 틀, 기록). 사용자가 릴리스를 요청할 때만 이 순서로 `main`의 버전을 릴리스한다
 21. [docs/feature-feedback.md](docs/feature-feedback.md): 피드백 보내기 (결정한 것, 사용 흐름, 함께 보내는 정보, 코드, 개인정보와 심사, 검증). 서버는 별도 저장소 `../eolla-server`(Lambda Web Functions)에 있고 요청 형식의 원본은 그 저장소의 `docs/api.md`다
 22. [docs/feature-pet-look.md](docs/feature-pet-look.md): 어른 펫의 모습 고르기 (정한 것, 사용 흐름, 코드, 저장과 다른 버전, 번역, 검증)
 23. [docs/feature-coat-browsing.md](docs/feature-coat-browsing.md): 종 카드에서 색 넘겨 보기 (정한 것, 코드, 저장과 다른 버전, 손쉬운 사용과 번역, 검증)
 24. [docs/jira.md](docs/jira.md): Jira 운영 (세 스페이스 EOLLA, FB, MK, 상태, 라벨, 이슈 만들기, 피드백 처리, 스프린트 바꾸기, 에이전트가 쓰는 id와 방법, 기록). Jira 이슈, 라벨, 스프린트, 스페이스 설정을 다루기 전에 읽는다
 25. [docs/feature-chests.md](docs/feature-chests.md): 보물상자 (정한 것, 정의 형식, 관리자 커스텀 상자, 확률 공개, 여는 화면, 코드, 열기 순서와 막기, 이전 버전 사용자 보호, 검증). 상자 종류를 더하거나 서버 선물 계약을 바꿀 때 읽는다
+26. [docs/feature-notices.md](docs/feature-notices.md): 공지사항 (정한 것, 서버와 관리자 페이지, 앱 화면, 마크다운 규칙, 코드, 저장과 다른 버전, 검증, 남은 것). 공지 형식이나 마크다운 규칙을 바꿀 때 읽는다
 
 ## 문서 갱신 (필수)
 
@@ -90,6 +91,7 @@ Swift 5 언어 모드, SwiftUI, Xcode 27.2, macOS 15.0 이상. 외부 패키지�
 3. 앱 샌드박스와 Hardened Runtime이 켜져 있다. 네트워크, 파일 접근 등 새 권한이 필요하면 빌드 설정의 entitlement를 같이 바꾸고 문서에 적는다
 4. 뷰마다 `#Preview`를 둔다
 5. 화면을 만들거나 바꾸면 [docs/accessibility.md](docs/accessibility.md)의 "화면을 만들 때 지킬 것"을 따른다. VoiceOver, 음성 명령, 충분한 대비를 App Store Connect에 지원한다고 표시하므로 이 셋을 깨뜨리면 안 된다
+6. 서버 API를 쓰는 기능은 그 API가 안 돼도 앱을 쓸 수 있어야 한다(사용자 결정, 2026-12-17). 켤 때나 화면을 열 때 응답을 기다리며 막지 않고, 받은 것은 이 Mac에 기억해 두었다가 보이고, 실패하면 한 줄 안내만 띄운 뒤 다음 확인에서 다시 묻는다. 요청에는 시간 제한을 둔다. 자세한 것은 [docs/development-guide.md](docs/development-guide.md)의 "서버를 쓰는 기능"에 있다
 
 ## Git
 
