@@ -16,6 +16,8 @@ import SwiftUI
 //    404(없음, 숨김, 보상 없음, 시작 전), 410(끝남), 426(보상의 minVersion보다 옛 앱), 429.
 // 3. 받은 기록은 선물 목록(GET /v1/gifts)의 grants에도 30일 동안 나와 PetGiftInbox가 되찾는다. 이벤트 목록의 grant로도 되찾는다.
 // 4. 모르는 테마는 plain으로 그린다. 이벤트 한 줄의 모양이 이 버전과 달라도 그 줄만 빼고 나머지 이벤트는 보인다.
+// 5. "image"(선택, EOLLA-340)는 관리자가 올린 사진 경로("media/events/<해시>.<확장자>")다. 있으면 테마 대신 사진을 그리고(PetEventPhoto),
+//    받지 못하면 테마 그림을 그린다. 모양이 다른 경로는 버린다.
 nonisolated struct PetServerEvent: Codable, Identifiable, Equatable, Sendable {
     enum Status: String { case live, upcoming, ended }
 
@@ -37,6 +39,7 @@ nonisolated struct PetServerEvent: Codable, Identifiable, Equatable, Sendable {
     let startsAt: Date
     let endsAt: Date
     let theme: String
+    var image: String? = nil
     var reward: Reward? = nil
     var updatedAt: Date? = nil
     // 서버가 이 번호가 받았다고 알려 준 때. 이 Mac에서 받은 기록이 있는지는 PetStore.hasGrant로 따로 본다.
@@ -106,6 +109,7 @@ extension PetGifts {
             let startsAt: Date
             let endsAt: Date
             let theme: String?
+            let image: String?
             let reward: PetServerEvent.Reward?
             let updatedAt: Date?
             let grant: GrantBody.Grant?
@@ -121,7 +125,7 @@ extension PetGifts {
         return EventList(
             events: lines.map {
                 PetServerEvent(id: $0.id, title: $0.title, description: $0.description, startsAt: $0.startsAt, endsAt: $0.endsAt,
-                               theme: $0.theme ?? PetEventTheme.plain.rawValue, reward: $0.reward, updatedAt: $0.updatedAt, claimedAt: $0.grant?.receivedAt)
+                               theme: $0.theme ?? PetEventTheme.plain.rawValue, image: $0.image.flatMap { PetEventPhotos.valid($0) ? $0 : nil }, reward: $0.reward, updatedAt: $0.updatedAt, claimedAt: $0.grant?.receivedAt)
             },
             grants: lines.compactMap(\.grant),
             unreadable: body.events.count - lines.count)
@@ -204,6 +208,7 @@ final class PetEventBoard: ObservableObject {
             checkedAt = now
             UserDefaults.standard.set(now, forKey: Self.checkedKey)
             if let data = try? PetGifts.encoder.encode(events) { UserDefaults.standard.set(data, forKey: Self.cacheKey) }
+            PetEventPhotos.shared.keep(Set(events.compactMap(\.image)))
         } catch {
             listMessage = error == .offline ? String(localized: "인터넷에 연결되어 있지 않아요") : String(localized: "이벤트를 불러오지 못했어요")
         }
