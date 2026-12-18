@@ -407,17 +407,17 @@
   "diet": {
     "eats": [
       "fish",
-      "greens",
+      "chicken",
       "water"
     ],
     "favorites": {
-      "cheese": "fish",
-      "mackerel": "fish",
-      "snow": "greens",
-      "russianblue": "greens",
-      "persian": "fish",
-      "mainecoon": "fish",
-      "ragdoll": "greens"
+      "cheese": "chicken",
+      "mackerel": "chicken",
+      "snow": "chicken",
+      "russianblue": "chicken",
+      "persian": "chicken",
+      "mainecoon": "chicken",
+      "ragdoll": "chicken"
     }
   }
 }
