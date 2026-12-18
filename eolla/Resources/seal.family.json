@@ -48,7 +48,8 @@
             "belly": "DCDAD1",
             "mark": "6A6761",
             "snout": "CBCAC2",
-            "nose": "2E2B29"
+            "nose": "2E2B29",
+            "back": "999D96"
           }
         },
         {
@@ -64,7 +65,8 @@
             "belly": "D9D3CA",
             "mark": "5A4C3E",
             "snout": "C8BBAA",
-            "nose": "2A2624"
+            "nose": "2A2624",
+            "back": "8A7761"
           }
         },
         {
@@ -80,7 +82,8 @@
             "belly": "EDE4D3",
             "mark": "8E7E68",
             "snout": "E3D9C7",
-            "nose": "2E2B29"
+            "nose": "2E2B29",
+            "back": "BEAD91"
           }
         }
       ]
