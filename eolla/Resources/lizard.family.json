@@ -174,11 +174,10 @@
     "eats": [
       "cricket",
       "fruit",
-      "greens",
       "water"
     ],
     "favorites": {
-      "gecko": "fruit",
+      "gecko": "cricket",
       "frilled": "cricket"
     }
   }

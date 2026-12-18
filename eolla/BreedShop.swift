@@ -30,7 +30,9 @@ final class BreedShop: ObservableObject {
     // 나중에 더하는 품종은 들어가지 않는다. 그래서 대상 품종을 여기에 적어 두고, 품종을 더해도 저절로 늘지 않게 한다.
     // 이미 몇 종을 산 사람에게 차액만 받을 수는 없다(App Store 앱 내 구입에 그런 기능이 없다). 상점에 그렇게 적는다.
     static let bundleProduct = "dev.hidly.eolla.breed.all"
-    static let bundleSpecies: Set<String> = ["russianblue", "persian", "mainecoon", "ragdoll", "bichon", "chowchow", "corgi", "poodle", "pomeranian"]
+    // 묶음에는 보이는 종족의 유료 품종이 모두 든다. 새 유료 품종을 더하면 이미 묶음을 산 사람도 바로 받는다(사용자 결정, 2026-12-17).
+    // 전에는 고양이와 강아지 아홉 종을 적어 두어, 거북처럼 나중에 더한 유료 품종이 빠졌다.
+    static var bundleSpecies: Set<String> { Set(PetContent.families.flatMap(\.species).filter(\.paid).map(\.id)) }
     static let bundleTag = "all"
     var bundlePrice: String? { products[Self.bundleProduct]?.displayPrice }
     // 묶음에 든 품종을 모두 가졌는지(묶음을 샀거나 하나씩 다 샀거나). 그러면 상점에서 묶음 칸을 치운다.

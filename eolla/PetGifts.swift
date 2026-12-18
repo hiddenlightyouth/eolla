@@ -164,7 +164,8 @@ nonisolated enum PetGifts {
         return try await grant(base.appending(path: "v1/codes/redeem"), ["user": user, "code": code, "platform": platform, "version": version], source: "code")
     }
 
-    private static func grant(_ url: URL, _ body: [String: String], source: String) async throws(PetGiftError) -> PetGrant {
+    // 이벤트 보상 받기(PetEvents.swift)도 같이 쓴다.
+    static func grant(_ url: URL, _ body: [String: String], source: String) async throws(PetGiftError) -> PetGrant {
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -193,7 +194,7 @@ nonisolated enum PetGifts {
     // 선물의 kind를 이 버전이 아는지(선물함 줄이 "앱 업데이트 필요"를 보일지).
     static func knowsKind(_ value: String?) -> Bool { value.map { PetGrant.Kind(rawValue: $0) != nil } ?? true }
 
-    private static func send(_ request: URLRequest) async throws(PetGiftError) -> Data {
+    static func send(_ request: URLRequest) async throws(PetGiftError) -> Data {
         let data: Data, response: URLResponse
         do { (data, response) = try await session.data(for: request) } catch { throw .offline }
         switch (response as? HTTPURLResponse)?.statusCode {
