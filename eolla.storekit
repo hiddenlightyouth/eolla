@@ -223,6 +223,26 @@
       "type": "NonConsumable"
     },
     {
+      "displayPrice": "990",
+      "familyShareable": true,
+      "internalID": "6700000203",
+      "localizations": [
+        {
+          "description": "바다코끼리 알을 골라 받아요",
+          "displayName": "바다코끼리",
+          "locale": "ko"
+        },
+        {
+          "description": "Choose a Walrus egg",
+          "displayName": "Walrus",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.hidly.eolla.breed.walrus",
+      "referenceName": "Walrus",
+      "type": "NonConsumable"
+    },
+    {
       "displayPrice": "5900",
       "familyShareable": true,
       "internalID": "6700000010",
