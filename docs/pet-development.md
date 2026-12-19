@@ -2066,7 +2066,7 @@ EOLLA-261 조사 중 실기 로그로 찾았다.
 12. 개인정보: 푸시 토큰을 서버에 보내는 것은 새로 나가는 값이다. 정한 내용은 15번과 [app-review.md](app-review.md)의 남은 일 11번에 있다.
 13. Windows판은 아이템과 선물이 아직 없고 Jira 라벨도 macOS뿐이라 고치지 않았다. [feature-windows.md](feature-windows.md)에 적었다.
 14. 이전 버전: 선물 한 줄에 선택 필드 `pushedAt`이 붙고 이 Mac에 `push.registered`를 새로 둔다. 이전 버전 앱은 모르는 필드를 무시하고 전처럼 하루 확인으로 알린다. 펫 기록, 아이템 기록, iCloud, 구입, 성장, 리소스 JSON은 바꾸지 않아 잃는 것은 없다.
-15. 개인정보: 선물 받는 번호와 푸시 토큰을 처리방침과 라벨에 넣기로 했다(사용자 결정). `PrivacyInfo.xcprivacy`에 사용자 ID(앱 기능, 연결됨)를 더하고 기기 ID에 앱 기능 용도를 더해 연결됨으로 바꿨다. 처리방침은 eolla-intro `feat/EOLLA-330-gift-privacy`에 있고 1.2.0 제출 날 머지한다. App Store Connect 라벨은 제출 때 [analytics.md](analytics.md)대로 고친다.
+15. 개인정보: 선물 받는 번호와 푸시 토큰을 처리방침과 라벨에 넣기로 했다(사용자 결정). `PrivacyInfo.xcprivacy`에 사용자 ID(앱 기능, 연결됨)를 더하고 기기 ID에 앱 기능 용도를 더해 연결됨으로 바꿨다. 처리방침은 1.2.0 제출 전인 2026-12-20에 먼저 머지했다(사용자 결정, eolla-intro PR #30, 시행일 12월 20일). App Store Connect 라벨은 제출 때 [analytics.md](analytics.md)대로 고친다.
 16. 서버의 APNs 키: 팀 전체용 "Sandbox & Production" 키는 한도(두 개)가 차 있어 eolla 전용(Topic Specific) 키를 운영(`2V49QL7Y8Z`)과 개발(`F93KH89JR5`)로 하나씩 만들어 SSM `/eolla-server/apns`에 넣었다. 서버는 환경마다 그 키로 서명한다. 두 키 모두 실제 APNs에 가짜 토큰으로 보내 인증이 통과하는 것(400 `BadDeviceToken`)을 확인했다.
 
 ### 2026-12-17 다른 앱을 쓰는 동안 관리 창 무대가 멈춤 (EOLLA-339)
