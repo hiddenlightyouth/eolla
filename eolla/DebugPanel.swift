@@ -378,6 +378,7 @@ struct DebugPanelView: View {
             group("이벤트 \(events.events.count)개 (마지막 확인 \(events.checkedAt.map { Self.stamp($0) } ?? "없음"))", note: events.listMessage) {
                 pill("지금 확인", disabled: events.loading) { Task { await events.refresh() } }
                 pill("확인 기록 지우기", tint: DebugStyle.warn) { events.debugForget() }
+                pill("사진 캐시 지우기", tint: DebugStyle.warn) { PetEventPhotos.shared.debugForget() }
                 pill("이벤트 화면 열기") { store.homePage = .events; store.showHome?("debug") }
             }
             // 공지사항(EOLLA-339). 관리자 페이지에서 쓴 공지를 하루 규칙과 상관없이 바로 받는다.
