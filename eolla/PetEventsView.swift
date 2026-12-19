@@ -123,7 +123,7 @@ struct PetEventsView: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 3), spacing: 16) {
                         ForEach(events) { event in
                             PetEventCard(event: event, status: status, countdown: event.countdown(at: now), calm: store.reducedMotion,
-                                         reward: event.reward != nil && status == .live && !board.claimed(event, store: store)) {
+                                         reward: (event.reward != nil && status == .live && !board.claimed(event, store: store)) || board.canAttend(event, now: now)) {
                                 PetAnalytics.shared.log("event_opened", ["event": event.id, "status": status.rawValue])
                                 board.clearMessage()
                                 selected = event.id
@@ -237,7 +237,11 @@ private struct PetEventDetail: View {
                             Text(verbatim: description).petFont(16).lineSpacing(7).foregroundStyle(HabitatStyle.ink.opacity(0.88))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        if let reward = event.reward {
+                        if let attendance = event.attendance {
+                            PetEventAttendancePanel(event: event, attendance: attendance, status: status, now: now, busy: board.attending == event.id,
+                                                    message: board.claimMessage?.event == event.id ? board.claimMessage?.text : nil,
+                                                    attend: { Task { await board.attend(event, store: store) } }, openItems: openItems)
+                        } else if let reward = event.reward {
                             PetEventRewardRow(reward: reward, status: status, claimed: board.claimed(event, store: store), busy: board.claiming == event.id,
                                               message: board.claimMessage?.event == event.id ? board.claimMessage?.text : nil,
                                               claim: { Task { await board.claim(event, store: store) } }, openItems: openItems)
@@ -303,6 +307,248 @@ private struct PetEventDetail: View {
         }
         .buttonStyle(.plain).petPointer().petGlass(in: Circle())
         .keyboardShortcut(.cancelAction).help("닫기").accessibilityLabel("닫기")
+    }
+}
+
+extension PetServerEvent.Reward {
+    var outfit: PetOutfit? { PetOutfits.find(item) }
+    var consumable: PetConsumable? { PetOutfits.consumable(item) ?? definition.flatMap { $0.id == item && $0.supported ? $0 : nil } }
+
+    var title: String {
+        if let name, !name.isEmpty { return PetContent.localized(name) }
+        if let outfit { return PetContent.localized(outfit.name) }
+        if let consumable { return PetContent.localized(consumable.name) }
+        return String(localized: "새 아이템")
+    }
+}
+
+// 보상 아이템의 작은 그림. 출석 보상 줄에 쓴다.
+private struct PetEventRewardArt: View {
+    let reward: PetServerEvent.Reward
+    var size: CGFloat = 64
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.2, style: .continuous).fill(.white.opacity(0.06))
+            if let outfit = reward.outfit { PetItemArtwork(outfit: outfit).frame(width: size * 0.72, height: size * 0.72) }
+            if let consumable = reward.consumable { PetItemArtwork(consumable: consumable).frame(width: size * 0.72, height: size * 0.72) }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+// 출석 이벤트(EOLLA-344). 오늘 출석 버튼, 지금까지 센 날(도장), 매일 보상, 목표 보상을 둔다.
+// 출석 버튼은 진행 중이고 오늘 출석 전일 때만 누를 수 있다. 출석하면 "오늘 출석했어요"와 "아이템 보기"로 바뀐다.
+// 연속 출석이면 하루 빠진 뒤 진행이 0으로 보인다. 받은 아이템은 그대로라 잃는 것은 없다.
+// 세는 법이나 보상 중 하나라도 이 버전이 모르면 흐리게 하고 "앱 업데이트 필요"를 둔다(PetEventBoard.supports).
+private struct PetEventAttendancePanel: View {
+    let event: PetServerEvent
+    let attendance: PetServerEvent.Attendance
+    let status: PetServerEvent.Status
+    let now: Date
+    let busy: Bool
+    let message: String?
+    let attend: () -> Void
+    let openItems: () -> Void
+
+    private var progress: PetServerEvent.Progress { event.progress(at: now) }
+    private var attendedToday: Bool { event.attendedToday(at: now) }
+    private var needsUpdate: Bool { !PetEventBoard.supports(attendance) }
+    private var countWord: String { attendance.streak ? String(localized: "연속") : String(localized: "누적") }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("출석").petFont(18, .semibold).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 20) {
+                summary
+                if attendance.longest > 0 { stamps }
+                if let daily = attendance.daily {
+                    rewardLine(daily, label: String(localized: "매일 보상"), state: dailyState)
+                }
+                ForEach(attendance.goals, id: \.days) { goal in
+                    rewardLine(goal.reward, label: String(localized: "\(countWord) \(goal.days)일"), state: goalState(goal))
+                }
+                if attendance.repeats {
+                    Label("가장 긴 목표를 받으면 처음부터 다시 세요", systemImage: "arrow.clockwise")
+                        .labelStyle(PetItemInfoStyle())
+                }
+            }
+            .blur(radius: needsUpdate ? 5 : 0)
+            .accessibilityHidden(needsUpdate)
+            .padding(20)
+            .background {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(LinearGradient(colors: [.white.opacity(0.075), .white.opacity(0.03)], startPoint: .top, endPoint: .bottom))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(status == .live && !attendedToday && !needsUpdate ? HabitatStyle.gold.opacity(0.5) : .white.opacity(0.08), lineWidth: 1)
+            }
+            .overlay {
+                if needsUpdate {
+                    Button { AppUpdate.shared.openStore(from: "event") } label: {
+                        Label("앱 업데이트 필요", systemImage: "arrow.down.circle")
+                            .petFont(13, .semibold)
+                            .foregroundStyle(HabitatStyle.ink)
+                            .padding(8).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).petPointer()
+                    .help("App Store에서 업데이트하기")
+                    .accessibilityHint(Text("App Store를 열어요"))
+                }
+            }
+            if let message {
+                Text(verbatim: message).petFont(12.5, .semibold).foregroundStyle(HabitatStyle.secondary)
+            }
+        }
+    }
+
+    // 위쪽 줄: 지금까지 센 날과 출석 버튼.
+    private var summary: some View {
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(headline).petFont(22, .bold).monospacedDigit()
+                Text(subline).petFont(13).monospacedDigit().foregroundStyle(HabitatStyle.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            action.fixedSize()
+        }
+    }
+
+    private var total: Int { event.attended?.total ?? 0 }
+
+    private var headline: String {
+        if status == .upcoming { return String(localized: "곧 출석이 시작돼요") }
+        if total == 0 { return String(localized: "첫 출석을 기다려요") }
+        if attendance.streak {
+            return progress.streak > 0 ? String(localized: "\(progress.streak)일 연속 출석") : String(localized: "오늘부터 다시 연속 출석")
+        }
+        return String(localized: "\(total)일 출석")
+    }
+
+    // 지금까지 출석한 날과 다음 목표까지 남은 날. 남은 날은 오늘 출석도 하루로 센다.
+    private var subline: String {
+        var parts: [String] = []
+        if total > 0 { parts.append(String(localized: "지금까지 \(total)일 출석")) }
+        if let next = attendance.goals.first(where: { !progress.granted.contains($0.days) }) {
+            parts.append(String(localized: "다음 목표까지 \(max(0, next.days - progress.days))일"))
+        } else if !attendance.goals.isEmpty {
+            parts.append(String(localized: "목표 보상을 모두 받았어요"))
+        } else if total == 0 {
+            parts.append(String(localized: "출석한 날마다 보상을 받아요"))
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    // 가장 긴 목표까지의 도장. 14일까지는 칸으로, 더 길면 막대로 그린다.
+    @ViewBuilder private var stamps: some View {
+        let longest = attendance.longest
+        let filled = min(progress.days, longest)
+        Group {
+            if longest <= 14 {
+                HStack(spacing: 8) {
+                    ForEach(1...longest, id: \.self) { day in
+                        let goal = attendance.goals.contains { $0.days == day }
+                        ZStack {
+                            Circle().fill(day <= filled ? HabitatStyle.gold : .white.opacity(0.07))
+                            Circle().strokeBorder(goal ? HabitatStyle.gold.opacity(0.9) : .white.opacity(0.12), lineWidth: goal ? 2 : 1)
+                            if day <= filled {
+                                Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.black.opacity(0.8))
+                            } else if goal {
+                                Image(systemName: "gift.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(HabitatStyle.gold)
+                            } else {
+                                Text(verbatim: "\(day)").petFont(11, .semibold).monospacedDigit().foregroundStyle(HabitatStyle.muted)
+                            }
+                        }
+                        .frame(width: 30, height: 30)
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.white.opacity(0.08))
+                            Capsule().fill(HabitatStyle.gold).frame(width: proxy.size.width * CGFloat(filled) / CGFloat(longest))
+                        }
+                    }
+                    .frame(height: 10)
+                    Text(verbatim: "\(filled) / \(longest)").petFont(12, .semibold).monospacedDigit().foregroundStyle(HabitatStyle.secondary)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("목표 진행"))
+        .accessibilityValue(Text("\(longest)일 중 \(filled)일"))
+    }
+
+    private enum LineState { case today, done, left(Int), waiting }
+
+    private var dailyState: LineState {
+        attendedToday ? .done : (status == .live ? .today : .waiting)
+    }
+
+    private func goalState(_ goal: PetServerEvent.Attendance.Goal) -> LineState {
+        if progress.granted.contains(goal.days) { return .done }
+        let left = goal.days - progress.days
+        return left <= 1 && status == .live && !attendedToday ? .today : .left(max(1, left))
+    }
+
+    private func rewardLine(_ reward: PetServerEvent.Reward, label: String, state: LineState) -> some View {
+        HStack(spacing: 14) {
+            PetEventRewardArt(reward: reward, size: 56)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: label).petFont(12, .semibold).foregroundStyle(HabitatStyle.gold)
+                HStack(alignment: .center, spacing: 8) {
+                    Text(verbatim: reward.title).petFont(15, .semibold)
+                    if let count = reward.count, count > 1 {
+                        Text("\(count)개").petFont(12, .bold).monospacedDigit().foregroundStyle(HabitatStyle.gold)
+                            .padding(.horizontal, 8).frame(height: 20)
+                            .background(HabitatStyle.gold.opacity(0.14), in: Capsule())
+                    }
+                }
+                Label { Text(PetOutfit.durationText(days: reward.days)) } icon: { Image(systemName: "clock") }
+                    .labelStyle(PetItemInfoStyle())
+            }
+            Spacer(minLength: 0)
+            Group {
+                switch state {
+                case .done: Label("받았어요", systemImage: "checkmark").foregroundStyle(HabitatStyle.green)
+                case .today: Text("오늘 받을 수 있어요").foregroundStyle(HabitatStyle.gold)
+                case .left(let days): Text("\(days)일 남음").monospacedDigit().foregroundStyle(HabitatStyle.secondary)
+                case .waiting: Text(verbatim: "")
+                }
+            }
+            .petFont(12.5, .semibold)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var action: some View {
+        if needsUpdate {
+            EmptyView()
+        } else if attendedToday {
+            HStack(spacing: 10) {
+                Label("오늘 출석했어요", systemImage: "checkmark.circle.fill").petFont(13, .semibold).foregroundStyle(HabitatStyle.green)
+                Button(action: openItems) {
+                    Text("아이템 보기").petFont(13, .semibold).padding(.horizontal, 18).frame(height: 36).contentShape(Capsule())
+                }
+                .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
+                .accessibilityInputLabels([Text("아이템 보기"), Text("아이템")])
+            }
+        } else {
+            switch status {
+            case .live:
+                PetPrimaryButton(title: busy ? "출석하는 중" : "오늘 출석하기", symbol: busy ? "" : "checkmark", height: 40, padding: 22, action: attend)
+                    .disabled(busy)
+                    .accessibilityInputLabels([Text("오늘 출석하기"), Text("출석하기"), Text("출석")])
+            case .upcoming:
+                Label("아직 출석할 수 없음", systemImage: "lock").petFont(13, .medium).foregroundStyle(HabitatStyle.secondary)
+            case .ended:
+                Text("기간이 끝났어요").petFont(13, .medium).foregroundStyle(HabitatStyle.muted)
+            }
+        }
     }
 }
 
@@ -589,10 +835,24 @@ private extension PetServerEvent {
                                         description: ["ko": "기간 안에 들르면 슈퍼푸드를 받을 수 있어요."],
                                         startsAt: Date().addingTimeInterval(-86400), endsAt: Date().addingTimeInterval(86400 * 8),
                                         theme: "winter", reward: .init(item: "superfood", kind: "consumable", count: 2, days: 7))
+
+    // 출석 이벤트(EOLLA-344). 어제까지 연속 2일 출석해 오늘 출석하면 3일 목표를 받는다.
+    static let attendancePreview = PetServerEvent(
+        id: "daily-check", title: ["ko": "매일 출석"], description: ["ko": "매일 들러 출석하면 슈퍼푸드를 받아요."],
+        startsAt: Date().addingTimeInterval(-86400 * 3), endsAt: Date().addingTimeInterval(86400 * 20), theme: "plain",
+        attendance: .init(count: "streak", repeat: true, daily: .init(item: "superfood", kind: "consumable", count: 1, days: 7),
+                          goals: [.init(days: 3, reward: .init(item: "superfood", kind: "consumable", count: 3)),
+                                  .init(days: 7, reward: .init(item: "rare-chest", kind: "consumable", count: 1, minVersion: "1.2.0"))]),
+        attended: .init(lastDate: PetServerEvent.day(Date().addingTimeInterval(-86400)), streak: 2, total: 4, progress: 2, cycle: 1, granted: []))
 }
 
 #Preview("이벤트 자세히") {
     PetEventDetail(event: .preview, now: .now, moving: true, close: {}) {}
+        .environmentObject(PetStore(startTimer: false))
+        .frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() }
+}
+#Preview("출석 이벤트") {
+    PetEventDetail(event: .attendancePreview, now: .now, moving: false, close: {}) {}
         .environmentObject(PetStore(startTimer: false))
         .frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() }
 }
