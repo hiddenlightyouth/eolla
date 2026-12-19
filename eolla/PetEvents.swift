@@ -256,7 +256,7 @@ final class PetEventBoard: ObservableObject {
     @Published private(set) var attending: String?
     // 목록을 받지 못했을 때의 안내(목록 아래).
     @Published private(set) var listMessage: String?
-    // 보상 받기 결과 안내. 어느 이벤트의 것인지 같이 둔다.
+    // 보상을 받지 못했을 때의 안내. 어느 이벤트의 것인지 같이 둔다. 받은 뒤에는 비운다(사용자 요청, 2026-12-20).
     @Published private(set) var claimMessage: (event: String, text: String)?
     @Published private(set) var checkedAt: Date?
 
@@ -385,8 +385,9 @@ final class PetEventBoard: ObservableObject {
             if let index = events.firstIndex(where: { $0.id == event.id }) { events[index].attended = result.attended }
             if let data = try? PetGifts.encoder.encode(events) { UserDefaults.standard.set(data, forKey: Self.cacheKey) }
             if quiet { return }
+            // 받은 뒤의 안내는 화면에 두지 않고 VoiceOver로만 알린다(사용자 요청, 2026-12-20). 화면의 한 줄 안내는 받지 못했을 때만 쓴다.
             let text = received > 0 ? String(localized: "출석했어요. 아이템 \(received)개를 받았어요") : String(localized: "출석했어요")
-            claimMessage = (event.id, text)
+            claimMessage = nil
             if !result.again {
                 PetAnalytics.shared.log("event_attended", ["event": event.id, "streak": result.attended.streak, "total": result.attended.total, "items": received])
             }
@@ -412,7 +413,7 @@ final class PetEventBoard: ObservableObject {
             }
             if let index = events.firstIndex(where: { $0.id == event.id }) { events[index].claimedAt = grant.receivedAt }
             if let data = try? PetGifts.encoder.encode(events) { UserDefaults.standard.set(data, forKey: Self.cacheKey) }
-            claimMessage = (event.id, String(localized: "아이템을 받았어요"))
+            claimMessage = nil
             PetAnalytics.shared.log("event_claimed", ["event": event.id, "item": grant.item])
             AccessibilityNotification.Announcement(String(localized: "아이템을 받았어요")).post()
         } catch {
