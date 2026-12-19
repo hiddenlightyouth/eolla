@@ -23,6 +23,7 @@
         "zh-Hans": "玳瑁"
       },
       "weight": 1,
+      "minVersion": "1.2.0",
       "colors": [
         {
           "id": "amber",
@@ -98,6 +99,7 @@
         "zh-Hans": "陆龟"
       },
       "weight": 1,
+      "minVersion": "1.2.0",
       "colors": [
         {
           "id": "horn",
@@ -190,6 +192,7 @@
         "zh-Hans": "森林花园龟"
       },
       "weight": 1,
+      "minVersion": "1.2.0",
       "product": "dev.hidly.eolla.breed.forest",
       "colors": [
         {
@@ -281,6 +284,7 @@
         "zh-Hans": "珊瑚花园龟"
       },
       "weight": 1,
+      "minVersion": "1.2.0",
       "product": "dev.hidly.eolla.breed.coral",
       "colors": [
         {
