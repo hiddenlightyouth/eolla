@@ -202,7 +202,8 @@ Firebase가 저절로 남기는 것: `first_open`, `session_start`, `user_engage
 
 1. `event_opened`: 이벤트 카드를 눌러 자세히 보기를 엶. `event`(이벤트 id), `status`(live, upcoming, ended).
 2. `event_claimed`: 이벤트 보상을 받아 저장까지 마침. `event`, `item`. 같은 받기로 남는 `item_received`의 `source`는 event다.
-3. `event_unreadable`: 이벤트 목록에서 이 버전이 읽지 못해 뺀 이벤트가 있음. `count`. 서버 형식이 어긋난 것을 알아채는 데 쓴다.
+3. `event_unreadable`: 이벤트 목록에서 이 버전이 읽지 못해 뺀 이벤트가 있음. `count`. 서버 형식이 어긋난 것을 알아채는 데 쓴다. 출석 응답에서 읽지 못한 받은 기록도 센다(EOLLA-344).
+4. `event_attended`: 출석 이벤트에 오늘 출석하고 받은 기록을 모두 저장함(EOLLA-344). `event`, `streak`(연속 날), `total`(누적 날), `items`(받은 기록 수). 같은 날 다시 받기와 조용한 되찾기는 남기지 않는다. 받은 아이템마다 `item_received`(`source` event)도 남는다.
 
 ### 보물상자 (EOLLA-295)
 
