@@ -448,7 +448,7 @@ struct PetStateChecks {
         store.habitat.current?.family = "lizard"
         precondition(store.foods(.snack).map(\.id) == ["cricket", "fruit"] && store.foods(.drink).map(\.id) == ["water"], "도마뱀 음식 메뉴")
         precondition(PetFood.menu(family: "test-turtle").map(\.id) == ["sponge", "water"], "종족마다 다른 음식")
-        precondition(PetFood.menu(family: "cat").map(\.id) == ["fish", "chicken", "water"] && PetFood.menu(family: "dog").map(\.id) == ["bone", "sweetpotato", "water"] && PetFood.menu(family: "turtle").map(\.id) == ["jellyfish", "fruit", "water"], "고양이와 강아지 음식")
+        precondition(PetFood.menu(family: "cat").map(\.id) == ["fish", "chicken", "water"] && PetFood.menu(family: "dog").map(\.id) == ["bone", "sweetpotato", "water"] && PetFood.menu(family: "turtle").map(\.id) == ["jellyfish", "fruit", "water"] && PetFood.menu(family: "seal").map(\.id) == ["fish", "clam", "water"], "종족마다 간식 둘과 물")
         precondition(PetContent.family(of: "cheese")?.id == "cat" && PetContent.family(of: "nureong")?.id == "dog", "종으로 종족 찾기")
         // 유료 품종: 무작위 알에서는 나오지 않고, 사지 않았으면 골라도 무료 종으로 받는다. 없앤 품종은 남은 무료 품종으로 옮긴다.
         for family in ["cat", "dog"] {
