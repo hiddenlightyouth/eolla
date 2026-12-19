@@ -1171,10 +1171,10 @@ struct PetItemInfoStyle: LabelStyle {
 }
 
 extension PetOutfit {
-    // 받은 뒤 쓸 수 있는 기간(선물함). nil이면 무기한이다.
+    // 받은 뒤 쓸 수 있는 기간(선물함, 이벤트 보상). nil이면 무기한이다. 짧게 "사용 기한 N일"로 쓴다(사용자 요청, 2026-12-20).
     static func durationText(days: Int?) -> LocalizedStringKey {
         guard let days else { return "무기한" }
-        return "수령 후 \(days)일 사용 가능"
+        return "사용 기한 \(days)일"
     }
 
     // 입을 수 있는 종 한 줄. 종이 정해져 있으면 종 이름, 아니면 종족 이름, 둘 다 없으면 "모든 종"이다. 단계가 정해져 있으면 뒤에 붙인다.
