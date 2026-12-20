@@ -14,20 +14,20 @@ export const DOG_BREEDS = [
   { id: 'spotty', name: '점박이', patch: true, coat: { nose: '3A2E2A' } },
   // 유료: 비숑. 머리 전체가 솜사탕 공이고 귀는 털에 묻힌다. 까만 눈과 코가 얼굴 가운데에 모여 있다. 등 위에 털 뭉치 꼬리.
   { id: 'bichon', name: '비숑', paid: true, quirk: 'bounce',
-    shape: { dims: { headX: 1, headY: 1, eyeX: -1 }, ear: 'none', muzzle: 'none', tail: 'puff', fur: 'long', paws: 'pom', cloud: { top: true, grow: 2, growY: 2, growZ: 1.6, lift: 0.4, chest: 'body', tufts: false } },
+    shape: { dims: { headY: 1, eyeX: -1 }, ear: 'none', muzzle: 'none', tail: 'puff', fur: 'long', paws: 'pom', cloud: { top: true, grow: 1.6, growY: 1.8, growZ: 1.6, lift: 0.4, chest: 'body', tufts: false } },
     coat: { nose: '2A211D', mark: 'belly' } },
   // 유료: 차우차우. 머리를 감싸는 커다란 사자 갈기, 갈기 위에 작고 둥근 귀, 넓적하고 짧은 주둥이와 큰 까만 코,
-  // 통통한 몸과 등 위로 말린 굵은 꼬리. 버릇은 파란 혀 빼꼼(차우차우의 상징).
-  { id: 'chowchow', name: '차우차우', paid: true, quirk: 'blep',
+  // 통통한 몸과 등 위로 말린 굵은 꼬리. 버릇은 갈기 부풀리기. 혀는 내밀지 않는다(EOLLA-351).
+  { id: 'chowchow', name: '차우차우', paid: true, quirk: 'puff',
     shape: { dims: { headX: 1, hw: 1 }, ear: 'nub', muzzle: 'broad', tail: 'curl', fur: 'long', cloud: { grow: 4, growY: 3.6, lift: -1.2, slot: 'body', tip: 'body', chest: 'body' } },
-    coat: { nose: '1E1816', tongue: '3E4A8C', mark: 'body' } },
+    coat: { nose: '1E1816', mark: 'body' } },
   // 유료: 웰시코기. 아주 짧은 다리와 긴 몸, 머리보다 큰 세모 귀, 밝은 이마 줄과 가슴, 꼬리 없는 하트 모양 밝은 엉덩이.
   { id: 'corgi', name: '웰시코기', paid: true, quirk: 'wiggle', blaze: true, shape: { dims: { depth: 3 }, ear: 'big', legs: 'short', tail: 'stub', cheeks: true, blaze: 'wide', butt: true },
     coat: { nose: '2E2420', mark: 'body' } },
   // 유료: 토이푸들(곰돌이 컷). 머리 전체가 매끈하고 둥근 털 공, 앞으로 볼록 나온 밝은 주둥이, 볼 옆에 붙은 둥근 귀,
   // 몸과 다리까지 털이 꽉 차 통통하다. 머리 위에만 곱슬을 얹으면 파마처럼 보여서(사용자 의견) 몸 전체를 털로 감쌌다.
   { id: 'poodle', name: '푸들', paid: true, quirk: 'beg',
-    shape: { ear: 'pom', muzzle: 'teddy', tail: 'pom', fur: 'teddy', paws: 'pom', cloud: { top: true, grow: 1.4, growY: 1.4, growZ: 1.2, lift: 0.4, chest: 'body', tufts: false } },
+    shape: { ear: 'pom', muzzle: 'teddy', tail: 'pom', fur: 'teddy', paws: 'pom', cloud: { top: true, grow: 0.8, growY: 0.8, growZ: 0.8, lift: 0.4, chest: 'body', tufts: false } },
     coat: { nose: '2E2420' } },
   // 유료: 포메라니안. 몸까지 감싸는 커다란 밝은 털 공, 털 위로 빼꼼 나온 작은 귀, 아주 작은 주둥이, 등에 얹은 부채 꼬리.
   { id: 'pomeranian', name: '포메라니안', paid: true, quirk: 'spin',
@@ -47,8 +47,10 @@ function features(size, breed) {
     tailKind: shape.tail ?? 'dog', // 걷기와 잠 자세의 품종 꼬리(poses.mjs). 기본은 짧게 솟는 강아지 꼬리
     fur: shape.fur === 'long' ? 'long' : undefined,
     headPaint: (x, y, z) => {
-      if (breed.blaze && z === H.z1 && Math.abs(x) <= (shape.blaze === 'wide' ? 1 : 0) && y > E.y - (shape.blaze === 'wide' ? 1 : 0)) return 'belly' // 이마의 밝은 줄
-      if (shape.cheeks && z === H.z1 && Math.abs(x) >= 2 && y <= E.y - 1) return 'belly' // 흰 볼
+      // 이마의 밝은 줄. 넓은 줄(웰시코기)은 주둥이까지 이어 흰 볼과 만난다. 눈 사이에서 끊기면 콧등에 주황 띠가 끼어 보였다(EOLLA-343).
+      if (breed.blaze && z === H.z1 && Math.abs(x) <= (shape.blaze === 'wide' ? 1 : 0) && (shape.blaze === 'wide' || y > E.y)) return 'belly'
+      // 흰 볼. 볼 위 줄까지 칠해 홍조가 흰 볼 안에 들어가게 한다. 아기는 홍조가 주황과 흰색 경계에 걸쳐 얼룩처럼 보였다(EOLLA-343).
+      if (shape.cheeks && z === H.z1 && Math.abs(x) >= 2 && y <= E.y - 0.5) return 'belly'
       return undefined
     },
     // 걷는 몸통: 점박이는 등 뒤쪽 한쪽에 얼룩, 흰 엉덩이 품종(웰시코기)은 엉덩이 아래가 밝다.
@@ -66,12 +68,25 @@ function features(size, breed) {
         const w = t >= 1 ? 2 : 1, top = H.y0 + (t >= 0.75 ? 1 : 0) + (t < 0.75 ? 1 : 0)
         b.box([-w, w], [H.y0 + (t < 0.75 ? 1 : 0), top], [H.z1 - 1, H.z1 + 1], () => 'belly', 'head', { solid: true })
         b.half(0, top + 0.25, H.z1 + 1.56, [t >= 0.75 ? 1.8 : 1.3, 0.9, 0.14], 'nose', 'head')
-      } else if (shape.muzzle === 'none') b.half(0, E.y - (t >= 0.75 ? 1.1 : 1.2), H.z1 + 0.56, [t >= 0.75 ? 1.1 : 0.9, 0.8, 0.14], 'nose', 'head') // 비숑: 털에 묻혀 까만 코만 보인다
+      } else if (shape.muzzle === 'none') {
+        // 비숑: 털에 묻힌 동그란 주둥이가 눈 아래로 살짝 볼록 나오고 그 위에 까만 코. 코만 붙이면 하얀 판에 눈코만 떠 두부처럼 보였다(EOLLA-343).
+        // 아기와 꼬마는 눈이 커서 주둥이를 내밀면 코가 눈에 붙었다. 어른만 주둥이를 두고 아기와 꼬마는 코만 둔다.
+        if (t >= 1) {
+          b.half(0, E.y - 1.2 - 1.1, H.z1 + 0.8, [3, 2.2, 1.6], 'body', 'head')
+          b.half(0, E.y - 1.25, H.z1 + 1.65, [1.1, 0.7, 0.14], 'nose', 'head')
+        } else b.half(0, E.y - (t >= 0.75 ? 1.35 : 1.2), H.z1 + 0.56, [t >= 0.75 ? 1.1 : 0.9, 0.8, 0.14], 'nose', 'head')
+      }
       else if (shape.muzzle === 'teddy') {
         // 푸들 곰돌이 컷: 눈 아래로 둥글게 볼록 나온 밝은 주둥이와 그 위의 까만 코
         const w = t >= 1 ? 3.4 : t >= 0.75 ? 2.8 : 2.2, h = t >= 1 ? 2.4 : 2
         b.half(0, E.y - 0.6 - h / 2, H.z1 + 0.5, [w, h, 1.4], 'belly', 'head')
         b.half(0, E.y - 0.75, H.z1 + 1.25, [t >= 0.75 ? 1.2 : 0.9, 0.7, 0.2], 'nose', 'head')
+      }
+      else if (shape.muzzle === 'tiny') {
+        // 포메라니안: 눈 바로 아래 짧은 여우 주둥이와 까만 코. 머리 아래 끝에 코만 두면 눈과 멀어져 가슴 털 위에 떠 보였다(EOLLA-343).
+        const w = t >= 1 ? 2.4 : 2, h = t >= 1 ? 1.6 : 1.3, d = t >= 0.75 ? 1.2 : 0.9, gap = t >= 1 ? 1 : t >= 0.75 ? 0.85 : 1.35
+        b.half(0, E.y - gap - h / 2, H.z1 + d / 2, [w, h, d], 'belly', 'head')
+        b.half(0, E.y - gap - 0.05, H.z1 + d + 0.05, [t >= 0.75 ? 1 : 0.8, 0.7, 0.14], 'nose', 'head')
       }
       else {
       b.box([-half, half], [m0, m1], [H.z1 - 1, H.z1 + len], () => 'belly', 'head', { solid: true })
@@ -137,7 +152,7 @@ function features(size, breed) {
       if (shape.fur === 'teddy') {
         // 곰돌이 컷 몸: 몸통을 감싸는 둥근 털(앞다리 앞은 비운다)과 다리마다 털 뭉치.
         const T = size.torso, top = T[T.length - 1][1], hw = T[0][2], z0 = T[0][3], z1 = T[0][4]
-        const ex = hw + 1.3, ey = top / 2 + 0.9, ez = (z1 - z0) / 2 + 1.2, cy = top / 2 + 0.3, cz = (z0 + z1) / 2 - 0.3
+        const ex = hw + 0.8, ey = top / 2 + 0.6, ez = (z1 - z0) / 2 + 0.9, cy = top / 2 + 0.3, cz = (z0 + z1) / 2 - 0.3
         for (let x = -Math.ceil(ex); x <= Math.ceil(ex); x++)
           for (let y = 1; y <= Math.ceil(cy + ey); y++)
             for (let z = Math.floor(cz - ez); z <= z1; z++) {

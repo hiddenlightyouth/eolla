@@ -1,0 +1,73 @@
+{
+  "categories": [
+    { "id": "head", "name": { "ko": "머리", "en": "Head", "ja": "あたま", "zh-Hans": "头部" } },
+    { "id": "face", "name": { "ko": "얼굴", "en": "Face", "ja": "かお", "zh-Hans": "脸部" } },
+    { "id": "neck", "name": { "ko": "목", "en": "Neck", "ja": "くび", "zh-Hans": "颈部" } },
+    { "id": "body", "name": { "ko": "몸통", "en": "Body", "ja": "からだ", "zh-Hans": "身体" } },
+    { "id": "legs", "name": { "ko": "다리", "en": "Legs", "ja": "あし", "zh-Hans": "腿部" } },
+    { "id": "food", "name": { "ko": "음식", "en": "Food", "ja": "フード", "zh-Hans": "食物" } },
+    { "id": "etc", "name": { "ko": "기타", "en": "Other", "ja": "その他", "zh-Hans": "其他" } }
+  ],
+  "outfits": [
+    {
+      "id": "collar",
+      "shape": "collar",
+      "category": "neck",
+      "name": { "ko": "목줄", "en": "Collar", "ja": "首輪", "zh-Hans": "项圈" },
+      "description": { "ko": "작은 금빛 방울이 달린 빨간 목줄", "en": "A red collar with a little golden bell", "ja": "小さな金色の鈴がついた赤い首輪", "zh-Hans": "挂着金色小铃铛的红色项圈" },
+      "families": ["cat", "dog"],
+      "colors": { "main": "D9373B", "accent": "F2B632" },
+      "minVersion": "1.2.0"
+    },
+    {
+      "id": "santa-hat",
+      "shape": "santa-hat",
+      "category": "head",
+      "name": { "ko": "산타 모자", "en": "Santa Hat", "ja": "サンタぼうし", "zh-Hans": "圣诞帽" },
+      "description": { "ko": "끝에 하얀 방울이 달린 포근한 산타 모자", "en": "A cozy Santa hat with a white pom-pom", "ja": "先に白いぽんぽんがついた、ふんわりサンタぼうし", "zh-Hans": "顶端有白色绒球的暖和圣诞帽" },
+      "colors": { "main": "D9373B", "accent": "F7F4EE" },
+      "minVersion": "1.2.0"
+    },
+    {
+      "id": "knit-hat",
+      "shape": "knit-hat",
+      "category": "head",
+      "name": { "ko": "털모자", "en": "Knit Beanie", "ja": "ニットぼうし", "zh-Hans": "毛线帽" },
+      "description": { "ko": "보송보송한 털 방울이 달린 포근한 털모자", "en": "A cozy knit beanie with a fluffy pom-pom", "ja": "ふわふわのぽんぽんがついた、あったかニットぼうし", "zh-Hans": "顶着蓬松绒球的暖和毛线帽" },
+      "colors": { "main": "E8D9BD", "accent": "9C7350" },
+      "minVersion": "1.2.0"
+    },
+    {
+      "id": "sunglasses",
+      "shape": "sunglasses",
+      "category": "face",
+      "name": { "ko": "선글라스", "en": "Sunglasses", "ja": "サングラス", "zh-Hans": "墨镜" },
+      "description": { "ko": "반짝이는 까만 렌즈의 멋쟁이 선글라스", "en": "Stylish shades with glossy black lenses", "ja": "つやつやの黒いレンズがかっこいいサングラス", "zh-Hans": "镜片乌黑发亮的时髦墨镜" },
+      "colors": { "main": "202027", "accent": "2E3A4F" },
+      "minVersion": "1.2.0"
+    }
+  ],
+  "consumables": [
+    {
+      "id": "superfood",
+      "category": "food",
+      "effect": "fill-needs",
+      "model": "food-fruit",
+      "name": { "ko": "슈퍼푸드", "en": "Superfood", "ja": "スーパーフード", "zh-Hans": "超级食物" },
+      "description": { "ko": "모든 배고픔, 목마름 해결", "en": "Cures all hunger and thirst", "ja": "空腹とのどの渇きをすべて解消", "zh-Hans": "解决所有饥饿和口渴" },
+      "minVersion": "1.2.0"
+    },
+    {
+      "id": "rare-chest",
+      "category": "etc",
+      "effect": "open-chest",
+      "name": { "ko": "희귀 보물상자", "en": "Rare Treasure Chest", "ja": "レアな宝箱", "zh-Hans": "稀有宝箱" },
+      "description": { "ko": "특별 품종 알만 들어 있는 보물상자", "en": "A treasure chest with special breed eggs only", "ja": "特別な品種のたまごだけが入った宝箱", "zh-Hans": "只装有特别品种蛋的宝箱" },
+      "chest": {
+        "pool": [{ "group": "paid", "weight": 1 }],
+        "colors": { "wood": "4A2F6B", "trim": "F2B632", "gem": "E2475A", "glow": "FFD66B" }
+      },
+      "minVersion": "1.2.0"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import SwiftUI
 import SceneKit
+import os
 
 // 펫 색 아홉 가지. 원본 시안의 여섯 색에 노랑, 갈색, 회색을 더했다. 색이 확실하게 자기주장을 하는 쪽을 골랐다.
 // 펫에는 이 색을 그대로 칠하지 않고 PetTint 규칙(원본 시안의 paint)으로 몸, 줄무늬, 배를 같은 색상의 단계로 칠한다.
@@ -99,7 +100,7 @@ struct PetTint {
         }
     }
 
-    // 모델의 포인트 색(모델 JSON coat: 고양이 분홍 코, 차우차우 파란 혀 등)을 털색 위에 얹는다.
+    // 모델의 포인트 색(모델 JSON coat: 고양이 분홍 코, 차우차우 검은 코 등)을 털색 위에 얹는다.
     // 값이 RRGGBB면 고정 색, body, belly, stripe, mark면 그 역할 색을 그대로 쓴다(웰시코기 귀는 몸색).
     init(_ id: String, tone: [String: Float]? = nil, coat: [String: String]?) {
         self.init(id, tone: tone)
@@ -159,8 +160,11 @@ struct PetTint {
     }
 
     // 재질 이름. 뒤에 있을수록 겹친 자리에서 위에 그려진다.
-    // carapace, rim, streak, moss, moss2는 바다거북의 등딱지, 테, 대모 무늬, 이끼다(종족 파일 털색에 있는 색).
-    static let slots = ["body", "belly", "stripe", "mark", "toe", "dark", "earIn", "cheek", "nose", "line", "eye", "tongue", "gold", "carapace", "rim", "streak", "moss", "moss2"]
+    // carapace, rim, streak, moss, moss2는 거북의 등딱지, 테, 대모 무늬(설카타는 나이테), 이끼다(종족 파일 털색에 있는 색).
+    // snout는 물범의 주둥이 색이다.
+    // coral, coral2, coral3, fish는 산호 정원 거북의 분홍 가지 산호, 노란 뇌 산호, 보라 말미잘, 물고기다.
+    // back은 물범의 등 그림자 색이다(몸보다 살짝 진하다).
+    static let slots = ["body", "belly", "stripe", "mark", "toe", "dark", "earIn", "cheek", "nose", "line", "eye", "tongue", "gold", "carapace", "rim", "streak", "moss", "moss2", "snout", "coral", "coral2", "coral3", "fish", "leaf", "back"]
 
     private static func hsl(_ color: NSColor) -> (CGFloat, CGFloat, CGFloat) {
         let c = color.usingColorSpace(.sRGB) ?? color
@@ -211,8 +215,11 @@ struct FoodModel: Decodable {
         return models
     }()
 
+    private static var templates: [String: SCNNode] = [:]
+
     // 같은 색 칸을 한 재질로 묶고 노드 하나로 합친다. 조명은 받되 클릭 판정에서는 빠진다(PetEffects.foodMask).
     func node() -> SCNNode {
+        if let ready = Self.templates[id] { return ready.clone() }
         let group = SCNNode()
         var materials: [String: SCNMaterial] = [:]
         for cell in cells {
@@ -232,7 +239,8 @@ struct FoodModel: Decodable {
         }
         let merged = group.flattenedClone()
         merged.categoryBitMask = PetEffects.foodMask
-        return merged
+        Self.templates[id] = merged
+        return merged.clone()
     }
 }
 
@@ -261,11 +269,27 @@ nonisolated struct VoxelModel: Decodable, Sendable {
     let sheds: Bool?
     let pivots: [String: [Float]]
     let cells: [Cell]
+    // 등 위 친구(buddy 부위: 숲 정원 거북의 새, 산호 정원 거북의 물고기)가 다닐 길. 생성기(scripts/models/buddy.mjs)가 부딪히지 않게 미리 계산한다.
+    // center는 친구가 도는 중심(모델 좌표), path는 [x, y, z, yaw, 걸리는 초, 포물선 높이]의 목록이고 끝에서 처음으로 돈다.
+    // loops는 같은 첫 점에서 시작해 돌아오는 길 여럿이다(첫 길은 path와 같다). 한 바퀴를 마칠 때마다 다음 길을 무작위로 고른다.
+    nonisolated struct Buddy: Decodable, Sendable {
+        let kind: String
+        let center: [Float]
+        let path: [[Float]]
+        let loops: [[[Float]]]?
+
+        // 길 번호의 길. 없으면 path.
+        func loop(_ index: Int) -> [[Float]] {
+            guard let loops, loops.indices.contains(index) else { return path }
+            return loops[index]
+        }
+    }
+    let buddy: Buddy?
 
     // 파일은 압축 형식이다(2026-11-25, EOLLA-43, scripts/models/build.mjs의 compact). 칸 종류 표(kinds)와,
     // 같은 종류가 이어지는 칸 묶음(runs: [종류 번호, x, y, z, x, y, z, ...])을 읽어 예전과 같은 순서의 칸 목록으로 되살린다.
     // 크기가 없으면 [1, 1, 1], 회전이 없으면 nil이다. 숫자 글자는 예전과 같아서 풀린 값도 비트까지 같다.
-    private enum CodingKeys: String, CodingKey { case id, name, yaw, tone, stage, coat, quirk, gait, sheds, pivots, kinds, runs }
+    private enum CodingKeys: String, CodingKey { case id, name, yaw, tone, stage, coat, quirk, gait, sheds, pivots, kinds, runs, buddy }
     private struct Kind: Decodable {
         let part: String
         let slot: String
@@ -285,6 +309,7 @@ nonisolated struct VoxelModel: Decodable, Sendable {
         gait = try container.decodeIfPresent(String.self, forKey: .gait)
         sheds = try container.decodeIfPresent(Bool.self, forKey: .sheds)
         pivots = try container.decode([String: [Float]].self, forKey: .pivots)
+        buddy = try container.decodeIfPresent(Buddy.self, forKey: .buddy)
         let kinds = try container.decode([Kind].self, forKey: .kinds)
         let runs = try container.decode([[Float]].self, forKey: .runs)
         let unit: [Float] = [1, 1, 1]
@@ -357,8 +382,10 @@ nonisolated struct VoxelModel: Decodable, Sendable {
 
 // CADisplayLink는 NSObject 대상과 선택자가 필요하다.
 final class FrameLink: NSObject {
-    var onFrame: (() -> Void)?
-    @objc func step(_ link: CADisplayLink) { onFrame?() }
+    // 받는 시각은 이 프레임이 화면에 나올 시각(targetTimestamp)이다. 불린 시각으로 자세를 계산하면
+    // 메인 스레드가 조금만 늦어도 프레임마다 간격이 달라져 화면에서는 고른 박자로 나오는 움직임이 들쭉날쭉했다(EOLLA-291).
+    var onFrame: ((CFTimeInterval) -> Void)?
+    @objc func step(_ link: CADisplayLink) { onFrame?(link.targetTimestamp) }
 }
 
 @MainActor
@@ -465,6 +492,15 @@ final class PetSceneController {
     private let turn = SCNNode()
     // turn의 부모. 들렸을 때 머리 위를 축으로 흔들리는 움직임과 눌렸다 펴지는 움직임을 여기에 준다(프레임 구동).
     private let sway = SCNNode()
+    // sway와 turn 사이. 관리 창에서 위아래로 끌어 돌린 각도를 화면 가로축으로만 준다(EOLLA-286).
+    // 회전축은 몸 가운데라 거꾸로 돌려도 무대 밖으로 나가지 않는다. 돌리지 않을 때는 변환이 없다.
+    private let tumble = SCNNode()
+    // turn과 body 사이. 앉거나 자며 쉬는 몸의 숨쉬기, 웅크림, 기지개, 털 부풀리기, 폴짝을 프레임마다 여기에 준다(stepRest, EOLLA-304).
+    // 전에는 몸(body)에 동작(SCNAction)으로 걸어 기분이 바뀔 때마다 숨이 처음부터 다시 시작했고(몸이 한 번에 1px쯤 줄어 숨이 끊겨 보였다),
+    // 졸 때와 추울 때의 웅크림은 한 프레임에 줄었다 펴졌다. 기지개와 털 부풀리기는 숨쉬기와 같은 몸 크기를 서로 덮어써 0.45초 만에 4% 튀었다.
+    // 원점이 바닥이라 발은 바닥에 붙은 채 커지고 줄어든다. 자세 모델을 바꿔도 이 노드는 그대로라 이어 주기(beginMorph)는 이 노드 좌표에서 잇는다.
+    // 맥북은 turn에 붙어 있어 숨쉬기와 폴짝을 따라가지 않는다.
+    private let bounce = SCNNode()
     private var body = SCNNode()
     private var parts: [String: SCNNode] = [:]
     // 재질은 장면마다 한 벌만 만들어 모든 자세 모델이 같이 쓴다. 색은 applyPaint가 칠한다.
@@ -474,6 +510,59 @@ final class PetSceneController {
         return (slot, material)
     })
     private var basePositions: [String: SCNVector3] = [:]
+    // 등 위 친구(숲 정원 거북의 새, 산호 정원 거북의 물고기)의 길과, 그 길을 따라간 시간.
+    // 시간은 앉기, 걷기 모델을 오가도 이어지고(두 모델의 길이 같다), 장면이 멈춘 동안은 흐르지 않아 다시 움직일 때 튀지 않는다.
+    private var buddyPlan: VoxelModel.Buddy?
+    private var buddyClock: Double = 0
+    // 지금 도는 길 번호(Buddy.loops). 앉기와 걷기 모델은 같은 길들을 가져 바뀌어도 이어 간다.
+    private var buddyLoop = 0
+
+    // 친구를 길 위의 지금 자리로 옮긴다. 매 프레임 부위 하나의 위치와 방향만 바꾸고 그리는 박자(refreshFrameRate)는 올리지 않는다.
+    // 부위 노드의 원점은 축(pivot)이라, 친구의 중심(center)이 길의 점에 오도록 돌린 만큼 원점을 되돌려 놓는다.
+    private func moveBuddy(_ dt: CGFloat) {
+        guard let plan = buddyPlan, let node = parts["buddy"], let pivot = basePositions["buddy"], plan.center.count == 3 else { return }
+        buddyClock += Double(dt)
+        // 한 바퀴를 마치면 집(첫 점)에 와 있다. 다른 길 하나를 무작위로 골라 이어 간다(같은 길을 두 번 잇지 않는다).
+        let count = plan.loops?.count ?? 1
+        if buddyLoop >= count { buddyLoop = 0 }
+        var length = Self.buddyLength(plan.loop(buddyLoop))
+        while length > 0, buddyClock >= length {
+            buddyClock -= length
+            if count > 1 { buddyLoop = (buddyLoop + Int.random(in: 1..<count)) % count }
+            length = Self.buddyLength(plan.loop(buddyLoop))
+        }
+        let (point, yaw) = Self.buddyPose(plan, loop: buddyLoop, at: buddyClock)
+        let cx = plan.center[0] - Float(pivot.x), cy = plan.center[1] - Float(pivot.y), cz = plan.center[2] - Float(pivot.z)
+        let co = cos(yaw), si = sin(yaw)
+        node.position = SCNVector3(point.x - (cx * co + cz * si), point.y - cy, point.z - (-cx * si + cz * co))
+        node.eulerAngles.y = CGFloat(yaw)
+    }
+
+    // 길 위에서 time초 뒤의 중심 자리와 방향. 점 i에서 i+1까지 path[i][4]초에 가며 위로 path[i][5]만큼 포물선을 그린다.
+    // 새(hop)는 제자리에서 부드럽게 돌아서고(뛰는 동안은 방향이 같다), 물고기(swim)는 가는 내내 고르게 돈다. 생성기(scripts/models/buddy.mjs의 poseAt)와 같은 식이다.
+    nonisolated static func buddyLength(_ path: [[Float]]) -> Double {
+        path.filter { $0.count >= 6 }.reduce(0) { $0 + Double(max(0, $1[4])) }
+    }
+
+    nonisolated static func buddyPose(_ plan: VoxelModel.Buddy, loop: Int = 0, at time: Double) -> (position: SIMD3<Float>, yaw: Float) {
+        let path = plan.loop(loop).filter { $0.count >= 6 }
+        let total = buddyLength(path)
+        guard let first = path.first, total > 0 else {
+            return (SIMD3(plan.center[0], plan.center[1], plan.center[2]), 0)
+        }
+        var t = time.truncatingRemainder(dividingBy: total)
+        if t < 0 { t += total }
+        var i = 0
+        while i < path.count - 1, t >= Double(path[i][4]) { t -= Double(path[i][4]); i += 1 }
+        let a = path[i], b = i + 1 < path.count ? path[i + 1] : first
+        let u = a[4] > 0 ? Float(min(1, max(0, t / Double(a[4])))) : 1
+        let turn: Float = plan.kind == "hop" ? u * u * (3 - 2 * u) : u
+        var d = b[3] - a[3]
+        while d > .pi { d -= 2 * .pi }
+        while d < -.pi { d += 2 * .pi }
+        let position = SIMD3(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + a[5] * sin(.pi * u), a[2] + (b[2] - a[2]) * u)
+        return (position, a[3] + d * turn)
+    }
     let effects = PetEffects()
     private var shownWeather: PetWeather?
     var frameRateLimit: Int?
@@ -487,13 +576,19 @@ final class PetSceneController {
             keyIsWalk = key.hasSuffix("-walk") || key.hasSuffix("-hold")
             keyIsSleep = key.hasSuffix("-sleep")
             let model = Self.model(key)
-            keySwims = model?.gait == "swim"
+            // 물범(undulate)도 바다 종족이라 들림, 맥북 자리, 먹기는 바다거북과 같이 다룬다. 움직임(기어가기), 맥북 치는 손, 버릇은 따로 한다.
+            // 하프물범(lie)은 배를 깔고 엎드린 물범이다. 기어가기는 같고, 앞지느러미는 바닥에 옆으로 펼쳐 둔다(앉은 물범의 모은 각도를 쓰지 않는다).
+            keySwims = model?.gait == "swim" || model?.gait == "undulate" || model?.gait == "lie"
+            keyUndulates = model?.gait == "undulate" || model?.gait == "lie"
+            keyLies = model?.gait == "lie"
             keySheds = model?.sheds == true
         }
     }
     private var keyIsWalk = false
     private var keyIsSleep = false
     private var keySwims = false
+    private var keyUndulates = false
+    private var keyLies = false
     private var keySheds = false
     private var previousMood: PetMood?
     // 지금 하고 있는 품종 버릇 동작과 시작 시각. 버릇은 매 프레임(tick) 자세를 정하고, 끝나면 원래 자세로 돌아간다.
@@ -514,6 +609,22 @@ final class PetSceneController {
     private var mealTask: Task<Void, Never>?
     // 먹이를 향해 걷는 동안. 이때의 걸음은 돌아다닐 때와 같이 프레임 구동(tick)이 그린다.
     private var mealWalking = false
+    // 바탕화면에서 먹이까지 걷는 동안 창을 따라 옮긴다(EOLLA-288). 전에는 펫이 창 안에서 걸어가고 끝날 때 창을 한 번에 옮겼는데,
+    // 창 이동과 장면이 같은 화면 갱신에 들어가지 않으면 앉는 순간 한 프레임 옆으로 튀어 깜빡였다.
+    // distance는 장면 단위, foodX는 먹이 장면에서 창을 옮기기 전 자리 기준 음식의 장면 x다. 음식은 창이 옮겨진 만큼 반대로 옮겨 바탕화면에 그대로 둔다.
+    private var mealWalk: (start: CFTimeInterval, duration: Double, distance: CGFloat, foodX: CGFloat)?
+    // 음식이 창 안에 다 들어가지 않을 만큼 멀면, 떨어뜨리기 전에 창을 먹이 쪽으로 먼저 옮겨 둔다(EOLLA-307). distance는 장면 단위이고 방향을 포함한다.
+    // 펫은 창이 옮겨진 만큼 장면 안에서 반대로 옮겨 바탕화면에 그대로 둔다. 걷기 시작하면 먼저 옮긴 만큼은 창 안에서 걷고, 그 뒤로는 창이 따라간다.
+    private var mealLead: (start: CFTimeInterval, duration: Double, distance: CGFloat, foodX: CGFloat)?
+    // 바탕화면에서 음식이 떨어지는 거리(장면 단위, 펫 앞 끝에서 걸어갈 만큼). 전에는 어른이 창 끝에 막혀 3칸에서 6칸(어른 개와 바다거북은 3칸 남짓)만 걸어
+    // 음식이 가깝고 덜 걷는다는 의견이었다(EOLLA-307). 9칸은 너무 멀다는 의견으로 모두 아기와 같은 6칸을 걷게 했다(EOLLA-308).
+    private static let mealDistance: CGFloat = 6
+    // 먹이 쪽으로 돌아서는 동안의 목표 각도. 프레임 구동이 거울상을 바꾸기 전에 앉은 꼬리를 넘기는 데 쓴다.
+    private var mealFacing: CGFloat?
+    // 먹이 쪽으로 고개를 돌리기 시작한 시각, 처음 고개 각도와 돌릴 옆 각도(모두 화면에서 보이는 값). 프레임 구동이 거울상에 맞춰 넣는다.
+    // 고개의 옆 돌림과 갸웃은 거울상에서 반대로 보여, 동작(rotateTo)으로 돌리면 정면을 지나는 순간 고개가 0.7라디안 튀었고
+    // 왼쪽 먹이를 먹을 때는 고개가 먹이 반대쪽을 봤다(2026-12-09 측정).
+    private var mealGlance: (at: CFTimeInterval, from: SCNVector3, to: CGFloat)?
     private var food: SCNNode?
     // 바탕화면처럼 창이 따라 움직이는 곳에서만 먹이를 향해 걸어간다. 관리 창과 메뉴 막대에서는 제자리에서 먹는다.
     var roams = false
@@ -567,7 +678,9 @@ final class PetSceneController {
         glow = addLight(.ambient, intensity: 0)
         glow.light?.color = Self.glowColor
         turn.eulerAngles.x = 0.22
-        sway.addChildNode(turn)
+        turn.addChildNode(bounce)
+        tumble.addChildNode(turn)
+        sway.addChildNode(tumble)
         scene.rootNode.addChildNode(sway)
         scene.rootNode.addChildNode(effects.root)
     }
@@ -613,8 +726,12 @@ final class PetSceneController {
     private var modelYaw: CGFloat = 0
     // 걸을 때 몸이 향하는 각도(모델의 걷기 각도). 위아래로 오르내리는 걸음은 어색하다는 사용자 의견으로 뺐다(2026-11-19). 펫은 옆으로만 걷는다.
     private func walkYaw(_ extra: CGFloat = 0) -> CGFloat {
-        walkSide * (modelYaw + Self.walkYawExtra + extra)
+        if let heading { return heading * (modelYaw + Self.walkYawExtra) }
+        return walkSide * (modelYaw + Self.walkYawExtra + extra)
     }
+    // 걷거나 달리는 방향을 부르는 쪽이 정한다. 1은 오른쪽 옆으로, 0은 화면 쪽으로, -1은 왼쪽 옆으로 달린다(사이 값은 그 사이 방향).
+    // nil이면 바탕화면처럼 walking의 부호대로 옆으로 걷는다. 보물상자에서 화면 쪽으로 달려올 때 쓴다(EOLLA-295).
+    var heading: CGFloat?
     // 걸을 때의 앞 기울기와 더 옆으로 돌리는 각도. 시안 비교 때 그림 도구가 바꿔 본다.
     static var walkTilt: CGFloat = 0.12
     static var walkYawExtra: CGFloat = 0
@@ -643,6 +760,33 @@ final class PetSceneController {
     private var raise: CGFloat = 0
     private var wasHeld = false
     private var releasedAt: CFTimeInterval = -10
+    // 놓은 뒤 떨어지는 몸. 놓은 시각, 그때 몸을 세운 정도, 몸을 다 눕히는 데 걸리는 시간, 그때 앞으로 숙인 기울기, 바닥 높이(sway 바깥 좌표),
+    // 놓을 때 발이 바닥보다 내려가 있던 만큼(음수), 놓을 때 무게 중심의 높이, 떨어지는 빠르기(장면 단위/초, 아래가 음수), 발을 바닥에 딛고 넘어가는 중인지,
+    // 다 눕혀 앉은 모델로 이었는지, 앉은 모델의 바닥으로 바꿨는지, 앞 프레임에 바닥이 받쳐 준 높이(바닥에 부딪는 빠르기를 측정한다), 바닥에 부딪쳐 눌렸는지.
+    private struct Drop {
+        let at: CFTimeInterval
+        let rise: CGFloat
+        let turnover: CGFloat
+        let tilt: CGFloat
+        var floor: CGFloat?
+        var sink: CGFloat?
+        var center: CGFloat?
+        var velocity: CGFloat = 0
+        var planted = false
+        var turnedOver = false
+        var seated = false
+        var support: CGFloat?
+        var landed = false
+        func turned(_ now: CFTimeInterval) -> Bool { now - at >= Double(turnover) }
+    }
+    private var drop: Drop?
+    // 떨어지는 빠르기가 1초에 붙는 양(장면 단위/초). 들어 올린 높이(6에서 12칸)만큼 떨어지는 데 0.23에서 0.33초 걸린다.
+    private static let gravity: CGFloat = 220
+    // 떨어지는 동안 미뤄 둔 모델 바꾸기. 놓을 때 앉은 모델로 바로 바꾸지 않고 들린 모델로 몸을 눕히며 떨어진 뒤,
+    // 다 눕히면 이 갱신을 불러 앉은 모델로 잇는다.
+    private var landingUpdate: (() -> Void)?
+    // 바닥에 닿아 눌렸다 펴지기 시작한 시각과 눌리는 정도.
+    private var touchdown: (at: CFTimeInterval, depth: CGFloat)?
     private var poseAt: CFTimeInterval = -10
     // 들린 시각과 버둥거림 박자. 처음 1초는 버둥대다가 차츰 늘어지고, 세게 흔들면 다시 버둥댄다(2026-11-22 사용자 결정).
     private var heldAt: CFTimeInterval = 0
@@ -700,6 +844,30 @@ final class PetSceneController {
     var lean = CGPoint.zero { didSet { if (lean == .zero) != (oldValue == .zero) { refreshFrameRate() } } }
     private var leanNow = CGPoint.zero
     private var heartAt: CFTimeInterval = -9
+    // 관리 창 무대에서 펫을 끌어 돌려 본 각도(EOLLA-281). 좌우(spin)는 펫이 스스로 정한 방향(yaw)에 더하고,
+    // 위아래(tilt)는 tumble 노드로 화면 가로축을 따라 한 바퀴 돌린다(EOLLA-286).
+    // 도는 동안은 거울상을 바꾸지 않는다. 옆과 뒤에서도 머리와 몸이 붙어 보여(여러 각도로 그려 확인, 2026-12-05) 한 바퀴를 다 돌린다.
+    // 놓으면 끈 속도로 조금 더 돌다가 멈추고, 5초 뒤 가까운 쪽으로 원래 방향에 돌아온다(사용자 요청, 2026-12-05). 먹는 중에는 돌지 않는다.
+    // 끈 각도는 목표(spinGoal, tiltGoal)로만 두고, 보이는 각도(spin, tilt)는 프레임마다 임계 감쇠 스프링으로 따라간다(EOLLA-291).
+    // 전에는 마우스 이벤트가 올 때마다 각도를 바로 넣어, 이벤트 박자와 화면 박자가 어긋나 툭툭 끊겨 보였다.
+    // 따라가는 시간은 끄는 동안과 관성 때 짧게(spinFollow), 원래 방향으로 돌아올 때 길게(spinReturn) 둬서 천천히 출발해 천천히 멈춘다.
+    private var spin: CGFloat = 0
+    private var spinGoal: CGFloat = 0
+    private var spinVelocity: CGFloat = 0
+    private var spinSpeed: CGFloat = 0
+    private var tilt: CGFloat = 0
+    private var tiltGoal: CGFloat = 0
+    private var tiltVelocity: CGFloat = 0
+    private var tiltSpeed: CGFloat = 0
+    private static let spinReturnDelay: CFTimeInterval = 5
+    private static let spinFollow: CGFloat = 0.07
+    private static let spinReturn: CGFloat = 0.5
+    private var spinning = false
+    private var spinReturning = false
+    private var spinTouchedAt: CFTimeInterval = 0
+    private var spinLively = false { didSet { if spinLively != oldValue { refreshFrameRate() } } }
+    // 끄는 동안과 관성으로 도는 동안은 화면이 낼 수 있는 최대로 그린다(ProMotion이면 120장). 들고 끌 때와 같다.
+    private var spinFast = false { didSet { if spinFast != oldValue { refreshFrameRate() } } }
     var heartbeats = 0
     var greets = 0
     func heartbeat() { heartAt = CACurrentMediaTime(); boost(0.6) }
@@ -724,6 +892,47 @@ final class PetSceneController {
     }
     // 놓은 직후 착지, 펫 바꾸기, 축하 반짝임, 콩닥처럼 짧게 크게 움직이는 순간은 1초 동안 최대로 그린다.
     private var boostUntil: CFTimeInterval = 0
+    // 쉬는 몸의 움직임(stepRest, bounce 노드). 숨의 박자(breathPhase)는 기분이 바뀌어도 끊기지 않고 이어지며,
+    // 숨의 깊이와 빠르기, 웅크림(crouch)은 목표로 천천히 옮겨 간다.
+    private var breathPhase: CGFloat = 0
+    private var breathDepth: CGFloat = 0
+    private var breathPace: CGFloat = 1.8
+    private var crouch: CGFloat = 1
+    // 먹이 연출에서 졸거나 자다가 받으면 깨기 전까지 웅크린 채 둔다(startMeal).
+    private var mealCrouch = false
+    // 기지개를 시작한 시각과 다른 일(걷기, 들림, 쓰다듬기, 맥북)로 끊긴 시각. 끊기면 0.25초에 걸쳐 빠진다.
+    private var stretchAt: CFTimeInterval?
+    private var stretchCut: CFTimeInterval?
+    // 폴짝. 기뻐할 때(big)는 웅크렸다 뛰어 착지에서 눌리고, 눈 올 때는 작게 뛴다. 눈 오는 날 다음에 뛸 때들(snowHops).
+    private var hopAt: CFTimeInterval = -10
+    private var hopBig = true
+    private var snowHops: [CFTimeInterval] = []
+    // 기뻐할 때 고개를 갸웃했다 돌아오는 것의 시작 시각(sitPose).
+    private var happyAt: CFTimeInterval = -10
+    // 쓰다듬는 자세의 세기(0에서 1). 받기 시작하면 0.25초, 끝나면 0.35초에 걸쳐 바뀐다(sitPose).
+    private var petRamp: CGFloat = 0
+    // 품종 버릇이 다른 일(쓰다듬기, 맥북, 졸기)로 끊긴 시각. 그때부터 0.25초에 걸쳐 빠진다(quirkOffsets).
+    private var quirkCut: CFTimeInterval?
+    // 앉은 몸의 바탕 자세(sitPose). 고개와 팔은 이 값을 목표로 천천히 옮기고, 버릇과 기지개는 그 위에 더한다.
+    // 모델을 다시 만들면(poseBody가 바뀌면) 새 부위의 지금 각도에서 다시 시작한다.
+    private var headRest = SCNVector3Zero
+    private var armRest = (left: SCNVector3Zero, right: SCNVector3Zero)
+    private weak var poseBody: SCNNode?
+    // 지난 프레임에 sitPose가 앉은 자세를 맞췄는지. 아니면 다음에 맞출 때 부위의 지금 각도에서 다시 시작한다.
+    private var sitPosing = false
+    // sitPose가 마지막으로 쓴 몸 기울기와 높이. 바뀔 때만 써서, 추위 떨림처럼 몸에 거는 동작을 매 프레임 0으로 덮지 않는다.
+    private var tiltWritten = SCNVector3Zero
+    private var liftWritten: CGFloat = 0
+    // 털 부풀리기(버릇 puff)의 지금 크기. 먹이나 걷기로 버릇이 갑자기 끝나도 0.08초에 걸쳐 돌아온다.
+    private var puffed: CGFloat = 1
+    // 지금 그린 그림자 반너비(placeShadow). 0이면 아직 그리지 않았다.
+    private var shadowShown: CGFloat = 0
+    // 시선이 정한 고개의 바탕 자세. 쓰다듬는 동안은 시선을 고르지 않으므로 그 전 값을 둔다.
+    private var gazeRest = SCNVector3Zero
+    // 바탕 자세 위에 더한 고개 각도(버릇, 기뻐서 갸웃). 고개에 동작이 걸린 동안 바탕 자세를 되찾는 데 쓴다.
+    private var headExtra = SCNVector3Zero
+    // 맥북 치는 꼬리 흔들림. 치기와 생각을 오갈 때 튀지 않게 옮긴다.
+    private var workTail: CGFloat = 0
     // 하품, 기지개 같은 쉬는 동작과 추울 때 떨림의 다음 때. animate가 동작을 지워도 이어서 센다(idleMoments, scheduleShiver).
     private var momentAt: CFTimeInterval = 0
     private var momentStep = 0
@@ -733,11 +942,16 @@ final class PetSceneController {
     private var growing = false
     // 자거나 졸다가 먹이를 받았을 때의 기분. 먹이 연출 앞에 깨어나는 순간을 넣는다(startMeal, Windows PetScene.mealWake와 같다).
     private var mealWake: PetMood?
-    // 맥북 자세로 옮겨 가는 정도(0에서 1)와, 기지개 때문에 눈을 감겨 둔 상태.
-    private var workBlend: CGFloat = 0
+    // 맥북 앞 자세(workPose)의 고개, 앞발, 몸이 통통 튀는 높이. 치기, 빨리, 생각이 바뀌거나 맥북을 막 꺼내면
+    // 그때 보이던 자세(workOut)에서 짧게 섞어 옮긴다(workSwitch). 쓰다듬기는 sitPose가 그 위에 섞는다.
+    private typealias WorkAngles = (head: SCNVector3, armL: SCNVector3, armR: SCNVector3, lift: CGFloat)
+    private var workShown: PetWork?
+    private var workOut: WorkAngles = (SCNVector3Zero, SCNVector3Zero, SCNVector3Zero, 0)
+    private var workSwitch: (from: WorkAngles, at: CFTimeInterval, length: CGFloat)?
+    // 지난 프레임에 맥북 앞 자세를 맞췄는지. 아니면 다음에 맞출 때 지금 자세에서 섞기 시작한다.
+    private var workPosing = false
     // 바탕화면 걸음의 빠르기 비율(DesktopPetController.stridePace). 다른 곳에서는 1이다.
     private var stridePace: CGFloat = 1
-    private var eyesShutForWork = false
     var power: PetPower = .plugged {
         didSet { if oldValue != power { refreshFrameRate() } }
     }
@@ -748,14 +962,14 @@ final class PetSceneController {
     private func refreshFrameRate() {
         let boosted = CACurrentMediaTime() < boostUntil
         let lively = liveMood == .held || liveMood == .happy || liveWalking != 0 || mealID != nil || livePetting || quirk != nil
-            || lean != .zero || boosted
+            || lean != .zero || boosted || spinLively
         // 잠깐 최대로 그리는 동안(boost)은 잠의 낮은 박자보다 앞선다. 전에는 자다 뒤척일 때 boost를 불러도 15장 그대로였다(EOLLA-207).
-        let resting = (liveMood == .asleep || liveMood == .sleepy) && mealID == nil && !livePetting && shownWeather == nil && !boosted
+        let resting = ((liveMood == .asleep || liveMood == .sleepy) && mealID == nil && !livePetting && shownWeather == nil || still) && !boosted && !spinLively
         // 30장으로 낮추는 것은 하루 종일 떠 있는 바탕화면 펫(roams)만이다. 관리 창 무대와 첫 만남 알은 가까이 크게 보여 평소에도 60장이다.
         // 크게 움직여도 60장까지만 그린다. 들고 끌 때만 화면 최대(ProMotion 120)로 그려 커서를 바로 따라오게 한다.
         // 배터리와 저전력 모드(발열 포함)에서는 바탕화면 펫을 덜 그린다(power, PetStore.updateRendering).
         // 비와 눈이 내리는 동안은 졸거나 자도 쉬는 박자(15장)로 낮추지 않는다. 빗줄기가 뚝뚝 끊겨 보였다(EOLLA-25).
-        let move = liveMood == .held ? displayRate : min(displayRate, 60)
+        let move = liveMood == .held || spinFast ? displayRate : min(displayRate, 60)
         // 손을 번갈아 치고 빨리 칠 때 몸이 초당 7번 통통 튀는 동안은 쉬는 박자보다 많이 그린다(EOLLA-250).
         // 전에는 쉬는 박자(전원 30장, 배터리 24장, 저전력 15장)로 그려 한 번 튈 때 2에서 3장뿐이라 끊겨 약해 보였다.
         // 타자는 몇 시간씩 이어질 수 있어 배터리에서는 40장으로 아낀다(앱 CPU가 30장 4%, 40장 5%, 60장 12.5%, M4 Pro MacBook Pro에서 잼).
@@ -767,7 +981,8 @@ final class PetSceneController {
         case .battery: resting ? 10 : lively ? move : typing ? min(move, tapping) : roams ? 24 : 60
         case .saver: resting ? 10 : lively || typing ? min(move, 30) : roams ? 15 : 30
         }
-        let rate = min(desired, frameRateLimit ?? displayRate)
+        // 관리 창 무대의 60장 한도(frameRateLimit)도 돌리는 동안만은 넘는다. 손으로 직접 움직이는 순간이라 끊김이 가장 잘 보인다.
+        let rate = spinFast ? desired : min(desired, frameRateLimit ?? displayRate)
         if frameRate != rate {
             frameRate = rate
             applyFrameRate()
@@ -784,12 +999,31 @@ final class PetSceneController {
     // 다른 화면에 가려진 동안(관리 창에서 설정, 만난 친구들, 도움말을 펼쳤을 때)은 장면의 동작과 프레임 구동을 멈춘다.
     func pause(_ paused: Bool) {
         guard scene.isPaused != paused else { return }
-        if paused { settleTransitions(); settleSwap() }
+        if paused { finishMorph(); settleTransitions(); settleSwap() }
         scene.isPaused = paused
         link?.isPaused = paused
         driver?.fireDate = paused ? .distantFuture : Date()
-        if !paused { lastTick = CACurrentMediaTime() }
+        if !paused { lastTick = CACurrentMediaTime(); restartRenderWatch() }
     }
+
+    // 장면이 굳었는지와 그 까닭. 바탕화면 펫이 이때 창을 옮겨 다시 붙인다(DesktopPetController.recoverStalledScene).
+    // 1. tick: 화면 갱신 신호(link)로 돌고 멈추지 않았는데 2초 넘게 프레임이 오지 않았다. 가장 느린 박자도 초당 10장이다(EOLLA-331).
+    // 2. render: tick은 돌며 몸을 움직이는데(걷기, 들림, 숨쉬기) 장면 뷰가 2초 넘게 한 장도 그리지 않았다. 창은 tick이 옮기므로
+    //    굳은 자세 그대로 미끄러지듯 걸었고, tick이 도니 1번에 걸리지 않아 앱을 다시 켜야 풀렸다(EOLLA-333, EOLLA-332).
+    //    알은 숨을 쉬지 않아 가만히 있으면 그릴 것이 없으므로 보지 않는다.
+    enum Stall: String { case tick, render }
+    var stall: Stall? {
+        guard link != nil, !scene.isPaused else { return nil }
+        let now = CACurrentMediaTime()
+        if now - lastTick > 2 { return .tick }
+        guard let view = view as? PetSCNView, view.isPlaying, now - lastTick < 0.5, key != "egg",
+              keyIsWalk || liveMood == .held || breathDepth > 0.002 else { return nil }
+        return now - max(view.lastRender, renderSince) > 2 ? .render : nil
+    }
+    var stalled: Bool { stall != nil }
+    // 그림 멈춤을 다시 세기 시작한 때. 장면이 다시 돌거나 장면 뷰가 다른 창에 붙으면 그 전에 그리지 않은 시간은 세지 않는다.
+    private var renderSince: CFTimeInterval = 0
+    func restartRenderWatch() { renderSince = CACurrentMediaTime() }
 
     func stopRendering() {
         pause(true)
@@ -802,8 +1036,9 @@ final class PetSceneController {
     private func drive(_ on: Bool) {
         if on, driver == nil, link == nil {
             lastTick = CACurrentMediaTime()
+            restartRenderWatch()
             if let view {
-                linkTarget.onFrame = { [weak self] in self?.tick() }
+                linkTarget.onFrame = { [weak self] in self?.tick(at: $0) }
                 let link = view.displayLink(target: linkTarget, selector: #selector(FrameLink.step(_:)))
                 link.add(to: .main, forMode: .common)
                 link.isPaused = scene.isPaused
@@ -822,6 +1057,7 @@ final class PetSceneController {
             RunLoop.main.add(timer, forMode: .common)
             driver = timer
         } else if !on, driving {
+            finishMorph()
             driver?.invalidate()
             driver = nil
             link?.invalidate()
@@ -829,9 +1065,32 @@ final class PetSceneController {
             lift = 0
             rise = 0
             raise = 0
+            drop = nil
+            landingUpdate = nil
+            touchdown = nil
+            resetSway()
             sway.position = SCNVector3Zero
             swapOffset = SCNVector3Zero
             sway.scale = SCNVector3(1, 1, 1)
+            // 움직임 줄이기에서는 숨쉬기와 폴짝이 없다. 졸 때 웅크림은 animate가 몸에 바로 준다.
+            plop = nil
+            bounce.position = SCNVector3Zero
+            bounce.scale = SCNVector3(1, 1, 1)
+            breathDepth = 0
+            crouch = 1
+            stretchAt = nil
+            stretchCut = nil
+            hopAt = -10
+            snowHops = []
+            happyAt = -10
+            petRamp = 0
+            // 버릇은 프레임 구동이 그리므로 같이 멈춘다. 남은 눈꺼풀과 혀는 뒤이어 부르는 animate가 되돌린다(resetPose).
+            quirk = nil
+            quirkCut = nil
+            puffed = 1
+            poseBody = nil
+            workPosing = false
+            workSwitch = nil
             if let model = Self.model(key) {
                 yaw = keyIsWalk ? walkSide * CGFloat(model.yaw) : restYaw(key)
                 turn.eulerAngles.y = yaw
@@ -873,7 +1132,7 @@ final class PetSceneController {
             let amount = 0.35 * (1 - CGFloat(step) / 18)
             wiggle.append(.rotateBy(x: 0, y: (step % 2 == 0 ? 1 : -1) * amount, z: 0, duration: 0.13))
         }
-        piece.runAction(.sequence([fall] + wiggle + [.scale(to: 0.01, duration: 0.3), .removeFromParentNode()]))
+        piece.runThenRemove(.sequence([fall] + wiggle + [.scale(to: 0.01, duration: 0.3)]))
         Self.tailGoneAt = CACurrentMediaTime()
         tail.isHidden = true
         effects.burst(at: piece.position, count: 6, distance: 3...6, size: 0.7)
@@ -899,12 +1158,14 @@ final class PetSceneController {
         node.categoryBitMask = PetEffects.effectMask
         node.position = SCNVector3(-walkSide * (shadowHalf * 0.8), CGFloat.random(in: 1...6), modelFront + 4)
         scene.rootNode.addChildNode(node)
-        node.runAction(.sequence([.group([.moveBy(x: -walkSide * CGFloat.random(in: 2...5), y: 0, z: 0, duration: 0.45), .rotateBy(x: 0, y: 0, z: CGFloat.random(in: -2...2), duration: 0.45), .scale(to: 0.01 * size, duration: 0.45)]), .removeFromParentNode()]))
+        node.runThenRemove(.group([.moveBy(x: -walkSide * CGFloat.random(in: 2...5), y: 0, z: 0, duration: 0.45), .rotateBy(x: 0, y: 0, z: CGFloat.random(in: -2...2), duration: 0.45), .scale(to: 0.01 * size, duration: 0.45)]))
     }
 
     // 바탕화면 펫 아래의 그림자. 뜬 높이만큼 작고 옅어진다.
-    private func placeShadow(height: CGFloat, hidden: Bool, faint: Bool) {
-        guard roams, !silhouette else { return }
+    // 그림자 너비는 모델이 바뀌면(앉기, 잠들기, 일어서기) 자세를 잇는 동안 따라 옮긴다(dt). 전에는 잠든 넓은 몸으로 바뀌는 프레임에 툭 넓어졌다.
+    private func placeShadow(height: CGFloat, hidden: Bool, faint: Bool, dt: CGFloat? = nil) {
+        // 방향을 정해 달리는 장면(보물상자)도 발밑에 그림자를 둔다.
+        guard roams || heading != nil, !silhouette else { return }
         if shadow == nil {
             let image = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
                 NSGradient(colors: [NSColor.black, NSColor.black.withAlphaComponent(0.6), NSColor.black.withAlphaComponent(0)], atLocations: [0, 0.55, 1], colorSpace: .sRGB)?
@@ -926,8 +1187,14 @@ final class PetSceneController {
         }
         guard let shadow else { return }
         let k = max(0.35, 1 - height / 20)
+        if let dt, shadowShown > 0 {
+            shadowShown = Self.approach(shadowShown, shadowHalf, dt: dt, tau: 0.08)
+            if abs(shadowShown - shadowHalf) < 0.005 { shadowShown = shadowHalf }
+        } else {
+            shadowShown = shadowHalf
+        }
         Self.place(shadow, at: SCNVector3(sway.position.x + turn.position.x, -0.4, -40))
-        Self.resize(shadow, to: SCNVector3(shadowHalf * k, 1.5 * k, 1))
+        Self.resize(shadow, to: SCNVector3(shadowShown * k, 1.5 * k, 1))
         let opacity = hidden ? 0 : (faint ? 0.1 : 0.28) * k
         if shadow.opacity != opacity { shadow.opacity = opacity }
     }
@@ -957,26 +1224,65 @@ final class PetSceneController {
     // 앉은 모델은 도는 동안 꼬리를 몸 뒤로 넘겼다가(tuck) 돌아선 쪽으로 다시 내민다. 걷기 모델은 꼬리가 뒤로 곧아서 그대로 바꾼다.
     // 정면 부근의 작은 흔들림에는 바꾸지 않는다(0.10라디안을 넘어야 바꾼다).
     private var mirrorSide: CGFloat = 1
+    // 꼬리를 넘긴 정도(0에서 1). tuckRamp가 일정한 빠르기로 오가고 tuck은 그 처음과 끝을 부드럽게 한 값이다.
+    // 전에는 목표로 지수처럼 다가가 첫 프레임에 40도 가까이 돌았고, 85%만 넘긴 채 거울상을 바꿔 꼬리 끝이 40px쯤 튀었다(2026-12-09 측정).
     private var tuck: CGFloat = 0
+    private var tuckRamp: CGFloat = 0
     private var tuckApplied: CGFloat = 0
-    private var tucksTail: Bool { !key.isEmpty && key != "egg" && !keyIsWalk && !keyIsSleep }
+    // 꼬리를 넘기는 시간과 다시 내미는 시간(초).
+    static let tuckIn: CGFloat = 0.25
+    static let tuckOut: CGFloat = 0.32
+    // 다 넘겼을 때 꼬리를 돌리는 각도. 꼬리 가운데가 몸 바로 뒤에 오게 모델마다 정한다(rebuild).
+    // 전에는 모든 모델이 90도였는데, 앞까지 감싼 고양이 꼬리는 덜 넘어가 거울상을 바꾸는 순간 꼬리 끝이 옆으로 튀었다.
+    private var tuckSpan: CGFloat = .pi / 2
+    // 자세를 잇는 동안 꼬리가 옆과 뒤 사이를 도는 중이면 걷기와 잠 모델도 꼬리를 넘긴 뒤에 바꾼다(beginMorph).
+    // 앉았다 일어나 반대쪽으로 걸을 때 아직 옆으로 뻗은 꼬리가 거울상과 함께 반대쪽으로 80px 넘게 튀었다.
+    // 몸 가운데 줄에 있는 꼬리(넘길 각도 0)는 넘기지 않고 바로 바꾼다. 기다리면 정면에서 괜히 멈칫한다.
+    private var tucksTail: Bool {
+        guard !key.isEmpty, key != "egg" else { return false }
+        if !keyIsWalk, !keyIsSleep, tuckSpan != 0 { return true }
+        return morphTracks.contains { ($0.sweep ?? 0) != 0 }
+    }
     // want는 돌아가려는 각도다. 프레임 구동에서만 준다. 주지 않으면 바로 바꾼다.
-    private func mirrorForYaw(dt: CGFloat? = nil, want: CGFloat? = nil) {
+    // holds면 꼬리를 다 넘길 때까지 몸이 정면을 넘어 돌지 않게 붙잡는다. 동작(SCNAction)이 몸을 돌리는 먹이 연출에서는 붙잡지 않고,
+    // 부르는 쪽이 꼬리를 먼저 넘긴 뒤에 돌린다(startMeal).
+    private func mirrorForYaw(dt: CGFloat? = nil, want: CGFloat? = nil, holds: Bool = true) {
         let angle = turn.eulerAngles.y
         var side = mirrorSide
         if angle < -0.10 { side = -1 }
         if angle > 0.10 { side = 1 }
         if let dt, let want, tucksTail {
-            // 반대쪽으로 돌기 시작하면 꼬리부터 넘기고, 다 넘어간 뒤에 거울상을 바꾼다.
+            // 반대쪽으로 돌기 시작하면 꼬리부터 몸 바로 뒤로 넘기고, 다 넘어간 뒤에 거울상을 바꾼다.
+            // 몸 바로 뒤로 간 꼬리는 거울상을 바꿔도 같은 자리이고, 정면을 보는 몸에 가려 거의 보이지 않는다.
             let turning = (want < -0.10 && mirrorSide > 0) || (want > 0.10 && mirrorSide < 0)
-            if side != mirrorSide, tuck > 0.85 { mirrorSide = side }
-            tuck += ((turning || side != mirrorSide ? 1 : 0) - tuck) * min(1, dt * 18)
-            if tuck < 0.001 { tuck = 0 }
+            if side != mirrorSide {
+                if tuckRamp >= 1 {
+                    mirrorSide = side
+                } else if holds {
+                    let limit: CGFloat = mirrorSide > 0 ? -0.10 : 0.10
+                    yaw += limit - angle
+                    turn.eulerAngles.y = limit
+                }
+            }
+            let target: CGFloat = turning || side != mirrorSide ? 1 : 0
+            if tuckRamp < target { tuckRamp = min(target, tuckRamp + dt / Self.tuckIn) }
+            if tuckRamp > target { tuckRamp = max(target, tuckRamp - dt / Self.tuckOut) }
+            tuck = tuckRamp * tuckRamp * (3 - 2 * tuckRamp)
         } else {
             mirrorSide = side
+            tuckRamp = 0
             tuck = 0
         }
-        if turn.scale.x != mirrorSide { turn.scale = SCNVector3(mirrorSide, 1, 1); recenterWeather() }
+        if turn.scale.x != mirrorSide {
+            // 걷는 중에 거울상을 바꾸면 왼발과 오른발이 서로 바뀌어 디디던 발과 비튼 몸이 한 프레임에 반대로 튀었다.
+            // 걸음 박자를 반 바퀴 옮기면 바뀐 쪽 발이 그대로 이어 딛는다. 헤엄은 양쪽 지느러미를 같이 저어 좌우가 같으므로 옮기지 않는다.
+            if keyIsWalk, !keySwims { stride += .pi }
+            // 갸웃한 고개(z)도 거울상에서는 반대로 보인다. 보이는 기울기가 이어지게 뒤집는다. 먹이 연출의 고개는 mealGlance가 맞춘다.
+            headTilt = -headTilt
+            if mealGlance == nil, let head = parts["head"], !head.hasActions { head.eulerAngles.z = -head.eulerAngles.z }
+            turn.scale = SCNVector3(mirrorSide, 1, 1)
+            recenterWeather()
+        }
     }
 
     // 넘긴 꼬리를 자세 계산 앞에서 되돌리고(untuck) 끝에서 다시 얹는다. 자세 계산은 넘기지 않은 각도를 기준으로 한다.
@@ -987,12 +1293,18 @@ final class PetSceneController {
 
     private func tuckTail() {
         guard tuck > 0, let tail = parts["tail"] else { return }
-        tuckApplied = tuck * .pi / 2
+        tuckApplied = tuck * tuckSpan
         tail.eulerAngles.y += tuckApplied
     }
 
+    // 이 시각까지는 창 자리로 바라보는 쪽을 바꾸지 않는다(endMeal).
+    private var facingHeldUntil: CFTimeInterval = 0
+
     // 창이 놓인 자리로 바라보는 쪽을 정한다. 창이 화면에 붙은 뒤 처음에는 돌아서는 모습 없이 바로 맞춘다.
     private func updateFacing() {
+        // 다 먹고 화면 가운데의 반대쪽을 보며 앉았으면 한동안 그쪽을 본다(endMeal). 다시 걷거나 먹으면 그만 붙잡는다.
+        if keyIsWalk || mealID != nil { facingHeldUntil = 0 }
+        if CACurrentMediaTime() < facingHeldUntil { return }
         #if DEBUG
         // 확인용 렌더링에서 바라보는 쪽을 정해 본다(창이 없는 장면은 늘 오른쪽).
         if let forced = Self.debugFacing { facing = forced; return }
@@ -1009,11 +1321,19 @@ final class PetSceneController {
         }
     }
 
-    private func tick() {
+    private func tick(at frameTime: CFTimeInterval? = nil) {
         guard !scene.isPaused else { return }
-        let now = CACurrentMediaTime()
+        // 화면 갱신 신호가 오면 그 프레임이 화면에 나올 시각으로 센다. 앞 프레임보다 앞설 수는 없게 막는다.
+        // 신호의 시각이 실제 시각과 1초 넘게 어긋나면(크게 앞서거나 멈춤) 실제 시각을 쓴다. 한 번이라도 크게 앞선 값을 받으면
+        // 그 뒤로 dt가 0이 되어 자세가 굳은 채, 다른 시계로 걷는 창만 미끄러지듯 움직였다(EOLLA-333, EOLLA-332).
+        let wall = CACurrentMediaTime()
+        if lastTick > wall + 1 { lastTick = wall }
+        let target = frameTime.map { $0.isFinite && abs($0 - wall) <= 1 ? $0 : wall } ?? wall
+        let now = max(lastTick, target)
         let dt = CGFloat(min(0.05, now - lastTick))
         lastTick = now
+        // 산호 정원 거북 버릇(fish) 동안은 등 위 물고기가 세 배 빠르게 헤엄친다.
+        moveBuddy(quirk == "fish" && quirkCut == nil ? dt * 3 : dt)
         // 창 이동도 발 동작과 같은 화면 박자에서 갱신한다.
         if let interaction = (view as? PetSCNView)?.interaction {
             interaction.advanceWandering()
@@ -1024,6 +1344,17 @@ final class PetSceneController {
             if let view, view.bounds.height > 0, let scale = camera.camera?.orthographicScale {
                 walkNudge = interaction.walkNudge * 2 * scale / view.bounds.height
             }
+        }
+        // 창을 먼저 옮기는 동안과 걷는 동안만 맞춘다. 다 옮긴 뒤 걷기 전까지는 창, 펫, 음식이 그대로다.
+        if mealWalk != nil || mealLead.map({ now < $0.start + $0.duration }) == true {
+            stepMealWalk(now, interaction: (view as? PetSCNView)?.interaction)
+        }
+        // 들린 모델을 다 눕혔으면(떨어지기를 멈췄을 때도) 미뤄 둔 갱신으로 앉은 모델로 잇는다. 떨어지기는 이어 가고 바닥은 settleDrop이 받친다.
+        // 갱신은 모델을 다시 만들고 기분 동작을 걸므로 장면 묶음(SCNTransaction) 밖에서 부른다.
+        if let fall = drop, !fall.turnedOver, fall.turned(now) { drop?.turnedOver = true }
+        if let pending = landingUpdate, drop?.turnedOver ?? true {
+            landingUpdate = nil
+            pending()
         }
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
@@ -1037,8 +1368,13 @@ final class PetSceneController {
         // 들렸을 때는 네 발 모델을 세운다. 네 발 모델이 있어야 한다.
         // 헤엄치는 종족(바다거북)은 목덜미로 매달리지 않고, 들린 채 공중에서 지느러미를 버둥거린다.
         let swimmer = keySwims
-        let hanging = held && walkModel && !swimmer
+        // 육지거북(육지거북, 숲 정원)도 목덜미로 매달리지 않고 평소 자세 그대로 들려 다리를 버둥거린다.
+        // 세워서 배를 보이면 등딱지 무늬와 등 위 정원이 사라져 거북으로 읽히지 않았다(사용자 결정, 2026-12-17).
+        let shelled = key.hasPrefix("turtle-")
+        let hanging = held && walkModel && !swimmer && !shelled
         let upright = hanging
+        // 놓아 떨어지는 동안 들린 모델이 남아 있으면 그대로 세운 몸을 눕힌다.
+        let dropping = !held && walkModel && !swimmer && !shelled && drop != nil
         stepThought(now, dt: dt, awake: !busy && !held && !asleep && !walkModel)
 
         let windowX = view?.window?.frame.origin.x
@@ -1064,25 +1400,39 @@ final class PetSceneController {
         }
         lastWindowX = windowX
         if wasHeld, !held { releasedAt = now }
-        if held, !wasHeld { shakes = []; lastShake = 0; heldAt = now }
+        if held, !wasHeld { shakes = []; lastShake = 0; heldAt = now; drop = nil; touchdown = nil }
         wasHeld = held
         lift += ((held && !walkModel ? 0.8 : 0) - lift) * min(1, dt * (held ? 16 : 12))
         // 다 내려온 값은 0으로 맞춘다. 0에 끝없이 다가가기만 하면 쉬는 동안에도 몸 위치가 매 프레임 조금씩 바뀌어 다시 써졌다.
         if !held, abs(lift) < 0.0005 { lift = 0 }
         // 세운 몸 전체가 화면 가운데(카메라 높이 10)에 오도록 들어 올린다.
         // 세우면 머리가 앞 끝보다 6칸쯤 더 올라간다. 꼬리는 뒤 끝까지 내려간 뒤 등 쪽으로 말린다.
-        rise += ((upright ? 1 : 0) - rise) * min(1, dt * 14)
-        raise += ((upright ? 10 - (modelFront + 6 + modelBack) / 2 : 0) - raise) * min(1, dt * 12)
+        if var fall = drop {
+            // 놓은 몸은 세웠던 몸을 앞으로 눕힌다. 시간의 제곱으로 눕혀 넘어지는 나무처럼 처음에는 천천히, 끝에 가까울수록 빠르게 넘어간다.
+            // 바닥에 닿지 않은 몸은 중력으로 떨어진다. 바닥은 부위를 다 옮긴 뒤에 본다(settleDrop).
+            fall.velocity -= Self.gravity * dt
+            raise += fall.velocity * dt
+            let x = min(1, CGFloat(now - fall.at) / fall.turnover)
+            rise = fall.rise * (1 - x * x)
+            drop = fall
+        } else {
+            rise += ((upright ? 1 : 0) - rise) * min(1, dt * 14)
+            raise += ((upright ? 10 - (modelFront + 6 + modelBack) / 2 : 0) - raise) * min(1, dt * 12)
+        }
         if !upright {
             if abs(rise) < 0.0005 { rise = 0 }
             if abs(raise) < 0.0005 { raise = 0 }
         }
 
-        // 눌렸다 펴지기: 자세 모델이 바뀐 직후와 놓은 직후.
-        let settle = pow(1 - min(1, CGFloat(now - poseAt) / 0.2), 2)
-        var squash = 1 - 0.07 * settle
-        let landing = CGFloat(now - releasedAt - 0.12) / 0.22
-        if landing > 0, landing < 1 { squash = min(squash, 1 - sin(landing * .pi) * 0.14) }
+        // 눌렸다 펴지기: 자세 모델이 바뀐 직후와 놓아 바닥에 닿은 직후. 0에서 시작해 눌렸다가 펴진다.
+        // 전에는 바뀐 첫 프레임부터 7% 눌린 채 시작해 몸이 한 프레임에 툭 줄어들어 깜빡이는 것처럼 보였다(EOLLA-287).
+        let posing = CGFloat(now - poseAt) / 0.24
+        var squash = posing > 0 && posing < 1 ? 1 - sin(posing * .pi) * 0.06 : 1
+        squash *= plopSquash(now)
+        if let touchdown {
+            let landing = CGFloat(now - touchdown.at) / 0.22
+            if landing > 0, landing < 1 { squash = min(squash, 1 - sin(landing * .pi) * touchdown.depth) }
+        }
         // 진자처럼 좌우로 흔들리는 움직임은 넣었다가 부자연스럽다는 사용자 의견으로 뺐다. 들면 그 자리에서 들려 올라가기만 한다.
         let settleSwap = exp(-dt / 0.09)
         swapOffset = SCNVector3(swapOffset.x * settleSwap, swapOffset.y * settleSwap, 0)
@@ -1097,46 +1447,76 @@ final class PetSceneController {
         applyTail(now)
 
         // 먹이 연출은 방향과 자세를 직접 정한다. 끝나면 그 방향에서 이어 간다.
+        let turnWeight = morphTurnWeight(now)
+        // 지난 프레임에 앉은 자세(sitPose)를 맞추지 않았으면 이번에는 지금 각도에서 이어 간다.
+        let resume = !sitPosing
+        sitPosing = false
         guard !busy else {
+            // 떨어지던 중에 먹기 시작하면 남은 높이는 평소처럼 천천히 내린다.
+            drop = nil
             yaw = turn.eulerAngles.y
-            mirrorForYaw(dt: dt)
-            placeShadow(height: 0, hidden: false, faint: false)
+            // 음식 쪽으로 돌아설 때도 앉은 꼬리를 먼저 몸 뒤로 넘긴 뒤 거울상을 바꾼다.
+            // 바로 바꾸면 옆으로 뻗은 꼬리가 한 프레임에 반대쪽으로 튀었다(2026-12-09 측정). 몸은 동작이 돌리므로 붙잡지 않는다.
+            mirrorForYaw(dt: dt, want: mealFacing ?? yaw, holds: false)
+            if let glance = mealGlance, let head = parts["head"] {
+                let x = min(1, CGFloat(now - glance.at) / 0.18), e = x * x * (3 - 2 * x)
+                let y = glance.from.y + (glance.to - glance.from.y) * e
+                head.eulerAngles = SCNVector3(glance.from.x * (1 - e), y * mirrorSide, glance.from.z * (1 - e) * mirrorSide)
+            }
+            stepMorph(now)
+            tuckTail()
+            // 자다 깨며 켜는 기지개(startMeal)의 팔. 먹이 연출은 팔을 쓰지 않는다. 다 켜면 stepRest가 기지개를 지운다.
+            // 먹이를 받아 끊긴 기지개의 팔은 restPose가 내린다.
+            if stretchAt != nil, stretchCut == nil {
+                let reach = stretchReach(now)
+                if let arm = parts["armL"], !arm.hasActions { arm.eulerAngles.z = -0.45 * reach }
+                if let arm = parts["armR"], !arm.hasActions { arm.eulerAngles.z = 0.45 * reach }
+            }
+            stepRest(now, dt: dt, puff: 1)
+            placeShadow(height: CGFloat(bounce.position.y), hidden: false, faint: false, dt: dt)
+            stepSway(dt: dt)
             return
         }
 
         var wantYaw = restYaw(key)
         var height = raise + lift
+        // 털을 부풀린 정도(버릇 puff). 숨쉬기 노드(bounce)의 크기에 곱한다.
+        var puff: CGFloat = 1
         let legs = Self.legs
         // 대각선 짝(앞 왼발과 뒤 오른발, 앞 오른발과 뒤 왼발)이 함께 움직인다.
         func pair(_ index: Int) -> CGFloat { index == 0 || index == 3 ? 0 : .pi }
         func outward(_ index: Int) -> CGFloat { index % 2 == 1 ? 1 : -1 }
         let stand = Self.stand
-        // 세운 동안은 머리를 몸통에 붙여 옮기고, 그 밖에는 제자리에 둔다.
+        // 세운 동안(놓아 눕히는 동안 포함)은 머리를 몸통에 붙여 옮기고, 그 밖에는 제자리에 둔다.
         if walkModel, let head = parts["head"], let base = basePositions["head"] {
-            let amount = upright ? rise : 0
+            let amount = upright || dropping ? rise : 0
             head.position = SCNVector3(base.x, base.y + neck.y * amount, base.z + neck.z * amount)
         }
         if key == "egg" {
             // 알은 방향을 바꾸지 않는다. 쓰다듬으면 하트만 떠오른다.
             if livePetting { floatHeart(now) }
-        } else if hanging {
+        } else if hanging || dropping {
             // 목덜미를 잡힌 것처럼: 머리는 위, 몸은 아래로 늘어진다. 앞발은 위로 허우적, 뒷발은 아래로 버둥거린다.
             // 처음 1초는 크게 버둥대고, 2.5초까지 차츰 체념한 듯 작고 느려진다(fuss).
+            // 놓으면 세웠던 몸을 앞으로 눕히며 떨어진다. 눕힌 만큼(rise) 다리 자세와 버둥거림을 줄여 네 발을 펴고 내려앉는다.
+            // 들렸을 때와 같은 식이라 놓는 순간에도 다리와 꼬리가 하던 움직임을 그대로 이어 간다(EOLLA-303).
             let fuss = max(0.25, min(1, 1 - CGFloat(now - heldAt - 1) / 1.5))
-            flail += dt * (0.55 + 0.45 * fuss)
-            wantYaw = facing * (0.15 + sin(t * 2.5) * 0.04 * fuss)
-            body.eulerAngles = SCNVector3(stand * rise, 0, sin(flail * 9) * 0.05 * fuss)
-            parts["head"]?.eulerAngles = SCNVector3(Self.headTurn * rise, 0, sin(flail * 9 + 1) * 0.05 * fuss)
+            let pose = hanging ? 1 : rise
+            let kick = fuss * pose
+            flail += dt * (0.55 + 0.45 * kick)
+            wantYaw = facing * (0.15 + sin(t * 2.5) * 0.04 * kick)
+            body.eulerAngles = SCNVector3(stand * rise, 0, sin(flail * 9) * 0.05 * kick)
+            parts["head"]?.eulerAngles = SCNVector3(Self.headTurn * rise, 0, sin(flail * 9 + 1) * 0.05 * kick)
             // 들림 전용 자세(-hold)는 앞발을 가슴 앞으로 살짝 내밀고 작게 허우적인다. 위로 세우고 바깥으로 벌리면
             // 좁힌 몸통에서 어깨가 떨어져 앞다리가 끊긴 토막처럼 보였다(2026-11-22, 사용자 점검).
             let hold = key.hasSuffix("-hold")
             for (index, name) in legs.enumerated() {
                 let front = index < 2
                 let phase: CGFloat = index % 2 == 1 ? .pi : 0
-                let lift = hold ? -0.55 - (1 - fuss) * 0.2 + sin(flail * 16 + phase) * 0.3 * fuss : stand + sin(flail * 16 + phase) * 0.55 * fuss
-                parts[name]?.eulerAngles = SCNVector3(front ? lift : -stand + sin(flail * 13 + phase) * 0.6 * fuss, 0, outward(index) * (front ? (hold ? 0.12 : 0.5) : 0.25))
+                let lift = hold ? (-0.55 - (1 - fuss) * 0.2) * pose + sin(flail * 16 + phase) * 0.3 * kick : stand * pose + sin(flail * 16 + phase) * 0.55 * kick
+                parts[name]?.eulerAngles = SCNVector3(front ? lift : -stand * pose + sin(flail * 13 + phase) * 0.6 * kick, 0, outward(index) * (front ? (hold ? 0.12 : 0.5) : 0.25) * pose)
             }
-            parts["tail"]?.eulerAngles.y = sin(flail * 7) * 0.35 * fuss
+            parts["tail"]?.eulerAngles.y = sin(flail * 7) * 0.35 * kick
             // 눈은 뜬 채 평소처럼 깜빡인다. 1.6초마다 질끈 감던 것은 눈 뜬 얼굴이 더 귀엽다는 의견으로 뺐다(2026-11-22, 사용자 결정).
         } else if held && swimmer && walkModel {
             // 바다거북을 들면 물속처럼 지느러미를 빠르게 저으며 버둥거린다. 몸은 수평 그대로 살짝 흔들린다.
@@ -1147,12 +1527,38 @@ final class PetSceneController {
                 parts[name]?.eulerAngles = SCNVector3(0, sin(t * (front ? 11 : 9) + phase) * (front ? 0.35 : 0.25), outward(index) * (front ? 0.25 + sin(t * 11 + phase) * 0.45 : 0.1))
             }
             parts["head"]?.eulerAngles = SCNVector3(-0.1, 0, sin(t * 6 + 1) * 0.05)
+        } else if held && shelled && walkModel {
+            // 육지거북을 들면 몸은 수평 그대로 두고 네 다리를 앞뒤로 허우적거린다(바다거북과 같은 박자, 다리는 걷듯이 젓는다).
+            wantYaw = restYaw(key) * 0.4 + sin(t * 2.5) * 0.1
+            body.eulerAngles = SCNVector3(-0.06, 0, sin(t * 6) * 0.05)
+            for (index, name) in legs.enumerated() {
+                let phase: CGFloat = index == 0 || index == 3 ? 0 : .pi
+                parts[name]?.eulerAngles = SCNVector3(sin(t * 12 + phase) * 0.5, 0, outward(index) * 0.2)
+            }
+            parts["head"]?.eulerAngles = SCNVector3(-0.1, 0, sin(t * 6 + 1) * 0.05)
         } else if held {
             // 네 발 모델이 없는 모습: 앉은 채 팔과 꼬리를 버둥거린다.
             wantYaw = restYaw(key) * 0.4 + sin(t * 2.5) * 0.1
             parts["armL"]?.eulerAngles.z = -(0.9 + sin(t * 17) * 0.45)
             parts["armR"]?.eulerAngles.z = 0.9 + sin(t * 17 + 2) * 0.45
             parts["tail"]?.eulerAngles.y = sin(t * 7) * 0.35
+        } else if walkModel && swimmer && keyUndulates {
+            // 기어가기(물범): 배를 바닥에 대고 애벌레처럼 출렁이며 간다. 가슴을 들 때 앞지느러미로 바닥을 뒤로 밀고, 내려놓을 때 지느러미를 앞으로 가져온다.
+            // 떠서 헤엄치면 다리 없는 몸이 떠다녀 유령처럼 보였다(사용자 의견, 2026-12-16). 몸은 발 쪽(가슴)을 들며 꼬리 쪽을 축으로 까딱이고, 머리는 앞을 계속 본다.
+            gait += (1 - gait) * min(1, dt * 3)
+            stride += dt * (running ? 9 : 5.5) * (0.5 + 0.5 * gait)
+            wantYaw = walkYaw()
+            // 들 때는 빠르게, 내려놓을 때는 천천히(pow). 머리는 몸보다 늦게 따라와 출렁임이 이어져 보인다.
+            let hump = pow(max(0, sin(stride)), 0.7)
+            for (index, name) in legs.enumerated() where index < 2 {
+                parts[name]?.eulerAngles = SCNVector3((0.1 + sin(stride + 0.5) * 0.4) * gait, 0, outward(index) * hump * 0.12 * gait)
+            }
+            parts["tail"]?.eulerAngles = SCNVector3(sin(stride + .pi) * 0.14 * gait, sin(stride * 0.5) * 0.18 * gait, 0)
+            body.position.y = hump * 0.9 * gait
+            body.eulerAngles.x = -hump * 0.11 * gait
+            body.eulerAngles.z = sin(stride * 0.5) * 0.035 * gait
+            parts["head"]?.eulerAngles = SCNVector3((max(0, sin(stride - 0.7)) * 0.09 - 0.02) * gait, sin(stride * 0.5 - 0.5) * 0.09 * gait, 0)
+            height += body.position.y
         } else if walkModel && swimmer {
             // 헤엄(바다거북): 바닥에서 두 칸쯤 떠올라 위아래로 둥실거리고, 앞 지느러미를 크게 천천히 위아래로 저으며 뒤로 민다.
             // 뒤 지느러미는 작게 방향을 잡는다. 달릴 때(walking ±2)는 같은 동작을 빠르게 한다.
@@ -1162,7 +1568,8 @@ final class PetSceneController {
             for (index, name) in legs.enumerated() {
                 if index < 2 {
                     // 위로 들었다가(z) 내리며 뒤로 민다(y). 바다거북은 양쪽 앞 지느러미를 함께 젓는다.
-                    parts[name]?.eulerAngles = SCNVector3(0, -outward(index) * cos(stride) * 0.35 * gait, outward(index) * sin(stride) * 0.55 * gait)
+                    // 크게 들면 그늘진 지느러미 밑면이 등딱지 옆에 검은 판처럼 보여서 0.55에서 0.38로 줄였다(EOLLA-342).
+                    parts[name]?.eulerAngles = SCNVector3(0, -outward(index) * cos(stride) * 0.35 * gait, outward(index) * sin(stride) * 0.38 * gait)
                 } else {
                     parts[name]?.eulerAngles = SCNVector3(0, outward(index) * sin(stride * 0.5) * 0.2 * gait, outward(index) * 0.08 * gait)
                 }
@@ -1190,7 +1597,8 @@ final class PetSceneController {
                 body.position.y = abs(sin(stride)) * 0.6 * gait
                 parts["tail"]?.eulerAngles.y = -sin(stride) * 0.25 * gait
                 parts["head"]?.eulerAngles = SCNVector3Zero
-                if now >= nextTrail {
+                // 옆으로 날리는 흔적이라 방향을 정했을 때(보물상자)는 남기지 않는다. 먼지는 부르는 쪽이 그린다.
+                if heading == nil, now >= nextTrail {
                     nextTrail = now + 0.07
                     trail()
                 }
@@ -1215,11 +1623,16 @@ final class PetSceneController {
                 parts["head"]?.eulerAngles = SCNVector3(sin(stride * 2) * 0.02 * gait, 0, 0)
             }
             height += body.position.y
-        } else if asleep {
+        } else if keyIsSleep {
             // 자는 동안은 대부분 그대로 두고, 20에서 60초마다 꼬리 끝을 까딱이거나 몸을 살짝 뒤척인다(2026-11-22 사용자 결정).
             // 쓰다듬으면 자면서도 하트가 떠오른다.
             if livePetting { floatHeart(now) }
-            if keyIsSleep, liveMood == .asleep {
+            if key.hasPrefix("turtle-") {
+                // 거북은 등딱지 속에서 자며 천천히 좌우로 흔들거린다(사용자 의견, 2026-12-17). 꼬리가 안 보여 뒤척이기 대신 이것만 한다.
+                // 깬 뒤 앉은 자세가 몸 기울기를 다시 쓰도록 마지막으로 쓴 값을 비운다.
+                body.eulerAngles = SCNVector3(sin(t * 0.7) * 0.015, 0, sin(t * 1.2) * 0.05)
+                tiltWritten = SCNVector3(9, 9, 9)
+            } else if liveMood == .asleep {
                 if twitchAt == 0 { twitchAt = now + .random(in: 20...60) }
                 if now >= twitchAt {
                     twitchAt = now + .random(in: 20...60)
@@ -1233,60 +1646,155 @@ final class PetSceneController {
                     }
                 }
             }
-        } else if livePetting, key != "egg" {
-            // 쓰다듬기: 눈을 감고 손 쪽으로 고개를 기울이며 몸을 살살 기댄다. 꼬리를 빠르게 살랑인다.
-            parts["eyesClosed"]?.isHidden = false
-            let head = parts["head"]
-            head?.eulerAngles.z += ((0.2 + sin(t * 3.2) * 0.06) - (head?.eulerAngles.z ?? 0)) * min(1, dt * 8)
-            head?.eulerAngles.x += (-0.06 - (head?.eulerAngles.x ?? 0)) * min(1, dt * 8)
-            body.eulerAngles.z = sin(t * 3.2) * 0.04
-            parts["tail"]?.eulerAngles.y = sin(t * 10) * 0.22
-            floatHeart(now)
-        } else if let work = liveWork, laptop != nil {
-            // 일하는 동안은 정면 쪽으로 돌아 앉는다. 옆으로 많이 돌면 눈이 옆얼굴에 붙어 어색하고 맥북에 몸이 가린다.
-            wantYaw = workSide * modelYaw * 0.35
-            workPose(work, t: t, dt: dt, now: now)
         } else {
-            if liveMood.roams {
-                // 스스로 볼 곳을 고른다(attention). 고개 끄덕임은 다른 동작(하품)이 고개를 쓰는 동안은 쉰다.
-                let gaze = attention(now, rest: wantYaw)
-                wantYaw = gaze.yaw
-                // 비가 오면 고개를 조금 든 채로 비를 구경하며 둘러본다(숙이면 시무룩해 보였다).
-                // 시무룩(배고프거나 목마름): 고개를 떨구고 가끔 한숨 쉬듯 더 숙였다가 든다. 갸웃과 꼬리 살랑임도 느리고 작다.
-                let sigh = sulky ? max(0, sin(t * 0.9)) * 0.06 : 0
-                // 추우면 고개를 조금 숙여 웅크린다(x가 양수면 숙인다).
-                let pitch = gaze.pitch * (sulky ? 0.4 : 1) + (liveMood == .rainy ? -0.08 : 0) + (liveMood == .cold ? 0.1 : 0) + (sulky ? 0.16 + sigh : 0)
-                if let head = parts["head"], !head.hasActions { head.eulerAngles.x += (pitch - head.eulerAngles.x) * min(1, dt * (sulky ? 3 : 5)) }
-                // 고개는 시선을 바꿀 때 정한 갸웃 각도로 옮겨 가서 멈춘다. 고개를 옆으로 돌리지는 않는다(목이 몸에서 떨어져 보인다).
-                // 몸, 고개, 꼬리가 같은 박자로 계속 흔들리면 메트로놈처럼 보였다(2026-11-22 사용자 결정).
-                if let head = parts["head"], !head.hasActions { head.eulerAngles.z += (headTilt * (sulky ? 0.5 : 1) - head.eulerAngles.z) * min(1, dt * 4) }
-                // 꼬리는 가만히 두고 5에서 12초마다 끝만 톡 친다. 꼬리가 옆으로 길어서 크게 흔들면 몸과 겹쳐 보인다.
-                if now >= tailFlickAt + 0.5 { tailFlickAt = now + .random(in: 5...12) * (sulky ? 2 : 1) }
-                let flick = CGFloat(now - tailFlickAt)
-                parts["tail"]?.eulerAngles.y = flick > 0 && flick < 0.5 ? sin(flick / 0.5 * .pi * 2) * 0.12 : 0
-            }
-            if quirk != nil { applyQuirk(now, t: t) }
+            // 앉은 몸(졸 때 포함). 시선, 쓰다듬기, 맥북, 버릇, 기지개를 한데 섞어 맞춘다(sitPose).
+            puff = sitPose(now, t: t, dt: dt, dozing: asleep, resume: resume, wantYaw: &wantYaw)
         }
-        // 버릇 도중에 들리거나 걷거나 잠들면 버릇을 바로 끝내고 원래 자세로 둔다.
-        if quirk != nil, walkModel || held || asleep || busy || livePetting || liveWork != nil { endQuirk() }
-        if upright { body.position.y = 0 }
+        // 걷거나 들리거나 잠 모델로 바뀌면 버릇을 바로 끝낸다. 그때는 다른 자세나 새 모델이 몸을 맡는다.
+        // 쓰다듬기, 맥북, 졸기로 끊길 때는 sitPose가 0.25초에 걸쳐 거둔다.
+        if quirk != nil, walkModel || held || keyIsSleep { endQuirk(abrupt: true) }
+        if !sitPosing { petRamp = 0 }
+        if upright || dropping { body.position.y = 0 }
         applyDroop()
         stepTears(now, walking: walkModel)
-        yaw += (wantYaw - yaw) * min(1, dt * 6)
+        // 발을 짚은 뒤에 방향을 바꾼다. 첫 프레임부터 빠르게 돌아서면 발이 미끄러져 보인다.
+        // 손으로 돌려 본 동안은 스스로 둘러보며 몸을 돌리지 않는다. 끄는 손과 다른 쪽으로 돌면 손에 붙어 있지 않은 것처럼 보였다(EOLLA-291).
+        if !spinActive { yaw += (wantYaw - yaw) * min(1, dt * 6) * turnWeight }
         if boostUntil > 0, now > boostUntil { boostUntil = 0; refreshFrameRate() }
         let follow = min(1, dt * 5)
         leanNow = CGPoint(x: leanNow.x + (lean.x - leanNow.x) * follow, y: leanNow.y + (lean.y - leanNow.y) * follow)
-        turn.eulerAngles.y = yaw + leanNow.x * 0.45
+        stepSpin(now, dt: dt)
+        turn.eulerAngles.y = yaw + leanNow.x * 0.45 + spin
         if lean != .zero || leanNow != .zero {
             turn.eulerAngles.x = 0.22 + leanNow.y * 0.18
         } else if mealID == nil, !held {
             // 옆으로 걸을 때는 앞으로 덜 숙여 등 윗면이 덜 보이게 한다. 0.22 그대로면 옆면과 등이 함께 보여 위아래로 두꺼워 보였다(사용자 피드백, 2026-11-20).
-            let tilt = walkModel ? Self.walkTilt : 0.22
-            if abs(turn.eulerAngles.x - tilt) > 0.001 { turn.eulerAngles.x += (tilt - turn.eulerAngles.x) * min(1, dt * 6) }
+            // 놓아 떨어지는 몸은 곧 앉으므로 몸을 다 눕히는 동안 앉은 기울기로 옮긴다. 다 눕히는 순간 앉은 기울기에 닿아야 앉은 모델의 바닥이
+            // 놓을 때 측정한 바닥(sittingFloor)과 같다. 걷다 들었을 때 덜 옮긴 채 앉은 모델로 이으면 몸이 1px쯤 떴다가 내려앉았다(EOLLA-303 측정).
+            if dropping, let fall = drop {
+                let x = min(1, CGFloat(now - fall.at) / fall.turnover)
+                turn.eulerAngles.x = fall.tilt + (0.22 - fall.tilt) * x * x * (3 - 2 * x)
+            } else {
+                let tilt = walkModel ? Self.walkTilt : 0.22
+                if abs(turn.eulerAngles.x - tilt) > 0.001 { turn.eulerAngles.x += (tilt - turn.eulerAngles.x) * min(1, dt * 6) }
+            }
         }
-        mirrorForYaw(dt: dt, want: wantYaw)
+        if !spinActive { mirrorForYaw(dt: dt, want: wantYaw) }
+        // 꼬리를 넘기는 정도(tuck)가 정해진 뒤에 자세 이어 주기를 옮긴다. 꼬리 이어 주기가 그 각도를 같이 쓴다.
+        stepMorph(now)
         tuckTail()
-        placeShadow(height: height, hidden: false, faint: held)
+        // 놓아 떨어지는 몸은 부위를 다 옮긴 뒤에 바닥을 뚫지 않게 높이를 맞춘다.
+        height += settleDrop(now, dt: dt)
+        stepRest(now, dt: dt, puff: puff)
+        height += CGFloat(bounce.position.y)
+        placeShadow(height: max(0, height), hidden: false, faint: held, dt: dt)
+        // 몸과 고개를 모두 옮긴 뒤에 치장의 흔들리는 마디를 따라오게 한다.
+        stepSway(dt: dt)
+    }
+
+    // 지금 보이는 몸(이어 주는 앞 부위 포함)의 가장 낮은 곳과 다 앉았을 때의 가장 낮은 곳(바닥). 둘 다 sway 좌표다.
+    // 꼬리는 뺀다. 이어 주는 동안 꼬리 끝이 잠깐 바닥 아래로 지나가도 몸 전체를 들어 올리지 않는다.
+    private func dropReach() -> (low: CGFloat, floor: CGFloat) {
+        var nodes = parts
+        for (index, track) in morphTracks.enumerated() where track.pivot == nil && track.sweep == nil { nodes["morph-\(index)"] = track.node }
+        return (Self.bounds(of: nodes, relativeTo: sway, excludingTail: true).minY, worldBounds(excludingTail: true, settled: true).minY)
+    }
+
+    // 다 앉았을 때 몸의 가장 낮은 곳(sway 좌표, 꼬리 제외). 놓는 순간 앉은 모델을 화면에 붙이지 않고 세워 측정한다.
+    // 들어 올리기 전 모습(걷기 모델)으로 측정하면 바닥이 3에서 6px 높게 나와, 다 눕힌 뒤 한 번 더 떨어졌다(EOLLA-303 측정).
+    // 뛰어오르는 중이거나 자는 중에 들어도 앉은 몸의 바닥은 같다. 앉은 몸의 바닥은 좌우로 돌린 정도(yaw)와 상관없다(측정).
+    private func sittingFloor() -> CGFloat? {
+        guard let model = Self.model(Self.baseID(key)) else { return nil }
+        let facing = SCNNode(), torso = SCNNode()
+        facing.addChildNode(torso)
+        facing.eulerAngles = SCNVector3(0.22, turn.eulerAngles.y, 0)
+        facing.scale = turn.scale
+        return Self.bounds(of: assemble(model, on: torso), relativeTo: nil, excludingTail: true).minY
+    }
+
+    // 놓은 몸을 바닥에 맞춘다. 자세 이어 주기를 옮긴 뒤(stepMorph)에 부르고, 높인 만큼을 돌려준다.
+    // 몸을 눕히는 동안(들린 모델)은 놓을 때 측정한 앉은 몸의 바닥(sittingFloor)을 쓴다. 바닥에 닿기 전에는 무게 중심이 중력으로 떨어지고,
+    // 발이 닿으면 몸의 가장 낮은 곳을 바닥에 붙여 둬 눕히며 뒷발이 올라가는 만큼 몸이 내려온다. 뒷발을 축으로 앞으로 넘어가고, 다 눕히면 앞발이 바닥에 닿는다.
+    // 몸통을 축으로 눕히며 높이만 중력으로 떨어뜨리면 처음 0.2초 동안 뒷발이 40px 들리고 몸 가운데가 오히려 올라가 놓은 몸이 잠깐 떠 보였다(EOLLA-303 측정).
+    // 앉은 모델로 이은 뒤에는 다 앉았을 때 몸의 가장 낮은 곳이 바닥이다. 아래로 가면 받쳐 올리고, 앉으며 몸이 낮아지면 같이 내려간다.
+    // 바닥에 부딪는 빠르기만큼 눌렸다 펴진다(touchdown). 바닥에 얹혀 있는 몸은 매 프레임 부딪는 것으로 세지 않는다.
+    private func settleDrop(_ now: CFTimeInterval, dt: CGFloat) -> CGFloat {
+        guard var fall = drop else { return 0 }
+        let before = raise
+        let reach = dropReach()
+        // 몸의 가장 낮은 곳이 sway 높이(raise)보다 얼마나 위에 있는지. 눌린 몸은 sway 자리를 기준으로 줄어들어 눌린 만큼 곱한다.
+        let low = lift + swapOffset.y + reach.low * CGFloat(sway.scale.y)
+        let support: CGFloat
+        if fall.turnedOver {
+            if !fall.seated {
+                // 바닥을 바꾼 첫 프레임은 받쳐 주는 높이의 빠르기를 새로 측정한다.
+                fall.seated = true
+                fall.support = nil
+                // 발을 딛고 넘어가 앞발이 바닥에 닿았으면 눌렸다 펴진다.
+                if fall.planted, !fall.landed {
+                    fall.landed = true
+                    touchdown = (now, 0.1 * min(1, fall.rise))
+                }
+            }
+            support = reach.floor - low
+        } else {
+            // 바닥을 측정하지 못했으면 놓은 자리의 발 높이를 바닥으로 삼는다.
+            let floor = fall.floor ?? raise + low
+            // 매달린 발이 앉은 몸의 바닥보다 조금 내려가 있을 때가 있다(웰시코기를 걷다 들면 6px쯤). 그만큼은 눕히는 동안 바닥으로 올린다.
+            // 몸을 눕히는 것과 같은 박자(시간의 제곱)로 올려, 몸이 아직 천천히 넘어가는 처음에 몸 가운데가 들리지 않게 한다.
+            let sink = fall.sink ?? min(0, raise + low - floor)
+            fall.floor = floor
+            fall.sink = sink
+            let x = min(1, CGFloat(now - fall.at) / fall.turnover)
+            support = floor + sink * (1 - x * x) - low
+            if !fall.planted {
+                // 바닥에 닿기 전에는 무게 중심이 중력으로 떨어지고, 몸은 무게 중심을 축으로 돌아 눕는다.
+                let center = lift + swapOffset.y + dropCenter() * CGFloat(sway.scale.y)
+                let start = fall.center ?? raise + center
+                fall.center = start
+                let t = CGFloat(now - fall.at)
+                raise = start - Self.gravity * t * t / 2 - center
+                fall.velocity = -Self.gravity * t
+            }
+        }
+        // 몸을 눕히는 동안 바닥에 닿은 발은 떼지 않는다. 그 밖에는 바닥이 아래에서 받쳐 주기만 한다.
+        let sticky = fall.planted && !fall.turnedOver
+        if raise < support + 0.0001 || sticky {
+            // 바닥이 받쳐 주는 높이가 바뀌는 빠르기. 앉으며 몸이 낮아지면 바닥이 몸 쪽으로 올라온다.
+            let rising = fall.support.map { dt > 0 ? (support - $0) / dt : 0 } ?? 0
+            // 이번 프레임에 더한 중력은 빼고 본다.
+            let impact = rising - (fall.velocity + Self.gravity * dt)
+            if !fall.landed, !sticky, impact > 12 {
+                fall.landed = true
+                touchdown = (now, min(0.14, impact * 0.003))
+            }
+            if !fall.turnedOver { fall.planted = true }
+            raise = support
+            // 내려가는 바닥에 얹힌 몸은 같이 내려간다. 올라오는 바닥이 몸을 위로 튕기지는 않는다.
+            fall.velocity = min(0, rising)
+        }
+        fall.support = support
+        drop = fall
+        // 앉은 모델로 잇고, 다 앉아 바닥에 얹혀 눌림도 끝나면 마친다. 남은 높이(거의 0)는 평소처럼 0으로 맞춘다.
+        let pressed = touchdown.map { now < $0.at + 0.22 } ?? false
+        if (landingUpdate == nil && fall.seated && morphTracks.isEmpty && raise <= support + 0.001 && !pressed) || now - fall.at > 2 { drop = nil }
+        let shift = raise - before
+        if shift != 0 { Self.place(sway, at: SCNVector3(swapOffset.x + walkNudge, raise + lift + swapOffset.y, 0)) }
+        return shift
+    }
+
+    // 몸(꼬리 제외)의 무게 중심 높이(sway 좌표). 부위 상자의 부피로 무게를 준다.
+    private func dropCenter() -> CGFloat {
+        var weight: Float = 0, sum: Float = 0
+        for (name, node) in parts where !node.isHidden && name != "tail" {
+            guard let (low, high) = node.geometry?.boundingBox else { continue }
+            let lo = SIMD3<Float>(low), hi = SIMD3<Float>(high)
+            let size = simd_max(hi - lo, SIMD3(repeating: 0.01))
+            let volume = size.x * size.y * size.z
+            weight += volume
+            sum += volume * node.simdConvertPosition((lo + hi) * 0.5, to: sway).y
+        }
+        return weight > 0 ? CGFloat(sum / weight) : 0
     }
 
     // 쓰다듬는 동안 머리 위에서 하트가 0.5초쯤마다 하나씩 떠오른다. 펫 키에 맞춰 크기를 정한다.
@@ -1415,7 +1923,7 @@ final class PetSceneController {
         let fall = SCNAction.moveBy(x: 0, y: -2.1, z: 0.05, duration: 1.2)
         fall.timingMode = .easeIn
         let fade = SCNAction.sequence([.wait(duration: 0.65), .fadeOut(duration: 0.45)])
-        tear.runAction(.sequence([grow, .group([fall, fade]), .removeFromParentNode()]))
+        tear.runThenRemove(.sequence([grow, .group([fall, fade])]))
     }
 
     // MARK: 스스로 하는 시선
@@ -1474,16 +1982,219 @@ final class PetSceneController {
 
     // 펫이 화면 높이의 fill만큼 차지하도록 카메라를 맞춘다. 단계마다 fill을 키워 숫자 없이 크기만으로 자란 게 보이게 한다.
     // aspect는 화면의 가로 대 세로 비율이다. 넓은 자세(걷기, 잠)도 가로 85% 안에 들어온다.
+    // MARK: 끌어서 돌려 보기 (관리 창 무대, PetSCNView가 부른다)
+
+    func beginSpin() -> Bool {
+        guard mealID == nil, !key.isEmpty else { return false }
+        // 위아래로 돌리기 전 제자리에서 몸 가운데를 잰다. 이미 기울어 있으면 처음 잰 축을 그대로 쓴다.
+        if !spinActive {
+            let bounds = worldBounds(settled: true)
+            let center = SCNVector3(0, (bounds.minY + bounds.maxY) / 2, bounds.floor.z)
+            tumble.position = center
+            tumble.pivot = SCNMatrix4MakeTranslation(center.x, center.y, center.z)
+        }
+        spinning = true
+        spinReturning = false
+        // 관성으로 도는 중에 다시 잡으면 그 자리에서 손에 붙는다. 보이는 각도에서 다시 시작해 튀지 않는다.
+        spinGoal = spin
+        tiltGoal = tilt
+        spinSpeed = 0
+        tiltSpeed = 0
+        spinTouchedAt = CACurrentMediaTime()
+        spinLively = true
+        spinFast = true
+        reportRotation()
+        return true
+    }
+
+    // 돌려 본 각도를 원래 방향으로 되돌린다(아이템 화면의 되돌리기 버튼). 끄는 중에는 받지 않는다.
+    func resetSpin() {
+        guard spinActive, !spinning else { return }
+        spinSpeed = 0
+        tiltSpeed = 0
+        if driving, !scene.isPaused {
+            beginReturn()
+            spinLively = true
+            reportRotation()
+        } else {
+            snapBack()
+        }
+    }
+
+    // 가까운 쪽으로 돌아오도록 보이는 각도와 목표를 같은 바퀴 수만큼 함께 옮긴 뒤 목표를 0에 둔다.
+    private func beginReturn() {
+        let turns = spin - spin.remainder(dividingBy: 2 * .pi)
+        spin -= turns
+        let tumbles = tilt - tilt.remainder(dividingBy: 2 * .pi)
+        tilt -= tumbles
+        spinGoal = 0
+        tiltGoal = 0
+        spinReturning = true
+    }
+
+    // 프레임 구동이 없을 때(움직임 줄이기, 멈춘 장면): 관성 없이 0.45초에 걸쳐 원래 방향으로 돌아온다.
+    private func snapBack() {
+        spin = spinGoal.remainder(dividingBy: 2 * .pi)
+        tilt = tiltGoal.remainder(dividingBy: 2 * .pi)
+        turn.eulerAngles.y = yaw + spin
+        applyTilt()
+        resetSpinState()
+        SCNTransaction.begin()
+        SCNTransaction.animationDuration = 0.45
+        SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        turn.eulerAngles.y = yaw
+        applyTilt()
+        SCNTransaction.commit()
+    }
+
+    // 돌려 본 각도가 남았는지 부르는 쪽(onRotated)에 알린다. 바뀔 때만, 화면을 그리는 도중이 아니게 다음 차례에 알린다.
+    var onRotated: ((Bool) -> Void)?
+    private var reportedRotation = false
+    private func reportRotation() {
+        let rotated = spinActive && !spinReturning
+        guard rotated != reportedRotation else { return }
+        reportedRotation = rotated
+        let report = onRotated
+        DispatchQueue.main.async { report?(rotated) }
+    }
+
+    // 돌려 본 각도가 남았거나 도는 중이다. 이 동안은 거울상과 스스로 몸 돌리기를 쉰다.
+    private var spinActive: Bool {
+        spinning || spin != 0 || tilt != 0 || spinGoal != 0 || tiltGoal != 0 || spinSpeed != 0 || tiltSpeed != 0
+    }
+
+    // yaw는 좌우로 끈 각도, pitch는 위아래로 끈 각도다(아래로 끌면 양수).
+    func spin(by yaw: CGFloat, pitch: CGFloat = 0) {
+        guard spinning else { return }
+        spinGoal += yaw
+        tiltGoal += pitch
+        spinTouchedAt = CACurrentMediaTime()
+        // 움직임 줄이기와 멈춘 장면은 프레임 구동이 없으므로 여기서 바로 돌린다.
+        if !driving || scene.isPaused {
+            spin = spinGoal
+            tilt = tiltGoal
+            turn.eulerAngles.y = self.yaw + spin
+            applyTilt()
+        }
+    }
+
+    // speed는 놓기 직전 끈 속도(초당 라디안)다. x는 좌우, y는 위아래.
+    func endSpin(speed: CGPoint) {
+        guard spinning else { return }
+        spinning = false
+        spinTouchedAt = CACurrentMediaTime()
+        if driving, !scene.isPaused {
+            spinSpeed = max(-14, min(14, speed.x))
+            tiltSpeed = max(-14, min(14, speed.y))
+            if spinSpeed == 0, tiltSpeed == 0 { spinFast = false }
+            return
+        }
+        // 움직임 줄이기: 관성 없이 가까운 쪽으로 원래 방향에 돌아온다. 가만히 둔 펫(still)은 돌린 각도에 그대로 둔다.
+        if still {
+            spinLively = false
+            spinFast = false
+            return
+        }
+        snapBack()
+    }
+
+    private func resetSpinState() {
+        spin = 0
+        spinGoal = 0
+        spinVelocity = 0
+        spinSpeed = 0
+        tilt = 0
+        tiltGoal = 0
+        tiltVelocity = 0
+        tiltSpeed = 0
+        spinning = false
+        spinReturning = false
+        spinLively = false
+        spinFast = false
+        reportRotation()
+    }
+
+    // 오일러 각을 통째로 넣는다. 한 성분만 바꾸면 SceneKit이 90도를 넘은 회전을 다른 각으로 풀어 되돌릴 수 있다.
+    private func applyTilt() {
+        tumble.eulerAngles = SCNVector3(tilt, 0, 0)
+    }
+
+    // 모델이 바뀌거나 먹기 시작할 때 돌려 본 각도를 버린다.
+    private func dropSpin() {
+        if spin != 0 { turn.eulerAngles.y -= spin }
+        resetSpinState()
+        applyTilt()
+    }
+
+    // 임계 감쇠 스프링으로 목표를 따라간다(Game Programming Gems 4의 SmoothDamp). 프레임 간격이 커져도 넘치거나 흔들리지 않는다.
+    private static func follow(_ value: inout CGFloat, to goal: CGFloat, velocity: inout CGFloat, time: CGFloat, dt: CGFloat) {
+        let omega = 2 / time
+        let x = omega * dt
+        let decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x)
+        let change = value - goal
+        let push = (velocity + omega * change) * dt
+        velocity = (velocity - omega * push) * decay
+        value = goal + (change + push) * decay
+    }
+
+    private func stepSpin(_ now: CFTimeInterval, dt: CGFloat) {
+        guard spinActive else {
+            if spinLively { spinLively = false }
+            if spinFast { spinFast = false }
+            return
+        }
+        if !spinning {
+            if spinSpeed != 0 || tiltSpeed != 0 {
+                // 관성: 목표가 놓은 속도로 계속 가다가 서서히 멈춘다.
+                spinGoal += spinSpeed * dt
+                tiltGoal += tiltSpeed * dt
+                let decay = exp(-dt * 3.5)
+                spinSpeed *= decay
+                tiltSpeed *= decay
+                if abs(spinSpeed) < 0.05 { spinSpeed = 0 }
+                if abs(tiltSpeed) < 0.05 { tiltSpeed = 0 }
+                if spinSpeed == 0, tiltSpeed == 0 { spinTouchedAt = now; spinFast = false }
+            } else if !spinReturning, !still, now - spinTouchedAt > Self.spinReturnDelay {
+                beginReturn()
+            }
+        }
+        let time = spinReturning ? Self.spinReturn : Self.spinFollow
+        Self.follow(&spin, to: spinGoal, velocity: &spinVelocity, time: time, dt: dt)
+        Self.follow(&tilt, to: tiltGoal, velocity: &tiltVelocity, time: time, dt: dt)
+        let settled = abs(spin - spinGoal) < 0.002 && abs(tilt - tiltGoal) < 0.002 && abs(spinVelocity) < 0.01 && abs(tiltVelocity) < 0.01
+        if spinReturning, settled {
+            resetSpinState()
+        } else if still, settled, !spinning, !spinReturning, spinSpeed == 0, tiltSpeed == 0, spinLively {
+            // 가만히 둔 펫은 돌린 각도에 멈춘 뒤 쉬는 박자로 낮춘다. 각도는 그대로 둔다.
+            spinLively = false
+            spinFast = false
+        }
+        applyTilt()
+    }
+
     func fit(aspect: CGFloat, fill: CGFloat) {
         if displayOnly, let fitted, fitted.model == key, fitted.aspect == aspect, fitted.fill == fill { return }
         // 몸에 걸린 연출(부화 뒤 0.6배에서 커지기, 펫 바꾸기의 0.01배, 졸 때 낮아지기, 기울기)은 빼고 제 크기로 잰다.
         // 연출 도중에 재면 작아진 몸에 맞춰 카메라가 다가간 채 그 값을 기억해, 연출이 끝난 뒤 아기와 새 알이 크게 남았다(2026-11-24).
+        // 숨쉬기, 웅크림, 폴짝을 주는 노드(bounce)도 같이 뺀다. 졸며 웅크린 몸에 맞추면 깬 뒤 펫이 커 보였다(EOLLA-304).
         let (scale, angles) = (body.scale, body.eulerAngles)
+        let (rest, restHeight) = (bounce.scale, bounce.position)
         body.scale = SCNVector3(1, 1, 1)
         body.eulerAngles = SCNVector3Zero
-        let bounds = worldBounds()
+        bounce.scale = SCNVector3(1, 1, 1)
+        bounce.position = SCNVector3Zero
+        // 입은 아이템(모자 등)도 넣어 잰다. 빼면 큰 무대에서 모자 끝이 잘렸다(EOLLA-292).
+        // outfitRoom이 있으면(아이템 화면) 입었든 안 입었든 머리 위에 펫 키의 그만큼을 늘 비워 둔다. 아이템에 포인터를 올려 입어 볼 때마다 펫 크기가 바뀌지 않는다.
+        // 자세를 잇는 중이면 이어 주기가 끝난 자리로 측정한다. 도중의 자리로 맞추면 카메라가 따라 움직였다.
+        var bounds = worldBounds(includingOutfit: true, settled: true)
+        if let outfitRoom {
+            let pet = worldBounds(settled: true)
+            bounds.maxY = max(bounds.maxY, pet.maxY + (pet.maxY - pet.minY) * outfitRoom)
+        }
         body.scale = scale
         body.eulerAngles = angles
+        bounce.scale = rest
+        bounce.position = restHeight
         let height = bounds.maxY - bounds.minY, width = bounds.maxX - bounds.minX
         guard height > 0 else { return }
         let lens = max(height / 2 / fill, width / 2 / 0.85 / aspect, 6)
@@ -1518,24 +2229,40 @@ final class PetSceneController {
     }
 
     func update(modelID: String, color: String, mood: PetMood, reduced: Bool, rare: Bool = false, egg: EggPhase? = nil, walking: Int = 0, meal: PetMeal? = nil, work: PetWork? = nil, petting: Bool = false, craving: [String] = []) {
+        // 가만히 둔 펫(still)은 움직임 줄이기처럼 숨쉬기, 깜빡임, 하품 같은 스스로 하는 동작을 하지 않는다. 끌어 돌리기는 그대로 된다.
+        let reduced = reduced || still
         paint = (color, rare)
         if self.craving.isEmpty, !craving.isEmpty { nextThought = CACurrentMediaTime() + (briskThoughts ? 0.3 : 2) }
         self.craving = craving
         defer { if !driving { stillThought() } }
         if petting != livePetting {
             livePetting = petting
-            // 쓰다듬기가 끝나면 자세와 눈을 다시 맞춘다.
-            previousMood = nil
+            // 앉은 몸은 쓰다듬는 자세를 sitPose가 세기로 옮기므로 눈꺼풀만 맞춘다. 알, 먹이 연출, 움직임 줄이기에서는 전처럼 기분 동작을 다시 건다.
+            // 전에는 늘 기분 동작을 다시 걸어 숨쉬기가 처음부터 다시 시작하고 하던 버릇과 하품이 한 프레임에 끊겼다(EOLLA-304).
+            if driving, key != "egg", mealID == nil { pettingChanged(petting, mood: mood) } else { previousMood = nil }
         }
-        // 놓는 순간: 세워서 들어 올렸던 높이를 바로 낮춘다. 그대로 두면 앉은 모델이 그 높이에서 한 프레임 창 위로 튀어 보인다.
+        // 새 갱신이 오면 떨어지는 동안 미뤄 둔 갱신은 버린다. 아직 떨어지는 중이면 아래에서 새 값으로 다시 미룬다.
+        landingUpdate = nil
         if (liveMood == .held && mood != .held) || (keyIsWalk && walking == 0 && mood != .held) {
             setLook(.rest, until: CACurrentMediaTime() + .random(in: 4...9))
         }
+        // 놓는 순간: 세워 들어 올렸던 몸은 들린 모델 그대로 둔다. 바닥에 닿은 뒷발을 축으로 몸을 앞으로 눕히고(tick, settleDrop),
+        // 다 눕혀 앞발이 닿으면 눌렸다 펴지며 앉은 모델로 잇는다. 전에는 높이를 2.5칸으로 바로 낮추고 세운 몸을 바로 눕혀
+        // 놓는 프레임에 몸 전체가 20에서 50px 내려앉았다(EOLLA-303).
         if liveMood == .held, mood != .held, driving {
-            raise = min(raise, 2.5)
-            rise = 0
-            sway.position.y = raise + lift + swapOffset.y
             releasedAt = CACurrentMediaTime()
+            if keyIsWalk, !keySwims {
+                // 몸을 다 눕히는 시간은 들어 올린 높이에서 중력으로 떨어지는 시간의 85%다. 큰 몸일수록 천천히 넘어간다.
+                let fall = sqrt(2 * max(0, raise) / Self.gravity)
+                drop = Drop(at: releasedAt, rise: rise, turnover: max(0.1, fall * 0.85), tilt: turn.eulerAngles.x, floor: sittingFloor())
+                touchdown = nil
+            } else {
+                // 세우지 않은 몸(바다거북, 알, 네 발 모델이 없는 모습)은 전처럼 놓고 조금 뒤에 눌렸다 펴진다.
+                raise = min(raise, 2.5)
+                rise = 0
+                sway.position.y = raise + lift + swapOffset.y
+                touchdown = (releasedAt + 0.12, 0.14)
+            }
             boost(0.8)
             wasHeld = false
         }
@@ -1565,12 +2292,22 @@ final class PetSceneController {
             // 고양이와 강아지는 몸통이 짧은 들림 전용 자세(-hold)를 쓴다. 걷기 몸을 세우면 상자처럼 길게 늘어났다(2026-11-22).
             : !reduced && mood == .held && Self.hasModel(modelID + "-hold") ? modelID + "-hold"
             : !reduced && mood == .held && Self.hasModel(modelID + "-walk") ? modelID + "-walk" : modelID
+        // 놓아 떨어지는 동안은 들린 모델을 그대로 두고 앉은 모델로 바꾸는 일을 미룬다. 몸을 다 눕히면 tick이 이 갱신을 다시 부른다.
+        // 기분 동작(animate)도 그때 건다. 지금 걸면 자세를 되돌려(resetPose) 세운 몸이 한 프레임 누울 수 있다.
+        if let fall = drop, !fall.turnedOver, keyIsWalk, shown == Self.baseID(key) {
+            landingUpdate = { [weak self] in
+                self?.update(modelID: modelID, color: color, mood: mood, reduced: reduced, rare: rare, egg: egg, walking: walking,
+                             meal: meal, work: work, petting: petting, craving: craving)
+            }
+            applyPaint()
+            return
+        }
         if key != shown {
             arriving = key == "egg" && previousEgg == .hatching
             // 단계가 올라 모델이 바뀔 때는 카메라 크기도 천천히 옮긴다(아기와 꼬마 18, 어른 19.5). 한 프레임에 바뀌면 펫이 툭 작아졌다.
             let base = Self.baseID
             growing = !reduced && !switching && !key.isEmpty && key != "egg" && base(key) != base(shown)
-            rebuild(shown)
+            rebuild(shown, sitting: true)
             growing = false
             key = shown
             previousMood = nil
@@ -1619,6 +2356,198 @@ final class PetSceneController {
         if switching { switching = false; if !scene.isPaused { popIn() } }
     }
 
+    // 입은 치장 아이템들(EOLLA-292, PetOutfits). 자리마다 하나씩 여럿이다. 바뀌면 지금 머리에 바로 입히고, 모델이 바뀔 때(rebuild)마다 새 머리에 다시 입힌다.
+    private var outfits: [PetWornOutfit] = []
+    // 무대 맞춤에서 머리 위에 늘 비워 둘 높이(펫 키에 대한 비율). 아이템 화면만 준다. 바뀌면 다시 잰다.
+    var outfitRoom: CGFloat? {
+        didSet { if outfitRoom != oldValue { fitted = nil } }
+    }
+    // 가만히 앉아 있는 펫(아이템 화면). 스스로 움직이지 않고, 끌어 돌린 각도를 저절로 되돌리지 않는다(resetSpin으로만 되돌린다).
+    var still = false {
+        didSet { if still != oldValue { previousMood = nil; refreshFrameRate() } }
+    }
+    // 되돌리기를 누른 횟수(PetSceneView.spinResets). 바뀔 때마다 한 번 되돌린다.
+    var spinResets = 0
+    func dress(_ list: [PetWornOutfit]) {
+        guard list != outfits else { return }
+        outfits = list
+        dressHead()
+    }
+
+    // 머리에 붙은 아이템을 모두 떼고 지금 아이템들을 앉은 모델 기준으로 만들어 붙인다. 도감 그림자와 알은 입지 않는다.
+    // 아이템마다 정한 부위(PetOutfit.part, 기본 머리)에 붙인다. 목줄은 걷기 자세에서 걷기 모델로 맞춘다(PetOutfits.fitsPose).
+    // 흔들리는 마디(모자 끝, 방울)는 흔들림 목록(swayBobs)에 올린다. 자세를 바꿀 때마다 새로 입히므로 흔들리던 만큼을 넘겨받는다.
+    private func dressHead(_ id: String? = nil) {
+        releaseSway()
+        for part in PetOutfits.attachParts {
+            for node in parts[part]?.childNodes ?? [] where node.name == "outfit" { node.removeFromParentNode() }
+        }
+        // 무대 맞춤(fit)이 아이템까지 넣어 다시 측정하게 한다.
+        fitted = nil
+        let id = id ?? key
+        guard !silhouette, !id.isEmpty, id != "egg", let base = Self.model(Self.baseID(id)) else { return }
+        for worn in outfits {
+            guard let outfit = PetOutfits.find(worn.item), !PetOutfits.hidden(outfit, pose: id), let parent = parts[outfit.part] else { continue }
+            let model = PetOutfits.fitsPose(outfit, pose: id) ? Self.model(id) ?? base : base
+            guard let made = PetOutfits.node(outfit, base: model, size: worn.size) else { continue }
+            parent.addChildNode(made.node)
+            for joint in made.joints {
+                guard let node = made.node.childNode(withName: joint.name, recursively: true) else { continue }
+                swayBobs.append(SwayBob(key: "\(outfit.id)/\(joint.name)", node: node, tip: joint.tip, sway: joint.sway))
+            }
+        }
+    }
+
+    // MARK: 치장 흔들림(EOLLA-302)
+    // 모자 끝과 방울이 몸을 늦게 따라오며 살랑살랑 출렁인다(사용자 요청, 2026-12-09).
+    // 마디 끝을 장면 좌표의 점 하나로 두고, 쉴 때 끝 자리로 당기는 용수철, 그 자리와의 빠르기 차이를 줄이는 감쇠,
+    // 꾸준히 움직일 때 반대로 미는 바람을 준다. 값은 PetOutfits의 흔들림 성질(santaBody 등)에 있다.
+    // 점은 마디 축에서 늘 같은 거리에 두고, 쉴 때 방향에서 limit보다 많이 벗어나지 못하게 막는다. 마디 노드는 쉴 때 방향을 지금 방향으로 돌린다.
+    private struct SwayBob {
+        // 아이템 id와 마디 이름. 다시 입혀도 같은 마디가 흔들림을 넘겨받는다.
+        let key: String
+        weak var node: SCNNode?
+        let tip: SIMD3<Float>
+        let sway: PetSway
+        // 끝의 자리와 빠르기. 장면 좌표에 바탕화면 창이 화면에서 옮겨진 만큼을 더한 좌표다.
+        var point = SIMD3<Float>.zero
+        var velocity = SIMD3<Float>.zero
+        // 앞 프레임의 쉴 때 끝 자리와 축 자리. 처음에는 없다.
+        var rest: SIMD3<Float>?
+        var pivot = SIMD3<Float>.zero
+        // 앞 프레임에 쉴 때 끝 자리가 움직인 빠르기. 다시 입힐 때 넘겨줄 흔들림을 이것에 대한 빠르기로 센다.
+        var drift = SIMD3<Float>.zero
+        // 쉴 때 자리가 한 번에 옮겨진 다음 프레임에 이어 갈 빠르기(쉴 때 자리가 움직이는 빠르기에 대한 값).
+        var resume: SIMD3<Float>?
+        // 축이 꾸준히 움직이는 빠르기(0.25초로 고른 값). 바람처럼 끝을 그 반대로 민다.
+        var wind = SIMD3<Float>.zero
+        // 노드에 마지막으로 준 끝 방향(부모 좌표). 거의 같으면 노드를 다시 쓰지 않는다.
+        var shown: SIMD3<Float>?
+    }
+    private var swayBobs: [SwayBob] = []
+    // 다시 입힐 때 넘겨줄 흔들림(쉴 때 자리에서 벗어난 만큼, 쉴 때 자리가 움직이는 빠르기에 대한 빠르기, 바람).
+    private var swayCarry: [String: (offset: SIMD3<Float>, relative: SIMD3<Float>, wind: SIMD3<Float>)] = [:]
+    private var swayMirror: CGFloat = 1
+
+    private func releaseSway() {
+        swayCarry = [:]
+        for bob in swayBobs {
+            if let rest = bob.rest { swayCarry[bob.key] = (bob.point - rest, bob.velocity - bob.drift, bob.wind) }
+        }
+        swayBobs = []
+    }
+
+    // 흔들림을 멈추고 마디를 모두 쉴 때 방향으로 되돌린다. 프레임 구동을 끌 때(동작 줄이기, 그리기 멈춤) 부른다.
+    private func resetSway() {
+        for index in swayBobs.indices {
+            swayBobs[index].node?.simdOrientation = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+            swayBobs[index].rest = nil
+            swayBobs[index].shown = nil
+            swayBobs[index].wind = .zero
+        }
+        swayCarry = [:]
+    }
+
+    // 프레임 구동(tick) 끝에서 부른다. 자세, 고개, 방향을 모두 정한 뒤라 마디의 부모 자리가 이번 프레임의 자리다.
+    // 바탕화면 펫은 창을 옮겨 걷고 들려 다니므로 창이 옮겨진 만큼을 더한다. 그래야 걸을 때 끝이 뒤로 처지고 멈추면 앞으로 출렁인다.
+    // 거울상이 바뀌거나(정면을 지나 돌아설 때) 창이 한 번에 멀리 옮겨지면 쉴 때 자리가 한 번에 옮겨진다. 그때는 벗어나 있던 만큼만 이어 가고 빠르기를 더하지 않는다.
+    private func stepSway(dt: CGFloat) {
+        guard !swayBobs.isEmpty, dt > 0 else { return }
+        let h = Float(dt)
+        var shift = SIMD3<Float>.zero
+        if roams, let view, let window = view.window, view.bounds.height > 0, let scale = camera.camera?.orthographicScale {
+            let perPoint = Float(2 * scale / view.bounds.height)
+            shift = SIMD3(Float(window.frame.origin.x) * perPoint, Float(window.frame.origin.y) * perPoint, 0)
+        }
+        let flipped = turn.scale.x != swayMirror
+        swayMirror = turn.scale.x
+        // 화면을 적게 그려도(바탕화면 30장) 같은 움직임이 되도록 240분의 1초 이하로 나눠 셈한다.
+        let steps = max(1, Int((h * 240).rounded(.up)))
+        let step = h / Float(steps)
+        for index in swayBobs.indices {
+            var bob = swayBobs[index]
+            guard let node = bob.node, let parent = node.parent else { continue }
+            let world = parent.simdWorldTransform
+            let linear = simd_float3x3(SIMD3(world.columns.0.x, world.columns.0.y, world.columns.0.z),
+                                       SIMD3(world.columns.1.x, world.columns.1.y, world.columns.1.z),
+                                       SIMD3(world.columns.2.x, world.columns.2.y, world.columns.2.z))
+            let origin = SIMD3(world.columns.3.x, world.columns.3.y, world.columns.3.z) + shift
+            let pivot = origin + linear * node.simdPosition
+            let rest = origin + linear * (node.simdPosition + bob.tip)
+            let length = simd_length(rest - pivot)
+            guard length > 0.01 else { continue }
+            var restVelocity = SIMD3<Float>.zero
+            if let before = bob.rest, !flipped, simd_length(rest - before) < max(12, 900 * h) {
+                restVelocity = (rest - before) / h
+                if let resume = bob.resume {
+                    bob.velocity = restVelocity + resume
+                    bob.resume = nil
+                }
+                let pivotVelocity = (pivot - bob.pivot) / h
+                // 걸음마다 통통 튀는 움직임이나 빠르게 돌아서는 움직임은 거르고, 바탕화면을 걷거나 끌려다니는 꾸준한 움직임만 남긴다.
+                // 공기 저항을 끝의 빠르기에 그대로 걸면 걸음의 들썩임과 돌아서기까지 키워 끝이 한계까지 튕겼다.
+                bob.wind += (pivotVelocity - bob.wind) * min(1, h / 0.25)
+                let w = 2 * Float.pi * bob.sway.frequency
+                let k = w * w, c = 2 * bob.sway.damping * w
+                var p = bob.point, v = bob.velocity
+                for s in 1...steps {
+                    let f = Float(s) / Float(steps)
+                    let target = before + (rest - before) * f
+                    let center = bob.pivot + (pivot - bob.pivot) * f
+                    v += (k * (target - p) - c * (v - restVelocity) - bob.sway.drag * bob.wind) * step
+                    p += v * step
+                    let arm = p - center
+                    let reach = simd_length(arm)
+                    if reach > 1e-5 {
+                        let direction = arm / reach
+                        p = center + direction * length
+                        v -= direction * simd_dot(v - pivotVelocity, direction)
+                    }
+                }
+                bob.point = p
+                bob.velocity = v
+            } else {
+                // 처음이거나 쉴 때 자리가 한 번에 옮겨졌다. 벗어나 있던 만큼(처음이면 앞 자세에서 넘겨받은 흔들림)에서 이어 간다.
+                // 빠르기는 다음 프레임에 쉴 때 자리가 움직이는 빠르기를 알고 나서 맞춘다(resume). 거울상이 바뀐 프레임의 빠르기를
+                // 그대로 두면 몸이 뒤집혀 반대로 움직이는 쉴 때 자리와 크게 어긋나, 돌아설 때마다 끝이 한계까지 튕겼다.
+                if let before = bob.rest {
+                    bob.point = rest + (bob.point - before)
+                    bob.resume = flipped ? .zero : bob.velocity - bob.drift
+                } else {
+                    let carry = swayCarry.removeValue(forKey: bob.key)
+                    bob.point = rest + (carry?.offset ?? .zero)
+                    bob.resume = carry?.relative ?? .zero
+                    bob.wind = carry?.wind ?? .zero
+                }
+                bob.velocity = .zero
+            }
+            bob.drift = restVelocity
+            let resting = (rest - pivot) / length
+            var direction = bob.point - pivot
+            let reach = simd_length(direction)
+            direction = reach > 1e-5 ? direction / reach : resting
+            if simd_dot(direction, resting) < cos(bob.sway.limit) {
+                // 너무 기울면 limit에서 멈추고, 그쪽으로 가던 기운은 반만 남긴다.
+                let axis = simd_cross(resting, direction)
+                direction = simd_length(axis) > 1e-6 ? simd_quatf(angle: bob.sway.limit, axis: simd_normalize(axis)).act(resting) : resting
+                bob.velocity = restVelocity + (bob.velocity - restVelocity) * 0.5
+            } else if simd_distance(direction, resting) < 1e-4, simd_length(bob.velocity - restVelocity) < 1e-3 {
+                // 다 멈추면 쉴 때 자리에 맞춘다. 0에 끝없이 다가가며 매 프레임 노드를 다시 쓰지 않는다.
+                direction = resting
+                bob.velocity = restVelocity
+            }
+            bob.point = pivot + direction * length
+            bob.rest = rest
+            bob.pivot = pivot
+            let shown = simd_normalize(linear.inverse * direction)
+            if bob.shown.map({ simd_distance($0, shown) > 2e-4 }) ?? true {
+                node.simdOrientation = simd_quatf(from: simd_normalize(bob.tip), to: shown)
+                bob.shown = shown
+            }
+            swayBobs[index] = bob
+        }
+    }
+
     // 지금 모델을 팔레트 색으로 칠한다. 색이나 모델이 바뀌었을 때만 다시 칠한다.
     private func applyPaint() {
         let (color, rare) = paint
@@ -1651,6 +2580,8 @@ final class PetSceneController {
     // 자세가 바뀔 때마다(들기, 놓기, 걷기 시작) 다시 재면 그 프레임이 늦는다.
     private struct Shape {
         var back: CGFloat = 0, front: CGFloat = 0, shadowHalf: CGFloat = 6, neck = SCNVector3Zero
+        // 몸통 블록이 빈틈없이 채운 가장 큰 상자(몸통 부위 좌표). 자세를 이을 때 다른 몸통을 이 안에 숨긴다(beginMorph).
+        var core: (lo: SIMD3<Float>, hi: SIMD3<Float>)?
     }
     private static var shapes: [String: Shape] = [:]
     private static func shape(of model: VoxelModel) -> Shape {
@@ -1688,8 +2619,71 @@ final class PetSceneController {
             let forward: Float = model.id.hasSuffix("-hold") ? 1.5 : 0
             shape.neck = SCNVector3(0, CGFloat((bottom + top) / 2 - (near + far) / 2 - forward), CGFloat(front - 1 - low))
         }
+        shape.core = coreBox(torso, pivot: model.pivots["body"] ?? [0, 0, 0])
         shapes[model.id] = shape
         return shape
+    }
+
+    // 블록이 빈틈없이 채운 가장 큰 상자(피벗 기준 좌표). 1칸 크기의 반듯한 블록만 센다.
+    // (y, z) 범위마다 x로 이어진 꽉 찬 단면 수를 세어 부피가 가장 큰 것을 고른다. 어른 바다거북 몸통도 1ms 안쪽이다.
+    nonisolated private static func coreBox(_ cells: [VoxelModel.Cell], pivot: [Float]) -> (lo: SIMD3<Float>, hi: SIMD3<Float>)? {
+        var points: [SIMD3<Int32>] = []
+        points.reserveCapacity(cells.count)
+        for cell in cells where cell.r == nil && cell.s.count == 3 && cell.s.allSatisfy({ $0 >= 0.999 }) && cell.p.count == 3 {
+            let p = SIMD3<Float>(cell.p[0], cell.p[1], cell.p[2])
+            let rounded = p.rounded(.toNearestOrAwayFromZero)
+            guard simd_reduce_max(simd_abs(p - rounded)) < 0.001 else { continue }
+            points.append(SIMD3<Int32>(rounded))
+        }
+        guard let first = points.first, pivot.count == 3 else { return nil }
+        var low = first, high = first
+        for p in points {
+            low = simd_min(low, p)
+            high = simd_max(high, p)
+        }
+        let nx = Int(high.x - low.x) + 1, ny = Int(high.y - low.y) + 1, nz = Int(high.z - low.z) + 1
+        guard nx * ny * nz <= 200_000 else { return nil }
+        // x 단면마다 (y, z) 누적 합. 칸 (y, z)의 값은 그 단면에서 y 이하, z 이하인 블록 수다.
+        let row = nz + 1, slice = (ny + 1) * row
+        var sums = [Int32](repeating: 0, count: nx * slice)
+        for p in points {
+            sums[Int(p.x - low.x) * slice + (Int(p.y - low.y) + 1) * row + Int(p.z - low.z) + 1] = 1
+        }
+        for x in 0..<nx {
+            for y in 1...ny {
+                for z in 1...nz {
+                    let i = x * slice + y * row + z
+                    sums[i] += sums[i - row] + sums[i - 1] - sums[i - row - 1]
+                }
+            }
+        }
+        var best = 0
+        var found = (x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0)
+        for y0 in 0..<ny {
+            for y1 in y0..<ny {
+                for z0 in 0..<nz {
+                    for z1 in z0..<nz {
+                        let area = (y1 - y0 + 1) * (z1 - z0 + 1)
+                        guard area * nx > best else { continue }
+                        var run = 0
+                        for x in 0..<nx {
+                            let base = x * slice
+                            let count = sums[base + (y1 + 1) * row + z1 + 1] - sums[base + y0 * row + z1 + 1] - sums[base + (y1 + 1) * row + z0] + sums[base + y0 * row + z0]
+                            run = Int(count) == area ? run + 1 : 0
+                            if run * area > best {
+                                best = run * area
+                                found = (x - run + 1, x, y0, y1, z0, z1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        guard best > 0 else { return nil }
+        let origin = SIMD3<Float>(Float(low.x), Float(low.y), Float(low.z)) - SIMD3(pivot[0], pivot[1], pivot[2])
+        let lo = origin + SIMD3(Float(found.x0), Float(found.y0), Float(found.z0)) - 0.5
+        let hi = origin + SIMD3(Float(found.x1), Float(found.y1), Float(found.z1)) + 0.5
+        return (lo, hi)
     }
 
     // 날씨는 기분 및 자세와 별개로 유지해 들기와 먹기에도 끊기지 않는다.
@@ -1751,6 +2745,7 @@ final class PetSceneController {
     // 장면을 멈추기 직전에 부른다. 멈춘 장면에서는 동작이 진행되지 않아, 연출 도중의 모습(줄어드는 앞 모델, 작게 줄인 새 모델, 환한 빛)이
     // 다시 움직일 때까지 그대로 남는다. 관리 창이 뒤에 있을 때 부화하면 알과 아기가 겹친 채 멈춰 보였다(EOLLA-30). 끝난 모습으로 바로 옮긴다.
     private func settleTransitions() {
+        effects.clearBursts()
         let busy = !leaving.isEmpty || body.action(forKey: "arrive") != nil || body.action(forKey: "popIn") != nil
         guard busy else { return }
         for node in leaving { node.removeAllActions(); node.removeFromParentNode() }
@@ -1764,10 +2759,445 @@ final class PetSceneController {
         effects.clear(preservingWeather: true)
     }
 
-    private func rebuild(_ id: String) {
+    // MARK: 자세 이어 주기
+    // 자세 모델이 바뀌는 순간(걷다가 앉기, 앉았다 일어나 걷기, 깨어나 앉기, 앉았다 잠들기, 들렸다 내려앉기) 앞 모델에서 보이던 부위를
+    // 새 모델의 같은 부위로 이어 옮긴다. 전에는 앉을 때만 이어 주고 먹으러 일어서거나 돌아다니기 시작할 때는 한 프레임에 바꿨다.
+    // 앉는 동안에도 걷던 몸통을 0.7 지점에서 앉은 몸통으로 한 프레임에 바꾸고, 꼬리는 머리 위로 휘돌아 넘어갔다
+    // (2026-12-09 실제 시각 렌더링으로 측정, 한 프레임에 몸통이 50에서 105px, 꼬리가 200px 가까이 튐).
+    // 1. 머리와 앞발(앉은 팔과 걷는 앞다리)은 앞 부위의 자리, 기울기, 크기에서 새 자리로 옮긴다.
+    // 2. 몸통은 둘을 같이 둔다. 새 몸통은 앞 몸통 안쪽 상자(Shape.core)에 숨은 크기에서 커지고, 앞 몸통은 새 몸통 안쪽 상자로 줄어 사라진다.
+    //    처음에는 새 몸통이, 끝에는 앞 몸통이 다른 몸통 안에 숨어 있어 바꾸는 순간이 보이지 않는다. 반투명하게 겹치면 블록 안쪽 면이 비친다.
+    // 3. 꼬리도 둘을 같이 두고 뿌리를 축으로 옆으로만 돌린다. 앞 꼬리는 줄고 새 꼬리는 자란다. 위아래로 같이 돌리면 머리 위로 넘어갔다.
+    // 4. 짝이 없는 앞 부위(앉을 때의 뒷다리, 잠들 때의 팔)는 새 몸통 안으로 접혀 들어가고, 짝이 없는 새 부위(일어설 때의 뒷다리)는 앞 몸통 안에서 펴져 나온다.
+    //    전에는 고양이와 강아지만 뒷다리를 접어서 도마뱀과 바다거북은 앉는 순간 뒷다리가 사라졌다.
+    // 계산은 bounce 좌표(거울상과 숨쉬기를 뺀 펫 모델 좌표)에서 한다. 새 부위는 관절 노드에 담아 옮기고, 끝나면 몸에 바로 붙인다.
+    // 블록 캐릭터답게 짧게 잇는다(EOLLA-304). 걷다 앉을 때 0.2초, 일어설 때 0.16초에 자세를 바꾸고 몸 전체가 통 눌렸다 펴진다(plopSquash).
+    // 잠들 때와 깰 때는 0.42초와 0.32초로 조금 느리고 작게 눌린다. 전에는 앉기에 0.58에서 0.78초를 들여 뒷다리를 접고 몸통을 숙이는
+    // 중간 모습이 다 보여 사실적인 동물처럼 보였다(사용자 제보).
+    // 먹이 연출에서 먹이로 일어서고 다 먹고 앉을 때는 잇지 않고 처음처럼 모델을 바로 바꾼다(startMeal, endMeal, EOLLA-306).
+
+    // 이동, 회전, 축 크기로 나눈 변환. 두 자세 사이를 이을 때 셋을 따로 섞는다.
+    private struct MorphPose {
+        var t: SIMD3<Float>
+        var r: simd_quatf
+        var s: SIMD3<Float>
+
+        init(t: SIMD3<Float>, r: simd_quatf = simd_quatf(real: 1, imag: .zero), s: SIMD3<Float> = SIMD3(repeating: 1)) {
+            self.t = t
+            self.r = r
+            self.s = s
+        }
+
+        // 회전과 축 크기로 된 행렬에서 읽는다. 부모의 고르지 않은 크기(숨쉬기) 때문에 생기는 작은 기울어짐은 버린다.
+        init(_ m: simd_float4x4) {
+            let c0 = SIMD3<Float>(m.columns.0.x, m.columns.0.y, m.columns.0.z)
+            let c1 = SIMD3<Float>(m.columns.1.x, m.columns.1.y, m.columns.1.z)
+            let c2 = SIMD3<Float>(m.columns.2.x, m.columns.2.y, m.columns.2.z)
+            let x = simd_length(c0) > 1e-6 ? simd_normalize(c0) : SIMD3<Float>(1, 0, 0)
+            let side = c1 - simd_dot(c1, x) * x
+            let y = simd_length(side) > 1e-6 ? simd_normalize(side) : SIMD3<Float>(0, 1, 0)
+            let z = simd_cross(x, y)
+            t = SIMD3(m.columns.3.x, m.columns.3.y, m.columns.3.z)
+            r = simd_normalize(simd_quatf(simd_float3x3(x, y, z)))
+            s = SIMD3(simd_length(c0), simd_length(c1), simd_dot(c2, z))
+        }
+
+        var matrix: simd_float4x4 {
+            var m = simd_float4x4(r)
+            m.columns.0 *= s.x
+            m.columns.1 *= s.y
+            m.columns.2 *= s.z
+            m.columns.3 = SIMD4(t.x, t.y, t.z, 1)
+            return m
+        }
+
+        // 부위 좌표에서 먼저 상자 맞춤(축 크기와 이동)을 하고 이 변환을 하는 변환.
+        func fitted(_ fit: (t: SIMD3<Float>, s: SIMD3<Float>)) -> MorphPose {
+            MorphPose(t: t + r.act(s * fit.t), r: r, s: s * fit.s)
+        }
+
+        static func mix(_ a: MorphPose, _ b: MorphPose, _ w: Float) -> MorphPose {
+            MorphPose(t: simd_mix(a.t, b.t, SIMD3(repeating: w)), r: simd_slerp(a.r, b.r, w), s: simd_mix(a.s, b.s, SIMD3(repeating: w)))
+        }
+    }
+
+    private struct MorphTrack {
+        // 옮기는 노드. 새 부위면 그 부위를 담은 관절, 앞 부위면 그 부위 노드 자체다.
+        let node: SCNNode
+        // 새 부위의 피벗(몸 좌표). 관절 변환은 부위 자세에서 피벗만큼 되돌린 것이다. 앞 부위면 nil이다.
+        let pivot: SIMD3<Float>?
+        let from: MorphPose
+        let to: MorphPose
+        let delay: Float
+        // 꼬리: 앞 꼬리가 뻗은 옆 방향에서 새 꼬리가 뻗은 옆 방향을 뺀 각도. 있으면 뿌리를 축으로 옆으로 돌리며 크기를 바꾼다.
+        var sweep: Float? = nil
+        // 꼬리: 돌아서느라 꼬리를 넘길 때 이 꼬리를 몸 바로 뒤로 보내는 각도(tuckAngle, 처음 방향 기준).
+        var back: Float = 0
+        // 보이는 진행 구간(0에서 1). 잠들고 깰 때 머리를 이어 주는 도중에 앞 머리에서 새 머리로 바꿔 보인다.
+        var shown: (from: Float, to: Float)? = nil
+        // 앞 부위가 대신 보이는 새 부위의 이름. 새 부위가 숨은 동안 그 자리를 잡을 때(captureMorph) 쓰고, 새 부위의 각도를 같이 받는다.
+        var part: String? = nil
+    }
+
+    private var morphTracks: [MorphTrack] = []
+    private var morphAt: CFTimeInterval = 0
+    private var morphDuration: Float = 0
+    // 자세를 바꾸며 몸 전체(sway)가 눌렸다 펴지는 것. 앉기(sit)와 눕기(lie)는 눌렸다가 살짝 튀어 오르고,
+    // 일어서기(stand)와 깨어 앉기(rise)는 늘어났다가 살짝 내려앉는다. 줄어드는 사인 곡선이라 0에서 시작해 0으로 잦아든다.
+    private enum Plop { case sit, stand, lie, rise }
+    private var plop: (at: CFTimeInterval, kind: Plop)?
+
+    private func plopSquash(_ now: CFTimeInterval) -> CGFloat {
+        guard let plop else { return 1 }
+        let u = CGFloat(now - plop.at)
+        // 세기(위아래 비율), 줄어드는 시간 상수, 한 번 눌렸다 펴지는 주기(초).
+        let (amount, decay, period): (CGFloat, CGFloat, CGFloat) = switch plop.kind {
+        case .sit: (-0.16, 0.13, 0.34)
+        case .stand: (0.1, 0.12, 0.3)
+        case .lie: (-0.07, 0.22, 0.6)
+        case .rise: (0.06, 0.2, 0.5)
+        }
+        guard u > 0, u < decay * 6 else {
+            if u >= decay * 6 { self.plop = nil }
+            return 1
+        }
+        return 1 + amount * exp(-u / decay) * sin(2 * .pi * u / period)
+    }
+
+    // 앞 자세. 부위 노드와 화면에 보이던 변환(bounce 좌표)을 모델을 바꾸기 전에 잡아 둔다.
+    // 앞 모델을 장면에서 뗀 뒤에는 presentation 값을 믿을 수 없다. 전에는 뗀 뒤에 읽어 헤엄치던 바다거북이 앉는 순간 바닥으로 20에서 30px 떨어졌다.
+    private struct MorphSource {
+        let key: String
+        let nodes: [String: SCNNode]
+        let seen: [String: simd_float4x4]
+        // 이어 주던 도중에 다시 바뀌면 아직 보이던 앞 부위들. 새 몸통 안으로 마저 접어 넣는다.
+        let extras: [(node: SCNNode, seen: simd_float4x4)]
+    }
+
+    private static let morphParts = ["body", "head", "tail", "armL", "armR", "legFL", "legFR", "legBL", "legBR"]
+    // 앉은 팔과 걷는 앞다리는 같은 부위로 본다.
+    private static let morphPartner = ["armL": "legFL", "armR": "legFR", "legFL": "armL", "legFR": "armR"]
+
+    // 같은 펫의 자세끼리만 잇는다. 들어 올리는 순간(들림 자세로 바뀔 때)은 손에 바로 붙어야 하므로 잇지 않는다.
+    private func canMorph(into id: String) -> Bool {
+        guard driving, !scene.isPaused, !switching, !arriving, !key.isEmpty, key != "egg", key != id else { return false }
+        let base = Self.baseID(id)
+        guard Self.baseID(key) == base else { return false }
+        if id == base { return true }
+        return key == base && (id == base + "-walk" || id == base + "-sleep")
+    }
+
+    private func captureMorph() -> MorphSource {
+        // 숨쉬기 노드(bounce) 좌표로 잡는다. 새 몸도 같은 노드 아래에 붙으므로 그때의 숨과 웅크림이 두 번 곱해지지 않는다.
+        let inverse = bounce.presentation.simdWorldTransform.inverse
+        // 들린 몸도 보이던 자세 그대로 잡는다. 놓으면 바닥에 닿을 때까지 몸을 눕힌 뒤 바꾸므로(tick의 dropping) 네 발로 선 자세에서 잇는다.
+        // 전에는 세우기 전 자세를 따로 만들어 이었는데, 놓는 순간 바로 바꿔 세운 몸이 한 프레임에 누웠다.
+        var seen: [String: simd_float4x4] = [:]
+        var nodes = parts
+        for name in Self.morphParts {
+            guard let node = parts[name], !node.isHidden, node.geometry != nil else { continue }
+            // 잠들거나 깨는 앞쪽 절반에는 새 머리가 숨고 앞 머리가 보인다. 보이는 쪽을 잡는다.
+            if node.parent?.isHidden == true {
+                guard let stand = morphTracks.first(where: { $0.part == name && !$0.node.isHidden }) else { continue }
+                nodes[name] = stand.node
+                seen[name] = inverse * stand.node.presentation.simdWorldTransform
+                continue
+            }
+            seen[name] = inverse * node.presentation.simdWorldTransform
+        }
+        let extras = morphTracks.filter { $0.pivot == nil && $0.part == nil && !$0.node.isHidden }.map { ($0.node, inverse * $0.node.presentation.simdWorldTransform) }
+        return MorphSource(key: key, nodes: nodes, seen: seen, extras: extras)
+    }
+
+    private func finishMorph() {
+        guard !morphTracks.isEmpty else { return }
+        for track in morphTracks {
+            // 새 부위는 관절에서 꺼내 몸에 바로 붙인다(자리는 피벗 그대로다). 앞 부위는 뗀다.
+            if track.pivot != nil, let node = track.node.childNodes.first { body.addChildNode(node) }
+            track.node.removeFromParentNode()
+        }
+        morphTracks.removeAll()
+    }
+
+    private func beginMorph(from source: MorphSource, id: String) {
+        finishMorph()
+        guard let model = Self.model(id) else { return }
+        let dog = id.hasPrefix("dog-")
+        let standing = id.hasSuffix("-walk")
+        let kind: Plop = standing ? .stand : id.hasSuffix("-sleep") ? .lie : source.key.hasSuffix("-sleep") ? .rise : .sit
+        // 거북이 잠들고 깰 때: 등딱지는 그대로 두고 머리와 팔다리가 제 구멍으로 쏙(0.22초) 들어가고 쏙(0.26초) 나온다. 그때 등딱지가 살짝 눌렸다 튄다(plop).
+        // 다른 종처럼 몸을 새 몸 상자에 맞춰 줄이면 등딱지째 쪼그라들었다 커져 보였고, 0.7초에 천천히 빨려 들어가면 징그러워 보였다.
+        // 몸에 붙은 뒷다리는 따로 움직일 수 없어 가운데(55%)에서 잠든 몸으로 바꿔 함께 들어간다(사용자 결정, 2026-12-17).
+        let shell = id.hasPrefix("turtle-") && (kind == .lie || kind == .rise)
+        morphDuration = switch kind {
+        case .stand: 0.16
+        case .sit: 0.2
+        case .lie: shell ? 0.22 : 0.42
+        case .rise: shell ? 0.26 : 0.32
+        }
+        morphAt = CACurrentMediaTime()
+        // 놓아 내려앉을 때(drop)는 바닥에 닿아 눌리는 것(touchdown)이 이미 있으므로 더 누르지 않는다.
+        plop = drop == nil ? (morphAt, kind) : nil
+        // bounce 좌표를 새 몸(body) 좌표로 옮긴다. 막 만든 새 몸은 가운데 맞춤(x)만 옮겨져 있다.
+        let shift = SIMD3<Float>(-Float(body.position.x), 0, 0)
+        func local(_ m: simd_float4x4) -> MorphPose {
+            var pose = MorphPose(m)
+            pose.t += shift
+            return pose
+        }
+        func box(_ node: SCNNode) -> (lo: SIMD3<Float>, hi: SIMD3<Float>)? {
+            guard let (lo, hi) = node.geometry?.boundingBox, lo.x <= hi.x else { return nil }
+            return (SIMD3<Float>(lo), SIMD3<Float>(hi))
+        }
+        // 몸통 안쪽 상자(부위 좌표). 블록으로 측정할 수 없으면 몸통 상자의 가운데 30%로 둔다.
+        func core(of model: VoxelModel?, part: SCNNode) -> (lo: SIMD3<Float>, hi: SIMD3<Float>)? {
+            if let model, let core = Self.shape(of: model).core { return core }
+            guard let (lo, hi) = box(part) else { return nil }
+            let mid = (lo + hi) / 2, half = (hi - lo) * 0.15
+            return (mid - half, mid + half)
+        }
+        let newBody = parts["body"], oldBody = source.nodes["body"]
+        let newCore = newBody.flatMap { core(of: model, part: $0) }
+        let oldCore = oldBody.flatMap { core(of: Self.model(source.key), part: $0) }
+        let newBodyPivot = newBody.map { SIMD3<Float>($0.simdPosition) } ?? .zero
+        // 접어 넣는 곳은 새 몸통 안쪽 상자를 조금 줄인 곳, 펴져 나오는 곳은 앞 몸통 안쪽 상자를 그때 보이던 자리로 옮긴 곳이다.
+        let foldBox = newCore.map { (lo: $0.lo + newBodyPivot + 0.4, hi: $0.hi + newBodyPivot - 0.4) }
+        let unfoldBox: (lo: SIMD3<Float>, hi: SIMD3<Float>)? = {
+            guard let core = oldCore, let seen = source.seen["body"] else { return nil }
+            let m = local(seen).matrix
+            var lo = SIMD3<Float>(repeating: .infinity), hi = SIMD3<Float>(repeating: -.infinity)
+            for i in 0..<8 {
+                let corner = SIMD3<Float>(i & 1 == 0 ? core.lo.x : core.hi.x, i & 2 == 0 ? core.lo.y : core.hi.y, i & 4 == 0 ? core.lo.z : core.hi.z)
+                let p = m * SIMD4(corner.x, corner.y, corner.z, 1)
+                lo = simd_min(lo, SIMD3(p.x, p.y, p.z))
+                hi = simd_max(hi, SIMD3(p.x, p.y, p.z))
+            }
+            return (lo + 0.4, hi - 0.4)
+        }()
+        func inside(_ p: SIMD3<Float>, _ box: (lo: SIMD3<Float>, hi: SIMD3<Float>)?) -> SIMD3<Float> {
+            guard let box else { return p }
+            return simd_clamp(p, simd_min(box.lo, box.hi), simd_max(box.lo, box.hi))
+        }
+        // 앞 부위를 새 몸에 옮겨 단다. 걸려 있던 동작과 치장은 뗀다. 치장은 새 부위에 새로 입혔다(dressHead).
+        // 걷던 몸통의 치장을 그대로 두면 앉은 몸통의 치장과 둘로 겹쳤다(EOLLA-300).
+        // 앞 머리를 새 머리와 번갈아 보일 때(keepOutfit)는 치장을 그대로 둔다. 둘이 한꺼번에 보이지 않으므로 겹치지 않는다.
+        func adopt(_ node: SCNNode, keepOutfit: Bool = false) {
+            node.removeAllActions()
+            node.removeAllAnimations()
+            if !keepOutfit { for child in node.childNodes where child.name == "outfit" { child.removeFromParentNode() } }
+            body.addChildNode(node)
+        }
+        let hidden: Float = 0.9
+        let bodyDelay: Float = dog && !standing ? 0.1 : 0
+        let tailDelay: Float = standing ? 0.08 : 0.14
+        var tracks: [MorphTrack] = []
+        var used = Set<String>()
+        for name in Self.morphParts {
+            guard let node = parts[name], !node.isHidden, let newBox = box(node) else { continue }
+            let pivot = SIMD3<Float>(node.simdPosition)
+            let rest = MorphPose(t: pivot)
+            let match = source.seen[name] != nil ? name : Self.morphPartner[name].flatMap { source.seen[$0] != nil ? $0 : nil }
+            let joint = SCNNode()
+            body.addChildNode(joint)
+            joint.addChildNode(node)
+            guard let match, let old = source.nodes[match], let seen = source.seen[match], let oldBox = box(old) else {
+                if shell {
+                    // 거북이 깰 때 팔과 꼬리는 제 구멍 안쪽에서 밀려 나온다.
+                    tracks.append(MorphTrack(node: joint, pivot: pivot, from: MorphPose(t: SIMD3(pivot.x * 0.4, pivot.y, pivot.z * 0.4), s: SIMD3(repeating: 0.8)), to: rest, delay: name == "head" ? 0.1 : 0))
+                    continue
+                }
+                // 짝이 없는 새 부위는 앞 몸통 안에서 작게 시작해 펴져 나온다.
+                tracks.append(MorphTrack(node: joint, pivot: pivot, from: MorphPose(t: inside(pivot, unfoldBox), s: SIMD3(repeating: 0.1)), to: rest, delay: 0))
+                continue
+            }
+            used.insert(match)
+            let from = local(seen)
+            if shell {
+                // 등딱지 안쪽(몸 가운데 쪽)으로 당긴 자리. 부위 뿌리를 가운데로 60% 옮기고 조금 줄이면 등딱지에 가려 구멍으로 들어가 보인다.
+                func tucked(_ p: SIMD3<Float>) -> SIMD3<Float> { SIMD3(p.x * 0.4, p.y, p.z * 0.4) }
+                switch name {
+                case "body":
+                    // 몸은 줄이지 않고 자리(앉은 몸이 든 높이)만 옮긴다. 잠들 때는 가운데까지 앞 몸이, 깰 때는 처음부터 새 몸이 보인다.
+                    var new = MorphTrack(node: joint, pivot: pivot, from: MorphPose(t: from.t, r: from.r, s: from.s), to: rest, delay: 0)
+                    new.shown = kind == .lie ? (0.55, 2) : (0, 2)
+                    tracks.append(new)
+                    adopt(old)
+                    var gone = MorphTrack(node: old, pivot: nil, from: from, to: MorphPose(t: pivot, r: from.r, s: from.s), delay: 0)
+                    gone.shown = kind == .lie ? (0, 0.55) : (2, 3)
+                    tracks.append(gone)
+                case "head" where kind == .lie:
+                    // 잠든 머리는 등딱지 속 한 칸이라 그대로 숨겨 두고, 앞 머리를 목 구멍으로 넣는다.
+                    var new = MorphTrack(node: joint, pivot: pivot, from: rest, to: rest, delay: 0)
+                    new.shown = (1, 2)
+                    tracks.append(new)
+                    adopt(old)
+                    // 아기는 머리가 등딱지만 해서 끝까지 얼굴이 보이다 툭 사라졌다. 더 작게 줄이고 거의 다 들어간 뒤(85%)에 감춘다.
+                    var tuck = MorphTrack(node: old, pivot: nil, from: from, to: MorphPose(t: tucked(from.t), r: from.r, s: from.s * 0.35), delay: 0)
+                    tuck.shown = (0, 0.85)
+                    tracks.append(tuck)
+                case "head":
+                    // 깰 때는 숨은 머리 칸을 바로 감추고 새 머리를 목 구멍 안쪽에서 내민다.
+                    tracks.append(MorphTrack(node: joint, pivot: pivot, from: MorphPose(t: tucked(pivot), s: SIMD3(repeating: 0.35)), to: rest, delay: 0.1))
+                    adopt(old)
+                    var gone = MorphTrack(node: old, pivot: nil, from: from, to: from, delay: 0)
+                    gone.shown = (2, 3)
+                    tracks.append(gone)
+                default:
+                    tracks.append(MorphTrack(node: joint, pivot: pivot, from: MorphPose(t: tucked(pivot), s: SIMD3(repeating: 0.8)), to: rest, delay: 0))
+                    adopt(old)
+                    var gone = MorphTrack(node: old, pivot: nil, from: from, to: from, delay: 0)
+                    gone.shown = (2, 3)
+                    tracks.append(gone)
+                }
+                continue
+            }
+            switch name {
+            case "body":
+                tracks.append(MorphTrack(node: joint, pivot: pivot, from: from.fitted(Self.fit(newBox, into: oldCore ?? oldBox, margin: hidden)), to: rest, delay: bodyDelay))
+                adopt(old)
+                tracks.append(MorphTrack(node: old, pivot: nil, from: from, to: rest.fitted(Self.fit(oldBox, into: newCore ?? newBox, margin: hidden)), delay: bodyDelay))
+            case "tail":
+                let oldCenter = from.r.act(from.s * (oldBox.lo + oldBox.hi) / 2), newCenter = (newBox.lo + newBox.hi) / 2
+                // 둘 다 몸 가운데 줄에 있는 꼬리(등에 말아 올린 꼬리, 짧은 꼬리)는 돌리지 않고 크기만 바꾼다.
+                // 돌리면 뒤로 뻗은 꼬리와 등에 말린 꼬리 사이를 반 바퀴 휘돌았다(차우차우, 포메라니안, 비숑).
+                let turned = Self.centered(oldCenter) && Self.centered(newCenter) ? 0 : Self.sideYaw(oldCenter) - Self.sideYaw(newCenter)
+                let sweep = atan2(sin(turned), cos(turned))
+                tracks.append(MorphTrack(node: joint, pivot: pivot, from: MorphPose(t: from.t), to: rest, delay: tailDelay, sweep: sweep, back: Float(tuckSpan)))
+                adopt(old)
+                tracks.append(MorphTrack(node: old, pivot: nil, from: from, to: MorphPose(t: pivot, r: from.r, s: from.s), delay: tailDelay, sweep: sweep, back: Self.tuckAngle(oldCenter)))
+            default:
+                // 머리와 앞발은 새 부위를 앞 부위 상자에 맞춘 모습에서 시작한다.
+                var track = MorphTrack(node: joint, pivot: pivot, from: from.fitted(Self.fit(newBox, into: oldBox)), to: rest, delay: 0)
+                if name == "head", kind == .lie || kind == .rise {
+                    // 잠든 머리는 앉은 머리와 모양이 달라 첫 프레임에 새 머리로 바꾸면 얼굴이 한 번에 툭 바뀌었다(차우차우, 페르시안, 랙돌, 바다거북, EOLLA-304 측정).
+                    // 앞 머리를 새 머리 자리와 상자로 옮기며 앞쪽 절반 동안 보이고, 새 머리는 가장 빠르게 움직이는 가운데부터 보인다.
+                    // 가운데서는 두 머리가 같은 상자에 있어 모양 차이만 움직임 속에 지나간다.
+                    track.shown = (0.5, 2)
+                    adopt(old, keepOutfit: true)
+                    var stand = MorphTrack(node: old, pivot: nil, from: from, to: rest.fitted(Self.fit(oldBox, into: newBox)), delay: 0)
+                    stand.shown = (0, 0.5)
+                    stand.part = name
+                    tracks.append(stand)
+                }
+                tracks.append(track)
+            }
+        }
+        var leftovers = source.extras
+        for name in Self.morphParts where !used.contains(name) {
+            if let node = source.nodes[name], let seen = source.seen[name] { leftovers.append((node, seen)) }
+        }
+        for (node, seen) in leftovers {
+            let from = local(seen)
+            adopt(node)
+            if shell {
+                // 거북이 잠들 때 팔다리와 꼬리는 제 구멍으로 들어간다.
+                tracks.append(MorphTrack(node: node, pivot: nil, from: from, to: MorphPose(t: SIMD3(from.t.x * 0.4, from.t.y, from.t.z * 0.4), r: from.r, s: from.s * 0.8), delay: 0))
+                continue
+            }
+            tracks.append(MorphTrack(node: node, pivot: nil, from: from, to: MorphPose(t: inside(from.t, foldBox), r: from.r, s: from.s * 0.1), delay: 0))
+        }
+        morphTracks = tracks
+        stepMorph(morphAt)
+        boost(Double(morphDuration) + 0.3)
+    }
+
+    private func stepMorph(_ now: CFTimeInterval) {
+        guard !morphTracks.isEmpty else { return }
+        let progress = morphDuration > 0 ? Float(now - morphAt) / morphDuration : 1
+        guard progress < 1 else { finishMorph(); return }
+        let amount = Float(tuck), tucked = amount * Float(tuckSpan)
+        for track in morphTracks {
+            let u = max(0, min(1, (progress - track.delay) / (1 - track.delay)))
+            let w = u * u * (3 - 2 * u)
+            let pose: MorphPose
+            if let sweep = track.sweep {
+                let old = track.pivot == nil
+                // 꼬리가 처음 방향에서 돈 각도. 새 꼬리는 앞 꼬리 방향에서 제 방향으로 돌아오고, 앞 꼬리는 새 꼬리 방향으로 돈다.
+                let own = old ? -sweep * w : sweep * (1 - w)
+                // 돌아서느라 꼬리를 넘기는 중(tuck)이면 그만큼 몸 바로 뒤로 가는 각도(back)로 당긴다. 다 넘기면 두 꼬리 모두 몸 바로 뒤에 있어
+                // 거울상을 바꿔도 튀지 않는다. 새 꼬리에 넘긴 각도는 tuckTail이 더하므로 관절에서는 뺀다.
+                let angle = own + (track.back - own) * amount
+                // 새 꼬리는 앞쪽 절반에서 자라고 앞 꼬리는 뒤쪽 절반에서 줄어든다. 가운데서 둘이 겹쳐 꼬리 하나처럼 이어진다.
+                let size = old ? 1 - Self.smooth(0.4, 0.92, u) : Self.smooth(0.08, 0.6, u)
+                pose = MorphPose(t: simd_mix(track.from.t, track.to.t, SIMD3(repeating: w)),
+                                 r: simd_quatf(angle: old ? angle : angle - tucked, axis: SIMD3(0, 1, 0)) * track.from.r,
+                                 s: track.from.s * max(0.02, size))
+            } else {
+                pose = .mix(track.from, track.to, w)
+            }
+            var matrix = pose.matrix
+            if let pivot = track.pivot { matrix.columns.3 = matrix * SIMD4(-pivot.x, -pivot.y, -pivot.z, 1) }
+            // 새 머리 대신 보이는 앞 머리는 새 머리에 프레임 구동이 준 각도(졸기, 쓰다듬기)를 같이 받는다. 바꿔 보일 때 기울기가 튀지 않는다.
+            if let part = track.part, let live = parts[part] { matrix = matrix * simd_float4x4(live.simdOrientation) }
+            track.node.simdTransform = matrix
+            if let shown = track.shown {
+                let visible = progress >= shown.from && progress < shown.to
+                if track.node.isHidden == visible { track.node.isHidden = !visible }
+            }
+        }
+    }
+
+    // 이어 주는 동안 몸을 돌리는 정도(0에서 1). 발을 짚은 뒤에 천천히 돌기 시작한다.
+    private func morphTurnWeight(_ now: CFTimeInterval) -> CGFloat {
+        guard !morphTracks.isEmpty, morphDuration > 0 else { return 1 }
+        let x = min(1, max(0, (CGFloat(now - morphAt) / CGFloat(morphDuration) - 0.12) * 2))
+        return x * x * (3 - 2 * x)
+    }
+
+    private func isMorphJoint(_ node: SCNNode) -> Bool {
+        morphTracks.contains { $0.pivot != nil && $0.node === node }
+    }
+
+    // 부위 노드의 변환을 관절(이어 주기)을 뺀 채 root 좌표로 옮긴다. 이어 주기가 끝난 뒤의 자리다.
+    private func settledTransform(of node: SCNNode, to root: SCNNode?) -> simd_float4x4 {
+        var m = node.simdTransform
+        var current = node.parent
+        while let parent = current, parent !== body {
+            if !isMorphJoint(parent) { m = parent.simdTransform * m }
+            current = parent.parent
+        }
+        return body.simdConvertTransform(m, to: root)
+    }
+
+    // 부위 상자(src)를 상자(dst) 안에 맞추는 축 크기와 이동(부위 좌표). margin이 1보다 작으면 그만큼 안쪽으로 줄여 넣는다.
+    private static func fit(_ src: (lo: SIMD3<Float>, hi: SIMD3<Float>), into dst: (lo: SIMD3<Float>, hi: SIMD3<Float>), margin: Float = 1) -> (t: SIMD3<Float>, s: SIMD3<Float>) {
+        let size = simd_max(src.hi - src.lo, SIMD3(repeating: 0.01))
+        let s = simd_clamp((dst.hi - dst.lo) * margin / size, SIMD3(repeating: 0.02), SIMD3(repeating: 4))
+        return ((dst.lo + dst.hi) / 2 - s * (src.lo + src.hi) / 2, s)
+    }
+
+    // 위에서 볼 때 v가 뻗은 옆 방향 각도(앞 +z가 0, 오른쪽 +x가 π/2). 거의 위아래로만 뻗었으면 뒤로 본다.
+    private static func sideYaw(_ v: SIMD3<Float>) -> Float {
+        hypot(v.x, v.z) > 0.3 ? atan2(v.x, v.z) : .pi
+    }
+
+    // 꼬리 가운데(뿌리 기준)가 몸 가운데 줄에 있는지. 거울상을 바꿔도 거의 같은 자리라 넘기거나 돌릴 필요가 없다.
+    private static func centered(_ v: SIMD3<Float>) -> Bool {
+        abs(v.x) < 0.75
+    }
+
+    // 꼬리 가운데를 몸 바로 뒤(-z)로 보내는 옆 방향 회전. 뒤쪽으로 돌아가며, 몸을 뚫지 않게 2.4라디안까지만 돈다.
+    // 가운데 줄에 있는 꼬리는 돌리지 않는다. 등에 말아 올린 꼬리(비숑, 포메라니안)는 가운데가 앞쪽이라 전에는 반 바퀴 가까이 돌았다.
+    private static func tuckAngle(_ center: SIMD3<Float>) -> Float {
+        guard !centered(center) else { return 0 }
+        let side = sideYaw(center)
+        return side >= 0 ? min(2.4, .pi - side) : max(-2.4, -.pi - side)
+    }
+
+    private static func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {
+        let t = max(0, min(1, (x - a) / (b - a)))
+        return t * t * (3 - 2 * t)
+    }
+
+    // sitting이면 같은 펫의 자세끼리 이어 준다(beginMorph). captured는 부르는 쪽(먹이 연출)이 미리 잡아 둔 앞 자세로,
+    // 이때는 먹이 자리를 측정한 뒤에 부르는 쪽이 이어 주기를 시작한다.
+    private func rebuild(_ id: String, sitting: Bool = false, captured: MorphSource? = nil) {
+        let source = captured ?? (sitting && canMorph(into: id) ? captureMorph() : nil)
+        finishMorph()
+        let sit = source != nil
         fitted = nil
         // 멈춘 장면은 presentation이 갱신되지 않아 머리 자리가 마지막으로 그린 때의 값이다. 그 값으로 맞추면 높이가 틀어지므로(EOLLA-261) 이어 주지 않는다.
-        let headBefore = driving && !scene.isPaused && !arriving && !switching && id != key ? headPoint() : nil
+        let headBefore = !sit && driving && !scene.isPaused && !arriving && !switching && id != key ? headPoint() : nil
         effects.clear(preservingWeather: true)
         shownThought = nil
         // 장면이 멈춰 있으면(관리 창이 뒤에 있거나 가려짐) 오므라드는 동작이 진행되지 않아 앞 모델이 새 모델과 겹친 채 남는다(EOLLA-30). 그때는 바로 지운다.
@@ -1778,9 +3208,12 @@ final class PetSceneController {
             shell.removeFromParentNode()
             shell.transform = world
             shell.enumerateHierarchy { node, _ in
-                node.categoryBitMask = PetEffects.effectMask
-                // 앞 펫은 재질을 복사해 둔다. 같은 재질을 쓰면 새 펫의 털색으로 칠해진 채 줄어들었다.
-                if switching, let geometry = node.geometry?.copy() as? SCNGeometry {
+                // 빛은 받되 클릭 판정에서는 빠진다(떨어진 꼬리와 같다). 효과(effectMask)로 두면 조명을 받지 않아
+                // 줄어드는 동안 윗면과 옆면이 한 색으로 납작해 보였다(EOLLA-335).
+                node.categoryBitMask = PetEffects.foodMask
+                // 앞 모델은 재질을 복사해 둔다. 같은 재질을 쓰면 새 펫의 털색으로 칠해진 채 줄어들었다.
+                // 알 껍질도 같다. 복사하지 않으면 아기 색(알이 아닌 칠)으로 다시 칠해져 깨는 순간 껍질 색이 바뀌었다(EOLLA-335).
+                if let geometry = node.geometry?.copy() as? SCNGeometry {
                     geometry.materials = geometry.materials.map { $0.copy() as? SCNMaterial ?? $0 }
                     node.geometry = geometry
                 }
@@ -1789,13 +3222,13 @@ final class PetSceneController {
             // 반투명하게 겹치면 블록 안쪽 면이 비쳐 지저분하므로, 투명도 대신 빠르게 오므라들고 반짝임이 그 순간을 가린다.
             let shrink = SCNAction.scale(to: 0.01, duration: 0.16)
             shrink.timingMode = .easeIn
-            shell.runAction(.sequence([shrink, .removeFromParentNode()]))
+            shell.runThenRemove(shrink)
             leaving = leaving.filter { $0.parent != nil } + [shell]
         } else {
             body.removeFromParentNode()
         }
         body = SCNNode()
-        turn.addChildNode(body)
+        bounce.addChildNode(body)
         parts.removeAll()
         tuckApplied = 0
         guard let model = Self.model(id) else { return }
@@ -1811,7 +3244,8 @@ final class PetSceneController {
             turn.eulerAngles.y = yaw
             mirrorForYaw()
             hasYaw = true
-        } else if !arriving {
+        } else if !arriving && !sit {
+            // 자세 이어 주기(beginMorph)는 부위를 이어 붙여 옮기므로 눌림을 더하지 않는다. 먹고 앉을 때 이중으로 움직였다(EOLLA-287).
             poseAt = CACurrentMediaTime()
         }
         gait = 0
@@ -1820,13 +3254,15 @@ final class PetSceneController {
         // 버리지 않으면 자라거나 펫을 바꿀 때마다 본 모델의 도형과 그래픽 메모리가 쌓였다(출시 전 점검, 2026-11-17).
         let base = Self.baseID(id)
         if built.keys.contains(where: { !Self.samePet($0, base) }) { built = built.filter { Self.samePet($0.key, base) } }
-        for (part, template) in templates(for: model) {
-            let pivot = model.pivots[part] ?? [0, 0, 0]
-            let merged = template.clone()
-            merged.name = part
-            merged.position = SCNVector3(pivot[0], pivot[1], pivot[2])
-            parts[part] = merged
-            body.addChildNode(merged)
+        parts = assemble(model, on: body)
+        basePositions = parts.mapValues(\.position)
+        buddyPlan = model.buddy
+        moveBuddy(0)
+        // 앉은 꼬리를 넘길 각도: 꼬리 가운데(피벗 기준)가 몸 바로 뒤(-z)에 오도록 돌린다. 몸 가운데 줄에 있는 꼬리는 돌리지 않는다.
+        if let (lo, hi) = parts["tail"]?.geometry?.boundingBox {
+            tuckSpan = CGFloat(Self.tuckAngle((SIMD3<Float>(lo) + SIMD3<Float>(hi)) / 2))
+        } else {
+            tuckSpan = 0
         }
         // 바탕화면과 작업실은 앉기, 걷기, 잠 모델을 미리 만들고 그래픽 메모리에도 올려 둔다.
         // 들거나 놓는 순간의 끊김을 줄인다. 관리 화면과 도감은 사용하지 않는 자세를 준비하지 않는다.
@@ -1844,6 +3280,9 @@ final class PetSceneController {
             }
         }
         finishRebuild(id)
+        // key는 rebuild가 끝난 뒤에 바뀌므로 새 모델 이름으로 입힌다.
+        dressHead(id)
+        if let source, captured == nil { beginMorph(from: source, id: id) }
         if let before = headBefore, let after = headPoint() {
             let dx = before.x - after.x, dy = before.y - after.y
             // 너무 멀면(알에서 깨기 등) 맞추지 않는다.
@@ -1957,18 +3396,31 @@ final class PetSceneController {
         return result
     }
 
-    private func finishRebuild(_ id: String) {
-        // 장식 부위는 머리를 부모로 삼아 고개를 움직일 때 함께 따라간다.
-        for name in ["frill", "dewlap", "beard", "eyesClosed", "eyesDroop", "cheek", "tongue"] {
-            if let node = parts[name], let head = parts["head"] {
-                let position = node.position
-                node.removeFromParentNode()
-                node.position = SCNVector3(position.x - head.position.x, position.y - head.position.y, position.z - head.position.z)
+    private static let headDecorations: Set<String> = ["frill", "dewlap", "beard", "eyesClosed", "eyesDroop", "cheek", "tongue"]
+
+    private func assemble(_ model: VoxelModel, on body: SCNNode) -> [String: SCNNode] {
+        var parts: [String: SCNNode] = [:]
+        for (part, template) in templates(for: model) {
+            let pivot = model.pivots[part] ?? [0, 0, 0]
+            let merged = template.clone()
+            merged.name = part
+            merged.position = SCNVector3(pivot[0], pivot[1], pivot[2])
+            parts[part] = merged
+        }
+        // 장식 부위는 머리를 부모로 삼아 고개를 움직일 때 함께 따라간다. 처음부터 머리에 붙인다.
+        // 전에는 몸에 붙였다가 떼어 머리로 옮겼는데, 화면이 깨어난 뒤 장면이 굳은 동안 이 옮기기가 SceneKit 오류
+        // "child is already inserted in a tree"를 냈다(EOLLA-331, 2026-12-14 실기 로그의 호출 기록: updateNSView, frame의 SCNTransaction.commit, 한 번에 장식 수만큼).
+        // 같은 오류 뒤에 장면 트리가 어긋나 앱이 죽은 일이 있어(EOLLA-325) 한 묶음 안에서 같은 노드를 붙였다 떼었다 다시 붙이지 않는다.
+        let head = parts["head"]
+        for (name, node) in parts {
+            if let head, Self.headDecorations.contains(name) {
+                node.position = SCNVector3(node.position.x - head.position.x, node.position.y - head.position.y, node.position.z - head.position.z)
                 head.addChildNode(node)
+            } else {
+                body.addChildNode(node)
             }
         }
         for name in ["crack", "crack2", "peek", "eyesClosed", "eyesDroop", "tongue"] { parts[name]?.isHidden = true }
-        basePositions = parts.mapValues(\.position)
         // 가운데는 꼬리를 빼고 잡는다. 꼬리가 옆으로 긴 앉은 모델(고양이)을 꼬리까지 넣어 맞추면 몸이 한쪽으로 3칸쯤 밀려,
         // 몸을 반대로 돌려 거울상이 바뀌는 순간 그 두 배만큼 옆으로 툭 튀었다(2026-11-16).
         var low = CGFloat.infinity, high = -CGFloat.infinity
@@ -1980,6 +3432,10 @@ final class PetSceneController {
         }
         if low > high { let bounds = body.boundingBox; low = bounds.min.x; high = bounds.max.x }
         body.position.x = -(low + high) / 2
+        return parts
+    }
+
+    private func finishRebuild(_ id: String) {
         // 떨어진 꼬리는 새 모델에서도 바로 숨긴다. 다음 프레임까지 기다리면 꼬리가 잠깐 나타났다 사라진다.
         applyTail(CACurrentMediaTime())
         frame(scale: Self.viewScale(id), height: Self.viewHeight(id), animated: arriving || growing)
@@ -1987,14 +3443,273 @@ final class PetSceneController {
         recenterWeather()
     }
 
+    // MARK: 쉬는 몸 (EOLLA-304)
+    // 앉은 몸의 자세(sitPose)와 숨쉬기 노드(stepRest)는 프레임마다 지금 상태에서 목표로 옮긴다.
+    // 기분 동작(animate)은 목표와 시작 시각만 정하고 자세를 직접 넣지 않는다. 그래서 기분이 바뀌거나 쓰다듬기가 시작하고 끝나도,
+    // 하던 버릇, 기지개, 하품, 숨쉬기가 한 프레임에 끊기거나 처음부터 다시 시작하지 않는다.
+
+    // 0에서 1로 부드럽게 오르는 곡선. 0과 1 밖은 잘라 낸다.
+    private static func smoothstep(_ x: CGFloat) -> CGFloat {
+        let u = min(1, max(0, x))
+        return u * u * (3 - 2 * u)
+    }
+
+    // 오르고(rise) 머물고(hold) 내리는(fall) 세기(0에서 1). 시작 전과 끝난 뒤는 0이다.
+    private static func envelope(_ x: CGFloat, rise: CGFloat, hold: CGFloat, fall: CGFloat) -> CGFloat {
+        guard x > 0, x < rise + hold + fall else { return 0 }
+        if x < rise { return smoothstep(x / rise) }
+        if x < rise + hold { return 1 }
+        return 1 - smoothstep((x - rise - hold) / fall)
+    }
+
+    // 목표로 시간 상수(tau, 초)만큼 다가간다. 초당 그리는 장 수와 상관없이 같은 빠르기다.
+    private static func approach(_ value: CGFloat, _ goal: CGFloat, dt: CGFloat, tau: CGFloat) -> CGFloat {
+        value + (goal - value) * (1 - exp(-dt / tau))
+    }
+
+    private static func approach(_ value: SCNVector3, _ goal: SCNVector3, rate: (x: CGFloat, y: CGFloat, z: CGFloat), dt: CGFloat) -> SCNVector3 {
+        SCNVector3(value.x + (goal.x - value.x) * min(1, dt * rate.x),
+                   value.y + (goal.y - value.y) * min(1, dt * rate.y),
+                   value.z + (goal.z - value.z) * min(1, dt * rate.z))
+    }
+
+    // a에서 b로 w(0에서 1)만큼 섞는다.
+    private static func mix(_ a: SCNVector3, _ b: SCNVector3, _ w: CGFloat) -> SCNVector3 {
+        SCNVector3(a.x + (b.x - a.x) * w, a.y + (b.y - a.y) * w, a.z + (b.z - a.z) * w)
+    }
+
+    private static func orient(_ node: SCNNode, to angles: SCNVector3) {
+        if !SCNVector3EqualToVector3(node.eulerAngles, angles) { node.eulerAngles = angles }
+    }
+
+    // 앉은 몸(졸 때 포함)의 고개, 팔, 꼬리, 몸 기울기와 높이를 맞추고, 털을 부풀린 정도(bounce 크기 배율)를 돌려준다.
+    // 시선, 졸기, 쓰다듬기, 맥북, 품종 버릇, 기지개, 기뻐서 갸웃은 서로 덮어쓰지 않고 세기(0에서 1)로 섞는다.
+    // 전에는 쓰다듬기가 시작하고 끝날 때마다 animate가 자세를 0으로 되돌리고 동작을 처음부터 다시 걸어,
+    // 버릇, 기지개, 하품 도중에 쓰다듬으면 고개와 팔, 몸 크기가 한 프레임에 툭 바뀌었다(사용자 제보).
+    // 고개와 팔은 바탕 자세(headRest, armRest)를 목표로 천천히 옮기고, 빠른 움직임(버릇, 기지개, 갸웃)은 그 위에 더한다.
+    // resume이면(지난 프레임에 들렸거나, 먹었거나, 걸었으면) 부위의 지금 각도에서 이어 간다.
+    private func sitPose(_ now: CFTimeInterval, t: CGFloat, dt: CGFloat, dozing: Bool, resume: Bool, wantYaw: inout CGFloat) -> CGFloat {
+        let head = parts["head"], armL = parts["armL"], armR = parts["armR"], tail = parts["tail"]
+        let fresh = resume || poseBody !== body
+        if fresh {
+            poseBody = body
+            headRest = head?.eulerAngles ?? SCNVector3Zero
+            headExtra = SCNVector3Zero
+            armRest = (armL?.eulerAngles ?? SCNVector3Zero, armR?.eulerAngles ?? SCNVector3Zero)
+            tiltWritten = body.eulerAngles
+            liftWritten = body.position.y
+            workTail = tail?.eulerAngles.y ?? 0
+        }
+        sitPosing = true
+        // 쓰다듬기: 눈을 감고 손 쪽으로 고개를 기울이며 몸을 살살 기댄다. 꼬리를 빠르게 살랑인다. 받기 시작하면 0.25초, 끝나면 0.35초에 걸쳐 옮긴다.
+        // 졸 때 쓰다듬으면 자세는 그대로 두고 하트만 떠오른다.
+        let petting = livePetting && !dozing
+        petRamp = petting ? min(1, petRamp + dt / 0.25) : max(0, petRamp - dt / 0.35)
+        let pet = Self.smoothstep(petRamp)
+        if livePetting { floatHeart(now) }
+        if petting { parts["eyesClosed"]?.isHidden = false }
+        let working = laptop != nil ? liveWork : nil
+        // 쓰다듬기, 맥북, 졸기가 시작되면 하던 버릇과 기지개를 0.25초에 걸쳐 거둔다.
+        if quirk != nil, quirkCut == nil, livePetting || working != nil || dozing { quirkCut = now }
+        if stretchAt != nil, stretchCut == nil, livePetting || working != nil { stretchCut = now }
+        let habit = quirkOffsets(now, t: t)
+        let stretch = stretchReach(now)
+        let roaming = liveMood.roams && !still && !dozing
+        // 바라보는 쪽과 고개의 바탕 자세. 맥북 앞에서는 화면 쪽으로 돌아 앉는다. 옆으로 많이 돌면 눈이 옆얼굴에 붙어 어색하고 맥북에 몸이 가린다.
+        // 쓰다듬는 동안에도 맥북을 본 채 손을 자판에 얹고 멈춘다(FB-21). 맥북이 없으면 쓰다듬는 동안은 시선을 고르지 않는다.
+        if laptop != nil {
+            wantYaw = workSide * modelYaw * Self.workTurn
+        } else if roaming, !petting {
+            // 스스로 볼 곳을 고른다(attention). 비가 오면 고개를 조금 든 채로 비를 구경하며 둘러본다(숙이면 시무룩해 보였다).
+            // 시무룩(배고프거나 목마름): 고개를 떨구고 가끔 한숨 쉬듯 더 숙였다가 든다. 갸웃도 작다. 추우면 고개를 조금 숙여 웅크린다(x가 양수면 숙인다).
+            // 고개는 시선을 바꿀 때 정한 갸웃 각도로 옮겨 가서 멈춘다. 고개를 옆으로 돌리지는 않는다(목이 몸에서 떨어져 보인다).
+            let gaze = attention(now, rest: wantYaw)
+            wantYaw = gaze.yaw
+            let sigh = sulky ? max(0, sin(t * 0.9)) * 0.06 : 0
+            let pitch = gaze.pitch * (sulky ? 0.4 : 1) + (liveMood == .rainy ? -0.08 : 0) + (liveMood == .cold ? 0.1 : 0) + (sulky ? 0.16 + sigh : 0)
+            gazeRest = SCNVector3(pitch, 0, headTilt * (sulky ? 0.5 : 1))
+        }
+        var goal = dozing ? SCNVector3(0.22, 0, 0) : roaming ? gazeRest : SCNVector3Zero
+        var rate: (x: CGFloat, y: CGFloat, z: CGFloat) = dozing ? (3, 8, 3) : roaming ? (sulky ? 3 : 5, 8, 4) : (4, 8, 4)
+        if pet > 0 {
+            let lean = SCNVector3(-0.06, 0, 0.2 + sin(t * 3.2) * 0.06)
+            goal = SCNVector3(goal.x + (lean.x - goal.x) * pet, goal.y * (1 - pet), goal.z + (lean.z - goal.z) * pet)
+            rate = (rate.x + (8 - rate.x) * pet, 8, rate.z + (8 - rate.z) * pet)
+        }
+        // 맥북 앞에서는 workPose가 치기, 빨리, 생각 자세를 만들고, 쓰다듬으면 그 위에 세기(pet)로 손을 자판에 얹고 고개를 기울인 자세를 섞는다(FB-21).
+        // 전에는 쓰다듬는 동안 workPose를 멈췄다가 끝나는 프레임에 치던 손을 바로 넣어, 앞발이 0.13에서 0.27라디안 튀고 고개가 확 돌아왔다(EOLLA-304 측정).
+        // 바탕 자세(headRest, armRest)는 보인 각도를 따라 두어 맥북을 넣으면 거기서 옮긴다.
+        var workLift: CGFloat = 0
+        if let working {
+            if fresh || !workPosing {
+                // 맥북을 막 꺼냈으면 지금 고개와 팔에서 0.3초에 걸쳐 자판으로 옮긴다.
+                workShown = working
+                workOut = (head?.eulerAngles ?? SCNVector3Zero, armL?.eulerAngles ?? SCNVector3Zero, armR?.eulerAngles ?? SCNVector3Zero, 0)
+                workSwitch = (workOut, now, 0.3)
+            }
+            workPosing = true
+            let pose = workPose(working, t: t, now: now, typing: !livePetting)
+            workTail = Self.approach(workTail, pose.tail, dt: dt, tau: 0.06)
+            workLift = pose.lift
+            let lean = SCNVector3(-0.06, 0, 0.2 + sin(t * 3.2) * 0.06)
+            let paws = keyLies ? (left: SCNVector3Zero, right: SCNVector3Zero) : keyUndulates ? (left: SCNVector3(Self.sealReach, Self.sealTwist, Self.sealFold), right: SCNVector3(Self.sealReach, -Self.sealTwist, -Self.sealFold)) : keySwims ? (left: SCNVector3(0, Self.flipperFold, 0), right: SCNVector3(0, -Self.flipperFold, 0)) : (left: SCNVector3(-0.7, 0, 0), right: SCNVector3(-0.7, 0, 0))
+            headRest = Self.mix(pose.head, lean, pet)
+            headExtra = SCNVector3Zero
+            armRest = (Self.mix(pose.armL, paws.left, pet), Self.mix(pose.armR, paws.right, pet))
+            if let head, !head.hasActions { Self.orient(head, to: headRest) }
+            if let armL, !armL.hasActions { Self.orient(armL, to: armRest.left) }
+            if let armR, !armR.hasActions { Self.orient(armR, to: armRest.right) }
+        } else {
+            workPosing = false
+            if let head {
+                if head.hasActions {
+                    // 하품처럼 고개에 건 동작이 도는 동안은 그 각도를 바탕 자세로 삼는다.
+                    headRest = SCNVector3(head.eulerAngles.x - headExtra.x, head.eulerAngles.y - headExtra.y, head.eulerAngles.z - headExtra.z)
+                } else {
+                    headRest = Self.approach(headRest, goal, rate: rate, dt: dt)
+                    // 기뻐하면 고개를 갸웃했다가 돌아온다. 쓰다듬는 동안은 이미 기울이고 있다.
+                    let cheer = 0.22 * Self.envelope(CGFloat(now - happyAt), rise: 0.3, hold: 0.6, fall: 0.3) * (1 - pet)
+                    headExtra = SCNVector3(habit.head.x, habit.head.y, habit.head.z + cheer)
+                    Self.orient(head, to: SCNVector3(headRest.x + headExtra.x, headRest.y + headExtra.y, headRest.z + headExtra.z))
+                }
+            }
+            // 팔: 맥북 앞에서 쓰다듬으면 손을 자판에 얹고, 그 밖에는 내린다. 버릇(꾹꾹이, 조르기)과 기지개는 그 위에 더한다.
+            var rest = (left: SCNVector3Zero, right: SCNVector3Zero)
+            if laptop != nil {
+                rest = keyLies ? (SCNVector3Zero, SCNVector3Zero) : keyUndulates ? (SCNVector3(Self.sealReach, Self.sealTwist, Self.sealFold), SCNVector3(Self.sealReach, -Self.sealTwist, -Self.sealFold)) : keySwims ? (SCNVector3(0, Self.flipperFold, 0), SCNVector3(0, -Self.flipperFold, 0)) : (SCNVector3(-0.7, 0, 0), SCNVector3(-0.7, 0, 0))
+            }
+            armRest = (Self.approach(armRest.left, rest.left, rate: (14, 14, 14), dt: dt), Self.approach(armRest.right, rest.right, rate: (14, 14, 14), dt: dt))
+            if let armL, !armL.hasActions { Self.orient(armL, to: SCNVector3(armRest.left.x + habit.armL.x, armRest.left.y + habit.armL.y, armRest.left.z + habit.armL.z - 0.45 * stretch)) }
+            if let armR, !armR.hasActions { Self.orient(armR, to: SCNVector3(armRest.right.x + habit.armR.x, armRest.right.y + habit.armR.y, armRest.right.z + habit.armR.z + 0.45 * stretch)) }
+            workTail = Self.approach(workTail, 0, dt: dt, tau: 0.06)
+        }
+        // 꼬리: 쉴 때는 가만히 두고 5에서 12초마다 끝만 톡 친다. 꼬리가 옆으로 길어서 크게 흔들면 몸과 겹쳐 보인다.
+        // 몸, 고개, 꼬리가 같은 박자로 계속 흔들리면 메트로놈처럼 보였다(2026-11-22 사용자 결정).
+        var flick: CGFloat = 0
+        if roaming {
+            if now >= tailFlickAt + 0.5 { tailFlickAt = now + .random(in: 5...12) * (sulky ? 2 : 1) }
+            let x = CGFloat(now - tailFlickAt)
+            flick = x > 0 && x < 0.5 ? sin(x / 0.5 * .pi * 2) * 0.12 : 0
+        }
+        if let tail, !tail.hasActions {
+            let own = workTail + flick + habit.tail
+            let wag = sin(t * 10) * 0.22
+            tail.eulerAngles.y = own + (wag - own) * pet
+            if keyUndulates { tail.eulerAngles.x = habit.tailUp }
+        }
+        // 몸 기울기와 높이. 바뀔 때만 써서 몸에 건 동작(추위 떨림)을 덮지 않는다.
+        let tilt = SCNVector3(habit.tilt.x, habit.tilt.y, habit.tilt.z + sin(t * 3.2) * 0.04 * pet)
+        if !SCNVector3EqualToVector3(tilt, tiltWritten) {
+            body.eulerAngles = tilt
+            tiltWritten = tilt
+        }
+        let lift = workLift * (1 - pet) + habit.lift
+        if lift != liftWritten {
+            body.position.y = lift
+            liftWritten = lift
+        }
+        return habit.puff
+    }
+
+    // 쉬는 몸의 숨쉬기, 웅크림, 기지개, 폴짝, 털 부풀리기를 숨쉬기 노드(bounce)에 준다.
+    // 숨은 박자(breathPhase)를 끊지 않고 이어 가며 깊이와 빠르기, 웅크림만 목표로 옮긴다. 기분이 바뀌거나 쓰다듬기가 시작하고 끝나도,
+    // 걷다 앉거나 먹이를 받아도 숨이 처음부터 다시 시작하지 않는다. 걷거나 들린 동안은 숨을 거두고 앉으면 다시 쉰다.
+    private func stepRest(_ now: CFTimeInterval, dt: CGFloat, puff: CGFloat) {
+        let sitting = !keyIsWalk && liveMood != .held
+        let breathing = sitting && key != "egg"
+        let deep = keyIsSleep || liveMood == .asleep
+        // 숨의 깊이(몸 크기 비율)와 반 번 쉬는 시간(초). 더우면 빠르고 얕게 헐떡이고, 푹 잘 때는 느리고 깊다.
+        let depthGoal: CGFloat = !breathing ? 0 : liveMood == .warm ? 0.025 : deep ? 0.02 : 0.012
+        let paceGoal: CGFloat = liveMood == .warm ? 0.5 : deep ? 2.6 : 1.8
+        breathDepth = Self.approach(breathDepth, depthGoal, dt: dt, tau: depthGoal > breathDepth ? 0.6 : 0.2)
+        if abs(breathDepth - depthGoal) < 0.00005 { breathDepth = depthGoal }
+        breathPace = Self.approach(breathPace, paceGoal, dt: dt, tau: 0.8)
+        breathPhase = (breathPhase + dt * .pi / breathPace).truncatingRemainder(dividingBy: 2 * .pi)
+        let breath = (1 - cos(breathPhase)) / 2 * breathDepth
+        // 웅크림: 졸 때 0.92, 추울 때 0.96. 먹이를 받을 때 졸거나 자던 중이면 깨기 전까지 웅크린다(mealCrouch).
+        // 전에는 기분이 바뀌는 프레임에 몸 높이가 8% 툭 줄거나 펴졌다.
+        let crouchGoal: CGFloat = !breathing ? 1 : mealID != nil ? (mealCrouch ? 0.92 : 1) : liveMood == .sleepy && !keyIsSleep ? 0.92 : liveMood == .cold ? 0.96 : 1
+        crouch = Self.approach(crouch, crouchGoal, dt: dt, tau: 0.15)
+        if abs(crouch - crouchGoal) < 0.0005 { crouch = crouchGoal }
+        puffed = Self.approach(puffed, puff, dt: dt, tau: 0.08)
+        if abs(puffed - puff) < 0.0005 { puffed = puff }
+        stepSnow(now, sitting: breathing)
+        let stretch = stretchReach(now)
+        if let at = stretchAt, now - at > 1.3 || stretchCut.map({ now - $0 > 0.3 }) == true {
+            stretchAt = nil
+            stretchCut = nil
+        }
+        let hop = sitting ? hopShape(now) : (height: 0, squash: 1)
+        // 세로로 늘면 가로와 앞뒤는 조금 줄고, 눌리면 넓어진다. 숨은 위로 더 크게 쉰다.
+        let y = crouch * (1 + breath) * (1 + 0.06 * stretch) * hop.squash * puffed
+        let xz = (1 + breath * 0.6) * (1 - 0.015 * stretch) * (1 + (1 - hop.squash) * 0.5) * puffed
+        Self.resize(bounce, to: SCNVector3(xz, y, xz))
+        Self.place(bounce, at: SCNVector3(0, hop.height, 0))
+    }
+
+    // 눈 오는 날의 폴짝. 눈이 오기 시작하면 신나서 두 번 뛰고(animate), 그 뒤로는 4에서 24초마다 한 번 뛴다.
+    // 걷거나 쓰다듬거나 다른 동작을 하는 동안 때가 되면 조금 미뤘다가 뛴다.
+    private func stepSnow(_ now: CFTimeInterval, sitting: Bool) {
+        guard liveMood == .snowy else {
+            // 들었다 놓는 동안은 눈이 계속 오므로 순서를 버리지 않는다.
+            if liveMood != .held, !snowHops.isEmpty { snowHops = [] }
+            return
+        }
+        guard let next = snowHops.first, now >= next else { return }
+        let landed = now - hopAt > (hopBig ? 0.75 : 0.4)
+        let free = sitting && !keyIsSleep && mealID == nil && !livePetting && laptop == nil && quirk == nil
+            && plop == nil && morphTracks.isEmpty && stretchAt == nil && landed
+        guard free else {
+            snowHops[0] = now + 1.5
+            return
+        }
+        snowHops.removeFirst()
+        hopAt = now
+        hopBig = false
+        boost(0.5)
+        if snowHops.isEmpty { snowHops = [now + .random(in: 4...24)] }
+    }
+
+    // 폴짝의 높이(칸)와 세로 눌림(1이 그대로). 기뻐할 때는 0.1초 웅크렸다가 1.5칸 뛰어 착지에서 눌렸다 펴진다(0.68초).
+    // 눈 올 때는 1칸만 가볍게 뛴다(0.32초). 전에는 몸에 동작으로 걸어 숨쉬기와 같은 몸 크기를 서로 덮어썼다.
+    private func hopShape(_ now: CFTimeInterval) -> (height: CGFloat, squash: CGFloat) {
+        let x = CGFloat(now - hopAt)
+        guard x > 0 else { return (0, 1) }
+        if !hopBig {
+            guard x < 0.32 else { return (0, 1) }
+            let u = x / 0.32
+            return (4 * u * (1 - u), 1)
+        }
+        let s = Self.smoothstep
+        switch x {
+        case ..<0.1:
+            return (0, 1 - 0.12 * s(x / 0.1))
+        case ..<0.3:
+            let u = (x - 0.1) / 0.2
+            return (1.5 * (1 - (1 - u) * (1 - u)), 0.88 + 0.18 * s((x - 0.1) / 0.12))
+        case ..<0.48:
+            let u = (x - 0.3) / 0.18
+            return (1.5 * (1 - u * u), 1.06 - 0.06 * s(u))
+        case ..<0.54:
+            return (0, 1 - 0.1 * s((x - 0.48) / 0.06))
+        case ..<0.68:
+            return (0, 0.9 + 0.1 * s((x - 0.54) / 0.14))
+        default:
+            return (0, 1)
+        }
+    }
+
     private func animate(_ mood: PetMood, reduced: Bool) {
-        // 고개와 팔은 새 자세로 바로 넣지 않고 지금 각도에서 0.3초에 걸쳐 옮긴다. 졸다 깰 때 고개가 한 프레임에 툭 섰다.
-        let before = reduced ? [:] : ["head", "armL", "armR"].reduce(into: [String: SCNVector3]()) { $0[$1] = parts[$1]?.eulerAngles }
+        // 앉은 몸은 프레임 구동(sitPose)이 고개, 팔, 꼬리를 지금 자세에서 새 자세로 옮긴다(posed, EOLLA-304).
+        // 그 밖(잠 모델 등)은 고개와 팔을 새 자세로 바로 넣지 않고 지금 각도에서 0.3초에 걸쳐 옮긴다. 졸다 깰 때 고개가 한 프레임에 툭 섰다.
+        let posed = !reduced && key != "egg" && !keyIsWalk && !keyIsSleep
+        let before = reduced || posed ? [:] : ["head", "armL", "armR"].reduce(into: [String: SCNVector3]()) { $0[$1] = parts[$1]?.eulerAngles }
         resetPose()
-        workBlend = 0
-        eyesShutForWork = false
         defer { settle(from: before) }
-        if mood == .sleepy { parts["head"]?.eulerAngles.x = 0.22; body.scale.y = 0.92 }
+        // 졸 때는 고개를 떨구고 몸을 조금 웅크린다. 프레임 구동에서는 sitPose와 stepRest가 천천히 옮긴다.
+        // 움직임 줄이기에서는 숨쉬기 노드(bounce)가 움직이지 않으므로 몸에 바로 준다.
+        if mood == .sleepy, !posed { parts["head"]?.eulerAngles.x = 0.22 }
+        if mood == .sleepy, reduced { body.scale.y = 0.92 }
         // 졸거나 잘 때는 눈을 감고, 깨어 있을 때는 몇 초마다 깜빡인다(눈꺼풀이 0.12초 덮였다 사라진다).
         let resting = mood == .sleepy || mood == .asleep
         // 푹 잘 때는 고개를 옆으로 조금 눕힌다. 똑바로 앞을 보면 자는 얼굴이 아니라 앉은 얼굴처럼 보였다(2026-11-22, 디자인 점검).
@@ -2005,54 +3720,34 @@ final class PetSceneController {
         // 들렸을 때의 흔들림과 버둥거림은 프레임 구동(tick)이 그린다.
         if mood == .held { parts["armL"]?.eulerAngles.z = -0.8; parts["armR"]?.eulerAngles.z = 0.8 }
         // 바깥 날씨: 비와 눈은 펫 둘레에 내리고(알도), 비가 오면 고개를 살짝 들어 비를 구경한다. 움직임 줄이기에서는 효과를 띄우지 않는다.
-        // 예전에는 고개를 숙였는데 시무룩해 보인다는 사용자 의견으로 바꿨다(2026-11-14).
-        if mood == .rainy { parts["head"]?.eulerAngles.x = -0.08 }
+        // 예전에는 고개를 숙였는데 시무룩해 보인다는 사용자 의견으로 바꿨다(2026-11-14). 프레임 구동에서는 sitPose가 시선에 더한다.
+        if mood == .rainy, !posed { parts["head"]?.eulerAngles.x = -0.08 }
         // 움직임 줄이기에서 같이 일할 때는 맥북을 보며 손을 키보드에 올린 채 멈춰 있다.
         if reduced, liveWork != nil { parts["head"]?.eulerAngles.x = 0.08; parts["armL"]?.eulerAngles.z = -0.2; parts["armR"]?.eulerAngles.z = 0.2 }
         guard !reduced else { return }
         if mood == .happy {
             // 웅크렸다가 늘어나며 폴짝 뛰고, 착지에서 눌렸다 펴진다(2026-11-22 사용자 결정). 두 번 같은 높이로 뛰던 것은 기계처럼 보였다.
             // 막 내려놓은 직후에는 폴짝 뛰지 않는다. 내려앉으며 눌렸다 펴지는 움직임과 겹치면 덜컥거려 보인다.
-            if CACurrentMediaTime() - releasedAt > 0.6 {
-                // 세로로 y배가 되고 가로와 앞뒤는 그만큼 넓어진다(부피를 지키는 눌림).
-                func squash(_ a: CGFloat, _ b: CGFloat, _ duration: Double) -> SCNAction {
-                    .customAction(duration: duration) { node, elapsed in
-                        let y = a + (b - a) * CGFloat(elapsed / duration)
-                        node.scale = SCNVector3(1 + (1 - y) * 0.5, y, 1 + (1 - y) * 0.5)
-                    }
-                }
-                let up = SCNAction.moveBy(x: 0, y: 1.5, z: 0, duration: 0.2)
-                up.timingMode = .easeOut
-                let down = SCNAction.moveBy(x: 0, y: -1.5, z: 0, duration: 0.18)
-                down.timingMode = .easeIn
-                body.runAction(.sequence([squash(1, 0.88, 0.1), .group([up, squash(0.88, 1.06, 0.12)]), .group([down, squash(1.06, 1, 0.18)]), squash(1, 0.9, 0.06), squash(0.9, 1, 0.14)]), forKey: "hop")
+            // 폴짝은 숨쉬기 노드(bounce)에서 stepRest가 그리고, 고개 갸웃은 sitPose가 그린다. 걷는 동안에는 뛰지 않는다.
+            let now = CACurrentMediaTime()
+            if now - releasedAt > 0.6, !keyIsWalk {
+                hopAt = now
+                hopBig = true
+                boost(0.9)
             }
-            parts["head"]?.runAction(.sequence([.rotateBy(x: 0, y: 0, z: 0.22, duration: 0.3), .wait(duration: 0.6), .rotateTo(x: 0, y: 0, z: 0, duration: 0.3)]))
+            happyAt = now
             if key.contains("frilled") { parts["frill"]?.runAction(.sequence([.scale(to: 1.15, duration: 0.2), .wait(duration: 0.8), .scale(to: 0.85, duration: 0.4)])) }
             // 반가울 때 폴짝 뛴 뒤 품종 버릇을 한 번 보여 준다.
             if Self.model(key)?.quirk != nil { body.runAction(.sequence([.wait(duration: 0.8), .run { [weak self] _ in DispatchQueue.main.async { self?.playQuirk() } }]), forKey: "habit") }
         } else if keyIsWalk, mood != .held {
             // 걸음은 프레임 구동(tick)이 그린다. 먹이를 향해 걸을 때도 같다.
         } else if key != "egg", mood != .held {
-            // 추위에서는 몸을 조금 웅크린다. 숨쉬기가 이 높이를 지우지 않게 먼저 정한다.
-            if mood == .cold { body.scale.y = 0.96 }
-            // 숨쉬기: 더우면 빠르게, 푹 잘 때는 느리고 깊게. 웅크린 높이(졸 때 0.92 등)에 숨 크기를 곱한다.
-            // scale(to:)로 세 축을 함께 맞추면 웅크린 몸이 첫 숨에 원래 키로 부풀었다.
-            let pace = CGFloat(mood == .warm ? 0.5 : mood == .asleep ? 2.6 : 1.8)
-            let depth: CGFloat = mood == .warm ? 0.025 : mood == .asleep ? 0.02 : 0.012
-            let height = body.scale.y
-            let breathe = SCNAction.customAction(duration: pace * 2) { node, elapsed in
-                let k = 1 + (1 - cos(elapsed / pace * .pi)) / 2 * depth
-                node.scale = SCNVector3(k, height * k, k)
-            }
-            body.runAction(.repeatForever(breathe), forKey: "breathe")
-            if mood == .snowy {
-                // 눈: 처음에 신나서 두 번 폴짝 뛰고, 그 뒤로는 4에서 24초마다 한 번만 뛴다.
-                // 3초마다 계속 뛰면 하루 종일 움직여 거슬렸다(2026-11-22 사용자 결정).
-                let up = SCNAction.moveBy(x: 0, y: 1, z: 0, duration: 0.16)
-                up.timingMode = .easeOut
-                let hop = SCNAction.sequence([up, up.reversed()])
-                body.runAction(.sequence([.wait(duration: 0.6), hop, .wait(duration: 0.25), hop, .repeatForever(.sequence([.wait(duration: 14, withRange: 20), hop]))]), forKey: "hop")
+            // 숨쉬기와 웅크림(졸 때, 추울 때)은 stepRest가 기분에 맞춰 이어서 옮긴다.
+            if mood == .snowy, snowHops.isEmpty {
+                // 눈: 처음에 신나서 두 번 폴짝 뛰고, 그 뒤로는 4에서 24초마다 한 번만 뛴다(stepSnow).
+                // 3초마다 계속 뛰면 하루 종일 움직여 거슬렸다(2026-11-22 사용자 결정). 걷고 앉을 때마다 다시 두 번 뛰지는 않는다.
+                let now = CACurrentMediaTime()
+                snowHops = [now + 0.6, now + 1.17]
             }
             if mood == .cold {
                 // 추움: 추워지는 순간 한 번 크게 부르르 떨고, 그 뒤로는 웅크린 채 1에서 2분에 한 번만 작게 떤다. 숙인 고개는 tick이 그린다.
@@ -2068,8 +3763,9 @@ final class PetSceneController {
                 }
                 scheduleShiver()
             }
-            if mood.roams, key != "egg", liveWork == nil, !livePetting { idleMoments() }
-            // 쉴 때 스스로 하는 시선과 고개 및 꼬리의 흔들림은 프레임 구동(tick)이 그린다.
+            // 쓰다듬는 동안에도 때를 센다. 그동안 때가 되면 그 동작은 건너뛴다(idleMoments).
+            if mood.roams, liveWork == nil { idleMoments() }
+            // 쉴 때 스스로 하는 시선과 고개 및 꼬리의 흔들림은 프레임 구동(sitPose)이 그린다.
         }
     }
 
@@ -2088,45 +3784,101 @@ final class PetSceneController {
     }
 
     // 모든 동작을 멈추고 부위를 기본 자세로 돌린다. 눈은 뜬 상태다.
+    // 프레임 구동으로 앉은 몸(먹이 연출 밖)은 고개, 팔, 꼬리, 몸 기울기와 높이를 sitPose가 지금 자세에서 이어서 옮기므로 0으로 되돌리지 않는다(soft).
+    // 전에는 기분이 바뀌거나 쓰다듬기가 시작하고 끝날 때마다 하던 자세가 한 프레임에 0으로 돌아갔다(EOLLA-304).
     private func resetPose() {
         tuckApplied = 0
+        let soft = driving && key != "egg" && !keyIsWalk && !keyIsSleep && mealID == nil
+        // 펼친 목도리(기뻐할 때 1.15배)의 지금 크기. 동작을 지운 뒤 한 번에 접지 않고 이어서 접는다(EOLLA-336).
+        let frillScale = parts["frill"]?.scale
         body.removeAllActions()
-        // 폴짝(moveBy)은 몸을 상대 위치로 올렸다 내리므로, 도중에 동작을 지우면 올라간 높이가 그대로 남는다(EOLLA-261). 앉은 몸의 높이는 늘 0이다.
-        body.position.y = 0
-        body.eulerAngles = SCNVector3Zero
+        if !soft {
+            // 폴짝(moveBy)은 몸을 상대 위치로 올렸다 내리므로, 도중에 동작을 지우면 올라간 높이가 그대로 남는다(EOLLA-261). 앉은 몸의 높이는 늘 0이다.
+            body.position.y = 0
+            body.eulerAngles = SCNVector3Zero
+        }
         body.scale = SCNVector3(1, 1, 1)
         body.removeAllAnimations()
-        for (name, node) in parts {
+        // 등 위 친구(buddy)는 자세와 상관없이 제 길을 가므로 되돌리지 않는다. 되돌리면 첫 자리로 한 프레임 튀었다.
+        for (name, node) in parts where name != "buddy" {
             node.removeAllActions()
             node.removeAllAnimations()
-            node.eulerAngles = SCNVector3Zero
+            if !soft { node.eulerAngles = SCNVector3Zero }
             node.scale = SCNVector3(1, 1, 1)
             if let base = basePositions[name] { node.position = base }
         }
         glow.light?.removeAllAnimations()
         effects.stopTwinkle()
-        parts["frill"]?.scale = SCNVector3(0.85, 0.85, 1)
-        parts["frill"]?.eulerAngles.x = -0.35
+        // 목도리는 접힌 크기로 둔다. 기쁨이 접기(1.4초)보다 일찍 끝나면(내려놓은 뒤 1초, 쓰다듬은 뒤와 알이 깬 뒤 1.5초)
+        // 펼친 목도리가 한 프레임에 툭 줄었다(EOLLA-336). 프레임 구동 중이고 펼쳐져 있었으면 0.25초에 걸쳐 접는다.
+        if let frill = parts["frill"] {
+            frill.scale = SCNVector3(0.85, 0.85, 1)
+            if driving, let from = frillScale, abs(from.x - 0.85) > 0.01 {
+                frill.scale = from
+                let fold = SCNAction.scale(to: 0.85, duration: 0.25)
+                fold.timingMode = .easeInEaseOut
+                frill.runAction(fold, forKey: "fold")
+                boost(0.35)
+            }
+            frill.eulerAngles.x = -0.35
+        }
         parts["eyesClosed"]?.isHidden = true
+        // 혀를 날름하던 도중에 동작을 지우면 혀가 나온 채 남았다.
+        parts["tongue"]?.isHidden = true
     }
 
-    // 쉬는 동안의 작은 동작 셋(하품, 혀 날름, 기지개). 바탕화면에서는 40에서 90초마다 하나씩, 같은 동작이 이어지지 않는 순서로 돈다.
+    // resetPose처럼 기본 자세로 돌리되 다리, 꼬리, 몸은 지금 자세에서 seconds에 걸쳐 내려놓는다.
+    // 걷다 멈춘 다리를 resetPose로 돌리면 걸음 도중의 각도에서 한 프레임에 툭 펴졌다(2026-12-09 측정).
+    private func restPose(over seconds: TimeInterval) {
+        // 고개와 팔도 같이 내린다. 버릇이나 쓰다듬기 도중에 먹이를 받으면 전에는 한 프레임에 0으로 돌아갔다(EOLLA-304).
+        let names = ["legFL", "legFR", "legBL", "legBR", "tail", "head", "armL", "armR"]
+        let angles = names.reduce(into: [String: SCNVector3]()) { $0[$1] = parts[$1]?.eulerAngles }
+        let lifted = body.position.y, tilted = body.eulerAngles
+        resetPose()
+        func eased(_ action: SCNAction) -> SCNAction {
+            action.timingMode = .easeInEaseOut
+            return action
+        }
+        for (name, old) in angles {
+            guard let node = parts[name], abs(old.x) + abs(old.y) + abs(old.z) > 0.002 else { continue }
+            node.eulerAngles = old
+            node.runAction(eased(.rotateTo(x: 0, y: 0, z: 0, duration: seconds)), forKey: "rest")
+        }
+        var settle: [SCNAction] = []
+        if abs(lifted) > 0.001 {
+            body.position.y = lifted
+            settle.append(eased(.moveBy(x: 0, y: -lifted, z: 0, duration: seconds)))
+        }
+        if abs(tilted.x) + abs(tilted.y) + abs(tilted.z) > 0.002 {
+            body.eulerAngles = tilted
+            // 제자리 한 바퀴(버릇 spin) 도중이면 가까운 쪽으로 돌려 놓는다.
+            settle.append(eased(.rotateTo(x: 0, y: 0, z: 0, duration: seconds, usesShortestUnitArc: true)))
+        }
+        if !settle.isEmpty { body.runAction(.group(settle), forKey: "rest") }
+        boost(seconds + 0.1)
+    }
+
+    // 쉬는 동안의 작은 동작 둘(하품, 기지개). 바탕화면에서는 40에서 90초마다 하나씩, 같은 동작이 이어지지 않는 순서로 돈다.
     // 말풍선 없이 동작만으로 살아 있음을 보인다. 부위 이름(머리, 몸, 팔, 혀, 눈꺼풀)만 쓰므로 모든 종족이 같이 쓴다.
     // 품종 버릇 동작(docs/eolla-rules.md 7절). 앉은 모델에서만 하고, 움직임 줄이기에서는 하지 않는다.
     // 무료 고양이는 꾹꾹이, 무료 강아지는 꼬리 흔들기, 유료 품종은 품종마다 다르다. 이름은 모델 JSON의 quirk.
     static let quirkLength: [String: CFTimeInterval] = [
         "knead": 2.6, "wag": 2.0, "slowblink": 2.2, "puff": 1.8, "sweep": 2.4,
-        "flop": 2.8, "bounce": 1.3, "wiggle": 1.6, "beg": 2.2, "spin": 1.1, "blep": 2.0, "bubble": 2.0,
+        "flop": 2.8, "bounce": 1.3, "wiggle": 1.6, "beg": 2.2, "spin": 1.1, "bubble": 2.0, "wave": 2.4, "banana": 2.6, "proud": 2.4,
+        "rustle": 1.8, "fish": 2.4,
     ]
 
     func playQuirk() {
-        guard previousReduced != true, let name = Self.model(key)?.quirk, !keyIsWalk, !keyIsSleep, mealID == nil else { return }
-        if quirk != nil { endQuirk() }
+        guard previousReduced != true, let name = Self.model(key)?.quirk, !keyIsWalk, !keyIsSleep, mealID == nil, !livePetting, liveWork == nil else { return }
+        // 하던 버릇이 아직 끝나지 않았으면 처음부터 다시 하지 않는다. 다시 시작하면 하던 자세가 한 프레임에 0으로 돌아갔다.
+        if quirk != nil, quirkCut == nil { return }
+        endQuirk()
         quirk = name
         quirkStart = CACurrentMediaTime()
         refreshFrameRate()
         // 바다거북의 버릇: 머리 위로 작은 물방울 거품이 보글보글 올라간다.
-        if name == "bubble" { bubbles() }
+        // 바다거북과 물범은 버릇을 할 때 거품이 올라온다(사용자 결정, 2026-12-16).
+        if ["bubble", "wave", "banana", "proud", "fish"].contains(name) { bubbles() }
     }
 
     private func bubbles() {
@@ -2137,145 +3889,201 @@ final class PetSceneController {
         effects.bubbles(at: SCNVector3(x, bounds.maxY - 0.5, bounds.maxZ + 1), size: size)
     }
 
-    private func applyQuirk(_ now: CFTimeInterval, t: CGFloat) {
-        guard let name = quirk, let length = Self.quirkLength[name] else { endQuirk(); return }
+    // 품종 버릇이 이번 프레임에 앉은 자세에 더하는 것(sitPose). 세기(ease)와 끊긴 뒤 빠지는 정도(fade)를 이미 곱했다.
+    // 전에는 고개, 팔, 몸을 직접 덮어써서 쓰다듬기가 시작하는 순간 버릇이 한 프레임에 끝나고 자세가 0으로 튀었다(EOLLA-304).
+    private struct Habit {
+        var head = SCNVector3Zero
+        var armL = SCNVector3Zero
+        var armR = SCNVector3Zero
+        var tail: CGFloat = 0
+        // 꼬리를 위아래로 드는 각도(물범 바나나 자세). 물범만 쓴다.
+        var tailUp: CGFloat = 0
+        var tilt = SCNVector3Zero
+        var lift: CGFloat = 0
+        var puff: CGFloat = 1
+    }
+
+    private func quirkOffsets(_ now: CFTimeInterval, t: CGFloat) -> Habit {
+        var habit = Habit()
+        guard let name = quirk else { return habit }
+        guard let length = Self.quirkLength[name] else { endQuirk(); return habit }
         let p = CGFloat((now - quirkStart) / length)
-        guard p < 1 else { endQuirk(); return }
-        // 시작과 끝을 부드럽게 잇는 세기(0에서 1로 갔다가 0으로).
-        let ease = sin(min(1, p) * .pi)
-        let head = parts["head"], tail = parts["tail"], armL = parts["armL"], armR = parts["armR"], lids = parts["eyesClosed"]
+        // 끊기면(quirkCut) 0.25초에 걸쳐 거둔다. 제자리 한 바퀴(spin)는 끝까지 돈다. 도중에 거두면 거꾸로 휙 돌았다.
+        let fade = name == "spin" ? 1 : quirkCut.map { 1 - Self.smoothstep(CGFloat(now - $0) / 0.25) } ?? 1
+        guard p < 1, fade > 0 else { endQuirk(); return habit }
+        // 시작과 끝을 부드럽게 잇는 세기(0에서 1로 갔다가 0으로). 처음과 끝의 12%는 빠르기까지 0에서 붙고 0으로 잦아든다.
+        // sin만 쓰면 세기가 0에서 곧게 붙고 곧게 끝나, 빠르게 흔드는 버릇(씰룩, 꼬리 흔들기)이 시작하고 끝나는 프레임에 툭 움직였다(EOLLA-304 측정).
+        let ease = sin(min(1, p) * .pi) * Self.smoothstep(min(p, 1 - p) / 0.12) * fade
+        let clock = CGFloat(now - quirkStart)
+        // 끊긴 뒤에는 눈꺼풀을 건드리지 않는다. 쓰다듬기와 졸기는 눈을 감기고, 맥북을 꺼내면 끝날 때(endQuirk) 뜬다.
+        let lids = quirkCut == nil ? parts["eyesClosed"] : nil
         switch name {
         case "knead":
             // 꾹꾹이: 앞발을 번갈아 누르며 눈을 지그시 감는다.
-            let beat = (now - quirkStart) * 7
-            armL?.eulerAngles.x = CGFloat(sin(beat)) * 0.32 * ease
-            armR?.eulerAngles.x = CGFloat(sin(beat + .pi)) * 0.32 * ease
+            habit.armL.x = sin(clock * 7) * 0.32 * ease
+            habit.armR.x = sin(clock * 7 + .pi) * 0.32 * ease
             lids?.isHidden = p < 0.15 || p > 0.85
-            head?.eulerAngles.x = 0.06 * ease
+            habit.head.x = 0.06 * ease
         case "wag":
             // 꼬리를 붕붕 흔들고 몸이 살짝 따라 흔들린다.
-            tail?.eulerAngles.y = sin(t * 20) * 0.5 * ease
-            body.eulerAngles.z = sin(t * 20 + 1) * 0.025 * ease
+            habit.tail = sin(t * 20) * 0.5 * ease
+            habit.tilt.z = sin(t * 20 + 1) * 0.025 * ease
         case "bubble":
             // 거품을 따라 고개를 살짝 들었다 내린다.
-            head?.eulerAngles.x = -0.12 * ease
+            habit.head.x = -0.12 * ease
+        case "rustle":
+            // 나뭇잎 살랑(숲 정원 거북): 몸을 좌우로 빠르게 흔들어 등 위 나무와 풀을 살랑인다. 몸(장면 몸 노드)째 흔들어 등 위 새도 같이 흔들린다.
+            // 2도쯤 떨던 때는 바탕화면 크기에서 거의 안 보였다(EOLLA-342). 강아지가 물 털듯 4도쯤 흔들며 흔들 때마다 살짝 들썩인다.
+            habit.tilt.z = sin(clock * 18) * 0.07 * ease
+            habit.tilt.y = sin(clock * 9 + 0.8) * 0.04 * ease
+            habit.lift = abs(sin(clock * 9)) * 0.35 * ease
+            habit.head.z = -sin(clock * 18) * 0.05 * ease
+        case "fish":
+            // 물고기 구경(산호 정원 거북): 등 위 물고기가 빨리 헤엄치는 동안(moveBuddy) 고개를 들어 좌우로 따라 본다.
+            // 버릇 길이 목록에 이름이 없어 버릇이 시작하자마자 끝나 아무 동작도 없었다(EOLLA-342).
+            habit.head = SCNVector3(-0.2 * ease, sin(clock * 3.5) * 0.25 * ease, 0)
+        case "banana":
+            // 바나나 자세(하프물범): 엎드린 채 고개와 꼬리를 함께 들어 몸을 바나나처럼 휘고, 옆에 펼친 앞지느러미를 파닥이며 몸을 좌우로 흔든다.
+            // 정면에서는 꼬리가 몸에 가려 고개만 살짝 드는 것처럼 약했다(EOLLA-342). 몸 앞을 더 들고 지느러미를 크게 파닥인다.
+            let flap = max(0, sin(clock * 9)) * 0.6 * ease
+            // 고개만 크게 들면 머리 아래가 몸에서 떠 보여, 고개는 조금만 들고 몸 앞을 함께 든다.
+            habit.head.x = -0.2 * ease
+            habit.tailUp = 0.6 * ease
+            habit.tilt = SCNVector3(-0.16 * ease, 0, sin(clock * 5) * 0.06 * ease)
+            habit.armL = SCNVector3(0, 0, -flap)
+            habit.armR = SCNVector3(0, 0, flap)
+        case "proud":
+            // 상아 자랑(바다코끼리): 턱을 들어 상아를 내보이고 고개를 천천히 좌우로 돌리며 가슴을 부풀린다.
+            habit.head = SCNVector3(-0.28 * ease, sin(clock * 4) * 0.18 * ease, 0)
+            habit.puff = 1 + 0.06 * ease
+        case "wave":
+            // 인사(점박이물범): 오른쪽 앞지느러미를 바깥 위로 들어 흔들고, 고개를 그쪽으로 갸웃하며 몸은 반대쪽으로 살짝 기운다.
+            // 팔이 짧아 몸 앞으로 모으는 동작(배 톡톡, 박수)은 몸에 가려 알아보기 어려웠다(사용자 의견, 2026-12-17). 옆으로 들면 짧아도 크게 보인다.
+            habit.armR = SCNVector3(-0.25 * ease, 0, (1.35 + sin(clock * 10) * 0.35) * ease)
+            habit.head = SCNVector3(-0.06 * ease, 0, 0.16 * ease)
+            habit.tilt.z = -0.05 * ease
         case "slowblink":
             // 천천히 눈을 감았다 뜨는 고양이 인사. 고개를 살짝 숙이고 꼬리 끝을 톡톡.
             lids?.isHidden = !(p > 0.3 && p < 0.7)
-            head?.eulerAngles.x = 0.1 * ease
-            tail?.eulerAngles.y = sin(t * 9) * 0.12 * ease
+            habit.head.x = 0.1 * ease
+            habit.tail = sin(t * 9) * 0.12 * ease
         case "puff":
-            // 털을 부풀리며 도리도리.
-            let k = 1 + 0.07 * ease
-            body.scale = SCNVector3(k, k, k)
-            head?.eulerAngles.y = sin(t * 14) * 0.18 * ease
+            // 털을 부풀리며 도리도리. 부풀리기는 숨쉬기 노드(bounce)에 곱한다. 전에는 숨쉬기가 몸 크기를 덮어써 부풀지 않았다.
+            habit.puff = 1 + 0.07 * ease
+            habit.head.y = sin(t * 14) * 0.18 * ease
         case "sweep":
             // 큰 꼬리를 크게 천천히 휘두른다.
-            tail?.eulerAngles.y = sin((now - quirkStart) * 5.2) * 0.6 * ease
-            head?.eulerAngles.z = 0.08 * ease
+            habit.tail = sin(clock * 5.2) * 0.6 * ease
+            habit.head.z = 0.08 * ease
         case "flop":
             // 옆으로 축 늘어지며 눈을 감는다(안기면 축 늘어지는 인형 고양이).
-            body.eulerAngles.z = -0.22 * ease
-            head?.eulerAngles.z = -0.12 * ease
+            habit.tilt.z = -0.22 * ease
+            habit.head.z = -0.12 * ease
             lids?.isHidden = ease < 0.5
         case "bounce":
             // 제자리에서 콩콩 두 번 뛴다.
-            body.position.y = abs(sin(p * .pi * 2)) * 1.6
-            armL?.eulerAngles.z = -0.35 * ease
-            armR?.eulerAngles.z = 0.35 * ease
+            habit.lift = abs(sin(p * .pi * 2)) * 1.6 * fade
+            habit.armL.z = -0.35 * ease
+            habit.armR.z = 0.35 * ease
         case "wiggle":
             // 엉덩이를 씰룩씰룩.
-            body.eulerAngles.z = sin(t * 16) * 0.07 * ease
-            body.eulerAngles.y = sin(t * 16 + 0.6) * 0.06 * ease
-            tail?.eulerAngles.y = sin(t * 16) * 0.3 * ease
+            habit.tilt.z = sin(t * 16) * 0.07 * ease
+            habit.tilt.y = sin(t * 16 + 0.6) * 0.06 * ease
+            habit.tail = sin(t * 16) * 0.3 * ease
         case "beg":
             // 앞발을 들고 고개를 갸웃.
-            armL?.eulerAngles.x = -0.9 * ease
-            armR?.eulerAngles.x = -0.9 * ease
-            armL?.eulerAngles.z = (-0.15 + sin(t * 10) * 0.08) * ease
-            armR?.eulerAngles.z = (0.15 + sin(t * 10 + 1) * 0.08) * ease
-            head?.eulerAngles.z = 0.25 * ease
+            habit.armL = SCNVector3(-0.9 * ease, 0, (-0.15 + sin(t * 10) * 0.08) * ease)
+            habit.armR = SCNVector3(-0.9 * ease, 0, (0.15 + sin(t * 10 + 1) * 0.08) * ease)
+            habit.head.z = 0.25 * ease
         case "spin":
             // 제자리에서 한 바퀴 빙글.
             let turn = p < 0.5 ? 2 * p * p : 1 - pow(-2 * p + 2, 2) / 2
-            body.eulerAngles.y = turn * .pi * 2
-            body.position.y = sin(p * .pi) * 0.5
-        case "blep":
-            // 파란 혀를 빼꼼 내밀고 고개를 살짝 든다(차우차우). 평소 혀(낼름)보다 크게 늘어뜨려 멀리서도 보이게 한다.
-            let tongue = parts["tongue"]
-            tongue?.isHidden = !(p > 0.15 && p < 0.85)
-            tongue?.scale = SCNVector3(1.7, 3.2, 1.5)
-            head?.eulerAngles.x = -0.08 * ease
-            head?.eulerAngles.z = 0.1 * ease
+            habit.tilt.y = turn * .pi * 2
+            habit.lift = sin(p * .pi) * 0.5
         default:
             endQuirk()
         }
+        return habit
     }
 
-    private func endQuirk() {
+    // 버릇을 끝낸다. 고개, 팔, 꼬리, 몸은 sitPose가 다음 프레임부터 바탕 자세로 이어 옮긴다.
+    // abrupt면(걷기, 들림, 잠 모델로 바뀔 때) 버릇이 남긴 몸과 팔의 각도를 바로 되돌린다. 그때는 sitPose가 몸을 맡지 않는다.
+    private func endQuirk(abrupt: Bool = false) {
         guard quirk != nil else { return }
         quirk = nil
+        quirkCut = nil
         defer { refreshFrameRate() }
-        body.eulerAngles = SCNVector3Zero
-        body.position.y = 0
-        body.scale = SCNVector3(1, 1, 1)
-        for name in ["armL", "armR"] { parts[name]?.eulerAngles = SCNVector3Zero }
-        parts["head"]?.eulerAngles.y = 0
-        parts["eyesClosed"]?.isHidden = true
+        if abrupt {
+            body.eulerAngles = SCNVector3Zero
+            body.position.y = 0
+            for name in ["armL", "armR"] { parts[name]?.eulerAngles = SCNVector3Zero }
+            parts["head"]?.eulerAngles.y = 0
+        }
+        // 쓰다듬는 동안과 졸 때는 눈을 감은 채 둔다.
+        if !livePetting, liveMood != .sleepy, liveMood != .asleep { parts["eyesClosed"]?.isHidden = true }
         parts["tongue"]?.isHidden = true
         parts["tongue"]?.scale = SCNVector3(1, 1, 1)
     }
 
     private func idleMoments() {
-        guard let head = parts["head"] else { return }
-        let lids = parts["eyesClosed"], tongue = parts["tongue"]
-        // 하품, 혀, 기지개는 쉬는 박자(초당 30장)에서 하면 뚝뚝 끊겨 보여 하는 동안만 boost로 올린다(EOLLA-207). 혀는 0.08초라 30장이면 두세 장이었다.
-        let yawn = SCNAction.run { [weak self] _ in
-            DispatchQueue.main.async {
-                self?.boost(1.6)
-                lids?.isHidden = false
-                head.runAction(.sequence([.rotateBy(x: -0.22, y: 0, z: 0, duration: 0.4), .wait(duration: 0.7), .rotateBy(x: 0.22, y: 0, z: 0, duration: 0.4)]))
-                lids?.runAction(.sequence([.wait(duration: 1.4), .hide()]))
-            }
-        }
-        let flick = SCNAction.run { [weak self] _ in
-            DispatchQueue.main.async {
-                guard let tongue else { return }
-                self?.boost(0.7)
-                let out = SCNAction.sequence([.unhide(), .scale(to: 1, duration: 0.08), .wait(duration: 0.08), .scale(to: 0.1, duration: 0.08), .hide()])
-                tongue.scale = SCNVector3(1, 1, 0.1)
-                tongue.runAction(.sequence([out, .wait(duration: 0.12), out]))
-            }
-        }
-        let stretch = SCNAction.run { [weak self] _ in DispatchQueue.main.async { self?.playStretch() } }
-        let habit = SCNAction.run { [weak self] _ in DispatchQueue.main.async { self?.playQuirk() } }
+        guard parts["head"] != nil else { return }
+        // 품종 버릇이 있으면 하품과 기지개 사이에 끼워 넣는다(몇 분에 한 번).
+        let count = Self.model(key)?.quirk == nil ? 2 : 4
         // 관리 화면과 도감은 잠깐 들여다보는 곳이라 2에서 34초(평균 18초)마다 보여 준다. 바탕화면은 15에서 115초마다다.
-        // 품종 버릇이 있으면 하품, 혀, 기지개 사이에 끼워 넣는다(몇 분에 한 번).
-        let order = Self.model(key)?.quirk == nil ? [yawn, flick, stretch] : [yawn, habit, flick, stretch, habit]
         // 다음 때를 따로 기억해 두고 남은 만큼만 기다린다. 바탕화면에서는 6에서 15초마다 걷고 앉을 때 animate가 동작을 모두 지우는데,
         // 그때마다 40에서 90초를 처음부터 다시 세서 하품과 기지개가 거의 나오지 않았다. 걷는 동안 때가 지났으면 앉고 잠시 뒤에 한다.
         let gap: ClosedRange<Double> = displayOnly ? 2...34 : 15...115
         let now = CACurrentMediaTime()
-        if momentAt == 0 || momentAt < now - 600 { momentAt = now + .random(in: gap); momentStep = .random(in: 0..<order.count) }
-        let next = SCNAction.run { [weak self] _ in
+        if momentAt == 0 || momentAt < now - 600 { momentAt = now + .random(in: gap); momentStep = .random(in: 0..<count) }
+        let moment = SCNAction.run { [weak self] _ in
             DispatchQueue.main.async {
-                guard let self, self.liveMood.roams, self.liveWork == nil, !self.livePetting, self.key != "egg", !self.keyIsWalk, self.mealID == nil else { return }
+                guard let self, self.liveMood.roams, self.liveWork == nil, self.key != "egg", !self.keyIsWalk, !self.keyIsSleep, self.mealID == nil else { return }
+                // 쓰다듬는 동안 때가 되면 이번 동작은 건너뛰고 다음 때를 센다. 전에는 쓰다듬기가 끝날 때 animate가 다시 세기 시작했다.
+                if !self.livePetting { self.playMoment(self.momentStep % count) }
                 self.momentAt = CACurrentMediaTime() + .random(in: gap)
                 self.momentStep += 1
                 self.idleMoments()
             }
         }
-        body.runAction(.sequence([.wait(duration: max(1.5, momentAt - now)), order[momentStep % order.count], next]), forKey: "moments")
+        body.runAction(.sequence([.wait(duration: max(1.5, momentAt - now)), moment]), forKey: "moments")
     }
 
-    // 기지개: 몸을 늘이며 두 팔을 벌렸다 내린다. 쉬다가 하거나, 푹 자고 깨어날 때 한다.
+    // 쉬는 동안의 작은 동작 하나. 순서는 하품, 기지개이고, 품종 버릇이 있으면 [하품, 버릇, 기지개, 버릇]이다.
+    // 혀 날름은 혀를 깔짝대는 것처럼 보여 뺐다(EOLLA-351).
+    // 하품과 기지개는 쉬는 박자(초당 30장)에서 하면 뚝뚝 끊겨 보여 하는 동안만 boost로 올린다(EOLLA-207).
+    private func playMoment(_ step: Int) {
+        guard let head = parts["head"] else { return }
+        let lids = parts["eyesClosed"]
+        let quirky = Self.model(key)?.quirk != nil
+        switch quirky ? [0, 3, 2, 3][step % 4] : [0, 2][step % 2] {
+        case 0:
+            // 하품: 고개를 들며 눈을 감았다 뜬다. 쓰다듬기가 시작되면 고개는 그 자리에서 쓰다듬는 자세로 옮긴다(pettingChanged).
+            boost(1.6)
+            lids?.isHidden = false
+            head.runAction(.sequence([.rotateBy(x: -0.22, y: 0, z: 0, duration: 0.4), .wait(duration: 0.7), .rotateBy(x: 0.22, y: 0, z: 0, duration: 0.4)]), forKey: "yawn")
+            lids?.runAction(.sequence([.wait(duration: 1.4), .hide()]), forKey: "yawn")
+        case 2:
+            playStretch()
+        default:
+            playQuirk()
+        }
+    }
+
+    // 기지개: 몸을 위로 늘이며 두 팔을 벌렸다 내린다. 쉬다가 하거나, 푹 자고 깨어날 때 한다.
+    // 몸은 stepRest가, 팔은 sitPose(먹이 연출에서는 tick)가 세기(stretchReach)를 따라 그린다.
+    // 전에는 몸에 동작으로 걸어 숨쉬기와 같은 몸 크기를 서로 덮어썼다. 늘인 몸이 0.45초 만에 숨쉬기 크기로 4% 툭 줄었다(EOLLA-304 측정).
     private func playStretch() {
         boost(1.4)
-        let up = SCNAction.scale(to: 1.05, duration: 0.45)
-        up.timingMode = .easeInEaseOut
-        body.runAction(.sequence([up, .wait(duration: 0.4), .scale(to: 1, duration: 0.4)]), forKey: "stretch")
-        parts["armL"]?.runAction(.sequence([.rotateBy(x: 0, y: 0, z: -0.45, duration: 0.45), .wait(duration: 0.4), .rotateBy(x: 0, y: 0, z: 0.45, duration: 0.4)]))
-        parts["armR"]?.runAction(.sequence([.rotateBy(x: 0, y: 0, z: 0.45, duration: 0.45), .wait(duration: 0.4), .rotateBy(x: 0, y: 0, z: -0.45, duration: 0.4)]))
+        stretchAt = CACurrentMediaTime()
+        stretchCut = nil
+    }
+
+    // 기지개의 세기(0에서 1). 0.45초에 늘이고 0.4초 머문 뒤 0.4초에 내린다. 끊기면(stretchCut) 0.25초에 걸쳐 거둔다.
+    private func stretchReach(_ now: CFTimeInterval) -> CGFloat {
+        guard let at = stretchAt else { return 0 }
+        let reach = Self.envelope(CGFloat(now - at), rise: 0.45, hold: 0.4, fall: 0.4)
+        guard let cut = stretchCut else { return reach }
+        return reach * (1 - Self.smoothstep(CGFloat(now - cut) / 0.25))
     }
 
     static func shiver(_ amount: CGFloat, _ count: Int) -> SCNAction {
@@ -2301,7 +4109,27 @@ final class PetSceneController {
     private func blink() {
         guard let lids = parts["eyesClosed"] else { return }
         let blink = SCNAction.sequence([.unhide(), .wait(duration: 0.12), .hide()])
-        lids.runAction(.repeatForever(.sequence([.wait(duration: 3.6, withRange: 3.2), blink])))
+        lids.runAction(.repeatForever(.sequence([.wait(duration: 3.6, withRange: 3.2), blink])), forKey: "blink")
+    }
+
+    // 쓰다듬기가 시작하고 끝날 때. 자세는 sitPose가 세기(petRamp)로 옮기므로 여기서는 눈꺼풀과 하던 동작만 맞춘다.
+    private func pettingChanged(_ petting: Bool, mood: PetMood) {
+        let lids = parts["eyesClosed"]
+        let now = CACurrentMediaTime()
+        let resting = mood == .sleepy || mood == .asleep
+        if petting {
+            // 하품하던 고개는 그 자리에서 멈추고 쓰다듬는 자세로 옮긴다. 깜빡임과 하품의 눈꺼풀 동작은 지워 눈을 감은 채 둔다.
+            parts["head"]?.removeAction(forKey: "yawn")
+            lids?.removeAllActions()
+            if !resting { lids?.isHidden = false }
+            // 하던 버릇과 기지개는 0.25초에 걸쳐 거둔다.
+            if quirk != nil, quirkCut == nil { quirkCut = now }
+            if stretchAt != nil, stretchCut == nil { stretchCut = now }
+        } else if !resting {
+            lids?.removeAllActions()
+            lids?.isHidden = true
+            blink()
+        }
     }
 
     static let glowColor = NSColor(srgbRed: 1, green: 0.96, blue: 0.84, alpha: 1)
@@ -2309,9 +4137,11 @@ final class PetSceneController {
     static let silhouetteColor = NSColor(white: 0.24, alpha: 1)
 
     // 모델을 바꾸고 지금 색으로 칠한다.
-    private func show(_ id: String) {
+    private func show(_ id: String, sitting: Bool = false, captured: MorphSource? = nil) {
         guard key != id else { return }
-        rebuild(id)
+        // 모델이 바뀌면(자람, 먹기, 펫 바꾸기) 돌려 본 각도를 버린다. 새 모델은 제 방향에서 크기를 측정한다(fit).
+        dropSpin()
+        rebuild(id, sitting: sitting, captured: captured)
         key = id
         palette = ""
         previousMood = nil
@@ -2320,88 +4150,153 @@ final class PetSceneController {
 
     // 보이는 부위 블록의 장면 기준 범위(화면의 왼쪽, 오른쪽, 아래, 위 끝)와 바닥 가운데 점.
     // 모델을 막 바꾼 직전에는 SCNNode.boundingBox가 아직 0이라 부위마다 도형의 상자를 직접 모은다.
-    private func worldBounds(excludingTail: Bool = false) -> (minX: CGFloat, maxX: CGFloat, minY: CGFloat, maxY: CGFloat, maxZ: CGFloat, floor: SCNVector3) {
+    private typealias Bounds = (minX: CGFloat, maxX: CGFloat, minY: CGFloat, maxY: CGFloat, maxZ: CGFloat, floor: SCNVector3)
+
+    // settled면 자세 이어 주기가 끝난 뒤의 자리로 측정한다(무대 맞춤, 먹이 자리처럼 기억해 두는 값).
+    private func worldBounds(excludingTail: Bool = false, includingOutfit: Bool = false, settled: Bool = false) -> Bounds {
+        var nodes = parts
+        // 머리뿐 아니라 치장을 붙이는 모든 부위(PetOutfits.attachParts)의 아이템을 넣는다. 몸통 치장이 몸 밖으로 나와도 잘리지 않는다(EOLLA-298).
+        if includingOutfit {
+            for part in PetOutfits.attachParts.sorted() {
+                for (index, node) in (parts[part]?.childNodes ?? []).enumerated() where node.name == "outfit" {
+                    // 흔들리는 마디(PetOutfits.node의 sway 노드)는 따로 합친 노드라, 아래로 내려가며 도형이 있는 노드를 모두 넣는다(EOLLA-302).
+                    var count = 0
+                    node.enumerateHierarchy { child, _ in
+                        guard child.geometry != nil else { return }
+                        nodes["outfit-\(part)-\(index)-\(count)"] = child
+                        count += 1
+                    }
+                }
+            }
+        }
+        guard settled, !morphTracks.isEmpty else { return Self.bounds(of: nodes, relativeTo: sway, excludingTail: excludingTail) }
+        return Self.bounds(of: nodes, relativeTo: sway, excludingTail: excludingTail) { [unowned self] node in settledTransform(of: node, to: sway) }
+    }
+
+    private static func bounds(of parts: [String: SCNNode], relativeTo root: SCNNode?, excludingTail: Bool = false,
+                               transform place: ((SCNNode) -> simd_float4x4)? = nil) -> Bounds {
         // 생각 풍선이 떠 있는 동안 매 프레임 부르므로 배열을 만들지 않고 끝 값만 모은다.
         var minX = CGFloat.infinity, maxX = -CGFloat.infinity, minY = CGFloat.infinity, maxY = -CGFloat.infinity, minZ = CGFloat.infinity, maxZ = -CGFloat.infinity
         for (name, node) in parts where !node.isHidden && !(excludingTail && name == "tail") {
             guard let (low, high) = node.geometry?.boundingBox else { continue }
-            // 들려서 흔들리는 동안에도 구도가 흔들리지 않게 sway 안쪽 좌표로 잰다(평소에는 장면 좌표와 같다).
-            for corner in 0..<8 {
-                let point = node.convertPosition(SCNVector3(corner & 1 == 0 ? low.x : high.x, corner & 2 == 0 ? low.y : high.y, corner & 4 == 0 ? low.z : high.z), to: sway)
-                minX = min(minX, point.x); maxX = max(maxX, point.x)
-                minY = min(minY, point.y); maxY = max(maxY, point.y)
-                minZ = min(minZ, point.z); maxZ = max(maxZ, point.z)
-            }
+            // 회전한 상자의 반너비는 변환 축마다 투영한 반너비의 합이다.
+            let transform = place?(node) ?? node.simdConvertTransform(matrix_identity_float4x4, to: root)
+            let lo = SIMD3<Float>(low), hi = SIMD3<Float>(high)
+            let center = transform * SIMD4((lo + hi) * 0.5, 1)
+            let half = (hi - lo) * 0.5
+            let extent = abs(transform.columns.0 * half.x) + abs(transform.columns.1 * half.y) + abs(transform.columns.2 * half.z)
+            minX = min(minX, CGFloat(center.x - extent.x))
+            maxX = max(maxX, CGFloat(center.x + extent.x))
+            minY = min(minY, CGFloat(center.y - extent.y))
+            maxY = max(maxY, CGFloat(center.y + extent.y))
+            minZ = min(minZ, CGFloat(center.z - extent.z))
+            maxZ = max(maxZ, CGFloat(center.z + extent.z))
         }
         guard minX.isFinite else { return (0, 0, 0, 0, 0, SCNVector3Zero) }
         return (minX, maxX, minY, maxY, maxZ, SCNVector3((minX + maxX) / 2, minY, (minZ + maxZ) / 2))
     }
 
+    // 먹이 자리를 측정하는 걷기 자세. 화면에 붙이지 않는다. 같은 모델로 다시 먹을 때 측정 노드를 재사용한다(EOLLA-285).
+    // 전에는 걷기 모델로 바꿔 측정하고 앉은 모델로 되돌려, 먹이를 줄 때마다 펫을 두 번 다시 만들었다.
+    private var mealProbe: (id: String, turn: SCNNode, body: SCNNode, parts: [String: SCNNode])?
+
     // 먹이 연출: 음식이 조금 떨어진 곳에 놓이고, 펫이 그것을 알아본 뒤 걸어가 먹고, 반응한다. 모두 5초 안팎이다.
     // 부위 이름(머리, 몸, 꼬리, 눈꺼풀)만 쓰므로 모든 종족이 같이 쓴다. 걷기 자세가 없거나 움직임 줄이기면 걷지 않는다.
     private func startMeal(_ meal: PetMeal, modelID: String, reduced: Bool) {
         endMeal()
+        // 앉는 중(걷다 멈춘 직후)에 받으면 이어 주기를 끝까지 둔다. 전에는 여기서 한 프레임에 끝내 앉은 모습으로 툭 바뀌었다.
+        // 먹이 자리는 이어 주기가 끝난 자리(worldBounds(settled:))로 측정한다.
         putAwayLaptop(animated: false)
-        guard modelID != "egg", let item = PetFood.find(meal.food), let model = FoodModel.all.first(where: { $0.id == item.model }) else {
+        guard modelID != "egg", let model = FoodModel.all.first(where: { $0.id == meal.model ?? PetFood.find(meal.food)?.model }) else {
             onMealEnd?(meal.id, 0)
             return
         }
         mealID = meal.id
-        let side: CGFloat = meal.side < 0 ? -1 : 1
-        show(modelID)
+        // 먹이 연출은 방향을 직접 정하므로 돌려 본 각도를 버린다.
+        dropSpin()
+        // 걷지 않는 화면(관리 창, 메뉴 막대)은 늘 오른쪽을 보고 앉으므로 음식도 오른쪽에 둔다. 바탕화면이 고른 쪽(meal.side)이 왼쪽이면
+        // 왼쪽으로 돌아섰다가 다 먹고 다시 오른쪽으로 통째로 돌아앉았다(EOLLA-308).
+        let side: CGFloat = roams ? (meal.side < 0 ? -1 : 1) : (facing < 0 ? -1 : 1)
+        // 먹이 위치를 측정하는 임시 자세가 끝난 뒤, 실제로 화면에 보였던 자세에서 앉는다. 보였던 자세는 모델을 바꾸기 전에 잡아 둔다.
+        let source = canMorph(into: modelID) ? captureMorph() : nil
+        show(modelID, captured: source)
         // 음식 크기는 펫 키에 맞춘다. 성체 기준 1.35배(머리 절반 정도), 아기는 그 절반 남짓.
-        let sitting = worldBounds()
+        let sitting = worldBounds(settled: true)
         let k = 1.35 * min(1, max(0.55, (sitting.maxY - sitting.minY) / 20))
         let walkID = modelID + "-walk"
-        let walkYaw = Self.model(walkID).map { CGFloat(Float(side) * $0.yaw) }
-        let walks = roams && !reduced && walkYaw != nil
-        // 음식은 펫에게서 떨어진 곳에 놓인다. 펫은 앉은 채로 그것을 알아본 뒤에 걸어간다.
-        // 놓을 자리는 걷기 자세의 앞 끝에서 재야 하므로, 걷기 모델로 잠깐 바꿔 재고 앉은 모습으로 되돌린다.
+        let walkModel = roams && !reduced ? Self.model(walkID) : nil
+        let walkYaw = walkModel.map { side * CGFloat($0.yaw) }
         var bounds = sitting
         var distance: CGFloat = 0
-        if walks, let walkYaw {
-            let restYaw = turn.eulerAngles.y
-            show(walkID)
-            turn.eulerAngles.y = walkYaw
-            mirrorForYaw()
-            bounds = worldBounds()
-            show(modelID)
-            turn.eulerAngles.y = restYaw
-            mirrorForYaw()
-            // 창 밖으로 나가지 않는 만큼만 멀리 둔다(멀어야 6칸).
+        // 음식을 떨어뜨리기 전에 바탕화면 창을 먹이 쪽으로 먼저 옮길 거리(장면 단위, EOLLA-307). 창이 없거나 걷지 않으면 nil이다.
+        var lead: CGFloat?
+        if let walkModel, let walkYaw {
+            if mealProbe?.id != walkID {
+                let facing = SCNNode(), torso = SCNNode()
+                facing.addChildNode(torso)
+                mealProbe = (walkID, facing, torso, assemble(walkModel, on: torso))
+            }
+            if let probe = mealProbe {
+                probe.turn.eulerAngles = SCNVector3(0.22, walkYaw, 0)
+                probe.turn.scale = SCNVector3(side, 1, 1)
+                // 부모가 없는 측정 노드의 좌표를 장면 좌표로 쓴다.
+                bounds = Self.bounds(of: probe.parts, relativeTo: nil)
+            }
+            // 창을 옮길 수 없는 장면(확인용 렌더링)에서는 창 밖으로 나가지 않는 만큼만 멀리 둔다(멀어야 6칸).
             let aspect = view.map { $0.bounds.width / max(1, $0.bounds.height) } ?? 1.2
             let edge = (camera.camera?.orthographicScale ?? 18) * aspect
             let reach = side > 0 ? bounds.maxX : -bounds.minX
-            distance = max(3, min(6, edge - reach - 5.2 * k))
+            let fits = edge - reach - 5.2 * k
+            distance = max(3, min(Self.mealDistance, fits))
+            // 바탕화면에서는 6칸에 놓고, 지금 창 안에 다 들어가지 않으면(어른은 3칸 남짓까지 들어간다) 떨어뜨리기 전에 창을 그만큼 먼저 옮긴다(EOLLA-307).
+            // 바탕화면 창이 화면 끝이나 놓아 둔 자리 둘레에 막혀 다 따라가지 못하면, 끝날 때 펫이 그만큼 튄다. 창이 갈 수 있는 만큼만 걷는다(EOLLA-288).
+            if let interaction = (view as? PetSCNView)?.interaction, let view, view.bounds.height > 0 {
+                let perPoint = (camera.camera?.orthographicScale ?? 18) * 2 / view.bounds.height
+                distance = min(Self.mealDistance, interaction.mealRoom(side: side) * perPoint)
+                lead = min(distance, max(0, distance - fits))
+            }
         }
-        resetPose()
+        // 걷다가 또는 자다가 받으면 돌아다니다 앉을 때처럼 짧게 앉는다(EOLLA-304).
+        if let source { beginMorph(from: source, id: modelID) }
+        // 하던 버릇과 기지개는 그만두고, 하던 자세(쓰다듬기, 버릇, 시선, 맥북)에서 0.2초에 걸쳐 앉은 자세로 돌아온다.
+        // 전에는 한 프레임에 0으로 돌아가 고개와 팔이 툭 튀었다(EOLLA-304).
+        endQuirk()
+        if stretchAt != nil, stretchCut == nil, mealWake == nil { stretchCut = CACurrentMediaTime() }
+        if reduced { resetPose() } else { restPose(over: 0.2) }
         // 자다가 받으면 눈을 감고 고개를 떨군 채로 음식이 떨어진다. 바로 꼿꼿이 앉아 먹으면 벌떡 일어난 것처럼 어색했다(2026-11-22, 사용자 점검).
+        // 몸은 깰 때까지 웅크린다(mealCrouch, stepRest).
         let wake = reduced ? nil : mealWake
+        mealCrouch = wake != nil
         if wake != nil {
             parts["eyesClosed"]?.isHidden = false
+            parts["head"]?.removeAction(forKey: "rest")
             parts["head"]?.eulerAngles.x = 0.22
-            body.scale.y = 0.92
         } else if !reduced { blink() }
         let front = side > 0 ? bounds.maxX : bounds.minX
         let node = SCNNode()
         node.addChildNode(model.node())
         node.scale = SCNVector3(k, k, k)
         node.eulerAngles = SCNVector3(0.22, side > 0 ? -0.5 : 0.5, 0)
-        node.position = SCNVector3(front + side * (distance + 2.6 * k), bounds.floor.y, bounds.floor.z + 2)
-        scene.rootNode.addChildNode(node)
+        // 물그릇도 간식과 같은 자리에 떨어진다. 혀로 마시게 했을 때(EOLLA-280)는 걸어간 뒤 입 아래에 바로 떨어져
+        // 앉아 있는 펫의 앞발과 꼬리에 겹쳤고, 간식 자리로 옮기고 더 걷게 했을 때(EOLLA-305)는 처음 모습이 낫다는 의견이었다(EOLLA-306).
+        let foodX = front + side * (distance + 2.6 * k)
+        node.position = SCNVector3(foodX, bounds.floor.y, bounds.floor.z + 2)
         food = node
-        if !reduced {
-            node.position.y += 7
-            let fall = SCNAction.moveBy(x: 0, y: -7, z: 0, duration: 0.28)
-            fall.timingMode = .easeIn
-            let hop = SCNAction.moveBy(x: 0, y: 0.8, z: 0, duration: 0.1)
-            hop.timingMode = .easeOut
-            node.runAction(.sequence([fall, hop, hop.reversed()]))
-        }
-        let drink = item.kind == .drink
+        // 창을 먼저 옮기면 다 옮긴 뒤에 떨어뜨린다. 창은 보이지 않고 펫은 바탕화면 제자리에 있어, 음식이 조금 늦게 떨어지는 것만 다르다.
+        // 한 번에 옮기면 창 이동과 장면이 같은 화면 갱신에 들어가지 않을 때 펫이 한 프레임 튀므로(EOLLA-288) 나눠서 옮긴다.
+        // 초당 10칸으로 옮기되 0.3초에서 0.6초 안에 끝낸다. 음식이 늦게 떨어질수록 누른 것이 안 먹힌 것처럼 보인다.
+        // 옮길 거리가 없어도 바탕화면이면 같은 계산으로 놓는다. 창의 소수 자리(walkNudge)를 빼고 놓으면 걷기 시작할 때 음식이 0.4pt 움직였다.
+        let leadTime = (lead ?? 0) > 0 ? min(0.6, max(0.3, Double(lead ?? 0) / 10)) : 0
+        if let lead { mealLead = (CACurrentMediaTime(), leadTime, side * lead, foodX) }
+        if leadTime == 0 { dropFood(node, reduced: reduced) }
+        let drink = PetFood.find(meal.food)?.kind == .drink
         mealTask = Task { @MainActor [weak self] in
             guard let self else { return }
             let pause = { (seconds: Double) in await self.mealContinues(after: seconds, id: meal.id) }
+            if leadTime > 0 {
+                guard await pause(leadTime) else { return }
+                self.dropFood(node, reduced: reduced)
+            }
             if let wake {
                 // 깨어나기: 잠시 뒤 눈을 뜨고 고개를 든다. 푹 자던 중이면 기지개까지 켜고, 졸던 중이면 짧게 넘어간다.
                 guard await pause(wake == .asleep ? 0.6 : 0.3) else { return }
@@ -2410,15 +4305,28 @@ final class PetSceneController {
                 let lift = SCNAction.rotateTo(x: 0, y: 0, z: 0, duration: 0.3)
                 lift.timingMode = .easeOut
                 self.play(self.parts["head"], lift)
-                if wake == .asleep { self.playStretch() } else { self.play(self.body, .scale(to: 1, duration: 0.3)) }
+                self.mealCrouch = false
+                if wake == .asleep { self.playStretch() }
                 guard await pause(wake == .asleep ? 1.3 : 0.3) else { return }
             }
-            guard await pause(reduced ? 0.3 : 0.55) else { return }
+            if reduced {
+                guard await pause(0.3) else { return }
+            } else {
+                // 음식이 반대쪽이면 돌아서기 전에 앉은 꼬리부터 몸 뒤로 넘긴다. 돌아갈 각도(mealFacing)를 알려 두면 프레임 구동이 넘긴다(mirrorForYaw).
+                // 몸은 아래 동작이 돌리므로 꼬리를 다 넘길 때까지 붙잡아 둘 수 없다. 같이 시작하면 덜 넘긴 꼬리가 정면에서 반대쪽으로 튀었다.
+                guard await pause(0.55 - Double(Self.tuckIn)) else { return }
+                self.mealFacing = side * (self.modelYaw + 0.45)
+                guard await pause(Double(Self.tuckIn)) else { return }
+            }
             if !reduced {
                 // 알아보기: 음식 쪽으로 고개와 몸을 돌리고 반가워 살짝 들썩인다. 어느 쪽을 보고 있었든 음식이 놓인 쪽으로 돌아선다.
                 let hop = SCNAction.moveBy(x: 0, y: 0.9, z: 0, duration: 0.12)
                 hop.timingMode = .easeOut
-                self.play(self.parts["head"], .rotateTo(x: 0, y: side * 0.35, z: 0, duration: 0.18))
+                // 고개는 먹이 쪽(화면에서 side 쪽)으로 0.35라디안 돌린다. 프레임 구동이 거울상에 맞춰 넣는다(mealGlance).
+                if let head = self.parts["head"] {
+                    let e = head.eulerAngles
+                    self.mealGlance = (CACurrentMediaTime(), SCNVector3(e.x, e.y * self.mirrorSide, e.z * self.mirrorSide), side * 0.35)
+                }
                 // 거울상은 mirrorForYaw가 정면을 지날 때 바꾼다. 여기서 바로 뒤집으면 한 프레임 뒤집혔다 돌아왔다.
                 let face = SCNAction.rotateTo(x: 0.22, y: side * (self.modelYaw + 0.45), z: 0, duration: 0.3)
                 face.timingMode = .easeInEaseOut
@@ -2426,35 +4334,37 @@ final class PetSceneController {
                 self.play(self.body, .sequence([.wait(duration: 0.2), hop, hop.reversed()]))
                 guard await pause(0.75) else { return }
             }
-            if walks, let walkYaw {
-                // 일어나 음식까지 걸어간다. 멀수록 오래 걷는다.
+            if let walkYaw {
+                // 일어나 음식까지 걸어간다. 멀수록 오래 걷는다. 처음 모습대로 걷기 모델로 바로 바꿔 걷는 방향을 보고 일정한 빠르기로 간다(EOLLA-306).
+                // 자세 이어 주기로 일어서고 출발과 도착에서 속도를 줄였을 때(EOLLA-301)는 먹이 장면이 늘어져 처음 모습이 낫다는 의견이었다.
                 self.turn.removeAllActions()
+                self.mealFacing = nil
+                self.mealGlance = nil
                 self.show(walkID)
                 self.turn.eulerAngles.y = walkYaw
+                self.yaw = walkYaw
                 self.mirrorForYaw()
                 self.resetPose()
                 self.blink()
-                let time = Double(distance) / 5.5
                 // 걸음은 돌아다닐 때와 같은 프레임 구동이 그린다. 예전에는 따로 만든 걸음(walkCycle)을 틀어서
                 // 돌아다닐 때와 걸음새가 달랐고, 헤엄치는 바다거북도 먹이 앞에서는 다리로 걸었다.
                 self.walkSide = side
                 self.running = false
-                self.yaw = walkYaw
                 self.mealWalking = true
-                self.play(self.turn, .moveBy(x: side * distance, y: 0, z: 0, duration: time))
+                let time = Double(distance) / 5.5
+                self.mealWalk = (CACurrentMediaTime(), time, side * distance, foodX)
                 guard await pause(time) else { return }
+                self.stepMealWalk(.infinity, interaction: (self.view as? PetSCNView)?.interaction)
                 self.mealWalking = false
-                // 걷거나 헤엄치며 떠 있던 몸을 바닥으로 내린다. resetPose가 몸 높이를 0으로 돌리므로(EOLLA-261) 그 전에 읽어 두고
-                // 그 높이에서 내린다. 전에는 resetPose 뒤에 읽어 늘 0이라 내려앉는 동작 없이 한 프레임에 떨어졌다(EOLLA-269).
-                let floating = self.body.position.y
-                self.resetPose()
-                if floating != 0 {
-                    self.body.position.y = floating
-                    self.play(self.body, .moveBy(x: 0, y: -floating, z: 0, duration: 0.12))
-                }
+                // 걷다 멈춘 다리와 꼬리, 떠 있던 몸(헤엄치는 바다거북, 통통 튀던 강아지)은 처음처럼 0.12초에 내려놓으며 바로 먹는다.
+                // resetPose만 하면 걸음 도중의 다리가 한 프레임에 펴졌다. 몸 높이는 resetPose 전에 읽는다(EOLLA-269, restPose).
+                // 고개는 곧바로 먹는 동작이 숙이므로 내려놓기에서 뺀다. 두 동작이 같이 돌면 서로 각도를 덮어쓴다.
+                self.restPose(over: 0.12)
+                self.parts["head"]?.removeAction(forKey: "rest")
                 self.blink()
             } else if !reduced {
                 // 걸어갈 수 없는 화면(관리 창, 메뉴 막대)에서는 음식 쪽으로 몸을 기울여 다가간다.
+                self.mealGlance = nil
                 self.play(self.parts["head"], .rotateTo(x: 0, y: 0, z: 0, duration: 0.2))
                 guard await pause(0.25) else { return }
             }
@@ -2462,7 +4372,7 @@ final class PetSceneController {
                 // 움직임 줄이기: 눈을 감았다 뜨는 것만으로 먹은 것을 알린다.
                 self.parts["eyesClosed"]?.isHidden = meal.reaction == .full
                 guard await pause(0.8) else { return }
-                self.endMeal()
+                self.endMeal(sitting: true)
                 return
             }
             let head = self.parts["head"]
@@ -2478,12 +4388,13 @@ final class PetSceneController {
                     self.play(self.body, .sequence([puff, .scale(to: 1, duration: 0.18), puff, .scale(to: 1, duration: 0.25)]))
                 }
                 self.parts["eyesClosed"]?.isHidden = false
-                self.play(node, .sequence([.wait(duration: 0.5), .scale(to: 0.01, duration: 0.35), .removeFromParentNode()]))
+                node.runThenRemove(.sequence([.wait(duration: 0.5), .scale(to: 0.01, duration: 0.35)]))
                 guard await pause(1.4) else { return }
-                self.endMeal()
+                self.endMeal(sitting: true)
                 return
             }
-            // 먹기: 간식은 크게 두 입, 물은 작게 세 번 할짝인다. 한 입마다 음식이 줄어든다.
+            // 먹기: 간식은 크게 두 입, 물은 고개를 작게 세 번 숙여 마신다. 간식은 한 입마다 줄어든다.
+            // 물을 혀로 핥게 했던 것(EOLLA-280)은 처음 모습이 낫다는 의견으로 뺐다(EOLLA-306).
             let bites = drink ? 3 : 2
             let dip: CGFloat = drink ? 0.3 : 0.42
             let pace = drink ? 0.13 : 0.2
@@ -2492,32 +4403,37 @@ final class PetSceneController {
                 guard await pause(pace * 2 + 0.06) else { return }
                 if !drink { self.play(node, .scale(to: k * (bite == 0 ? 0.62 : 0.01), duration: 0.12)) }
             }
-            self.play(node, .sequence([.scale(to: 0.01, duration: drink ? 0.3 : 0.1), .removeFromParentNode()]))
+            node.runThenRemove(.scale(to: 0.01, duration: drink ? 0.3 : 0.1))
             self.food = nil
             guard await pause(0.15) else { return }
-            switch (meal.reaction, meal.variant) {
-            case (.favorite, 0):
+            // 반응이 끝나면 바로 앉는다. 전에는 반응 길이와 상관없이 1.1초를 기다려, 짧은 반응 뒤 펫이 0.3초쯤 완전히 멈춰 끊긴 것처럼 보였다(EOLLA-287).
+            // 다 먹으면 먼저 눈을 감고 고개를 갸웃하며 음미한다(EOLLA-308). 전에는 보통 간식의 반에서만 나왔고 좋아하는 간식에서는 나오지 않아,
+            // 간식이 둘뿐인 강아지는 거의 볼 수 없었다. 좋아하는 간식은 음미한 뒤 폴짝 뛰거나 꼬리를 흔든다.
+            self.parts["eyesClosed"]?.isHidden = false
+            self.play(head, .sequence([.rotateTo(x: 0, y: 0, z: 0.24, duration: 0.25), .wait(duration: 0.5), .rotateTo(x: 0, y: 0, z: 0, duration: 0.25)]))
+            guard await pause(meal.reaction == .favorite ? 1.0 : 1.05) else { return }
+            guard meal.reaction == .favorite else {
+                self.endMeal(sitting: true)
+                return
+            }
+            self.parts["eyesClosed"]?.isHidden = true
+            let reaction: Double
+            if meal.variant == 0 {
                 // 좋아하는 음식: 폴짝 두 번 뛰고 반짝임이 퍼진다.
                 let up = SCNAction.moveBy(x: 0, y: 1.3, z: 0, duration: 0.17)
                 up.timingMode = .easeOut
                 self.play(self.body, .sequence([up, up.reversed(), up, up.reversed()]))
                 self.burstAround()
-            case (.favorite, _):
+                reaction = 0.68
+            } else {
                 // 좋아하는 음식: 꼬리를 크게 흔들며 반짝임이 맴돈다.
                 self.play(self.parts["tail"], .repeat(.sequence([.rotateTo(x: 0, y: 0.45, z: 0, duration: 0.14), .rotateTo(x: 0, y: -0.45, z: 0, duration: 0.14)]), count: 3))
                 self.parts["eyesClosed"]?.isHidden = false
                 self.effects.twinkle(around: self.anchor(0.6), radius: self.halfWidth + 1.5, count: 7, size: 0.9)
-            case (_, 0):
-                // 보통: 눈을 감고 맛있다는 듯 고개를 두 번 끄덕인다.
-                self.parts["eyesClosed"]?.isHidden = false
-                self.play(head, .sequence([.rotateTo(x: 0.16, y: 0, z: 0, duration: 0.2), .rotateTo(x: 0, y: 0, z: 0, duration: 0.2), .rotateTo(x: 0.16, y: 0, z: 0, duration: 0.2), .rotateTo(x: 0, y: 0, z: 0, duration: 0.2)]))
-            default:
-                // 보통: 고개를 갸웃하며 음미한다.
-                self.parts["eyesClosed"]?.isHidden = false
-                self.play(head, .sequence([.rotateTo(x: 0, y: 0, z: 0.24, duration: 0.25), .wait(duration: 0.5), .rotateTo(x: 0, y: 0, z: 0, duration: 0.25)]))
+                reaction = 0.84
             }
-            guard await pause(1.1) else { return }
-            self.endMeal()
+            guard await pause(reaction + 0.05) else { return }
+            self.endMeal(sitting: true)
         }
     }
 
@@ -2525,34 +4441,70 @@ final class PetSceneController {
     // 펫 바로 앞에 맥북이 퐁 나타나고 뚜껑이 열린다. 펫은 맥북 뒤에 앉아 화면을 보고, 보는 사람에게는 뚜껑 너머로 얼굴과 손이 보인다.
     // 펫 모델 안(turn)에 붙여 펫이 바라보는 쪽을 따라 함께 돈다. 크기는 펫 키에 맞춘다(키 20칸 기준 2.4배, 상한 없음. 머리가 커서 작으면 장난감처럼 보인다).
     // 키보드가 앞으로 내민 손 바로 아래에 오도록 팔 끝에 맞춰 놓는다. 팔이 없는 종족은 몸 앞 끝에 놓는다.
+    // 맥북 앞에서 돌아 앉는 정도. 쉴 때 모델 각도(modelYaw)에 곱한다.
+    private static let workTurn: CGFloat = 0.35
+    // 맥북 너비(바닥판 6칸)를 머리 너비의 몇 배로 할지. 모든 종족이 같다(EOLLA-342).
+    // 예전에는 몸 키로 정해서 종마다 머리 대비 0.85배(강아지)에서 1.48배(목도리도마뱀, 목도리까지 키로 잡힘)까지 들쭉날쭉했다.
+    private static let laptopFit: CGFloat = 0.95
+    // 얼굴이 낮은 종족(거북, 하프물범)의 맥북을 앞으로 미는 거리(맥북 배율 k 기준). 뚜껑이 눈을 덮지 않게 앞으로 놓는다.
+    private static let shellPush: CGFloat = 3
+    private static let harpPush: CGFloat = 2
+
     private func takeOutLaptop(reduced: Bool) {
         let item = PetLaptop()
         laptop = item
+        // 다음 프레임에 sitPose가 지금 자세에서 0.3초에 걸쳐 자판으로 옮긴다.
+        workPosing = false
         updateFacing()
         workSide = facing >= 0 ? 1 : -1
         // 펫 모델 좌표에서의 앞 끝(z가 큰 쪽)과 바닥, 키.
         var points: [SCNVector3] = []
         for node in parts.values where !node.isHidden {
             guard let (low, high) = node.geometry?.boundingBox else { continue }
-            for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { points.append(node.convertPosition(SCNVector3(x, y, z), to: turn)) } } }
+            for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { points.append(settledPoint(SCNVector3(x, y, z), of: node)) } } }
         }
         let ys = points.map(\.y), zs = points.map(\.z), xs = points.map(\.x)
-        let floor = ys.min() ?? 0, height = (ys.max() ?? 20) - floor
+        let floor = ys.min() ?? 0
+        // 크기는 머리 너비에 맞춘다(laptopFit). 머리가 없으면 몸 너비의 절반을 머리로 본다.
+        var headXs: [CGFloat] = []
+        if let head = parts["head"], let (low, high) = head.geometry?.boundingBox {
+            for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { headXs.append(settledPoint(SCNVector3(x, y, z), of: head).x) } } }
+        }
+        let headWidth = headXs.isEmpty ? ((xs.max() ?? 10) - (xs.min() ?? 0)) / 2 : (headXs.max() ?? 0) - (headXs.min() ?? 0)
+        let k = Self.laptopFit * headWidth / 6
         // 헤엄치는 종족(바다거북)은 머리가 앞 지느러미보다 훨씬 앞으로 나와 있어 손 앞에 두면 맥북이 머리 밑에 깔린다.
         // 머리 바로 앞에 놓고, 지느러미는 옆에서 파닥이며 친다(workPose). 처음엔 작게 두었는데 너무 작아 보인다는 사용자 의견으로 키웠다(2026-11-14).
         let swimmer = keySwims
-        let k = swimmer ? 1.55 * max(0.7, height / 9) : 2.4 * max(0.55, height / 20)
+        // 거북과 하프물범은 얼굴이 낮아 화면 뚜껑이 얼굴을 덮었다. 처음엔 거북 뚜껑을 뒤로 눕혔는데 위에서 보면 판처럼 보였다(EOLLA-342).
+        // 뚜껑은 다른 종과 같은 각도로 세우고, 눈이 보이도록 앞으로 더 민다. 볼과 입은 조금 가려져도 된다(사용자 결정, 2026-12-18).
+        let shelled = key.hasPrefix("turtle-")
+        let push = shelled ? Self.shellPush : keyLies ? Self.harpPush : 0
         var hands: [SCNVector3] = []
         for name in ["armL", "armR"] {
             guard let arm = parts[name], let (low, high) = arm.geometry?.boundingBox else { continue }
-            for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { hands.append(arm.convertPosition(SCNVector3(x, y, z), to: turn)) } } }
+            for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { hands.append(settledPoint(SCNVector3(x, y, z), of: arm)) } } }
         }
-        let reach = swimmer ? (zs.max() ?? 0) + 1.6 * k : hands.isEmpty ? (zs.max() ?? 0) - 2 : (hands.map(\.z).max() ?? 0) + 2.4
+        let reach = (swimmer ? (zs.max() ?? 0) + 1.6 * k : hands.isEmpty ? (zs.max() ?? 0) - 2 : (hands.map(\.z).max() ?? 0) + 2.4) + push * k
         let node = item.node
         // 맥북은 펫이 -x에서 +x를 본다고 두고 만들었다. 펫 모델은 +z를 보므로 돌려서 화면이 펫을 보게 한다.
         node.eulerAngles = SCNVector3(0, -CGFloat.pi / 2, 0)
         let centerX = swimmer ? 0 : hands.isEmpty ? ((xs.min() ?? 0) + (xs.max() ?? 0)) / 2 : ((hands.map(\.x).min() ?? 0) + (hands.map(\.x).max() ?? 0)) / 2
         node.position = SCNVector3(centerX, floor, reach - 0.6 * k)
+        if swimmer || shelled {
+            // 거북(육지거북 포함)과 물범의 맥북은 머리 앞 멀리 놓여서, 펫이 비스듬히 앉은 만큼 얼굴 옆으로 밀리고 비틀려 보였다.
+            // 맥북 앞에서 앉는 각도(workTurn)를 기준으로 몸의 좌우 회전만 빼서, 얼굴 바로 앞에 화면 정면을 보게 놓는다.
+            // 앞 숙임은 몸과 같게 둔다. 거울상(scale.x = -1) 안에서는 y, z 회전 부호가 바뀐다.
+            let settled = SCNNode(), level = SCNNode()
+            settled.eulerAngles = SCNVector3(turn.eulerAngles.x, workSide * modelYaw * Self.workTurn, turn.eulerAngles.z)
+            level.eulerAngles = SCNVector3(turn.eulerAngles.x, 0, turn.eulerAngles.z)
+            var q = settled.simdOrientation.inverse * level.simdOrientation
+            let m = Float(workSide)
+            q = simd_quatf(ix: q.imag.x, iy: q.imag.y * m, iz: q.imag.z * m, r: q.real)
+            node.simdOrientation = q * node.simdOrientation
+            let front = zs.max() ?? 0
+            let ahead = q.act(SIMD3<Float>(0, 0, Float(reach - 0.6 * k - front)))
+            node.position = SCNVector3(centerX + CGFloat(ahead.x), floor, front + CGFloat(ahead.z))
+        }
         turn.addChildNode(node)
         if reduced {
             node.scale = SCNVector3(k, k, k)
@@ -2570,6 +4522,15 @@ final class PetSceneController {
         item.lid.runAction(.sequence([.wait(duration: 0.3), lift]))
         item.light.runAction(.sequence([.wait(duration: 0.45), .customAction(duration: 0.4) { node, elapsed in node.light?.intensity = PetLaptop.glow * elapsed / 0.4 }]))
         effects.twinkle(around: node.convertPosition(SCNVector3(0, 3, 0), to: scene.rootNode), radius: Float(3 * k), count: 4, size: 0.6)
+    }
+
+    // 부위의 점을 펫 모델(turn) 좌표로 옮긴다. 앉는 중인 부위는 관절(beginMorph)이 아직 걷던 자리로 옮겨 두고 있으므로
+    // 관절을 빼고 앉은 뒤의 자리로 잰다. 걷다 멈추는 순간 맥북을 꺼내면 걷던 앞발 앞에 맥북이 놓여,
+    // 앉고 나면 앞발이 맥북 앞으로 튀어나왔다(EOLLA-294).
+    private func settledPoint(_ point: SCNVector3, of node: SCNNode) -> SCNVector3 {
+        guard !morphTracks.isEmpty else { return node.convertPosition(point, to: turn) }
+        let p = settledTransform(of: node, to: turn) * SIMD4<Float>(Float(point.x), Float(point.y), Float(point.z), 1)
+        return SCNVector3(CGFloat(p.x), CGFloat(p.y), CGFloat(p.z))
     }
 
     // 들어 올리면 열린 맥북을 놓친다. 현재 보이는 변환을 보존한 채 몸에서 분리한다.
@@ -2593,10 +4554,7 @@ final class PetSceneController {
         let fall = SCNAction.moveBy(x: 0, y: -24, z: 0, duration: 0.45)
         fall.timingMode = .easeIn
         let tumble = SCNAction.rotateBy(x: 0.35, y: 0, z: 0.25, duration: 0.45)
-        node.runAction(.sequence([
-            .group([fall, tumble, .sequence([.wait(duration: 0.28), .fadeOut(duration: 0.17)])]),
-            .removeFromParentNode()
-        ]))
+        node.runThenRemove(.group([fall, tumble, .sequence([.wait(duration: 0.28), .fadeOut(duration: 0.17)])]))
     }
 
     // 뚜껑을 닫고 쏙 줄어들며 사라진다.
@@ -2610,10 +4568,13 @@ final class PetSceneController {
         let close = SCNAction.rotateTo(x: 0, y: 0, z: PetLaptop.closed, duration: 0.25)
         close.timingMode = .easeIn
         item.lid.runAction(close)
-        item.node.runAction(.sequence([.wait(duration: 0.35), .scale(to: 0.01, duration: 0.2), .removeFromParentNode()]))
+        item.node.runThenRemove(.sequence([.wait(duration: 0.35), .scale(to: 0.01, duration: 0.2)]))
     }
 
     private func resetWorkPose() {
+        // 프레임 구동으로 앉은 몸은 sitPose가 치던 손과 고개를 바탕 자세로 옮긴다. 먹이를 받을 때는 restPose가 내린다.
+        // 전에는 여기서 0으로 되돌려 맥북을 넣는 순간 손과 고개가 한 프레임에 툭 내려왔다(EOLLA-304).
+        guard !driving || key == "egg" || keyIsWalk || keyIsSleep else { return }
         for name in ["armL", "armR", "head"] { parts[name]?.eulerAngles = SCNVector3Zero }
         body.position.y = 0
         parts["eyesClosed"]?.isHidden = true
@@ -2624,66 +4585,83 @@ final class PetSceneController {
     // 2. 빨리 치기: 손이 빨라지고 몸이 통통 튄다
     // 3. 생각: 손을 내리고 고개를 갸웃
     // 4. 기지개: 두 팔을 번쩍 들고 눈을 감는다
-    // 바다거북이 자판을 칠 때 앞 지느러미를 앞쪽 안으로 모으는 각도(라디안).
-    private static let flipperFold: CGFloat = -1.05
+    // 바다거북이 자판을 칠 때 앞 지느러미를 앞쪽 안으로 모으는 각도(라디안). 0이면 헤엄칠 때처럼 옆으로 펼친다.
+    // 앞으로 60도쯤 접으면(-1.05) 지느러미 끝이 카메라 쪽을 향해 정면에서 잘린 토막처럼 보였다(사용자 의견, EOLLA-342).
+    private static let flipperFold: CGFloat = 0
+    // 물범이 자판을 칠 때 앞지느러미 각도(라디안): 가슴 앞으로 내밀고(reach), 판을 자판 쪽으로 비틀고(twist), 안쪽으로 모은다(fold).
+    // 안쪽 아래로만 접으면 큰 지느러미(바다코끼리)가 맥북 양옆 아래로 V자로 삐져나와 어색했다(사용자 의견, 2026-12-17).
+    private static let sealFold: CGFloat = 1.1
+    private static let sealReach: CGFloat = -0.85
+    private static let sealTwist: CGFloat = 0.5
 
-    private func workPose(_ work: PetWork, t: CGFloat, dt: CGFloat, now: CFTimeInterval) {
-        let ease = min(1, dt * 14)
-        func approach(_ node: SCNNode?, x: CGFloat? = nil, z: CGFloat? = nil) {
-            guard let node else { return }
-            if let x { node.eulerAngles.x += (x - node.eulerAngles.x) * ease }
-            if let z { node.eulerAngles.z += (z - node.eulerAngles.z) * ease }
+    // 맥북 앞 자세(치기, 빨리, 생각). 고개와 앞발의 각도, 몸이 통통 튀는 높이, 꼬리 흔들림을 돌려주고 sitPose가 쓰다듬기와 섞어 넣는다.
+    // 자세는 그때그때 바로 정하고, 바뀌면(치기, 빨리, 생각 사이) 그때 보이던 자세에서 0.2초에 걸쳐 섞어 옮긴다(workSwitch).
+    // 치는 손은 빠른 박자도 그대로 보이게 직접 넣으므로, 전에는 생각하다 다시 칠 때 앞발이 한 프레임에 0.7에서 1라디안,
+    // 빨리 치다 보통으로 칠 때 박자가 달라 0.4라디안 튀었다(EOLLA-304 측정). typing이 아니면(쓰다듬는 동안) 화면에 글자가 오르지 않는다.
+    private func workPose(_ work: PetWork, t: CGFloat, now: CFTimeInterval, typing: Bool) -> (head: SCNVector3, armL: SCNVector3, armR: SCNVector3, lift: CGFloat, tail: CGFloat) {
+        if work != workShown {
+            workSwitch = (workOut, now, 0.2)
+            workShown = work
         }
-        let head = parts["head"], armL = parts["armL"], armR = parts["armR"]
-        // 맥북을 꺼낸 직후에는 손을 0.3초쯤에 걸쳐 자판으로 가져간다.
-        workBlend += (1 - workBlend) * min(1, dt * 8)
-        // 기지개 켤 때만 눈을 감는다. 다른 때는 평소 깜빡임(blink)에 맡긴다. 예전에는 3.7초마다 정확히 깜빡여 기계 같았다.
-        if work == .stretch { parts["eyesClosed"]?.isHidden = false; eyesShutForWork = true } else if eyesShutForWork { parts["eyesClosed"]?.isHidden = true; eyesShutForWork = false }
+        var pose: WorkAngles
+        var tail: CGFloat = 0
         switch work {
+        case .typing where keyLies, .fast where keyLies:
+            // 하프물범: 엎드린 채 고개를 살짝 숙이고, 옆에 펼친 앞지느러미 끝을 번갈아 들었다 바닥을 톡톡 친다.
+            let rate: CGFloat = work == .fast ? 20 : 11, lift: CGFloat = work == .fast ? 0.32 : 0.22
+            let tapL = max(0, sin(t * rate)) * lift, tapR = max(0, sin(t * rate + .pi)) * lift
+            pose = (SCNVector3(0.1 + sin(t * rate / 2) * 0.03, 0, 0), SCNVector3(-tapL, 0, -tapL), SCNVector3(-tapR, 0, tapR), 0)
+        case .typing where keyUndulates, .fast where keyUndulates:
+            // 물범: 앞지느러미를 가슴 앞으로 내밀어 자판 위에 얹고 번갈아 톡톡 친다(sealReach, sealTwist, sealFold).
+            let rate: CGFloat = work == .fast ? 20 : 11, lift: CGFloat = work == .fast ? 0.3 : 0.2
+            pose = (SCNVector3(0.12 + sin(t * rate / 2) * 0.03, 0, 0),
+                    SCNVector3(Self.sealReach - max(0, sin(t * rate)) * lift, Self.sealTwist, Self.sealFold),
+                    SCNVector3(Self.sealReach - max(0, sin(t * rate + .pi)) * lift, -Self.sealTwist, -Self.sealFold),
+                    work == .fast ? abs(sin(t * rate)) * 0.15 : 0)
         case .typing where keySwims, .fast where keySwims:
-            // 바다거북: 고개를 숙여 화면을 보고, 옆으로 뻗은 앞 지느러미를 안쪽으로 모아 자판 위에 얹은 채 끝만 번갈아 톡톡 친다.
+            // 바다거북: 고개를 숙여 화면을 보고, 옆으로 펼친 앞 지느러미를 번갈아 파닥인다. 다리가 짧아 자판에 닿지 않으니 치는 시늉만 한다.
             // 빨리 칠 때는 파닥파닥 빨라진다.
-            let rate: CGFloat = work == .fast ? 20 : 10, lift: CGFloat = work == .fast ? 0.32 : 0.22
-            if let armL { armL.eulerAngles.y += (Self.flipperFold - armL.eulerAngles.y) * ease }
-            if let armR { armR.eulerAngles.y += (-Self.flipperFold - armR.eulerAngles.y) * ease }
-            armL?.eulerAngles.z = -max(0, sin(t * rate)) * lift
-            armR?.eulerAngles.z = max(0, sin(t * rate + .pi)) * lift
-            approach(head, x: 0.12 + sin(t * rate / 2) * 0.03, z: 0)
-            body.position.y = work == .fast ? abs(sin(t * rate)) * 0.15 : 0
-            if now >= nextScribble {
-                nextScribble = now + (work == .fast ? 0.1 : 0.28)
-                laptop?.scribble()
-            }
+            let rate: CGFloat = work == .fast ? 20 : 10, lift: CGFloat = work == .fast ? 0.32 : 0.28
+            pose = (SCNVector3(0.12 + sin(t * rate / 2) * 0.03, 0, 0),
+                    SCNVector3(0, Self.flipperFold, -max(0, sin(t * rate)) * lift),
+                    SCNVector3(0, -Self.flipperFold, max(0, sin(t * rate + .pi)) * lift),
+                    work == .fast ? abs(sin(t * rate)) * 0.15 : 0)
         case .typing, .fast:
+            // 손을 앞으로 내민 자세에서 번갈아 들었다 놓는다.
             let rate: CGFloat = work == .fast ? 22 : 12
             let reach: CGFloat = work == .fast ? 0.38 : 0.3
-            // 손을 앞으로 내민 자세에서 번갈아 들었다 놓는다. 직접 넣어 빠른 박자도 그대로 보이게 한다.
-            armL?.eulerAngles.x = -(0.7 + max(0, sin(t * rate)) * reach) * workBlend
-            armR?.eulerAngles.x = -(0.7 + max(0, sin(t * rate + .pi)) * reach) * workBlend
-            approach(armL, z: 0)
-            approach(armR, z: 0)
-            approach(head, x: 0.06 + sin(t * rate / 2) * 0.025, z: 0)
-            body.position.y = work == .fast ? abs(sin(t * rate)) * 0.18 : 0
-            parts["tail"]?.eulerAngles.y = sin(t * (work == .fast ? 6 : 2)) * 0.08
-            if now >= nextScribble {
-                nextScribble = now + (work == .fast ? 0.1 : 0.28)
-                laptop?.scribble()
-            }
+            pose = (SCNVector3(0.06 + sin(t * rate / 2) * 0.025, 0, 0),
+                    SCNVector3(-(0.7 + max(0, sin(t * rate)) * reach), 0, 0),
+                    SCNVector3(-(0.7 + max(0, sin(t * rate + .pi)) * reach), 0, 0),
+                    work == .fast ? abs(sin(t * rate)) * 0.18 : 0)
+            tail = sin(t * (work == .fast ? 6 : 2)) * 0.08
         case .thinking:
-            approach(armL, x: 0, z: -0.05)
-            approach(armR, x: 0, z: 0.05)
-            approach(head, x: -0.04, z: 0.2 + sin(t * 0.8) * 0.03)
-            body.position.y = 0
-        case .stretch:
-            approach(armL, x: 0, z: -1.05)
-            approach(armR, x: 0, z: 1.05)
-            approach(head, x: -0.08, z: 0)
-            body.position.y = 0
+            // 화면을 보며 고개를 갸웃하고 앞발을 내린다. 바다거북은 지느러미를 모은 채 둔다.
+            let fold: CGFloat = keySwims && !keyUndulates ? Self.flipperFold : 0
+            let sitSeal = keyUndulates && !keyLies, sealArm: CGFloat = sitSeal ? Self.sealFold : 0, sealDown: CGFloat = sitSeal ? -0.45 : 0
+            pose = (SCNVector3(-0.04, 0, 0.2 + sin(t * 0.8) * 0.03), SCNVector3(sealDown, fold, -0.05 + sealArm), SCNVector3(sealDown, -fold, 0.05 - sealArm), 0)
         }
+        if typing, work != .thinking, now >= nextScribble {
+            nextScribble = now + (work == .fast ? 0.1 : 0.28)
+            laptop?.scribble()
+        }
+        if let fade = workSwitch {
+            let w = Self.smoothstep(CGFloat(now - fade.at) / fade.length)
+            if w < 1 {
+                pose = (Self.mix(fade.from.head, pose.head, w), Self.mix(fade.from.armL, pose.armL, w), Self.mix(fade.from.armR, pose.armR, w),
+                        fade.from.lift + (pose.lift - fade.from.lift) * w)
+            } else {
+                workSwitch = nil
+            }
+        }
+        workOut = pose
+        return (pose.head, pose.armL, pose.armR, pose.lift, tail)
     }
 
     // 비동기 문맥에서 SCNNode.runAction의 async 버전이 골라지지 않게 감싼다(끝날 때까지 기다리지 않는다).
-    private func play(_ node: SCNNode?, _ action: SCNAction) { node?.runAction(action) }
+    private func play(_ node: SCNNode?, _ action: SCNAction, key: String? = nil) {
+        if let key { node?.runAction(action, forKey: key) } else { node?.runAction(action) }
+    }
 
     // 기다린 뒤에도 같은 먹이가 진행 중인지. 취소되거나 끌어서 끝났으면 멈춘다.
     private func mealContinues(after seconds: Double, id: Int) async -> Bool {
@@ -2691,22 +4669,122 @@ final class PetSceneController {
         return !Task.isCancelled && mealID == id
     }
 
+    // 음식을 장면에 넣고 떨어뜨린다. 바닥에 닿으면 한 번 튄다. 창을 먼저 옮겼으면(mealLead) 다 옮긴 자리로 맞추고,
+    // 창이 옮겨진 만큼 음식을 반대로 옮겨 바탕화면의 제자리에 떨어뜨린다(stepMealWalk).
+    private func dropFood(_ node: SCNNode, reduced: Bool) {
+        scene.rootNode.addChildNode(node)
+        if mealLead != nil { stepMealWalk(.infinity, interaction: (view as? PetSCNView)?.interaction) }
+        guard !reduced else { return }
+        node.position.y += 7
+        let fall = SCNAction.moveBy(x: 0, y: -7, z: 0, duration: 0.28)
+        fall.timingMode = .easeIn
+        let hop = SCNAction.moveBy(x: 0, y: 0.8, z: 0, duration: 0.1)
+        hop.timingMode = .easeOut
+        node.runAction(.sequence([fall, hop, hop.reversed()]))
+    }
+
+    // 음식을 떨어뜨리기 전에 바탕화면 창을 먹이 쪽으로 먼저 옮기고(mealLead, EOLLA-307), 먹이까지 걷는 동안 창을 따라 옮긴다(mealWalk, EOLLA-288).
+    // 창이 다 따라가지 못한 만큼(화면 끝)만 장면 안에서 펫을 옮긴다. now가 무한이면 다 옮긴 자리로 맞춘다. 걷기가 끝나면 둘 다 끝낸다.
+    // 창이 따라가지 않는 장면(확인용 렌더링)에서는 펫을 장면 안에서 옮긴다.
+    private func stepMealWalk(_ now: CFTimeInterval, interaction: DesktopPetController?) {
+        // 프레임 구동이 먼저 걷기를 끝냈으면 걷기 끝의 부름(now가 무한)은 할 일이 없다. 그대로 두면 창을 출발 자리로 되돌린다.
+        guard mealWalk != nil || mealLead != nil else { return }
+        // 먼저 옮기는 창은 천천히 출발해 천천히 멈춘다. 한 프레임에 옮기는 거리가 작아야 펫이 제자리에서 흔들리지 않는다.
+        var lead: CGFloat = 0
+        if let plan = mealLead {
+            let p = plan.duration > 0 ? min(1, max(0, CGFloat(now - plan.start) / CGFloat(plan.duration))) : 1
+            lead = plan.distance * p * p * (3 - 2 * p)
+        }
+        // 처음 모습대로 일정한 빠르기(초당 5.5칸)로 걷는다(EOLLA-306).
+        var want: CGFloat = 0
+        var progress: CGFloat = 0
+        if let walk = mealWalk {
+            progress = walk.duration > 0 ? min(1, max(0, CGFloat(now - walk.start) / CGFloat(walk.duration))) : 1
+            want = walk.distance * progress
+        }
+        // 창은 먼저 옮긴 만큼과 걸은 만큼 가운데 먼 쪽까지 간다. 먼저 옮긴 만큼은 펫이 창 안에서 걷는다.
+        let target = abs(want) > abs(lead) ? want : lead
+        if let interaction, let view, view.bounds.height > 0, let scale = camera.camera?.orthographicScale {
+            let perPoint = 2 * scale / view.bounds.height
+            let moved = interaction.mealWalk(to: target / perPoint) * perPoint
+            walkNudge = interaction.walkNudge * perPoint
+            turn.position.x = want - moved
+            // 창은 정수 pt로 옮겨지고 남은 소수(walkNudge)는 펫만 옮겨 그린다. 음식은 창이 실제로 옮겨진 만큼만 되돌린다.
+            if let foodX = mealWalk?.foodX ?? mealLead?.foodX { food?.position.x = foodX - (moved - walkNudge) }
+        } else {
+            turn.position.x = want
+        }
+        if progress >= 1 {
+            mealWalk = nil
+            mealLead = nil
+        }
+    }
+
     // 먹이 연출을 끝내거나 취소한다. 걸어간 만큼을 바탕화면 창에 넘기고 앉은 모습으로 돌아간다.
-    private func endMeal() {
+    // 창을 먼저 옮긴 뒤 걷기 전에 끝나면(끌기 등) 펫이 장면 안에서 옮겨진 만큼 창을 되돌려 펫은 바탕화면 제자리에 남는다.
+    private func endMeal(sitting: Bool = false) {
         mealTask?.cancel()
         mealTask = nil
+        mealWalk = nil
+        mealLead = nil
         food?.removeFromParentNode()
         food = nil
         mealWalking = false
+        mealFacing = nil
+        mealGlance = nil
+        mealCrouch = false
         guard let id = mealID else { return }
         mealID = nil
-        refreshFrameRate()
+        if sitting && driving && !scene.isPaused { boost(0.9) } else { refreshFrameRate() }
         // 창 높이에 대한 비율로 넘긴다. 카메라 크기는 단계와 품종마다 달라서(어른 19.5 등) 장면 단위 그대로 넘기면 창이 덜 옮겨져 툭 튀었다.
         let shift = CGFloat(turn.position.x) / (2 * (camera.camera?.orthographicScale ?? 18))
         turn.removeAllActions()
         turn.position.x = 0
         turn.eulerAngles.x = 0.22
-        if keyIsWalk { show(String(key.dropLast("-walk".count))) }
+        // 다 먹고 앉을 때는 처음 모습대로 앉은 모델로 바로 바꾸고, 프레임 구동이 화면 쪽으로 돌린다(EOLLA-306).
+        // 바꾸는 순간 몸이 0에서 시작해 살짝 눌렸다 펴진다(poseAt, EOLLA-287). 선 채로 머물다 천천히 앉게 했을 때(EOLLA-305)와
+        // 0.2초에 털썩 앉게 했을 때(EOLLA-304)는 먹고 난 만족한 느낌이 처음과 달랐다(사용자 의견, 2026-12-10).
+        // 앉은 모델은 걷던 각도(옆으로 1.15)가 아니라 앉아서 볼 각도로 바로 놓는다. 전에는 걷던 각도에서 앉은 각도까지
+        // 앉은 채 엉덩이를 축으로 빙 돌아 어색했다(사용자 의견, 2026-12-12, EOLLA-308). 모델이 바뀌는 순간이라 각도가 바뀌는 것은 보이지 않는다.
+        // 앉아서 볼 각도는 프레임 구동의 목표와 같다(스스로 고르는 시선이면 보던 쪽의 75%, sitPose와 attention).
+        // 그 각도가 지금 바라보는 쪽의 반대면(먹이를 화면 가운데의 반대쪽에 둘 수밖에 없었을 때) 거울상을 바로 바꾸지 않고 먹던 쪽의 같은 각도에 놓는다.
+        // 다 먹자마자 반대쪽이나 정면으로 시선을 옮기며 돌아앉지 않게, 한동안 보던 쪽을 본다. 걷지 않는 화면(관리 창, 메뉴 막대)도 같다.
+        if sitting {
+            look = .rest
+            lookUntil = CACurrentMediaTime() + .random(in: 4...9)
+        }
+        if sitting && keyIsWalk {
+            show(Self.baseID(key))
+            let rest = restYaw(key) * (liveMood.roams && !still ? 0.75 : 1)
+            let want = rest * mirrorSide >= 0 || abs(rest) <= 0.10 ? rest : -rest
+            // 반대면 바라보는 쪽도 먹던 쪽으로 잠시 붙잡는다. 붙잡지 않으면 프레임 구동이 곧바로 화면 가운데 쪽으로 돌아앉혔다.
+            if want != rest {
+                facing = -facing
+                facingHeldUntil = lookUntil
+            }
+            // 머리 자리는 show가 걷던 머리에 맞춰 두었다(swapOffset). 각도를 바꾼 만큼 머리가 옮겨지므로 그만큼 더 맞춘다.
+            let center = { () -> SCNVector3? in
+                guard let head = self.parts["head"] else { return nil }
+                let (lo, hi) = head.boundingBox
+                guard lo.x <= hi.x else { return nil }
+                return head.convertPosition(SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2), to: self.sway.parent ?? self.scene.rootNode)
+            }
+            let before = center(), walked = yaw
+            yaw = want
+            turn.eulerAngles.y = yaw
+            if let before, let after = center() {
+                let dx = before.x - after.x, dy = before.y - after.y
+                if hypot(dx + swapOffset.x, dy + swapOffset.y) < 14 {
+                    swapOffset.x += dx
+                    swapOffset.y += dy
+                    sway.position = SCNVector3(swapOffset.x + walkNudge, raise + lift + swapOffset.y, 0)
+                } else {
+                    // 머리를 다 이을 수 없을 만큼 멀면(show의 한도와 같다) 머리가 튀지 않게 걷던 각도에 두고 전처럼 천천히 돌린다.
+                    yaw = walked
+                    turn.eulerAngles.y = yaw
+                }
+            }
+        }
         resetPose()
         previousMood = nil
         onMealEnd?(id, shift)
@@ -2789,7 +4867,9 @@ final class PetSceneController {
     private func arrive(reduced: Bool) {
         flash(peak: 0.4, duration: reduced ? 0.3 : 0.6, rising: false)
         guard !reduced else { return }
-        body.removeAllActions()
+        // 몸 크기만 쓰는 동작을 지운다. 모두 지우면 방금 건 쉬는 동작(하품 등)과 추위 떨림의 순서까지 지워졌다.
+        body.removeAction(forKey: "arrive")
+        body.removeAction(forKey: "popIn")
         body.scale = SCNVector3(0.6, 0.6, 0.6)
         let grow = SCNAction.scale(to: 1.08, duration: 0.22)
         grow.timingMode = .easeOut
@@ -2801,7 +4881,8 @@ final class PetSceneController {
     // 바로 키우면 줄어드는 앞 펫과 한 프레임 겹쳐 두 펫이 섞인 모습이 보였다(2026-11-17).
     private func popIn() {
         flash(peak: 0.3, duration: 0.5, rising: false)
-        body.removeAllActions()
+        body.removeAction(forKey: "arrive")
+        body.removeAction(forKey: "popIn")
         body.scale = SCNVector3(0.01, 0.01, 0.01)
         let grow = SCNAction.scale(to: 1.08, duration: 0.2)
         grow.timingMode = .easeOut
@@ -2865,8 +4946,22 @@ struct PetSceneView: NSViewRepresentable {
     var upcoming: String? = nil
     // 바탕화면이 아닌 곳(튜토리얼 카드)의 우클릭과 Control 클릭. 바탕화면 펫은 interaction이 메뉴를 띄운다.
     var onRightClick: ((NSEvent, NSView) -> Void)? = nil
+    // 바탕화면이 아닌 곳에서 짧게 눌렀을 때. 주면 누르기를 이 뷰가 직접 받는다(SwiftUI 탭 대신, 끌기와 나누려고).
+    var onTap: (() -> Void)? = nil
+    // 좌우로 끌어 펫을 돌려 본다(관리 창 무대, EOLLA-281).
+    var spins = false
     // 생각 풍선을 곧바로 띄우고 쉬지 않고 번갈아 보여 준다(튜토리얼의 배고픔 단계).
     var briskThoughts = false
+    // 입은 치장 아이템과 크기(PetOutfits, EOLLA-292). 자리마다 하나씩 여럿이다. 입을 수 없는 아이템은 부르는 쪽이 빼고 준다(PetStore.sceneOutfits).
+    var outfits: [PetWornOutfit] = []
+    // 무대 맞춤에서 머리 위에 늘 비워 둘 높이(펫 키에 대한 비율, 아이템 화면). nil이면 입은 아이템만큼만 넣는다.
+    var outfitRoom: CGFloat? = nil
+    // 아이템 화면: 스스로 움직이지 않고 돌린 각도를 그대로 둔다. spinResets가 바뀌면 되돌리고, 돌린 각도가 남았는지 onRotated로 알린다.
+    var still = false
+    var spinResets = 0
+    var onRotated: ((Bool) -> Void)? = nil
+    // 걷거나 달리는 방향(PetSceneController.heading). 1 오른쪽, 0 화면 쪽, -1 왼쪽. nil이면 옆으로 걷는다.
+    var heading: CGFloat? = nil
 
     func makeCoordinator() -> PetSceneController { PetSceneController() }
     func makeNSView(context: Context) -> SCNView {
@@ -2877,8 +4972,10 @@ struct PetSceneView: NSViewRepresentable {
         view.scene = context.coordinator.scene
         context.coordinator.view = view
         view.pointOfView = context.coordinator.camera
-        // 4배는 관리 화면의 큰 무대(crisp)와 첫 만남 알만 쓴다. 바탕화면 펫은 작게 보여 2배와 차이가 보이지 않아(그려서 비교, 2026-11-17) 2배로 그려 GPU를 아낀다.
-        view.antialiasingMode = (displayOnly && !crisp) || interaction != nil ? .multisampling2X : .multisampling4X
+        // 도감과 상점의 작은 칸은 2배로 그려 GPU를 아낀다. 바탕화면 펫도 멈춘 그림으로는 2배와 차이가 보이지 않아(2026-11-17) 2배였는데,
+        // 숨쉬기처럼 1px보다 작게 움직이면 블록의 곧은 윤곽선이 0.5px씩 한꺼번에 넘어가 숨이 뚝뚝 끊겨 보였다(사용자 제보).
+        // 4배면 0.25px씩 두 배 잘게 넘어간다. 바탕화면 창 크기(440x360px)에서 그리는 시간은 2배와 같았다(0.4ms, EOLLA-304 측정).
+        view.antialiasingMode = displayOnly && !crisp ? .multisampling2X : .multisampling4X
         view.preferredFramesPerSecond = 30
         view.autoenablesDefaultLighting = false
         context.coordinator.displayOnly = displayOnly
@@ -2903,6 +5000,15 @@ struct PetSceneView: NSViewRepresentable {
         context.coordinator.switchPet(petKey, reduced: reducedMotion)
         context.coordinator.upcoming = upcoming
         context.coordinator.briskThoughts = briskThoughts
+        context.coordinator.outfitRoom = outfitRoom
+        context.coordinator.still = still
+        context.coordinator.onRotated = onRotated
+        context.coordinator.heading = heading
+        if context.coordinator.spinResets != spinResets {
+            context.coordinator.spinResets = spinResets
+            context.coordinator.resetSpin()
+        }
+        context.coordinator.dress(outfits)
         context.coordinator.update(modelID: modelID, color: color, mood: mood, reduced: reducedMotion, rare: rare, egg: egg, walking: walking, meal: meal, work: work, petting: petting, craving: craving)
         context.coordinator.updateWeather(weather, reduced: reducedMotion)
         context.coordinator.celebrate(celebration, reduced: reducedMotion)
@@ -2924,6 +5030,8 @@ struct PetSceneView: NSViewRepresentable {
         if let view = view as? PetSCNView {
             view.controller = context.coordinator
             view.onRightClick = onRightClick
+            view.onTap = onTap
+            view.spins = spins
             view.wantsPlaying = !reducedMotion
             view.wantsPause = paused
             view.refreshPlaying()
@@ -2937,7 +5045,7 @@ struct PetSceneView: NSViewRepresentable {
 // 바탕화면 펫의 전원 상태. 배터리면 조금, 저전력 모드나 발열이면 더 덜 그린다.
 enum PetPower { case plugged, battery, saver }
 
-// 바탕화면에서만 네이티브 입력을 처리한다. 다른 화면은 기존 SwiftUI 입력을 사용한다.
+// 바탕화면 펫은 네이티브 입력을 처리한다(interaction). 관리 창 무대는 누르기와 끌어서 돌리기만 이 뷰가 받고(onTap, spins), 다른 화면은 SwiftUI 입력을 쓴다.
 final class PetSCNView: SCNView {
     weak var interaction: DesktopPetController?
     weak var controller: PetSceneController?
@@ -2951,6 +5059,9 @@ final class PetSCNView: SCNView {
     // 그 잠금을 기다리느라 앱 전체가 버벅였다(sample로 확인, 2026-11-14). 보이지 않는 동안은 그리기와 프레임 구동을 멈춘다.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        if delegate !== renderWatch { delegate = renderWatch }
+        // 다른 창에 붙으면 그 전에 그리지 않은 시간은 세지 않는다.
+        controller?.restartRenderWatch()
         if let occlusion { NotificationCenter.default.removeObserver(occlusion) }
         occlusion = nil
         awaitingOcclusion = false
@@ -2979,12 +5090,13 @@ final class PetSCNView: SCNView {
     // 이 뷰가 프레임을 몇 번 더 그린 뒤 한 번 부른다. 끌기를 시작하며 창을 옮길 때 누른 창에 남겨 둔 그림을 지우는 데 쓴다
     // (DesktopPetController.handOff). 옮기는 순간 이미 그리던 프레임이 있을 수 있어 기본으로 두 번을 기다린다.
     func afterFrames(_ count: Int = 2, _ action: @escaping () -> Void) {
-        frameWatcher.view = self
-        frameWatcher.remaining = count
-        frameWatcher.action = action
-        delegate = frameWatcher
+        renderWatch.after(count, action)
+        if delegate !== renderWatch { delegate = renderWatch }
     }
-    private let frameWatcher = FrameWatcher()
+    // 그린 때를 기록하는 렌더러 대리자. 늘 붙여 둔다(EOLLA-333). 전에는 끌기를 시작할 때만 잠깐 붙였다(FrameWatcher).
+    private let renderWatch = RenderWatch()
+    // 장면 뷰가 마지막으로 한 장을 그린 때(CACurrentMediaTime). 그림이 멈췄는지 살피는 데 쓴다(PetSceneController.stall).
+    var lastRender: CFTimeInterval { renderWatch.lastRender }
 
     func refreshPlaying() {
         // 화면 주사율에 맞춰 내보내기를 기다리지 않는다. 기다리게 두면 바탕화면 펫과 관리 창처럼 장면 둘이 함께 그려질 때
@@ -2993,7 +5105,10 @@ final class PetSCNView: SCNView {
         if let metal = layer as? CAMetalLayer, metal.displaySyncEnabled { metal.displaySyncEnabled = false }
         let shown = awaitingOcclusion || (window?.occlusionState.contains(.visible) ?? false)
         let playing = wantsPlaying && !wantsPause && shown
-        if isPlaying != playing { isPlaying = playing }
+        if isPlaying != playing {
+            isPlaying = playing
+            if playing { controller?.restartRenderWatch() }
+        }
         controller?.pause(wantsPause || !shown)
     }
 
@@ -3011,11 +5126,29 @@ final class PetSCNView: SCNView {
         ]).isEmpty
     }
 
+    // 바탕화면이 아닌 곳(관리 창 무대)의 누르기와 끌기. 움직임이 문턱을 넘지 않고 떼면 onTap, 넘으면 펫을 돌린다(EOLLA-281).
+    var onTap: (() -> Void)?
+    var spins = false
+    private var pressAt: NSPoint?
+    private var spinDragging = false
+    // 최근 끈 기록(시각, 누적 좌우 각도, 누적 위아래 각도). 놓을 때 마지막 0.1초 동안 간 거리로 속도를 잰다(EOLLA-291).
+    // 전에는 이벤트 하나하나의 속도를 섞어 써서, 이벤트 간격이 들쭉날쭉하면 놓은 뒤 관성이 갑자기 세거나 약했다.
+    private var dragTrail: [(time: TimeInterval, x: CGFloat, y: CGFloat)] = []
+    private var dragTotal = CGPoint.zero
+    private var lastDragAt: TimeInterval = 0
+    // 한 바퀴를 끄는 데 드는 거리는 520pt쯤이다(관리 창 무대 폭과 비슷).
+    private static let spinPerPoint: CGFloat = 0.012
+
     override func mouseDown(with event: NSEvent) {
         guard let interaction else {
             // Control 클릭은 macOS에서 우클릭과 같다.
             if let onRightClick, event.modifierFlags.contains(.control) { onRightClick(event, self); return }
-            super.mouseDown(with: event)
+            guard onTap != nil || spins else { super.mouseDown(with: event); return }
+            pressAt = convert(event.locationInWindow, from: nil)
+            spinDragging = false
+            dragTrail = []
+            dragTotal = .zero
+            lastDragAt = event.timestamp
             return
         }
         guard containsPet(at: convert(event.locationInWindow, from: nil)) else {
@@ -3026,13 +5159,50 @@ final class PetSCNView: SCNView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let interaction else { super.mouseDragged(with: event); return }
+        guard let interaction else {
+            guard let pressAt else { super.mouseDragged(with: event); return }
+            if !spinDragging {
+                let point = convert(event.locationInWindow, from: nil)
+                guard spins, hypot(point.x - pressAt.x, point.y - pressAt.y) > 4, controller?.beginSpin() == true else { return }
+                spinDragging = true
+                NSCursor.closedHand.push()
+            }
+            // 위아래로 끌면 화면 가로축으로 돈다(EOLLA-286). deltaY는 아래로 끌 때 양수라 펫 윗면이 앞으로 넘어온다.
+            let yaw = event.deltaX * Self.spinPerPoint, pitch = event.deltaY * Self.spinPerPoint
+            controller?.spin(by: yaw, pitch: pitch)
+            dragTotal.x += yaw
+            dragTotal.y += pitch
+            dragTrail.append((event.timestamp, dragTotal.x, dragTotal.y))
+            dragTrail.removeAll { event.timestamp - $0.time > 0.1 }
+            lastDragAt = event.timestamp
+            return
+        }
         interaction.drag(to: NSEvent.mouseLocation)
     }
 
     override func mouseUp(with event: NSEvent) {
-        guard let interaction else { super.mouseUp(with: event); return }
+        guard let interaction else {
+            guard pressAt != nil else { super.mouseUp(with: event); return }
+            pressAt = nil
+            if spinDragging {
+                spinDragging = false
+                NSCursor.pop()
+                // 멈춘 뒤에 떼면 더 돌지 않는다.
+                controller?.endSpin(speed: event.timestamp - lastDragAt > 0.08 ? .zero : releaseSpeed(at: event.timestamp))
+            } else {
+                onTap?()
+            }
+            return
+        }
         interaction.endPress()
+    }
+
+    // 마지막 0.1초 동안의 평균 속도(초당 라디안). 기록이 너무 짧으면(한두 이벤트) 관성을 주지 않는다.
+    private func releaseSpeed(at time: TimeInterval) -> CGPoint {
+        guard let first = dragTrail.first(where: { time - $0.time <= 0.1 }) else { return .zero }
+        let span = CGFloat(max(time - first.time, 0))
+        guard span >= 0.016 else { return .zero }
+        return CGPoint(x: (dragTotal.x - first.x) / span, y: (dragTotal.y - first.y) / span)
     }
 
     override func rightMouseDown(with event: NSEvent) {
@@ -3043,51 +5213,78 @@ final class PetSCNView: SCNView {
         guard containsPet(at: convert(event.locationInWindow, from: nil)) else { return }
         interaction.trackContextMenu {
             // 메뉴 항목의 target은 약한 참조라 메뉴가 닫힐 때까지 이 객체를 붙잡아 둔다(EOLLA-249, Release 빌드의 컴파일러 경고).
-            let menu = PetContextMenu(feed: { [weak interaction] in interaction?.feed($0) }, hide: { [weak interaction] in interaction?.hide() })
+            let menu = PetContextMenu(feed: { [weak interaction] in interaction?.feed($0) }, useItem: { [weak interaction] in interaction?.useItem($0) },
+                                      hide: { [weak interaction] in interaction?.hide() })
             withExtendedLifetime(menu) {
-                menu.pop(snacks: interaction.foods(.snack), drink: interaction.foods(.drink).first, canFeed: interaction.canFeed, with: event, for: self)
+                menu.pop(snacks: interaction.foods(.snack), drink: interaction.foods(.drink).first, items: interaction.menuFoods,
+                         canFeed: interaction.canFeed, with: event, for: self)
             }
         }
     }
 }
 
-// 렌더 스레드에서 프레임을 그릴 때마다 불린다. 정한 횟수를 채우면 메인 스레드에서 할 일을 한 번 하고 물러난다(PetSCNView.afterFrames).
-final class FrameWatcher: NSObject, SCNSceneRendererDelegate {
-    weak var view: SCNView?
-    var remaining = 0
-    var action: (() -> Void)?
+// 렌더 스레드에서 프레임을 그릴 때마다 불린다. 그린 때를 기록하고(PetSCNView.lastRender, EOLLA-333),
+// 기다리는 일이 있으면 정한 횟수를 채운 뒤 메인 스레드에서 한 번 한다(PetSCNView.afterFrames).
+// 렌더 스레드에서는 잠금 안에서 시각만 적고, 기다리는 일이 없으면 메인 스레드로 넘기지 않는다.
+final class RenderWatch: NSObject, SCNSceneRendererDelegate {
+    private struct State {
+        var last: CFTimeInterval = 0
+        var waiting = false
+    }
+    private nonisolated let state = OSAllocatedUnfairLock(initialState: State())
+    private var remaining = 0
+    private var action: (() -> Void)?
+
+    nonisolated var lastRender: CFTimeInterval { state.withLock { $0.last } }
+
+    func after(_ count: Int, _ action: @escaping () -> Void) {
+        remaining = count
+        self.action = action
+        state.withLock { $0.waiting = true }
+    }
 
     nonisolated func renderer(_ renderer: any SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
-        DispatchQueue.main.async { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, let action = self.action else { return }
-                self.remaining -= 1
-                guard self.remaining <= 0 else { return }
-                self.action = nil
-                if self.view?.delegate === self { self.view?.delegate = nil }
-                action()
-            }
+        let now = CACurrentMediaTime()
+        let waiting = state.withLock { state -> Bool in
+            state.last = now
+            return state.waiting
         }
+        guard waiting else { return }
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated { self?.frameDrawn() }
+        }
+    }
+
+    private func frameDrawn() {
+        guard let action else { return }
+        remaining -= 1
+        guard remaining <= 0 else { return }
+        self.action = nil
+        state.withLock { $0.waiting = false }
+        action()
     }
 }
 
 // 펫 우클릭 메뉴. 바탕화면 펫과 튜토리얼 카드(PetGuideView)가 같이 쓴다.
 // 먹이: 간식은 이 펫의 종족이 먹는 음식을 하위 메뉴로 펼치고, 물은 바로 준다. 알이면 없고, 먹이를 줄 수 없을 때(PetStore.canFeed)는 꺼진다.
+// 아이템: 가진 음식 아이템을 이름과 남은 개수로 펼치고 누르면 하나 먹인다(PetStore.menuFoods, useConsumable). 없거나 알이면 줄이 없다.
 // 메뉴가 닫힐 때까지 popUpContextMenu가 돌아오지 않는다. 항목의 target은 약한 참조라 부르는 쪽이 withExtendedLifetime으로 이 객체를 붙잡아 둔다(EOLLA-249).
 final class PetContextMenu: NSObject {
     private let feed: (String) -> Void
+    private let useItem: (PetMenuFood) -> Void
     private let hide: () -> Void
 
-    init(feed: @escaping (String) -> Void, hide: @escaping () -> Void) {
+    init(feed: @escaping (String) -> Void, useItem: @escaping (PetMenuFood) -> Void, hide: @escaping () -> Void) {
         self.feed = feed
+        self.useItem = useItem
         self.hide = hide
     }
 
-    func pop(snacks: [PetFood], drink: PetFood?, canFeed: Bool, with event: NSEvent, for view: NSView) {
-        NSMenu.popUpContextMenu(make(snacks: snacks, drink: drink, canFeed: canFeed), with: event, for: view)
+    func pop(snacks: [PetFood], drink: PetFood?, items: [PetMenuFood], canFeed: Bool, with event: NSEvent, for view: NSView) {
+        NSMenu.popUpContextMenu(make(snacks: snacks, drink: drink, items: items, canFeed: canFeed), with: event, for: view)
     }
 
-    func make(snacks: [PetFood], drink: PetFood?, canFeed: Bool) -> NSMenu {
+    func make(snacks: [PetFood], drink: PetFood?, items: [PetMenuFood], canFeed: Bool) -> NSMenu {
         let menu = NSMenu()
         if !snacks.isEmpty {
             let item = menu.addItem(withTitle: String(localized: "간식 주기"), action: nil, keyEquivalent: "")
@@ -3107,6 +5304,21 @@ final class PetContextMenu: NSObject {
             item.representedObject = drink.id
             item.isEnabled = canFeed
         }
+        // 가진 음식 아이템(슈퍼푸드 등)을 이름과 남은 개수로 펼친다. 하나도 없으면 줄을 두지 않는다.
+        if !items.isEmpty {
+            let item = menu.addItem(withTitle: String(localized: "아이템"), action: nil, keyEquivalent: "")
+            let submenu = NSMenu()
+            submenu.autoenablesItems = false
+            for food in items {
+                let entry = submenu.addItem(withTitle: String(localized: "\(food.name) \(food.count)개"), action: #selector(usePetItem(_:)), keyEquivalent: "")
+                entry.target = self
+                entry.representedObject = food.grantID
+                entry.isEnabled = food.usable
+            }
+            item.submenu = submenu
+            item.isEnabled = items.contains(where: \.usable)
+            menuItems = items
+        }
         // 숨기기는 알도 할 수 있다. 다시 보이기는 메뉴 막대와 관리 창에서 한다.
         if !menu.items.isEmpty { menu.addItem(.separator()) }
         let hideItem = menu.addItem(withTitle: String(localized: "잠시 숨기기"), action: #selector(hidePet), keyEquivalent: "")
@@ -3117,4 +5329,9 @@ final class PetContextMenu: NSObject {
 
     @objc private func hidePet() { hide() }
     @objc private func feedPet(_ sender: NSMenuItem) { (sender.representedObject as? String).map(feed) }
+    private var menuItems: [PetMenuFood] = []
+    @objc private func usePetItem(_ sender: NSMenuItem) {
+        guard let grant = sender.representedObject as? String, let food = menuItems.first(where: { $0.grantID == grant }) else { return }
+        useItem(food)
+    }
 }

@@ -1,6 +1,18 @@
 import AppKit
 import SceneKit
 
+extension SCNNode {
+    // 동작을 다 마치면 메인 스레드에서 장면에서 뗀다. 스스로 사라지는 노드(하트, 거품, 반짝이, 눈물, 먹이, 맥북 등)는 모두 이것을 쓴다.
+    // SCNAction.removeFromParentNode()는 렌더 스레드에서 노드를 떼어, 같은 때 메인 스레드가 같은 부모 아래 형제를 떼면(effects.clear, 자세 이어 주기)
+    // 부모의 자식 목록이 어긋나 SCNTransaction.commit에서 앱이 죽었다(EOLLA-325). 노드 떼기는 메인 스레드에서만 한다.
+    // 먼저 다른 곳에서 뗐거나 동작을 지웠으면(removeAllActions) 아무 일도 하지 않는다.
+    func runThenRemove(_ action: SCNAction) {
+        runAction(action) { [weak self] in
+            DispatchQueue.main.async { self?.removeFromParentNode() }
+        }
+    }
+}
+
 // 펫 위에 겹쳐 보이는 효과(반짝임). 모델이나 종족과 무관하게 위치와 크기만 받아서 동작한다.
 // 지금은 부화에 쓰고, 앞으로 단계가 오를 때, 종이 드러날 때, 특별 무늬를 보여 줄 때도 같은 함수를 쓴다.
 // 효과 노드는 categoryBitMask를 따로 두어 클릭 판정(PetSCNView.containsPet)에서 빠진다.
@@ -38,6 +50,12 @@ final class PetEffects {
         for node in root.childNodes where !preservingWeather || node.name != "weather" { node.removeFromParentNode() }
     }
 
+    // 한 번 나왔다 사라지는 효과(반짝임 터짐, 하트, 거품)만 지운다. 이름 붙은 묶음(날씨, 알 둘레 깜빡임, 생각 풍선)은 계속되는 상태라 남긴다.
+    // 장면을 멈출 때 부른다. 관리 창이 뒤로 가는 순간 퍼지던 반짝임이 공중에 굳어 남았다(EOLLA-275).
+    func clearBursts() {
+        for node in root.childNodes where node.name == nil { node.removeFromParentNode() }
+    }
+
     // 중심에서 사방으로 반짝이가 퍼졌다가 돌며 작아져 사라진다. 분수처럼 위쪽으로 더 퍼진다.
     // inset을 주면 중심에서 그만큼 떨어진 둘레에서 시작해 얼굴을 가리지 않는다.
     func burst(at center: SCNVector3, count: Int, distance: ClosedRange<Float> = 6...11, size: CGFloat = 1, delay: TimeInterval = 0, inset: Float = 0) {
@@ -59,7 +77,7 @@ final class PetEffects {
             shrink.timingMode = .easeIn
             let spin = SCNAction.rotateBy(x: 0, y: 0, z: CGFloat.random(in: -2.2...2.2), duration: duration)
             let start = delay + Double(index) * 0.012 + Double.random(in: 0...0.08)
-            star.runAction(.sequence([.wait(duration: start), .group([move, spin, .sequence([grow, .wait(duration: duration * 0.4), shrink])]), .removeFromParentNode()]))
+            star.runThenRemove(.sequence([.wait(duration: start), .group([move, spin, .sequence([grow, .wait(duration: duration * 0.4), shrink])])]))
         }
     }
 
@@ -167,7 +185,7 @@ final class PetEffects {
         let sway = SCNAction.sequence([.rotateTo(x: 0, y: 0, z: 0.18, duration: 0.3), .rotateTo(x: 0, y: 0, z: -0.18, duration: 0.3), .rotateTo(x: 0, y: 0, z: 0, duration: 0.3)])
         let shrink = SCNAction.scale(to: 0.01, duration: 0.3)
         shrink.timingMode = .easeIn
-        node.runAction(.sequence([.group([rise, sway, .sequence([grow, .wait(duration: 0.72), shrink])]), .removeFromParentNode()]))
+        node.runThenRemove(.group([rise, sway, .sequence([grow, .wait(duration: 0.72), shrink])]))
     }
 
     // 바다거북의 물방울 거품. 작은 블록 거품 다섯이 조금씩 시간 차를 두고 흔들리며 올라가다가 톡 사라진다.
@@ -183,7 +201,7 @@ final class PetEffects {
             rise.timingMode = .easeOut
             let wobble = SCNAction.repeat(.sequence([.moveBy(x: 0.25, y: 0, z: 0, duration: 0.25), .moveBy(x: -0.25, y: 0, z: 0, duration: 0.25)]), count: 3)
             let pop = SCNAction.sequence([.scale(to: s * 1.25, duration: 0.08), .scale(to: 0.01, duration: 0.1)])
-            node.runAction(.sequence([.wait(duration: Double(i) * 0.16), .scale(to: s, duration: 0.15), .group([rise, wobble]), pop, .removeFromParentNode()]))
+            node.runThenRemove(.sequence([.wait(duration: Double(i) * 0.16), .scale(to: s, duration: 0.15), .group([rise, wobble]), pop]))
         }
     }
 
@@ -242,7 +260,7 @@ final class PetEffects {
         pop.removeAllActions()
         let shrink = SCNAction.scale(to: 0.01, duration: 0.16)
         shrink.timingMode = .easeIn
-        pop.runAction(shrink) { DispatchQueue.main.async { holder.removeFromParentNode() } }
+        pop.runAction(shrink) { [weak holder] in DispatchQueue.main.async { holder?.removeFromParentNode() } }
     }
 
     private static let thoughtCell: CGFloat = 1

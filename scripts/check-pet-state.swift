@@ -1,4 +1,5 @@
 import AppKit
+import SceneKit
 import CoreLocation
 import Foundation
 import Combine
@@ -75,6 +76,62 @@ struct PetStateChecks {
         let store = PetStore(defaults: defaults, startTimer: false)
         precondition(store.current == nil)
         store.adopt()
+        // 시간대와 배터리 조건을 따로 바꿔 경계값과 판정 우선순위를 확인한다.
+        for (night, idle, level, plugged, expected) in [
+            (false, 0, 15, false, PetMood.sleepy), (false, 0, 15, true, .idle),
+            (false, 180, 16, false, .idle), (false, 181, 80, false, .sleepy),
+            (true, 60, 80, false, .idle), (true, 61, 80, false, .sleepy),
+            (true, 181, 6, false, .asleep), (false, 601, 80, false, .asleep)
+        ] {
+            store.sleepSimulation = .init(night: night, idleSeconds: idle, batteryLevel: level, onPower: plugged, allowNaps: false)
+            store.tick()
+            precondition(store.mood == expected, "모의 수면 조건 판정")
+        }
+        store.sleepSimulation = .init(night: true, idleSeconds: 0, batteryLevel: 6, onPower: false, allowNaps: false, lowBattery: 5)
+        store.tick()
+        precondition(store.mood == .idle)
+        store.sleepSimulation?.limits = .init(doze: 5, sleep: 10)
+        store.sleepSimulation?.idleSeconds = 11
+        store.tick()
+        precondition(store.mood == .asleep)
+        store.habitat.current?.activeSeconds = PetStage.grown.start
+        store.habitat.current?.hatched = true
+        store.sleepSimulation = .init(night: true, idleSeconds: 0, batteryLevel: 6, onPower: false)
+        store.tick(keyCount: 100)
+        precondition(store.mood == .sleepy && store.work == nil)
+        store.tick(keyCount: 190)
+        precondition(store.mood.roams && store.work == .typing, "타이핑 시작이 저전지 졸음보다 먼저")
+        store.sleepSimulation?.idleSeconds = 181
+        store.tick(keyCount: 190)
+        precondition(store.mood == .asleep && store.work == nil)
+        store.sleepSimulation?.idleSeconds = 0
+        store.tick(keyCount: 191)
+        precondition(store.work != nil && store.mood.roams, "다시 타이핑하면 잠에서 깨어 함께 일하기")
+        store.sleepSimulation?.batteryLevel = 80
+        store.debugNap()
+        store.tick(keyCount: 192)
+        precondition(!store.isNapping && store.work != nil)
+        store.habitat.current?.activeSeconds = 0
+        store.habitat.current?.hatched = false
+        store.tick(keyCount: 192)
+        store.sleepSimulation = nil
+        for mood in [PetMood.sleepy, .asleep, .idle] {
+            store.mood = mood
+            let hops = store.menuBarHops
+            for x: CGFloat in [0, 10, 0, 10, 0] { store.rub(x: x) }
+            precondition(store.petting)
+            if mood != .idle {
+                store.tick()
+                precondition(store.mood == mood, "수면 중 문지르는 동안 자세 유지")
+            }
+            try await Task.sleep(for: .seconds(1.6))
+            precondition(!store.petting)
+            if mood == .idle {
+                precondition(store.mood == .happy && store.menuBarHops == hops + 1)
+            } else {
+                precondition(store.mood == mood && store.menuBarHops == hops, "졸거나 자는 펫은 쓰다듬은 뒤에도 쉰다")
+            }
+        }
         let first = store.current!.id
         store.adopt()
         precondition(store.current?.id == first, "성장 중 교체 금지")
@@ -106,8 +163,17 @@ struct PetStateChecks {
         store.greet()
         precondition(store.greetLevel == 0 && store.mood == .happy && store.greeting, "첫 인사는 폴짝과 말풍선")
         let greetsBefore = store.greets
-        store.greet(); store.greet(); store.greet()
+        // 동작은 작아져도 말은 누를 때마다 바뀌고, 세 번째부터는 장난 말을 한다(FB-19).
+        var said = [store.greetingLine]
+        for _ in 0..<3 { store.greet(); said.append(store.greetingLine); precondition(store.greeting, "연달아 눌러도 말풍선") }
         precondition(store.greetLevel == 2 && store.greets == greetsBefore + 3, "연달아 누르면 갸웃 뒤 깜빡임으로 작아짐")
+        precondition(zip(said, said.dropFirst()).allSatisfy { $0 != $1 }, "누를 때마다 다른 말: \(said)")
+        // 한 바퀴를 다 말하기 전에는 같은 말을 다시 하지 않는다.
+        let pool = PetStore.playfulLines(stage: store.current?.shownStage)
+        var round = Array(said[2...])
+        while round.count < pool.count { store.greet(); round.append(store.greetingLine) }
+        precondition(round.allSatisfy(pool.contains), "세 번째부터 장난 말: \(said)")
+        precondition(Set(round).count == pool.count, "장난 말 한 바퀴에 겹치지 않음: \(round)")
         for _ in 0..<1 {
             store.habitat.current?.activeSeconds = 259200
             store.habitat.current?.hatched = true
@@ -367,9 +433,10 @@ struct PetStateChecks {
         precondition(store.resting.isEmpty && store.doorEgg == nil, "재설정하면 쉬는 펫과 문 앞 알도 비움")
         precondition(!store.grownPets.contains { $0.id == grownOut.id } && store.habitat.removedPetIDs?.contains(grownOut.id) == true, "재설정하면 데리고 나와 있던 다 자란 펫도 지우고 ID를 남김")
         store.adopt()
-        // 온보딩: 미리 뽑은 종과 지은 이름으로 분양한다.
+        // 온보딩: 미리 뽑은 종과 지은 이름으로 분양한다. 온보딩처럼 무료 종만 뽑는다(ContentView, allowPaid: false).
+        // 유료까지 뽑으면 3% 확률로 사지 않은 유료 품종이 걸려 adopt가 다른 무료 종으로 바꿔 주고, 이 검사가 가끔 멈췄다.
         store.abandon()
-        let drawn = store.drawSpecies()
+        let drawn = store.drawSpecies(allowPaid: false)
         store.adopt(species: drawn, color: "rose", name: "아주아주아주아주아주 긴 이름입니다")
         precondition(store.current?.color == PetContent.resolveColor(species: drawn, "rose") && (PetContent.colors(species: drawn).isEmpty || PetContent.colors(species: drawn).contains { $0.id == store.current?.color }), "온보딩에서 뽑은 색으로 분양(털색이 없는 시험 종족은 예전 팔레트)")
         precondition(store.current?.species == drawn && store.current?.name?.count == PetStore.nameLimit, "지정한 종과 이름으로 분양")
@@ -379,9 +446,9 @@ struct PetStateChecks {
         store.habitat.current?.hatched = true
         store.habitat.current?.species = "gecko"
         store.habitat.current?.family = "lizard"
-        precondition(store.foods(.snack).map(\.id) == ["cricket", "fruit", "greens"] && store.foods(.drink).map(\.id) == ["water"], "도마뱀 음식 메뉴")
-        precondition(PetFood.menu(family: "test-turtle").map(\.id) == ["greens", "water"], "종족마다 다른 음식")
-        precondition(PetFood.menu(family: "cat").map(\.id) == ["fish", "greens", "water"] && PetFood.menu(family: "dog").map(\.id) == ["bone", "fruit", "water"], "고양이와 강아지 음식")
+        precondition(store.foods(.snack).map(\.id) == ["cricket", "fruit"] && store.foods(.drink).map(\.id) == ["water"], "도마뱀 음식 메뉴")
+        precondition(PetFood.menu(family: "test-turtle").map(\.id) == ["sponge", "water"], "종족마다 다른 음식")
+        precondition(PetFood.menu(family: "cat").map(\.id) == ["fish", "chicken", "water"] && PetFood.menu(family: "dog").map(\.id) == ["bone", "sweetpotato", "water"] && PetFood.menu(family: "turtle").map(\.id) == ["jellyfish", "fruit", "water"] && PetFood.menu(family: "seal").map(\.id) == ["fish", "clam", "water"], "종족마다 간식 둘과 물")
         precondition(PetContent.family(of: "cheese")?.id == "cat" && PetContent.family(of: "nureong")?.id == "dog", "종으로 종족 찾기")
         // 유료 품종: 무작위 알에서는 나오지 않고, 사지 않았으면 골라도 무료 종으로 받는다. 없앤 품종은 남은 무료 품종으로 옮긴다.
         for family in ["cat", "dog"] {
@@ -463,7 +530,7 @@ struct PetStateChecks {
         let movedCats = PetStore.migrated(oldCats)
         precondition(movedCats.current?.species == "cheese" && movedCats.collection.first?.species == "spotty", "없앤 고양이와 강아지 품종 옮기기")
         var reactions: [PetMeal.Reaction] = []
-        for food in ["fruit", "cricket", "water", "greens", "cricket"] {
+        for food in ["cricket", "fruit", "water", "fruit", "cricket"] {
             store.feed(food, side: 1)
             reactions.append(store.meal!.reaction)
             store.finishMeal(store.meal!.id)
@@ -485,7 +552,7 @@ struct PetStateChecks {
         precondition(store.meal == nil && store.mealResting && !store.canFeed, "끌어서 멈춰도 먹이를 준 뒤 5초 안에는 다시 주지 못함")
         store.feed("bone", side: 1)
         precondition(store.meal == nil, "종족이 먹지 않는 음식은 주지 못함")
-        precondition(store.current?.meals == ["fruit": 1, "cricket": 1, "greens": 1, "water": 2], "거절한 간식은 세지 않고 먹은 횟수 저장: \(store.current?.meals ?? [:])")
+        precondition(store.current?.meals == ["cricket": 1, "fruit": 2, "water": 2], "거절한 간식은 세지 않고 먹은 횟수 저장: \(store.current?.meals ?? [:])")
         precondition(PetStore(defaults: defaults, startTimer: false).current?.meals?["water"] == 2, "먹은 횟수 저장")
         // 성장 시간은 매초 기록에 쓰지 않고 모았다가, 저장할 때 옮긴다(화면을 매초 다시 그리지 않게).
         let grown = store.current!.activeSeconds
@@ -560,11 +627,70 @@ struct PetStateChecks {
         recovery.save()
         precondition(recovery.storageMessage != nil && recovery.current == nil)
         precondition(defaults.data(forKey: "eolla.habitat.v1") == corrupt, "손상 원본 보존")
-        // 개발자 전용 숨긴 종족(바다거북): 기록은 읽히지만 새 알, 도감 목록에는 나오지 않는다.
-        precondition(PetContent.family(of: "hawksbill")?.id == "turtle" && PetContent.allFamilies.contains { $0.id == "turtle" }, "숨긴 종족도 찾을 수 있어야 함")
-        precondition(!PetContent.families.contains { $0.id == "turtle" }, "숨긴 종족은 보이는 목록에서 빠져야 함")
-        for _ in 0..<200 { precondition(PetContent.drawSpecies(excluding: []) != "hawksbill", "숨긴 종은 새 알로 나오면 안 됨") }
+        // 거북은 공개한 종족이다(2026-12-17). 무료는 대모거북과 육지거북, 유료는 숲 정원과 산호 정원 거북이고 유료 둘은 전체 해금 묶음에 든다.
+        precondition(PetContent.family(of: "hawksbill")?.id == "turtle" && PetContent.families.contains { $0.id == "turtle" }, "거북 종족 공개")
+        precondition(PetContent.species("forest")?.paid == true && PetContent.species("coral")?.paid == true && PetContent.species("tortoise")?.paid == false && PetContent.species("hawksbill")?.paid == false, "거북 유료 둘, 무료 둘")
+        precondition(BreedShop.bundleSpecies.isSuperset(of: ["forest", "coral", "russianblue", "poodle"]), "전체 해금 묶음에 모든 유료 품종")
+        precondition(PetContent.allFamilies.filter { $0.hidden == true }.allSatisfy { family in family.species.allSatisfy { !BreedShop.bundleSpecies.contains($0.id) } }, "숨긴 종족의 유료 품종은 묶음에 넣지 않음")
         precondition(PetSceneController.hasModel("turtle-grown-hawksbill-walk") && PetSceneController.hasModel("turtle-baby-hawksbill-sleep"), "바다거북 자세 모델")
+        // 물범은 1.2.0부터 보이는 종족이다. 바다코끼리는 유료 품종이라 무료 알에서는 3%로만 나온다.
+        precondition(PetContent.families.contains { $0.id == "seal" } && PetContent.species("walrus")?.paid == true && PetContent.species("harp")?.paid == false, "물범 종족 공개, 바다코끼리 유료")
+        // 모든 종족(숨긴 종족 포함)의 종마다 단계 모델이 있어야 한다. 종족 JSON에 종을 더하고 pet-models.json을 다시 만들지 않으면 디버그 창에서 그 종으로 바꿨을 때 펫이 사라졌다(물범, 2026-12-17).
+        for family in PetContent.allFamilies { for item in family.species { for stage in PetStage.allCases where stage != .egg {
+            precondition(PetSceneController.hasModel(family.modelID(stage: stage, species: item.id)), "\(family.id)/\(item.id) \(stage.rawValue) 모델이 pet-models.json에 없음")
+        } } }
+        // 등 위 친구(숲 정원의 새, 산호 정원의 물고기)는 어른 앉기와 걷기 모델에만 있고, 길을 따라가는 동안 끊기지 않고 등 위의 어떤 칸도 뚫지 않는다(EOLLA-263).
+        for id in ["turtle-baby-forest", "turtle-little-coral", "turtle-grown-forest-sleep", "turtle-grown-coral-sleep", "turtle-grown-hawksbill"] {
+            precondition(PetSceneController.model(id)?.buddy == nil, "\(id)에는 등 위 친구가 없음")
+        }
+        for id in ["turtle-grown-forest", "turtle-grown-forest-walk", "turtle-grown-coral", "turtle-grown-coral-walk"] {
+            guard let model = PetSceneController.model(id), let plan = model.buddy else { preconditionFailure("\(id) 등 위 친구의 길") }
+            // 길이 여럿이면(무작위로 고르는 길) 모두 같은 첫 점에서 시작해 돌아오고, 하나하나 끊기거나 뚫지 않아야 한다.
+            precondition((plan.loops?.count ?? 1) >= 3, "\(id) 친구의 길은 여럿")
+            for index in 0..<(plan.loops?.count ?? 1) {
+                let total = PetSceneController.buddyLength(plan.loop(index))
+                let start = PetSceneController.buddyPose(plan, loop: index, at: 0)
+                precondition(simd_distance(start.position, SIMD3(plan.center[0], plan.center[1], plan.center[2])) < 0.001 && abs(start.yaw) < 0.001, "\(id) \(index)번 길 친구는 만든 자리에서 출발")
+                let loop = PetSceneController.buddyPose(plan, loop: index, at: total)
+                precondition(simd_distance(loop.position, start.position) < 0.001 && abs(remainder(loop.yaw, 2 * .pi)) < 0.001, "\(id) \(index)번 길 친구의 길은 한 바퀴 돌아 제자리와 처음 방향")
+                let mine = model.cells.filter { $0.part == "buddy" }, rest = model.cells.filter { $0.part != "buddy" }
+                var last = start
+                for k in 1...Int(total * 120) {
+                    let pose = PetSceneController.buddyPose(plan, loop: index, at: Double(k) / 120)
+                    precondition(simd_distance(pose.position, last.position) < 0.1 && abs(remainder(pose.yaw - last.yaw, 2 * .pi)) < 0.2, "\(id) \(index)번 길 친구가 \(Double(k) / 120)초에 튐")
+                    last = pose
+                    guard k % 6 == 0 else { continue }
+                    // 위에서 본 돌린 칸과 곧은 칸의 분리축 검사, 높이 구간 검사.
+                    let co = cos(pose.yaw), si = sin(pose.yaw)
+                    for cell in mine {
+                        let lx = cell.p[0] - plan.center[0], ly = cell.p[1] - plan.center[1], lz = cell.p[2] - plan.center[2]
+                        let c = SIMD2(pose.position.x + lx * co + lz * si, pose.position.z - lx * si + lz * co), y = pose.position.y + ly
+                        let h = SIMD2(cell.s[0] / 2, cell.s[2] / 2), u = SIMD2(co, -si), v = SIMD2(si, co)
+                        for other in rest where abs(other.p[1] - y) < (other.s[1] + cell.s[1]) / 2 - 0.02 {
+                            let d = SIMD2(other.p[0], other.p[2]) - c, oh = SIMD2(other.s[0] / 2, other.s[2] / 2)
+                            let apart = [SIMD2<Float>(1, 0), SIMD2(0, 1), u, v].contains { ax in
+                                let reach = h.x * abs(simd_dot(ax, u)) + h.y * abs(simd_dot(ax, v)) + oh.x * abs(ax.x) + oh.y * abs(ax.y)
+                                return abs(simd_dot(d, ax)) >= reach - 0.02
+                            }
+                            precondition(apart, "\(id) \(index)번 길 친구가 \(Double(k) / 120)초에 \(other.part) \(other.slot) 칸을 뚫음")
+                        }
+                    }
+                }
+            }
+        }
+        do {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try Data().write(to: directory)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let queue = PetFeedbackOutbox(fileURL: directory.appendingPathComponent("outbox.json"))
+            let previous = UserDefaults.standard.object(forKey: "eolla.feedback.lastQueuedAt") as? Double
+            do {
+                try queue.enqueue(id: UUID(), body: Data())
+                preconditionFailure("쓸 수 없는 대기열에 저장 성공")
+            } catch {
+                precondition((UserDefaults.standard.object(forKey: "eolla.feedback.lastQueuedAt") as? Double) == previous)
+            }
+        }
         // iCloud 올리기 보호: 새 Mac에서 첫 내려받기 전에는 올리지 않고, 읽을 수 없는 기록은 덮지 않고, 같은 내용은 다시 올리지 않는다.
         do {
             let suite = "eolla.check.cloud"
@@ -573,8 +699,40 @@ struct PetStateChecks {
             let fresh = PetStore(defaults: local, cloud: empty, startTimer: false)
             fresh.setCloudSync(true)
             fresh.adopt(species: "cheese", name: "치즈")
+            precondition(fresh.current == nil, "첫 조회 전에는 로컬에도 알을 만들지 않는다")
+            var existing = SavedHabitat()
+            var adult = PetRecord(species: "gecko")
+            adult.activeSeconds = PetStage.grown.start
+            adult.hatched = true
+            existing.current = adult
+            existing.doorEgg = PetRecord(species: "gecko")
             fresh.save()
             precondition(empty.values["eolla.habitat.v1"] == nil, "첫 내려받기 전에는 iCloud에 올리지 않음")
+            empty.values["eolla.habitat.v1"] = try JSONEncoder().encode(existing)
+            fresh.adopt(species: "cheese", name: "치즈", firstOnly: true)
+            precondition(fresh.current?.id == adult.id && fresh.doorEgg?.id == existing.doorEgg?.id)
+            precondition(fresh.habitat.collection.isEmpty && fresh.resting.isEmpty)
+            local.removePersistentDomain(forName: suite)
+
+            let confirmed = FakeCloud()
+            let first = PetStore(defaults: local, cloud: confirmed, startTimer: false)
+            first.setCloudSync(true)
+            NotificationCenter.default.post(name: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: confirmed,
+                userInfo: [NSUbiquitousKeyValueStoreChangeReasonKey: NSUbiquitousKeyValueStoreInitialSyncChange])
+            await Task.yield()
+            first.adopt(species: "cheese", firstOnly: true)
+            precondition(first.current?.species == "cheese", "빈 계정의 첫 동기화가 끝나면 알을 받는다")
+            local.removePersistentDomain(forName: suite)
+
+            // 빈 계정은 첫 내려받기 알림이 오지 않는다. 온보딩에서 "알 받기"를 고르면 기다림을 건너뛰고 받는다.
+            let silent = FakeCloud()
+            let skipping = PetStore(defaults: local, cloud: silent, startTimer: false)
+            skipping.setCloudSync(true)
+            precondition(skipping.awaitingFirstCloudRecord, "알림이 없으면 기다린다")
+            skipping.skipFirstCloudWait()
+            precondition(!skipping.awaitingFirstCloudRecord, "건너뛰면 기다리지 않는다")
+            skipping.adopt(species: "cheese", firstOnly: true)
+            precondition(skipping.current?.species == "cheese", "건너뛴 뒤 알을 받는다")
             local.removePersistentDomain(forName: suite)
 
             let broken = FakeCloud(); let garbage = Data("{\"version\":9}".utf8)
@@ -582,6 +740,7 @@ struct PetStateChecks {
             let blocked = PetStore(defaults: local, cloud: broken, startTimer: false)
             blocked.setCloudSync(true)
             blocked.adopt(species: "cheese", name: "치즈")
+            precondition(blocked.current == nil, "더 새로운 원격 기록을 기다리는 동안 입양 차단")
             blocked.save()
             precondition(broken.values["eolla.habitat.v1"] == garbage, "읽을 수 없는 iCloud 기록은 덮지 않음")
             local.removePersistentDomain(forName: suite)
@@ -625,6 +784,291 @@ struct PetStateChecks {
             local.removePersistentDomain(forName: suite); source.removePersistentDomain(forName: suite + ".src")
         }
         print("Passed: cloud upload guard")
+        // EOLLA-292: 아이템 기록은 펫 기록과 다른 키(eolla.items.v1)에 따로 둔다. 이전 버전 앱이 펫 기록을 통째로 올려도 아이템을 잃지 않고,
+        // 더 새로운 세부 번호(revision)의 아이템 기록은 덮지 않는다.
+        do {
+            let suite = "eolla.check.items"
+            let local = UserDefaults(suiteName: suite)!; local.removePersistentDomain(forName: suite)
+            let source = UserDefaults(suiteName: suite + ".src")!; source.removePersistentDomain(forName: suite + ".src")
+            let fresh = UserDefaults(suiteName: suite + ".fresh")!; fresh.removePersistentDomain(forName: suite + ".fresh")
+            let other = PetStore(defaults: source, startTimer: false)
+            other.adopt(species: "nureong", name: "누렁"); other.save()
+            let cloud = FakeCloud(); cloud.values["eolla.habitat.v1"] = source.data(forKey: "eolla.habitat.v1")
+            let mac = PetStore(defaults: local, cloud: cloud, startTimer: false)
+            mac.setCloudSync(true)
+            mac.debugGrantOutfit("santa-hat", seconds: nil)
+            mac.debugGrantOutfit("santa-hat", seconds: nil)
+            mac.debugGrantConsumable("superfood", count: 3)
+            mac.save()
+            let habitatJSON = String(decoding: cloud.values["eolla.habitat.v1"]!, as: UTF8.self)
+            precondition(!habitatJSON.contains("santa-hat") && !habitatJSON.contains("superfood"), "펫 기록 키에는 아이템을 담지 않음")
+            precondition(String(decoding: local.data(forKey: "eolla.habitat.v1")!, as: UTF8.self).contains("\"revision\":1"), "펫 기록에 세부 번호를 붙임")
+            let items = try JSONDecoder().decode(SavedItems.self, from: cloud.values["eolla.items.v1"]!)
+            precondition(items.outfits?.count == 2 && items.consumables?.first?.count == 3, "같은 치장 둘과 슈퍼푸드 셋을 아이템 키에 올림")
+            precondition(PetStore(defaults: local, startTimer: false).ownedOutfits.count == 2, "이 Mac의 아이템 키에서 다시 읽음")
+            // 이전 버전 앱(세부 번호와 아이템 필드를 모름)이 펫 기록을 통째로 올린 뒤, 로컬 사본이 없는 새 Mac이 받는다.
+            var oldUpload = try JSONDecoder().decode(SavedHabitat.self, from: cloud.values["eolla.habitat.v1"]!)
+            oldUpload.revision = nil
+            oldUpload.updatedAt = Date().addingTimeInterval(60)
+            cloud.values["eolla.habitat.v1"] = try JSONEncoder().encode(oldUpload)
+            let newMac = PetStore(defaults: fresh, cloud: cloud, startTimer: false)
+            newMac.setCloudSync(true)
+            precondition(newMac.ownedOutfits.count == 2 && newMac.consumableCount("superfood") == 3, "로컬 사본이 없어도 따로 둔 키에서 아이템을 되살림")
+            let title = ["ko": String(repeating: "긴 아이템 이름 ", count: 50)]
+            let description = ["ko": "관리자가 작성한 설명"]
+            for (id, source) in [("first-box", "gift"), ("second-box", "code")] {
+                newMac.receive(PetGrant(id: id, item: "rare-chest", kind: .consumable, count: 2, receivedAt: Date(), expiresAt: nil,
+                                        source: source, name: title, description: description))
+            }
+            let restored = PetStore(defaults: fresh, startTimer: false)
+            guard let selected = restored.ownedConsumables.first(where: { $0.id == "second-box" }) else { preconditionFailure("코드 지급 기록") }
+            precondition(selected.name == title && selected.description == description && selected.source == "code")
+            guard case .success = restored.openChest("rare-chest", grantID: selected.id) else { preconditionFailure("선택한 상자 열기") }
+            precondition(restored.remaining(in: selected) == 1 && restored.consumableCount("rare-chest") == 3)
+            restored.removeConsumable("rare-chest", grantID: selected.id)
+            precondition(restored.chestBlock("rare-chest", grantID: selected.id) == .empty && restored.consumableCount("rare-chest") == 2)
+            // 지운 기록은 합쳐도 되살아나지 않는다.
+            let removedID = newMac.ownedOutfits[0].id
+            newMac.removeOutfit(record: removedID)
+            mac.save()
+            precondition(!mac.ownedOutfits.contains { $0.id == removedID }, "다른 Mac에서 지운 치장은 되살아나지 않음")
+            // 더 새로운 앱이 쓴 아이템 기록은 덮지 않고 아이템만 올리기를 멈춘다.
+            var future = try JSONDecoder().decode(SavedItems.self, from: cloud.values["eolla.items.v1"]!)
+            future.revision = SavedItems.currentRevision + 1
+            cloud.values["eolla.items.v1"] = try JSONEncoder().encode(future)
+            newMac.debugGrantOutfit("collar", seconds: nil); newMac.save()
+            let kept = try JSONDecoder().decode(SavedItems.self, from: cloud.values["eolla.items.v1"]!)
+            precondition(kept.newer, "더 새로운 아이템 기록은 덮지 않음")
+            // 더 새로운 앱이 쓴 펫 기록도 덮지 않는다.
+            var futureHabitat = oldUpload
+            futureHabitat.revision = SavedHabitat.currentRevision + 1
+            let futureData = try JSONEncoder().encode(futureHabitat)
+            cloud.values["eolla.habitat.v1"] = futureData
+            newMac.setName("바뀜", finished: true)
+            precondition(cloud.values["eolla.habitat.v1"] == futureData, "더 새로운 펫 기록은 덮지 않음")
+            for name in [suite, suite + ".src", suite + ".fresh"] { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
+        }
+        print("Passed: items storage")
+        // EOLLA-295: 보물상자. 확률은 정의에서 계산하고(화면과 뽑기가 같은 값), 자라는 펫이 셋이면 열지 않으며, 커스텀 상자는 정의를 기록에 담아 합쳐도 남는다.
+        do {
+            guard let rare = PetOutfits.consumable("rare-chest"), let chest = rare.chest, let outcomes = chest.outcomes() else { preconditionFailure("번들에 희귀 보물상자가 있어야 함") }
+            let paid = PetContent.families.flatMap { $0.species.filter(\.paid) }
+            precondition(outcomes.count == paid.count && outcomes.allSatisfy(\.paid), "희귀 보물상자는 특별 품종만")
+            precondition(outcomes.allSatisfy { abs($0.chance - 1 / Double(paid.count)) < 1e-9 }, "특별 품종마다 같은 확률")
+            precondition(abs(chest.golden - 0.05) < 1e-9, "금빛 특별 무늬는 보통 알과 같은 5%")
+            for value in stride(from: 0.0, to: 1.0, by: 0.05) {
+                guard let draw = chest.draw(using: { value }) else { preconditionFailure("뽑기") }
+                precondition(paid.contains { $0.id == draw.species } && PetContent.color(species: draw.species, draw.color) != nil, "특별 품종과 그 종의 털색")
+            }
+            // 커스텀 상자 예(관리자가 만든 상자). 개발 빌드의 가짜 서버를 지운 뒤(2026-12-06) 검사 안에 둔다.
+            let customChest = PetConsumable(
+                id: "custom-cat-chest", category: "etc", effect: "open-chest", model: nil,
+                name: ["ko": "고양이 보물상자"], description: nil, minVersion: "1.2.0",
+                chest: PetChest(pool: [PetChest.Entry(species: "russianblue", weight: 3), PetChest.Entry(species: "mainecoon", weight: 3),
+                                       PetChest.Entry(species: "ragdoll", weight: 3), PetChest.Entry(species: "persian", colors: ["white"], weight: 1)],
+                                goldenChance: 0.2, colors: nil))
+            let custom = customChest.chest!
+            guard let customOdds = custom.outcomes() else { preconditionFailure("커스텀 상자 확률") }
+            let persian = customOdds.first { $0.species == "persian" }
+            precondition(persian?.colors == ["white"] && abs((persian?.chance ?? 0) - 0.1) < 1e-9 && abs(custom.golden - 0.2) < 1e-9, "비중과 털색 지정, 금빛 확률")
+            precondition(abs(customOdds.reduce(0) { $0 + $1.chance } - 1) < 1e-9, "확률의 합은 1")
+            precondition(custom.draw(using: { 0.999 })?.color == "white", "털색을 정한 항목은 그 털색만")
+            // 이 버전이 모르는 종, 묶음, 털색, 잘못된 비중이 있으면 열지 않는다(확률이 달라지므로).
+            for bad in [PetChest.Entry(species: "dragon"), PetChest.Entry(group: "legendary"), PetChest.Entry(species: "persian", colors: ["rainbow"]),
+                        PetChest.Entry(group: "paid", weight: 0), PetChest.Entry(family: "unicorn")] {
+                precondition(PetChest(pool: [PetChest.Entry(group: "paid"), bad]).outcomes() == nil, "모르는 내용이 있으면 열 수 없음")
+            }
+            precondition(PetChest(pool: []).outcomes() == nil, "빈 상자는 열 수 없음")
+
+            let suite = "eolla.check.chest"
+            let local = UserDefaults(suiteName: suite)!; local.removePersistentDomain(forName: suite)
+            let store = PetStore(defaults: local, startTimer: false)
+            store.adopt(species: "gecko", name: "첫째"); store.hatch(); store.save()
+            store.debugGrantConsumable("rare-chest", count: 2)
+            precondition(store.chestBlock("rare-chest") == nil && store.consumableCount("rare-chest") == 2, "자리가 있으면 열 수 있음")
+            guard case .success(let egg) = store.openChest("rare-chest") else { preconditionFailure("보물상자 열기") }
+            precondition(egg.stage == .egg && egg.lucky == true && PetContent.species(egg.species)?.paid == true, "특별 품종 알, 산 품종 표시 없음")
+            precondition(store.resting.contains { $0.id == egg.id } && store.current?.name == "첫째", "알은 성장 중 자리로, 나온 펫은 그대로")
+            precondition(store.consumableCount("rare-chest") == 1 && store.raisingCount == 2, "상자 하나를 쓰고 자리 하나를 차지")
+            precondition(PetStore(defaults: local, startTimer: false).resting.contains { $0.id == egg.id }, "연 결과를 바로 저장")
+            // 자라는 펫이 셋이면 열지 않고 상자도 쓰지 않는다.
+            store.debugFillRaising()
+            precondition(store.chestBlock("rare-chest") == .full, "자라는 펫이 셋이면 열 수 없음")
+            guard case .failure(.full) = store.openChest("rare-chest") else { preconditionFailure("셋이면 막음") }
+            precondition(store.consumableCount("rare-chest") == 1 && store.raisingCount == PetStore.raisingLimit, "막으면 상자를 쓰지 않음")
+            // 나온 펫이 어른이면 자리를 차지하지 않는다.
+            let roomy = PetStore(defaults: UserDefaults(suiteName: suite + ".grown")!, startTimer: false)
+            roomy.adopt(species: "gecko", name: "어른"); roomy.hatch(); roomy.debugSetAge(PetStage.grown.start + 3600, hatched: true)
+            roomy.debugFillRaising()
+            precondition(roomy.raisingCount == PetStore.raisingLimit && roomy.current?.isGrown == true, "어른 하나와 자라는 셋")
+            // 커스텀 상자: 서버가 보낸 정의를 기록에 담고, iCloud로 합쳐도 정의가 남아 다른 Mac에서도 열 수 있다.
+            store.receive(PetGrant(id: "debug-custom-chest", item: customChest.id, kind: .consumable, count: 1, receivedAt: Date(),
+                                   expiresAt: nil, source: "debug", definition: customChest))
+            precondition(store.consumableDefinition("custom-cat-chest")?.chest == custom && store.knownChests.contains { $0.id == "custom-cat-chest" }, "커스텀 상자 정의를 기록에서 읽음")
+            let items = SavedItems(store.habitat)
+            let data = try JSONEncoder().encode(items)
+            let merged = SavedItems.merged(SavedItems(), try JSONDecoder().decode(SavedItems.self, from: data))
+            precondition(merged.consumables?.contains { $0.item == "custom-cat-chest" && $0.definition?.chest == custom } == true, "합쳐도 커스텀 상자 정의가 남음")
+            precondition(PetStore(defaults: local, startTimer: false).consumableCount("custom-cat-chest") == 1, "커스텀 상자를 다시 읽음")
+            for name in [suite, suite + ".grown"] { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
+        }
+        print("Passed: treasure chest")
+        // EOLLA-298: 이전 버전(1.1)이 넘친 펫 정리로 지운 상자 알은 상자를 돌려주고, 재설정으로 지운 상자 알은 돌려주지 않는다.
+        do {
+            let suite = "eolla.check.chest.removed"
+            let local = UserDefaults(suiteName: suite)!; local.removePersistentDomain(forName: suite)
+            let store = PetStore(defaults: local, startTimer: false)
+            store.adopt(species: "gecko", name: "첫째"); store.hatch(); store.save()
+            store.debugGrantConsumable("rare-chest", count: 2)
+            guard case .success(let egg) = store.openChest("rare-chest") else { preconditionFailure("보물상자 열기") }
+            precondition(store.consumableCount("rare-chest") == 1, "상자 하나를 씀")
+            // 1.1이 합치며 지운 것처럼: 알을 빼고 지운 id에만 넣는다.
+            store.habitat.resting = store.resting.filter { $0.id != egg.id }
+            store.habitat.removedPetIDs = (store.habitat.removedPetIDs ?? []) + [egg.id]
+            store.save()
+            precondition(store.consumableCount("rare-chest") == 2 && !store.resting.contains { $0.id == egg.id }, "넘쳐 지운 상자 알은 상자를 돌려줌")
+            // 재설정으로 지운 상자 알은 돌려주지 않는다.
+            guard case .success(let second) = store.openChest("rare-chest") else { preconditionFailure("다시 열기") }
+            store.abandon()
+            precondition(store.habitat.releasedPets?.contains(second.id.uuidString) == true, "재설정으로 지운 상자 알을 남김")
+            store.save()
+            precondition(store.consumableCount("rare-chest") == 1, "재설정으로 지운 상자 알은 돌려주지 않음")
+            precondition(PetOutfits.find("santa-hat")?.size == .small && PetOutfits.find("collar")?.size == .medium, "모자는 작게, 목줄은 중간")
+            local.removePersistentDomain(forName: suite)
+        }
+        print("Passed: chest refund after removal")
+        // EOLLA-300: 지운 펫은 상자 알이 아니어도 모두 남긴다. 아이템 기록이 잠긴 동안 재설정해도 풀린 뒤 상자를 돌려주지 않는다.
+        do {
+            let suite = "eolla.check.chest.locked"
+            let local = UserDefaults(suiteName: suite)!; local.removePersistentDomain(forName: suite)
+            let store = PetStore(defaults: local, startTimer: false)
+            store.adopt(species: "gecko", name: "첫째"); store.hatch(); store.save()
+            let first = store.current!.id
+            store.debugGrantConsumable("rare-chest", count: 1)
+            guard case .success(let egg) = store.openChest("rare-chest") else { preconditionFailure("보물상자 열기") }
+            store.save()
+            let readable = local.data(forKey: "eolla.items.v1")!
+            var newer = SavedItems(store.habitat); newer.revision = SavedItems.currentRevision + 1
+            local.set(try JSONEncoder().encode(newer), forKey: "eolla.items.v1")
+            let locked = PetStore(defaults: local, startTimer: false)
+            precondition(locked.itemsLocked, "아이템 잠김")
+            locked.abandon()
+            precondition(Set(local.stringArray(forKey: "eolla.items.pendingReleased") ?? []).isSuperset(of: [first.uuidString, egg.id.uuidString]), "잠긴 동안 지운 펫을 이 Mac에 적어 둠")
+            // 업데이트해 아이템 기록을 다시 읽을 수 있게 된 것처럼 되돌린다.
+            local.set(readable, forKey: "eolla.items.v1")
+            let updated = PetStore(defaults: local, startTimer: false)
+            updated.save()
+            precondition(updated.consumableCount("rare-chest") == 0 && updated.habitat.releasedPets?.contains(egg.id.uuidString) == true, "잠긴 동안 재설정한 상자 알은 돌려주지 않음")
+            precondition(local.stringArray(forKey: "eolla.items.pendingReleased") == nil, "옮긴 뒤 비움")
+            local.removePersistentDomain(forName: suite)
+        }
+        print("Passed: chest refund while items locked")
+        // 음식 아이템은 종족과 상관없이 카드 그림과 같은 모델을 먹는다(EOLLA-349). 모든 종족의 모든 종을 단계마다 본다.
+        do {
+            let suite = "eolla.check.item-food"
+            let local = UserDefaults(suiteName: suite)!
+            var checked = 0
+            for item in PetOutfits.consumables where item.kind?.feeds == true {
+                guard let model = item.model, FoodModel.all.contains(where: { $0.id == model }) else { preconditionFailure("\(item.id)의 음식 모델이 food-models.json에 없음") }
+                for family in PetContent.allFamilies {
+                    for species in family.species {
+                        for stage in [PetStage.baby, .little, .grown] {
+                            local.removePersistentDomain(forName: suite)
+                            let store = PetStore(defaults: local, startTimer: false)
+                            var pet = PetRecord(species: species.id, family: family.id)
+                            pet.hatched = true
+                            pet.activeSeconds = stage.start + 1
+                            store.habitat.current = pet
+                            store.debugGrantConsumable(item.id, count: 1)
+                            precondition(store.useConsumable(item.id) && store.meal?.model == model && store.meal?.food == item.id, "\(species.id) \(stage): \(item.id) 대신 \(store.meal?.food ?? "없음")을 먹음")
+                            checked += 1
+                        }
+                    }
+                }
+            }
+            precondition(checked > 0, "음식 아이템이 하나는 있음")
+            local.removePersistentDomain(forName: suite)
+            print("Passed: item food model (\(checked))")
+        }
+        // 아이템 점검(2026-12-05): 저장 확인, 아이템 기록만 잠그기, 상자와 알 연결, 효과별 조건, 자리별 입기, 선물 번호 합치기.
+        do {
+            precondition(PetOutfits.invalidEntries.isEmpty, "items.json의 모든 항목을 읽음: \(PetOutfits.invalidEntries)")
+            let huge = PetChest(pool: [PetChest.Entry(group: "paid", weight: .greatestFiniteMagnitude), PetChest.Entry(group: "free", weight: .greatestFiniteMagnitude)])
+            precondition(huge.outcomes() == nil && huge.draw() == nil, "비중 합이 넘치면 열 수 없음")
+            precondition(PetOddsView.percent(0.000001) != PetOddsView.percent(0), "아주 작은 확률은 0%로 적지 않음")
+            let broken = PetConsumable(id: "empty-chest", category: "etc", effect: "open-chest", model: nil, name: ["ko": "빈 상자"], description: nil, minVersion: nil, chest: nil)
+            let future = PetConsumable(id: "teleport", category: "etc", effect: "teleport", model: nil, name: ["ko": "순간 이동"], description: nil, minVersion: nil, chest: nil)
+            precondition(!broken.supported && !future.supported && future.kind == nil, "내용 없는 상자와 모르는 효과는 쓰지 않음")
+
+            let suite = "eolla.check.items-safety"
+            let local = UserDefaults(suiteName: suite)!; local.removePersistentDomain(forName: suite)
+            let store = PetStore(defaults: local, startTimer: false)
+            store.adopt(species: "gecko", name: "첫째")
+            precondition(store.useBlock("superfood") == .empty, "없으면 empty")
+            store.debugGrantConsumable("superfood", count: 1)
+            precondition(store.useBlock("superfood") == .egg && !store.useConsumable("superfood") && store.consumableCount("superfood") == 1, "알이면 쓰지 않고 빼지 않음")
+            store.hatch(); store.save()
+            for definition in [broken, future] {
+                let grant = PetGrant(id: "grant-" + definition.id, item: definition.id, kind: .consumable, count: 1, receivedAt: Date(), expiresAt: nil, source: "event", definition: definition)
+                precondition(store.receive(grant) && store.receive(grant), "받기는 저장되면 true, 이미 가진 기록도 true")
+                precondition(!store.useConsumable(definition.id) && store.remaining(in: store.ownedConsumables.first { $0.id == grant.id }!) == 1, "모르는 효과와 빈 상자는 빼지 않음")
+            }
+            // 기한이 지난 묶음은 "없음"이 아니라 "기한이 지남"으로 알린다.
+            let past = Date().addingTimeInterval(-60)
+            store.receive(PetGrant(id: "old-chest", item: "rare-chest", kind: .consumable, count: 1, receivedAt: past.addingTimeInterval(-60), expiresAt: past, source: "gift"))
+            store.receive(PetGrant(id: "old-food", item: "superfood", kind: .consumable, count: 1, receivedAt: past.addingTimeInterval(-60), expiresAt: past, source: "gift"))
+            precondition(store.chestBlock("rare-chest", grantID: "old-chest") == .expired && store.useBlock("superfood", grantID: "old-food") == .expired, "기한 지남 안내")
+            precondition(!store.useConsumable("superfood", grantID: "old-food"), "기한 지난 묶음은 쓰지 않음")
+            // 상자를 쓴 기록과 알을 맞춘다. 알이 사라지면 같은 id로 되살리고, 자리가 없으면 상자를 돌려준다.
+            store.debugGrantConsumable("rare-chest", count: 2)
+            guard case .success(let egg) = store.openChest("rare-chest") else { preconditionFailure("상자 열기") }
+            precondition(store.habitat.consumableUses?.last?.pet == egg.id && store.habitat.consumableUses?.last?.result?.species == egg.species, "쓴 기록에 알을 이음")
+            store.habitat.resting = store.resting.filter { $0.id != egg.id }
+            store.save()
+            precondition(store.resting.contains { $0.id == egg.id && $0.species == egg.species && $0.color == egg.color }, "사라진 알을 같은 id로 되살림")
+            store.habitat.resting = store.resting.filter { $0.id != egg.id }
+            store.debugFillRaising()
+            precondition(store.consumableCount("rare-chest") == 2 && store.habitat.refundedUses?.count == 1, "자리가 없으면 상자를 돌려줌")
+            // 두 Mac 합치기에서 넘쳐 지운 펫이 상자 알이면 그 상자를 돌려준다.
+            let other = PetStore(defaults: UserDefaults(suiteName: suite + ".other")!, startTimer: false)
+            other.adopt(species: "gecko", name: "둘째"); other.hatch()
+            other.debugGrantConsumable("rare-chest", count: 1)
+            guard case .success(let otherEgg) = other.openChest("rare-chest") else { preconditionFailure("다른 Mac 상자") }
+            var heavy = store.habitat
+            for index in (heavy.resting ?? []).indices { heavy.resting![index].activeSeconds = 5000 }
+            heavy.current?.activeSeconds = 5000
+            let joined = PetStore.merged(local: other.habitat, remote: heavy, preferCloud: false)
+            let refund = other.habitat.consumableUses!.first { $0.pet == otherEgg.id }!.id
+            precondition(joined.removedPetIDs?.contains(otherEgg.id) == true && joined.refundedUses?.contains(refund) == true, "넘쳐 지운 상자 알의 상자를 돌려줌")
+            // 아이템 기록이 더 새로운 앱의 것이어도 펫은 읽고, 아이템만 잠근다. 원본은 덮지 않는다.
+            var newer = SavedItems(store.habitat); newer.revision = SavedItems.currentRevision + 1
+            let newerData = try JSONEncoder().encode(newer)
+            local.set(newerData, forKey: "eolla.items.v1")
+            let locked = PetStore(defaults: local, startTimer: false)
+            precondition(locked.current?.name == "첫째" && locked.itemsLocked && locked.itemsMessage != nil, "아이템이 잠겨도 펫은 읽음")
+            precondition(!locked.receive(PetGrant(id: "late", item: "collar", kind: .outfit, count: 1, receivedAt: Date(), expiresAt: nil, source: "gift")), "잠기면 받지 않음")
+            locked.setName("바꿈", finished: true)
+            precondition(local.data(forKey: "eolla.items.v1") == newerData && PetStore(defaults: local, startTimer: false).current?.name == "바꿈", "잠겨도 펫은 저장하고 아이템 원본은 그대로")
+            // 깨진 아이템 기록은 원본을 보관하고 이어 간다.
+            local.set(Data("not json".utf8), forKey: "eolla.items.v1")
+            let repaired = PetStore(defaults: local, startTimer: false)
+            precondition(repaired.current != nil && repaired.canEditItems && local.data(forKey: "eolla.items.unreadable") == Data("not json".utf8), "깨진 아이템 기록은 보관하고 이어 감")
+            // 입은 것은 자리마다 나중에 바꾼 쪽을 따른다.
+            var base = PetRecord(species: "gecko", family: "lizard")
+            base.setWorn("head", "hat-1", at: Date(timeIntervalSince1970: 100))
+            var macA = base, macB = base
+            macA.setWorn("neck", "collar-1", at: Date(timeIntervalSince1970: 200))
+            macB.setWorn("head", nil, at: Date(timeIntervalSince1970: 300))
+            let worn = PetStore.mergedRecord(macA, macB, preferTheirs: false).worn
+            precondition(worn == ["neck": "collar-1"] && PetStore.mergedRecord(macB, macA, preferTheirs: true).worn == worn, "자리마다 나중에 바꾼 쪽")
+            // 따로 만든 선물 번호는 하나로 모으되 둘 다 남긴다.
+            var a = SavedItems(); a.giftID = "b-id"
+            var b = SavedItems(); b.giftID = "a-id"
+            let ids = SavedItems.merged(a, b)
+            precondition(ids.giftID == "a-id" && ids.giftIDs == ["a-id", "b-id"] && SavedItems.merged(ids, SavedItems()).giftIDs == ["a-id", "b-id"], "선물 번호를 모두 남김")
+            for name in [suite, suite + ".other"] { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
+        }
+        print("Passed: items safety")
         // EOLLA-39: 종 카드에서 털색 넘기기. 털색 순서, 같은 색은 입양한 순서이고, 같은 색 동그라미를 다시 누르면 끝에서 처음으로 이어서 돈다. 예전 판타지 색도 실제 털색 자리에 든다.
         do {
             let old = Date(timeIntervalSince1970: 100), new = Date(timeIntervalSince1970: 200)
@@ -639,6 +1083,23 @@ struct PetStateChecks {
             precondition(["ginger", "cream", "apricot"].contains(PetCoats.coat(fantasy)), "예전 판타지 색은 실제 털색으로 센다")
         }
         print("Passed: coat browsing")
+        // EOLLA-275: 장면을 멈출 때 한 번 나온 효과(반짝임, 하트)는 지우고, 계속되는 상태(날씨, 알 둘레 깜빡임)는 남긴다.
+        do {
+            let effects = PetEffects()
+            effects.weather(.rain, centerX: 0, floor: 0, top: 10, halfWidth: 4, z: 1)
+            effects.twinkle(around: SCNVector3(0, 3, 0), radius: 3)
+            effects.burst(at: SCNVector3(0, 3, 0), count: 6)
+            effects.heart(at: SCNVector3(0, 5, 0))
+            effects.clearBursts()
+            precondition(Set(effects.root.childNodes.compactMap(\.name)) == ["weather", "twinkle"] && effects.root.childNodes.count == 2, "멈출 때 효과 정리")
+        }
+        print("Passed: paused effects")
+        // EOLLA-342: 모델의 버릇 이름이 버릇 길이 목록에 없으면 시작하자마자 끝나 아무 동작도 하지 않았다(산호 정원 거북 fish).
+        for id in PetSceneController.modelIDs {
+            guard let quirk = PetSceneController.model(id)?.quirk else { continue }
+            precondition(PetSceneController.quirkLength[quirk] != nil, "버릇 길이 없음: \(id) \(quirk)")
+        }
+        print("Passed: quirk lengths")
         // EOLLA-45: 자리가 꽉 차면 새 알은 오지 않고 나중에 다시 주지도 않는다. 꼬마가 되어도 오지 않고, 어른이 되면 자리가 비어 온다.
         do {
             let suite = "eolla.checks.full-slots"
@@ -694,6 +1155,6 @@ struct PetStateChecks {
             slots.removePersistentDomain(forName: suite)
         }
         print("Passed: full slots")
-        print("Passed: family data, deferred growth, feeding, weather, removed places data, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, friends at home and door egg, friend swap state, cloud merge of friends, chosen adoption, cloud consent, corrupt data preservation, hidden turtle, pet switching")
+        print("Passed: family data, deferred growth, feeding, weather, removed places data, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, friends at home and door egg, friend swap state, cloud merge of friends, chosen adoption, cloud consent, corrupt data preservation, turtle release, pet switching")
     }
 }

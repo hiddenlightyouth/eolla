@@ -70,6 +70,9 @@ private struct MenuBarLabel: View {
     @State private var cap: CGFloat = 1
     // 숨기기와 보이기 전환 동안 그릴 아이콘. 전환이 끝나면 nil로 돌아간다.
     @State private var transition: MenuBarIcon?
+    // 도는 전환이 끝난 뒤 보일 아이콘. 전환 도중에 상태가 또 바뀌면 이 값과 견주고 고친다(EOLLA-334).
+    // 전에는 아직 바뀌지 않은 icon과 견줘, 숨기는 전환 도중 다시 보이면 바뀐 것이 없다고 보고 전환이 끝나며 빈 껍데기로 남았다.
+    @State private var target: MenuBarIcon?
     // 새 알 느낌표. 아이콘 종류처럼 바뀔 때만 다시 그린다.
     @State private var newEgg: Bool?
     @State private var hops = 0
@@ -91,9 +94,14 @@ private struct MenuBarLabel: View {
             .onReceive(store.objectWillChange.receive(on: RunLoop.main)) { _ in
                 let next = store.menuBarIcon
                 if store.menuBarNewEgg != mark { newEgg = store.menuBarNewEgg }
-                if next != shown {
+                let settled = target ?? shown
+                if next != settled {
                     // 숨길 때는 알이 열려 빈 껍데기가 되고, 다시 보이면 뚜껑이 닫힌 뒤 폴짝 뛴다.
-                    if next == .away, shown != .away { change(to: next, through: .leave) } else if shown == .away, next != .away { change(to: next, through: .comeBack) } else { icon = next }
+                    if next == .away, settled != .away { change(to: next, through: .leave) }
+                    else if settled == .away, next != .away { change(to: next, through: .comeBack) }
+                    // 전환 도중에 숨김과 상관없는 것(자기, 부화 대기)만 바뀌면 전환이 끝날 때 그 아이콘으로 둔다.
+                    else if target != nil { target = next }
+                    else { icon = next }
                 }
                 if store.menuBarHops != hops {
                     hops = store.menuBarHops
@@ -104,6 +112,8 @@ private struct MenuBarLabel: View {
             .onDisappear {
                 player?.cancel()
                 player = nil
+                if let target { icon = target }
+                target = nil
                 transition = nil
                 tilt = 0
                 lift = 0
@@ -127,7 +137,8 @@ private struct MenuBarLabel: View {
         tilt = 0
         lift = 0
         cap = 1
-        guard !store.reducedMotion else { icon = next; return }
+        guard !store.reducedMotion else { icon = next; target = nil; return }
+        target = next
         player = Task { @MainActor in
             guard !Task.isCancelled else { return }
             transition = .away
@@ -143,9 +154,11 @@ private struct MenuBarLabel: View {
             tilt = 0
             lift = 0
             cap = 1
-            icon = next
+            let settled = target ?? next
+            icon = settled
+            target = nil
             player = nil
-            if motion == .comeBack { play(.hop, on: next) }
+            if motion == .comeBack { play(.hop, on: settled) }
         }
     }
 
@@ -174,7 +187,11 @@ private struct MenuBarLabel: View {
 // 창을 모두 닫으면 Dock에서 사라지지만 앱은 계속 돈다. 정말 끝내려면 메뉴 막대의 종료를 쓴다.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let store = PetStore(cloud: .default)
+    // 저장 기록을 읽기 전에 먼저 켜진 Eolla를 끝낸다(EOLLA-350). 순서가 바뀌면 그 앱이 끝나며 저장한 것을 놓친다.
+    let store: PetStore = {
+        SingleInstance.takeOver()
+        return PetStore(cloud: .default)
+    }()
     var openHome: (() -> Void)?
     var homePending = false
     private var observers: [NSObjectProtocol] = []
@@ -183,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         Self.shared = self
+        SingleInstance.listen()
         // 포인터 설명(.help)이 macOS 기본값으로는 너무 늦게 떠서 0.3초로 줄인다(EOLLA-254). 첫 설명이 뜨기 전에 등록해야 한다.
         UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": 300])
         PetCareNotifications.shared.attach()
@@ -202,6 +220,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 상점이 꺼져 있으면(1.0) StoreKit을 시작하지 않는다(BreedShop.enabled).
         if BreedShop.shared.isOpen { BreedShop.shared.start() }
         AppUpdate.shared.start()
+        // 받을 선물을 하루에 한 번 서버에 묻고, 새 선물이 있으면 알린다(EOLLA-292). 알림을 누르면 아이템 화면을 열고 하루 규칙과 상관없이 바로 다시 묻는다.
+        PetGiftInbox.shared.start(store: store)
+        // 관리자 페이지에서 만든 이벤트 목록을 하루에 한 번 받는다(EOLLA-338). 이벤트 화면을 열면 10분마다 다시 받는다.
+        PetEventBoard.shared.start(store: store)
+        // 공지사항(EOLLA-339). 하루에 한 번 묻는다. 서버가 답하지 않아도 앱은 기다리지 않는다.
+        PetNoticeBoard.shared.start()
+        // 관리자가 선물을 보내면 서버가 Apple 푸시로 바로 알린다(EOLLA-330). 토큰을 받으면 선물 받는 번호와 함께 서버에 등록한다.
+        PetPush.shared.start(store: store)
+        PetCareNotifications.shared.onGift = { [weak self] in
+            guard let self else { return }
+            PetAnalytics.shared.log("gift_notification_opened")
+            store.homePage = .items
+            showHome(from: "gift_notification")
+            Task { await PetGiftInbox.shared.refresh(self.store) }
+        }
         // 지난번에 못 보낸 피드백이 있으면 이어서 보낸다(낙관적 처리, EOLLA-213).
         PetFeedbackOutbox.shared.start()
         // TestFlight 여부(DebugAccess.check)는 사용 통계의 배포 경로 표시에만 쓰므로 사용 통계를 켠 사람만 PetAnalytics.begin에서 확인한다.
@@ -219,6 +252,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { self?.updatePolicy(closing: window) }
         })
         if store.current == nil { NSApp.activate() }
+        // 켜져 있는 앱을 다시 실행한 것과 같으므로 관리 창을 연다. 펫이 없으면 온보딩 창이 이미 뜬다.
+        else if SingleInstance.tookOver { showHome(from: "reopen") }
+    }
+
+    // 선물 푸시(EOLLA-330, PetPush). 토큰은 실행할 때마다 오고, 바뀌었을 때만 서버에 다시 등록한다.
+    func application(_ application: NSApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        PetPush.shared.didRegister(deviceToken)
+    }
+
+    func application(_ application: NSApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
+        PetPush.shared.didFail(error)
+    }
+
+    // 앱이 켜져 있을 때 온 푸시. 앞에 있지 않아도 불린다. 선물 푸시면 선물함을 바로 새로 받는다.
+    func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
+        let userInfo = userInfo as [AnyHashable: Any]
+        guard PetPush.isGift(userInfo) else { return }
+        PetGiftInbox.shared.pushArrived(gift: PetPush.giftID(userInfo))
     }
 
     // 관리 창과 Debug 창. 바탕화면 펫(NSPanel)과 메뉴 막대 창은 세지 않는다.
@@ -233,7 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
         // 창이 모두 닫히면 도감과 상점이 풀어 둔 모델과 그림을 그리던 렌더러를 비운다.
         // 그려 둔 그림(NSCache)도 버린다. 상점이 품종 아홉의 세 단계와 털색을 돌려 쓰게 되면서 한도를 112MiB로 올렸기 때문에
-        // 메뉴 막대로만 사는 동안 쥐고 있지 않는다. 펼쳐 둔 화면(상점 등)도 닫아 보이지 않는 채로 타임라인이 돌지 않게 한다(출시 전 점검, 2026-11-18).
+        // 메뉴 막대로만 사는 동안 쥐고 있지 않는다. 펼쳐 둔 화면(상점, 이벤트 등)도 닫아 보이지 않는 채로 타임라인이 돌지 않게 한다(출시 전 점검, 2026-11-18).
         if !open {
             PetSceneController.trimCaches(keeping: store.modelID)
             PetPortrait.releaseRenderer()
@@ -310,6 +361,13 @@ struct PetMenuView: View {
             menuAction("water")
             if let water = store.foods(.drink).first { store.feed(water.id) }
         }.disabled(store.foods(.drink).isEmpty || !store.canFeed)
+        // 날씨 반응을 설정 화면을 열지 않고 바로 켜고 끈다(EOLLA-290). 메뉴 막대 메뉴에서 Toggle은 체크 표시 줄로 보인다.
+        // 설정의 "날씨에 반응하기"와 같은 값을 쓴다. 펫이 없는 첫 실행에는 꺼 둔다.
+        Toggle("날씨에 반응하기", isOn: Binding(get: { store.habitat.preferences.weather != false }, set: { on in
+            menuAction(on ? "weather_on" : "weather_off")
+            store.setWeather(on)
+        }))
+        .disabled(store.current == nil)
         // 펫 바꾸기는 메뉴 막대에 두지 않고 관리 창의 "내 펫" 화면에서만 한다. 새 알은 관리 창 첫 화면의 알 도착 칸이 알린다(2026-11-17 사용자 결정).
         Divider()
         // 피드백 보내기(EOLLA-213). 관리 창을 열고 피드백 화면을 펼친다. 펫이 없는 첫 실행(온보딩)에는 막는다.

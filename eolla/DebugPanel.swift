@@ -85,12 +85,18 @@ private enum DebugStyle {
 
 struct DebugPanelView: View {
     @EnvironmentObject private var store: PetStore
-    // 탭 넷: 상태(성장, 게이지, 시간), 동작(바로 재생), 환경(날씨, 배터리, 먹이와 돌봄), 관리자(종, 색, 잠금). 고른 탭은 다음에도 기억한다.
+    // 탭 다섯: 상태(성장, 게이지, 시간), 동작(바로 재생), 환경(날씨, 배터리, 먹이와 돌봄), 아이템(받기, 기한, 선물함), 관리자(종, 색, 잠금). 고른 탭은 다음에도 기억한다.
     // 예전에는 접는 칸 하나에 이름표 없는 버튼 줄이 열네 줄 쌓여 넘치고 잘렸다(2026-11-14 사용자 의견으로 탭으로 나눔).
     @AppStorage("debug.tab") private var tab = 0
     @ObservedObject private var shop = BreedShop.shared
     @State private var copied = false
-    private static let tabs = ["상태", "동작", "환경", "관리자"]
+    @ObservedObject private var inbox = PetGiftInbox.shared
+    // 이벤트 목록(EOLLA-338).
+    @ObservedObject private var events = PetEventBoard.shared
+    @ObservedObject private var notices = PetNoticeBoard.shared
+    @ObservedObject private var push = PetPush.shared
+    @State private var giftNotice: String?
+    private static let tabs = ["상태", "동작", "환경", "아이템", "관리자"]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -106,7 +112,8 @@ struct DebugPanelView: View {
                         switch tab {
                         case 1: playTab
                         case 2: worldTab
-                        case 3: adminTab
+                        case 3: itemsTab
+                        case 4: adminTab
                         default: statusTab
                         }
                     }
@@ -222,7 +229,7 @@ struct DebugPanelView: View {
             // 맥북: 타이핑 없이 바로 꺼내 모습마다 본다. "규칙대로"를 누르면 실제 타이핑 규칙으로 돌아간다.
             group("맥북") {
                 ForEach(PetWork.allCases, id: \.self) { work in
-                    pill(["typing": "맥북 치기", "fast": "빨리", "thinking": "생각", "stretch": "기지개"][work.rawValue] ?? work.rawValue,
+                    pill(["typing": "맥북 치기", "fast": "빨리", "thinking": "생각"][work.rawValue] ?? work.rawValue,
                          tint: store.debugWork == work ? DebugStyle.accent : HabitatStyle.ink) { store.debugWork = work }
                 }
                 pill("규칙대로", disabled: store.debugWork == nil) { store.debugWork = nil }
@@ -238,6 +245,7 @@ struct DebugPanelView: View {
     // 환경 탭: 실제 값 대신 흉내 내는 바깥 상황과 먹이, 돌봄.
     private var worldTab: some View {
         VStack(alignment: .leading, spacing: 14) {
+            sleepControls
             // 다음 날씨 받기(30분마다)가 오면 실제 날씨로 돌아간다.
             group("날씨") {
                 pill("맑음", tint: store.weather == nil ? DebugStyle.accent : HabitatStyle.ink) { store.debugWeather(nil) }
@@ -285,6 +293,132 @@ struct DebugPanelView: View {
                 pill("규칙대로", tint: DebugStyle.warn) { store.debugCareDue() }
             }
         }
+    }
+
+    // 아이템 탭(EOLLA-292): 받기, 받은 기록마다 기한 조정과 지우기, 입기와 크기, 소모 아이템, 선물함의 하루 한 번 확인과 알림.
+    // 선물과 코드는 개발 빌드도 실제 서버로 받는다(관리자 페이지에서 보낸다). EOLLA_API_BASE가 있으면 그 서버를 쓴다.
+    private var itemsTab: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            group("치장 받기") {
+                ForEach(PetOutfits.all) { item in
+                    Menu {
+                        ForEach([("1분", 60.0), ("1시간", 3600), ("1일", 86400), ("7일", 7 * 86400)], id: \.0) { entry in
+                            Button(entry.0) { store.debugGrantOutfit(item.id, seconds: entry.1) }
+                        }
+                        Button("무기한") { store.debugGrantOutfit(item.id, seconds: nil) }
+                    } label: {
+                        Text(verbatim: PetContent.localized(item.name))
+                    }
+                    .menuStyle(.borderlessButton).fixedSize()
+                    .padding(.horizontal, 10).frame(height: 24)
+                    .background(Capsule().fill(DebugStyle.card).strokeBorder(DebugStyle.line))
+                }
+            }
+            TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(verbatim: "받은 치장 \(store.ownedOutfits.count)개").font(.system(size: 11, weight: .semibold)).foregroundStyle(HabitatStyle.secondary)
+                    ForEach(store.ownedOutfits) { record in
+                        outfitRecordRow(record, now: timeline.date)
+                    }
+                    tile("지운 기록") { value("\(store.habitat.removedItems?.count ?? 0)개") }
+                    tile("숨긴 카드") { value("\(store.habitat.itemFlags?.values.filter(\.hidden).count ?? 0)개") }
+                }
+            }
+            group("입기", note: "입은 자리: \(store.current?.worn?.keys.sorted().joined(separator: ", ") ?? "없음")") {
+                pill("모두 벗기", disabled: store.current?.worn == nil) { store.undressAll() }
+            }
+            // 보물상자(EOLLA-295): 번들 상자 받기, 자리를 채워 열 수 없는 경우 보기. 커스텀 상자는 관리자 페이지에서 보낸다.
+            group("보물상자", note: "자라는 펫 \(store.raisingCount)/\(PetStore.raisingLimit)" + (store.knownChests.isEmpty ? "" : ", " + store.knownChests.map { "\($0.id) \(store.consumableCount($0.id))개" }.joined(separator: ", "))) {
+                ForEach(PetOutfits.consumables.filter(\.isChest)) { item in
+                    pill("\(item.id) +1") { store.debugGrantConsumable(item.id, count: 1) }
+                    pill("\(item.id) +3") { store.debugGrantConsumable(item.id, count: 3) }
+                }
+                pill("자리 채우기(알 넣기)", disabled: store.raisingCount >= PetStore.raisingLimit) { store.debugFillRaising() }
+                ForEach(store.knownChests) { item in
+                    pill("\(item.id) 모두 지우기", tint: DebugStyle.warn, disabled: store.consumableCount(item.id) == 0) { store.removeConsumable(item.id) }
+                }
+            }
+            ForEach(PetOutfits.consumables.filter { !$0.isChest }) { item in
+                group("\(PetContent.localized(item.name)) (남은 \(store.consumableCount(item.id))개)", note: store.canFeed ? nil : "지금은 먹일 수 없음") {
+                    pill("+1") { store.debugGrantConsumable(item.id, count: 1) }
+                    pill("+5") { store.debugGrantConsumable(item.id, count: 5) }
+                    pill("먹이기", disabled: store.consumableCount(item.id) == 0) { store.useConsumable(item.id) }
+                    pill("배고픔, 목마름 0") { store.debugCare(fullness: 0, hydration: 0) }
+                    pill(store.isHidden(item.id) ? "숨김 해제" : "숨기기") { store.setHidden(item.id, !store.isHidden(item.id)) }
+                    pill("모두 지우기", tint: DebugStyle.warn, disabled: store.consumableCount(item.id) == 0) { store.removeConsumable(item.id) }
+                }
+            }
+            pill("아이템 모두 비우기", tint: DebugStyle.warn) { store.debugClearOutfits() }
+            VStack(alignment: .leading, spacing: 6) {
+                tile("선물 받는 번호") { value(store.habitat.giftID ?? "없음") }
+                tile("마지막 확인") { value(inbox.checkedAt.map { Self.stamp($0) } ?? "없음") }
+                tile("받을 선물") { value("\(inbox.gifts.count)개") }
+                tile("서버") { value(PetGifts.base.absoluteString) }
+                // 선물 푸시(EOLLA-330). 환경이 없으면 서명에 푸시 권한이 없어 하루 한 번 확인만 알린다.
+                tile("푸시 환경") { value(PetPush.environment ?? "없음") }
+                tile("푸시 토큰") { value(push.token.map { "\($0.prefix(12))..." } ?? push.failure ?? "아직 없음") }
+                tile("푸시 등록") { value(push.registeredAt.map { Self.stamp($0) } ?? "안 함") }
+            }
+            group("선물함", note: giftNotice) {
+                pill("하루 규칙대로 확인") { Task { await inbox.debugCheckIfDue(); giftNotice = "확인함" } }
+                pill("하루 지난 것으로") { Task { await inbox.debugMakeDue(); giftNotice = "하루 지난 것으로 확인함" } }
+                pill("지금 확인 (알림 포함)") { Task { await inbox.debugCheckNow(); giftNotice = "확인함" } }
+                pill("선물 알림 보내기") {
+                    Task {
+                        await PetCareNotifications.shared.authorizeIfNeeded()
+                        let sent = await PetCareNotifications.shared.sendGift()
+                        giftNotice = sent ? "보냄" : PetCareNotifications.shared.denied ? "권한 거절됨" : "보내지 못함"
+                    }
+                }
+                pill("푸시 다시 등록") { Task { await push.sync(force: true); giftNotice = push.failure ?? (push.registeredAt == nil ? "등록할 것 없음" : "등록함") } }
+                pill("확인 기록 지우기", tint: DebugStyle.warn) { inbox.debugForget(); giftNotice = "지움" }
+                pill("번호 새로 만들기", tint: DebugStyle.warn) { store.debugResetGiftID(); inbox.debugForget(); _ = store.ensureGiftID() }
+            }
+            // 이벤트(EOLLA-338). 관리자 페이지에서 만든 이벤트를 하루 규칙과 상관없이 바로 받는다.
+            group("이벤트 \(events.events.count)개 (마지막 확인 \(events.checkedAt.map { Self.stamp($0) } ?? "없음"))", note: events.listMessage) {
+                pill("지금 확인", disabled: events.loading) { Task { await events.refresh() } }
+                pill("확인 기록 지우기", tint: DebugStyle.warn) { events.debugForget() }
+                pill("사진 캐시 지우기", tint: DebugStyle.warn) { PetEventPhotos.shared.debugForget() }
+                pill("이벤트 화면 열기") { store.homePage = .events; store.showHome?("debug") }
+            }
+            // 공지사항(EOLLA-339). 관리자 페이지에서 쓴 공지를 하루 규칙과 상관없이 바로 받는다.
+            group("공지 \(notices.notices.count)개 (마지막 확인 \(notices.checkedAt.map { Self.stamp($0) } ?? "없음"))", note: notices.message) {
+                pill("지금 확인", disabled: notices.loading) { Task { await notices.refresh() } }
+                pill("확인과 읽음 기록 지우기", tint: DebugStyle.warn) { notices.debugForget() }
+                pill("공지사항 화면 열기") { store.homePage = .notices; store.showHome?("debug") }
+            }
+        }
+    }
+
+    // 받은 치장 기록 한 줄: 아이템, 남은 기간, 입음과 숨김 표시, 기한 조정과 지우기.
+    private func outfitRecordRow(_ record: PetOwnedOutfit, now: Date) -> some View {
+        let state = record.expiresAt.map { $0 > now ? "\(Self.clock($0.timeIntervalSince(now))) 남음" : "만료" } ?? "무기한"
+        let marks = (store.current?.wears(record.id) == true ? " 입음" : "") + (store.isHidden(record.id) ? " 숨김" : "")
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(verbatim: "\(record.item) (\(record.source ?? "-"))\(marks)").font(.system(size: 11, weight: .medium))
+                Spacer()
+                value(state)
+            }
+            FlowRow(spacing: 5) {
+                pill(store.current?.wears(record.id) == true ? "벗기" : "입기") { store.toggleWear(record: record.id) }
+                pill("-1시간") { store.debugShiftOutfit(record: record.id, by: -3600) }
+                pill("+1시간") { store.debugShiftOutfit(record: record.id, by: 3600) }
+                pill("+1일") { store.debugShiftOutfit(record: record.id, by: 86400) }
+                pill("무기한") { store.debugMakeOutfitPermanent(record: record.id) }
+                pill("만료", tint: DebugStyle.warn) { store.debugExpireOutfit(record: record.id) }
+                pill(store.isHidden(record.id) ? "숨김 해제" : "숨기기") { store.setHidden(record.id, !store.isHidden(record.id)) }
+                pill("지우기", tint: DebugStyle.warn) { store.removeOutfit(record: record.id) }
+            }
+        }
+        .padding(8)
+        .background(DebugStyle.card, in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private static func stamp(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MM-dd HH:mm:ss"
+        return formatter.string(from: date)
     }
 
     // 관리자 탭: 원하는 종(유료와 숨긴 종족 포함)과 색을 바로 고르고, 문 앞 알, 특별 무늬, 유료 품종 잠금, 성장 멈춤, 경계 보기를 바꾼다.
@@ -374,6 +508,50 @@ struct DebugPanelView: View {
         .background(DebugStyle.card, in: RoundedRectangle(cornerRadius: 12))
     }
 
+    private var sleepControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: "졸음과 잠").font(.headline)
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                let idle = store.sleepSimulation?.idleSeconds ?? Int(store.lastMoodIdle)
+                let night = store.sleepIsNight
+                let limits = store.sleepSimulation?.limits ?? (night ? PetStore.SleepLimits.night : .day)
+                let power = store.sleepBattery.map { "\($0.level)% " + ($0.onPower ? "전원 연결" : "전원 미연결") } ?? "배터리 없음"
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: "최근 판정: \(store.sleepReason)")
+                    Text(verbatim: "\(night ? "밤" : "낮"), 무입력 \(idle)초, \(power)")
+                    Text(verbatim: "졸기 \(limits.doze)초 초과, 잠 \(limits.sleep)초 초과")
+                }
+            }
+            if let simulation = Binding($store.sleepSimulation) {
+                Toggle(isOn: simulation.night) { Text(verbatim: "밤 시간대") }
+                sleepNumber("무입력 시간", unit: "초", value: simulation.idleSeconds, range: 0...1200)
+                sleepNumber("배터리 잔량", unit: "%", value: simulation.batteryLevel, range: 0...100)
+                Toggle(isOn: simulation.onPower) { Text(verbatim: "전원 연결") }
+                Toggle(isOn: simulation.allowNaps) { Text(verbatim: "낮잠 허용") }
+                DisclosureGroup {
+                    let limits = simulation.wrappedValue.limits
+                    sleepNumber("졸기 시작 기준", unit: "초", value: simulation.limits.doze, range: 0...(limits.sleep - 1))
+                    sleepNumber("깊은 잠 기준", unit: "초", value: simulation.limits.sleep, range: (limits.doze + 1)...1199)
+                    sleepNumber("낮은 배터리 기준", unit: "%", value: simulation.lowBattery, range: 0...100)
+                } label: { Text(verbatim: "현재 시간대의 판정 기준 조정") }
+                pill("실제 환경으로 복귀") { store.sleepSimulation = nil }
+            } else {
+                pill("수면 조건 조정") { store.startSleepSimulation() }
+            }
+        }
+    }
+
+    private func sleepNumber(_ label: String, unit: String, value: Binding<Int>, range: ClosedRange<Int>) -> some View {
+        let bounded = Binding(get: { value.wrappedValue }, set: { value.wrappedValue = min(range.upperBound, max(range.lowerBound, $0)) })
+        return HStack {
+            Text(verbatim: label)
+            TextField(value: bounded, format: .number) { Text(verbatim: label) }
+                .labelsHidden().frame(width: 54)
+            Text(verbatim: unit)
+            Stepper(value: bounded, in: range) { Text(verbatim: label) }.labelsHidden()
+        }
+    }
+
     // 상태 게이지: 기분, 알, 발열, 입력 없음(졸기 기준까지 차는 링), 색, 시간대.
     private var gauges: some View {
         let idle = PetStore.idleSeconds
@@ -394,7 +572,7 @@ struct DebugPanelView: View {
                     }
                 }
                 // 졸기 기준(낮 180초, 밤 60초)이 지나면 링이 다 찬다.
-                tile("입력 없음") {
+                tile("실제 무입력") {
                     let doze: Double = hour >= 23 || hour < 6 ? 60 : 180
                     HStack(spacing: 6) {
                         ZStack {
@@ -409,11 +587,11 @@ struct DebugPanelView: View {
             GridRow {
                 let typing = store.debugTyping
                 tile("키 1분") { value("\(typing.minute)타 (3분 \(typing.three))") }
-                tile("맥북") { value(store.work.map { ["typing": "치는 중", "fast": "빨리", "thinking": "생각", "stretch": "기지개"][$0.rawValue] ?? $0.rawValue } ?? (typing.three >= TypingMeter.startKeys ? "곧" : "없음")) }
+                tile("맥북") { value(store.work.map { ["typing": "치는 중", "fast": "빨리", "thinking": "생각"][$0.rawValue] ?? $0.rawValue } ?? (typing.three >= TypingMeter.startKeys ? "곧" : "없음")) }
             }
             GridRow {
                 tile("색") { HStack(spacing: 6) { Circle().fill(Color(nsColor: PetTint(store.sceneColor).body)).frame(width: 10, height: 10); value(store.color) } }
-                tile("시간대") { value(String(format: "%02d시", hour) + (hour >= 23 || hour < 6 ? " (밤)" : "")) }
+                tile("실제 시간대") { value(String(format: "%02d시", hour) + (hour >= 23 || hour < 6 ? " (밤)" : "")) }
             }
         }
     }

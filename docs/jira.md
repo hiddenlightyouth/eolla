@@ -37,8 +37,9 @@
    1. `macOS`: macOS 앱 저장소 `eolla`
    2. `Windows`: Windows 앱 저장소 `eolla-windows`
    3. `Server`: 서버 저장소 `eolla-server`
-   4. `Web`: 소개 사이트 저장소 `eolla-intro`
-   5. `Jira`: 저장소는 고치지 않고 Jira 설정만 바꾸는 일
+   4. `Admin`: 관리자 페이지 저장소 `eolla-admin`(2026-12-06, EOLLA-297)
+   5. `Web`: 소개 사이트 저장소 `eolla-intro`
+   6. `Jira`: 저장소는 고치지 않고 Jira 설정만 바꾸는 일
 2. FB: 피드백이 어디서 왔는지와 어느 앱에 대한 것인지. 두 라벨을 붙인다.
    1. `InApp`: 앱의 피드백 보내기로 온 것. 서버가 `macOS` 또는 `Windows`와 함께 자동으로 붙인다.
    2. `Direct`: 테스터나 지인에게 직접 듣고 사람이 적은 것. 만드는 사람이 붙인다. 설명 끝에 누가 말했는지 적는다(예: `by 이름`).
@@ -158,7 +159,8 @@ MCP로는 `executeDestructive`의 `manageJiraSprint`(create, addIssues, close, s
 | 스프린트 | 기간 | 보드 | 비고 |
 | --- | --- | --- | --- |
 | Preparing v1.1.0 | ~2026-12-02 | EOLLA | 2026-12-02 닫음 |
-| Preparing v1.2.0 | 2026-12-02 ~ 2026-12-16 | EOLLA(id 6), MK(id 9), FB(id 10) | 세 스페이스가 처음으로 같이 시작 |
+| Preparing v1.1.1 | 2026-12-02 ~ 2026-12-04 | EOLLA(id 6), MK(id 9), FB(id 10) | 세 스페이스가 처음으로 같이 시작. "Preparing v1.2.0"으로 열었지만 실제로는 1.1.1을 준비해서 2026-12-04에 이름과 목표를 v1.1.1로 고쳐 닫았다. 끝나지 않은 이슈와 `develop`에만 들어간 EOLLA-275, FB-16, FB-21은 다음 스프린트로 옮겼다 |
+| Preparing v1.2.0 | 2026-12-04 ~ 2026-12-18 | EOLLA(id 11), FB(id 12), MK(id 13) | |
 
 ### 설정 바꾼 기록
 

@@ -144,16 +144,51 @@ final class PetCareNotifications: NSObject, ObservableObject, UNUserNotification
         }
     }
 
+    // 새 선물 알림(PetGiftInbox, EOLLA-292). 돌봄 알림 권한을 같이 쓰고 새로 묻지 않는다. 누르면 아이템 화면을 연다(onGift).
+    // 관리자가 보낸 선물은 서버가 같은 문구로 푸시를 보낸다(EOLLA-330, PetPush). 푸시도 apns-collapse-id가 같은 식별자라 이 알림과 바뀐다.
+    static let giftIdentifier = "eolla.gift"
+    var onGift: (() -> Void)?
+
+    func sendGift() async -> Bool {
+        guard Bundle.main.bundleIdentifier != nil else { return false }
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        remember(settings.authorizationStatus)
+        guard settings.authorizationStatus == .authorized else { return false }
+        center.delegate = self
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "깜짝 선물이 도착했어요")
+        content.body = String(localized: "받은 아이템을 바로 사용해 보세요!")
+        content.sound = .default
+        do {
+            try await center.add(UNNotificationRequest(identifier: Self.giftIdentifier, content: content, trigger: nil))
+            return true
+        } catch {
+            PetAnalytics.shared.error("notification_send", error)
+            return false
+        }
+    }
+
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        // 앱이 앞에 있을 때 온 선물 푸시도 배너로 보이고, 선물함을 바로 새로 받는다(EOLLA-330).
+        let userInfo = notification.request.content.userInfo
+        if PetPush.isGift(userInfo) {
+            let gift = PetPush.giftID(userInfo)
+            Task { @MainActor in PetGiftInbox.shared.pushArrived(gift: gift) }
+        }
         completionHandler([.banner, .sound])
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         let identifier = response.notification.request.identifier
+        // 선물 푸시(EOLLA-330)는 식별자 대신 서버가 붙인 데이터로 가린다.
+        let gift = PetPush.isGift(response.notification.request.content.userInfo)
         Task { @MainActor in
-            // 업데이트 알림을 누르면 App Store를 연다(EOLLA-234). 나머지는 돌봄 알림이라 관리 화면을 연다.
+            // 업데이트 알림을 누르면 App Store를 연다(EOLLA-234). 선물 알림은 아이템 화면을 연다(EOLLA-292). 나머지는 돌봄 알림이라 관리 화면을 연다.
             if identifier == PetCareNotifications.updateIdentifier {
                 AppUpdate.shared.openStore(from: "notification")
+            } else if identifier == PetCareNotifications.giftIdentifier || gift {
+                PetCareNotifications.shared.onGift?()
             } else {
                 PetCareNotifications.shared.onOpen?()
             }

@@ -1,6 +1,7 @@
 import AppKit
 import SceneKit
 import SwiftUI
+import os
 
 @MainActor
 final class DesktopPetController {
@@ -20,6 +21,8 @@ final class DesktopPetController {
     private var mouseMonitor: Any?
     private var pressOrigin: NSPoint?
     private var pressMouse: NSPoint?
+    // 누르는 중인데 왼쪽 버튼이 떼어져 보이기 시작한 때. 1초 넘게 이어지면 놓기 이벤트를 놓친 것으로 보고 놓는다(EOLLA-275).
+    private var looseSince: TimeInterval?
     private var isDragging = false
     private var isTrackingMenu = false
     private var lastHitPoint: NSPoint?
@@ -62,6 +65,18 @@ final class DesktopPetController {
         guard let panel, panel.isVisible else { return }
         // 자신의 펫에서 누르기 시작했다면 윤곽을 벗어나도 놓을 때까지 입력을 유지한다.
         if pressOrigin != nil || isTrackingMenu {
+            // 끄는 도중 Mission Control이나 화면 잠금이 끼면 놓기 이벤트가 오지 않아, 펫이 누르는 중으로 굳어 창 영역의 클릭을 가로채고 걷지 않았다(EOLLA-275).
+            // 트랙패드의 탭 클릭과 세 손가락 끌기는 이벤트 사이에 버튼이 떼어져 보일 수 있어 바로 놓지 않고 1초를 기다린다.
+            if pressOrigin != nil, !isTrackingMenu, NSEvent.pressedMouseButtons & 1 == 0 {
+                let now = ProcessInfo.processInfo.systemUptime
+                if let since = looseSince, now - since > 1 {
+                    endPress()
+                    return
+                }
+                if looseSince == nil { looseSince = now }
+            } else {
+                looseSince = nil
+            }
             passThrough(false)
             return
         }
@@ -118,6 +133,7 @@ final class DesktopPetController {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.refreshMouseMonitor()
+                self.recoverStalledScene()
                 // 장면이 움직이는 동안은 display link가 매 프레임 검사하므로 건너뛴다. 프레임 구동이 없을 때만 일한다.
                 guard self.store.reducedMotion || self.store.renderRest else { return }
                 self.refreshMouseRouting()
@@ -245,11 +261,10 @@ final class DesktopPetController {
                 wanderTarget = plan.target
                 wanderReturn = plan.back
                 // 앉아 있을 때는 화면 가운데 쪽을 본다. 그 반대로 출발하면 먼저 제자리에서 돌아선다. 바로 걸으면 0.3초쯤 뒷걸음질했다.
+                // 같은 쪽으로 출발해도 일어서는 동안(PetSceneController.beginMorph, 0.16초) 잠깐 기다린다. 창이 바로 움직이면 앉은 몸이 미끄러져 보였다.
                 let side: CGFloat = plan.target > wanderOffset ? 1 : -1
-                if gap != 0, (side > 0) != (gap > 0) {
-                    turnUntil = now + 0.35
-                    store.walking = Int(side) * (wanderRuns ? 2 : 1)
-                }
+                turnUntil = now + (gap != 0 && (side > 0) != (gap > 0) ? 0.35 : 0.2)
+                store.walking = Int(side) * (wanderRuns ? 2 : 1)
             } else {
                 restUntil = Date().addingTimeInterval(.random(in: 6...15))
             }
@@ -305,12 +320,14 @@ final class DesktopPetController {
     func beginPress(at mouse: NSPoint) {
         pressOrigin = origin
         pressMouse = mouse
+        looseSince = nil
         isDragging = false
         passThrough(false)
     }
 
     func drag(to mouse: NSPoint) {
         guard let origin = pressOrigin, let initial = pressMouse else { return }
+        looseSince = nil
         let dx = mouse.x - initial.x
         let dy = mouse.y - initial.y
         guard isDragging || hypot(dx, dy) >= 4 else { return }
@@ -354,19 +371,68 @@ final class DesktopPetController {
     var canFeed: Bool { store.canFeed }
     func foods(_ kind: PetFood.Kind) -> [PetFood] { store.foods(kind) }
     func feed(_ id: String) { store.feed(id, side: feedingSide) }
+    var menuFoods: [PetMenuFood] { store.menuFoods }
+    func useItem(_ food: PetMenuFood) { store.useMenuFood(food) }
 
     // 음식은 앵커 둘레와 화면 안에서 더 넓게 남은 쪽에 떨어진다. 걸어가도 범위를 벗어나지 않게 한다.
+    // 그 쪽에 먹이까지 다 걸어갈 자리(6칸, 기본 크기에서 30pt)가 있으면 앉아서 바라보는 쪽(화면 가운데 쪽, PetSceneController.updateFacing)에 떨어뜨린다.
+    // 전에는 넓은 쪽만 보고 정해, 화면 가운데의 반대쪽에서 먹으면 다 먹고 앉은 채로 반대쪽까지 통째로 돌아앉았다(EOLLA-308).
     var feedingSide: Int {
         guard let panel else { return 1 }
         let (low, high) = wanderLimits(size: panel.frame.size)
-        return high - wanderOffset >= wanderOffset - low ? 1 : -1
+        let right = high - wanderOffset, left = wanderOffset - low
+        if let screen = panel.screen ?? NSScreen.main, screen.frame.width > 0 {
+            let toward = screen.frame.midX >= panel.frame.midX ? 1 : -1
+            // 6칸은 창 높이(장면 36칸 남짓)의 6분의 1을 넘지 않는다. 크기 설정을 키우면 창과 함께 커진다.
+            if (toward > 0 ? right : left) >= panel.frame.height / 6 { return toward }
+        }
+        return right >= left ? 1 : -1
     }
 
-    // 장면에서 먹이를 향해 걸어간 거리만큼 창을 옮기고, 장면 안의 펫은 제자리로 돌아온다. shift는 창 높이에 대한 비율이다.
+    // 먹이까지 걷는 동안 창을 출발 자리에서 points만큼 옮긴다(EOLLA-288). 돌아다닐 때처럼 정수 pt로 옮기고 남는 소수는 walkNudge로 넘긴다.
+    // 화면 끝에 막히면 덜 옮기고, 실제로 옮긴 거리(pt)를 돌려준다. 장면은 나머지만큼 펫을 창 안에서 옮긴다.
+    private var mealStart: (offset: CGFloat, anchor: NSPoint)?
+
+    // 먹이 쪽(side)으로 창이 더 갈 수 있는 거리(pt).
+    func mealRoom(side: CGFloat) -> CGFloat {
+        guard let panel else { return 0 }
+        let (low, high) = wanderLimits(size: panel.frame.size)
+        return max(0, side > 0 ? high - wanderOffset : wanderOffset - low)
+    }
+    // 음식을 떨어뜨리기 전에 창을 먼저 옮길 때도 쓴다(EOLLA-307).
+    func mealWalk(to points: CGFloat) -> CGFloat {
+        guard let panel else { return 0 }
+        let start = mealStart ?? (wanderOffset, anchor(size: panel.frame.size))
+        mealStart = start
+        // 끌기 시작하면 장면이 먹기를 끝낼 때까지 한두 프레임이 남는다. 그동안 창을 먹이 쪽 자리로 되돌려 커서와 다투지 않게 한다.
+        guard !isDragging else { return wanderOffset - start.offset }
+        let (low, high) = wanderLimits(size: panel.frame.size)
+        let before = panel.frame.origin.x
+        wanderOffset = min(high, max(low, start.offset + points))
+        moveWhileWalking(panel, to: NSPoint(x: start.anchor.x + wanderOffset, y: start.anchor.y))
+        // 누르고 있는 동안 창이 옮겨지면 끌기 기준점도 같이 옮긴다. 그대로 두면 끌기 시작할 때 창이 누른 때 자리로 돌아가 펫이 커서에서 비켜났다.
+        if let press = pressOrigin { pressOrigin = NSPoint(x: press.x + panel.frame.origin.x - before, y: press.y) }
+        return wanderOffset - start.offset
+    }
+
+    // 장면에서 먹이를 향해 걸어간 거리 가운데 창이 아직 옮기지 않은 만큼을 옮기고, 장면 안의 펫은 제자리로 돌아온다. shift는 창 높이에 대한 비율이다.
+    // 걷는 동안 창이 따라가므로(mealWalk) 보통 0이다. 관리 창처럼 창이 따라가지 않는 화면에서 걸었을 때와,
+    // 음식을 멀리 떨어뜨리려고 창을 먼저 옮긴 뒤 펫이 그만큼 걷기 전에 끝났을 때(끌기 등, EOLLA-307)만 남는다.
+    // 창은 걸을 때처럼 정수 pt로 놓고 남는 소수는 walkNudge로 넘긴다. 전에는 계산 오차만 남아도 창을 소수 자리에 다시 놓아
+    // walkNudge가 0이 되면서 펫이 반 pt쯤 툭 움직였다.
     func mealEnded(_ id: Int, shift: CGFloat) {
+        mealStart = nil
         if let panel, shift != 0 {
-            wanderOffset += shift * panel.frame.height
-            panel.setFrameOrigin(placed(size: panel.frame.size))
+            let dx = shift * panel.frame.height
+            wanderOffset += dx
+            if isDragging {
+                // 끌어서 먹기가 끝났으면 창은 커서를 따라가는 중이다. 놓아 둔 자리로 돌리지 않고 지금 자리에서 옮긴다(EOLLA-307).
+                panel.setFrameOrigin(NSPoint(x: panel.frame.origin.x + dx, y: panel.frame.origin.y))
+            } else {
+                moveWhileWalking(panel, to: placed(size: panel.frame.size))
+            }
+            // 누르고 있으면 끌기 기준점도 같이 옮긴다. 그대로 두면 다음 끌기에서 창이 옮기기 전 자리로 돌아가 펫이 커서에서 그만큼 비켜났다.
+            if let press = pressOrigin { pressOrigin = NSPoint(x: press.x + dx, y: press.y) }
         }
         restUntil = Date().addingTimeInterval(.random(in: 6...15))
         store.finishMeal(id)
@@ -389,6 +455,7 @@ final class DesktopPetController {
             return
         }
         let size = NSSize(width: 220 * store.habitat.preferences.size, height: 180 * store.habitat.preferences.size)
+        var created = false
         if panel == nil {
             let window = Self.makePanel(size: size)
             // 창 크기는 설정의 크기 배율로 직접 정한다. 호스팅 뷰가 내용 크기에 맞춘 제약을 창에 걸지 않게 한다.
@@ -397,6 +464,7 @@ final class DesktopPetController {
             hosting.sizingOptions = []
             window.contentView = hosting
             panel = window
+            created = true
         }
         guard let panel else { return }
         // 화면 공유와 녹화에서 숨기기(설정, 기본 꺼짐). 켜면 다른 앱이 이 창을 화면 캡처에 넣지 못한다.
@@ -410,7 +478,9 @@ final class DesktopPetController {
             panel.setFrame(frame, display: false)
             walkAnchor = anchor(size: size)
         }
-        if !panel.isVisible { panel.orderFrontRegardless() }
+        if !panel.isVisible {
+            if created { panel.orderFrontRegardless() } else { reattach(panel) }
+        }
         startMouseRouting()
         if store.reducedMotion { stopWandering() } else { startWandering() }
         refreshMouseRouting(force: true)
@@ -479,6 +549,57 @@ final class DesktopPetController {
             }
             return event
         }
+    }
+
+    // 펫 화면을 같은 자리의 다른 창(spare)으로 옮겨 띄우고 지금 창은 내린다. 숨겼던 펫을 다시 보일 때와
+    // 장면이 새 프레임을 받지 못할 때(recoverStalledScene) 부른다.
+    // 펫을 숨긴 채 Mac이 잠자기에 들어갔다 깨고 나서 같은 창을 다시 띄우면, 창은 보이는데 장면이 새 프레임을 그리지 않아
+    // 펫이 굳어 있었다(EOLLA-331, 2026-12-14 실기 로그: 11:38 숨김, 13:09 덮개 닫아 잠자기, 13:23 깨어남, 13:47 다시 보이기 뒤 55초 굳음).
+    // 그동안 SceneKit은 "child is already inserted in a tree" 오류를 냈고, 끌어서 다른 창으로 옮기자(handOff) 바로 풀렸다.
+    // 장면 뷰가 다른 창에 다시 붙으면 화면 갱신 신호와 그리기가 그 창의 화면에 새로 맞춰진다. 숨기기와 다시 보이기만으로는 생기지 않았다.
+    private func reattach(_ from: NSPanel) {
+        guard let content = from.contentView else {
+            from.orderFrontRegardless()
+            return
+        }
+        let to = spare ?? Self.makePanel(size: from.frame.size)
+        to.sharingType = from.sharingType
+        to.setFrame(from.frame, display: false)
+        to.ignoresMouseEvents = from.ignoresMouseEvents
+        // handOff처럼 새 창을 먼저 띄운 뒤 내용을 옮겨, 장면 뷰가 창 없는 상태를 거치지 않고 보이는 창에 바로 붙게 한다.
+        to.orderFrontRegardless()
+        to.contentView = content
+        from.contentView = NSView()
+        from.orderOut(nil)
+        from.ignoresMouseEvents = true
+        spare = from
+        panel = to
+    }
+
+    // 창이 보이고 장면이 멈추지 않았는데 2초 넘게 새 프레임이 오지 않거나, 프레임은 도는데 장면 뷰가 그리지 않으면
+    // 펫 화면을 다른 창으로 옮긴다(reattach, PetSceneController.stall).
+    // 다시 보일 때 말고도 같은 굳음이 생길 수 있어(EOLLA-261: 화면이 꺼졌다 켜진 뒤 40초 굳음, EOLLA-332: 다른 창을 연 뒤 굳은 채 미끄러짐) 1초마다 살핀다.
+    // 옮겨도 풀리지 않을 때 창을 계속 바꾸지 않도록 10초에 한 번만 한다. 원인을 좁힐 수 있게 풀어 준 때와 까닭을 시스템 로그에 남긴다(EOLLA-333).
+    private var lastReattach: TimeInterval = 0
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "dev.hidly.eolla", category: "desktop")
+    // 굳음을 처음 본 때와 이 살피기가 마지막으로 돈 때. 두 번 이어서 보여야 옮긴다.
+    // 메인 스레드가 2초 넘게 바쁘면(앱을 막 켰을 때 모델 풀기, 느린 Mac) 프레임도 이 타이머도 같이 밀려, 풀리자마자 한 번은 굳은 것처럼 보인다.
+    // 가상 머신에서 앱을 켤 때마다 한 번씩 창을 괜히 옮겼다(EOLLA-337). 타이머가 밀렸으면 이번 차례는 세지 않는다.
+    private var stallSeenAt: TimeInterval?
+    private var lastStallCheck: TimeInterval = 0
+    private func recoverStalledScene() {
+        let now = ProcessInfo.processInfo.systemUptime
+        let late = now - lastStallCheck > 1.6
+        lastStallCheck = now
+        guard !late, let panel, panel.isVisible, pressedPanel == nil, !isDragging,
+              sceneView?.window === panel, let stall = sceneView?.controller?.stall else { stallSeenAt = nil; return }
+        guard let seen = stallSeenAt else { stallSeenAt = now; return }
+        guard now - seen >= 0.9, now - lastReattach >= 10 else { return }
+        stallSeenAt = nil
+        lastReattach = now
+        Self.log.notice("scene stalled (\(stall.rawValue, privacy: .public)), moving pet to another window. occlusion=\(panel.occlusionState.rawValue, privacy: .public) window=\(panel.windowNumber, privacy: .public)")
+        reattach(panel)
+        refreshMouseRouting(force: true)
     }
 
     // 놓은 뒤 빈 창을 내린다. 빈 창은 움직이지 않았으므로 놓는 순간 창 정렬 앱이 맞출 창이 없다.
@@ -558,7 +679,7 @@ struct DesktopPetView: View {
     }
 
     var body: some View {
-        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, petKey: store.current?.sceneKey, meal: store.meal, work: store.work, petting: store.petting, paused: store.renderRest, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats, greets: store.greets, greetLevel: store.greetLevel, power: store.power, upcoming: store.current?.nextModelID)
+        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, petKey: store.current?.sceneKey, meal: store.meal, work: store.work, petting: store.petting, paused: store.renderRest, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats, greets: store.greets, greetLevel: store.greetLevel, power: store.power, upcoming: store.current?.nextModelID, outfits: store.sceneOutfits)
             // 디버그: 투명 창의 테두리. 이 사각형 안이라도 펫 표면이 아니면 클릭은 뒤 앱으로 지나간다.
             .overlay { if showBounds { Rectangle().stroke(.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])).allowsHitTesting(false) } }
             .overlay {
@@ -569,7 +690,9 @@ struct DesktopPetView: View {
                             .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
                     } else if store.greeting {
                         // 말풍선(높이 약 32)을 머리 바로 위에 둔다. 인사할 때 뛰는 높이만큼 틈을 남긴다.
+                        // 말이 바뀔 때마다 말풍선이 다시 톡 튀어나온다(FB-19).
                         SpeechBubble(text: store.greetingLine)
+                            .id(store.greetingLine)
                             .frame(maxWidth: .infinity)
                             .offset(y: max(0, geometry.size.height * PetSceneController.headroom(modelID: store.modelID) - 42))
                             .transition(.scale(scale: 0.7, anchor: .bottom).combined(with: .opacity))
@@ -578,6 +701,7 @@ struct DesktopPetView: View {
                 .allowsHitTesting(false)
                 .animation(store.reducedMotion ? nil : .spring(duration: 0.35, bounce: 0.4), value: store.isEggWaiting)
                 .animation(store.reducedMotion ? nil : .spring(duration: 0.3, bounce: 0.45), value: store.greeting)
+                .animation(store.reducedMotion ? nil : .spring(duration: 0.3, bounce: 0.45), value: store.greetingLine)
             }
             .accessibilityElement()
             .accessibilityLabel(store.isEggWaiting ? Text("알이 깨어나려고 해요") : Text(verbatim: store.name))

@@ -10,6 +10,8 @@ struct PetOddsView: View {
     var onClose: () -> Void = {}
     // 이미 만난 품종(PetStore.metSpecies). 못 만난 품종이 먼저 나오므로 종족별 확률이 사람마다 다르다. 나오지 않는 종족은 0%다.
     var met: Set<String> = []
+    // 이미 도착한 새 알(문 앞 알)이 있는지. 그 알은 찾아온 순간 품종이 정해졌고 만난 품종에도 들어가므로, 위 확률은 그다음 알부터다(EOLLA-274).
+    var eggArrived = false
     // 품종마다의 세부 확률은 접어 두고 필요할 때만 펼친다(사용자 요청, 2026-11-18).
     @State private var showingBreeds = false
     @State private var showingFree = false
@@ -26,7 +28,8 @@ struct PetOddsView: View {
                     // 예전 설명("아직 만나지 못한 종족을 먼저")은 실제 뽑기와 달랐고, 97% 하나만 보여 품종마다 똑같이 나누는 줄 알기 쉬웠다(사용자 피드백, 2026-11-20).
                     row("일반 품종", detail: "아직 집사님의 품으로 오지 못한 품종이 먼저 찾아옵니다.", value: 1 - paid)
                     line
-                    disclosure("종족별 확률 살펴보기", open: $showingFree)
+                    // 일반 품종 안의 종족별 확률이다(합이 일반 품종 확률). 특별 품종은 아래에서 따로 굴리므로 0%인 종족도 특별 품종으로는 나온다(EOLLA-274).
+                    disclosure("일반 품종의 종족별 확률 살펴보기", open: $showingFree)
                     if showingFree {
                         list(PetContent.familyOdds(excluding: met).map { (PetContent.localized($0.family.name), $0.chance) })
                             .padding(.top, -6)
@@ -40,6 +43,13 @@ struct PetOddsView: View {
                             list(paidBreeds.map { (PetContent.localized($0.name), paid / Double(paidBreeds.count)) })
                                 .padding(.top, -6)
                         }
+                    }
+                    if eggArrived {
+                        line
+                        Text("이미 도착한 새 알은 품종이 정해져 있습니다. 위 확률은 그다음 알부터 적용됩니다.")
+                            .petFont(13).foregroundStyle(HabitatStyle.muted).fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 22).padding(.vertical, 18)
                     }
                 }
                 group("색상") {
@@ -113,8 +123,10 @@ struct PetOddsView: View {
 
     // 3%, 0.33%처럼 필요한 만큼만 소수점을 쓴다. 나라마다 소수점과 퍼센트 기호 자리가 다르다.
     static func percent(_ value: Double) -> String {
-        value.formatted(.percent.precision(.fractionLength(0...2)))
+        // 0보다 크지만 둘째 자리에서 0%로 반올림되는 확률은 "0.01% 미만"처럼 적는다. 0%로 보이면 나오지 않는 것처럼 읽힌다.
+        if value > 0, value < 0.00005 { return String(localized: "\(0.0001.formatted(.percent.precision(.fractionLength(2)))) 미만") }
+        return value.formatted(.percent.precision(.fractionLength(0...2)))
     }
 }
 
-#Preview("확률에 관하여") { PetOddsView().frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
+#Preview("확률에 관하여") { PetOddsView(eggArrived: true).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }

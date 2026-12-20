@@ -10,8 +10,9 @@ import { lizard } from './species/lizard.mjs'
 import { cat } from './species/cat.mjs'
 import { dog } from './species/dog.mjs'
 import { turtle } from './species/turtle.mjs'
+import { seal } from './species/seal.mjs'
 
-const SPECIES = [...egg, ...lizard, ...cat, ...dog, ...turtle]
+const SPECIES = [...egg, ...lizard, ...cat, ...dog, ...turtle, ...seal]
 
 // 모델에 담는 단계(stage)와 품종 털색(coat). 앱은 단계로 카메라 거리를, 털색으로 칠할 색을 정한다.
 const extraOf = (sp) => ({ ...(sp.stage ? { stage: sp.stage } : {}), ...(sp.coat ? { coat: sp.coat } : {}), ...(sp.quirk ? { quirk: sp.quirk } : {}), ...(sp.gait ? { gait: sp.gait } : {}), ...(sp.sheds ? { sheds: true } : {}) })
@@ -42,7 +43,9 @@ const models = SPECIES.flatMap(sp => {
   // 자기 자세를 직접 만드는 종족(바다거북: 쉬기, 헤엄, 잠). 공용 걷기와 잠 자세를 쓰지 않는다.
   if (sp.custom) {
     model.pivots = { ...sp.custom.pivots, crack: [0, 0, 0], crack2: [0, 0, 0], peek: [0, 0, 0] }
-    return [model, ...sp.custom.poses.map(p => ({ id: p.id, name: sp.name, yaw: p.yaw, ...extraOf(sp), pivots: p.pose.pivots, cells: cellsOf(p.pose.b) }))]
+    // 등 위 친구의 길(buddy.mjs). 앉은 모델과 자세마다 따로 계산한다.
+    if (sp.custom.buddy) model.buddy = sp.custom.buddy
+    return [model, ...sp.custom.poses.map(p => ({ id: p.id, name: sp.name, yaw: p.yaw, ...extraOf(sp), pivots: p.pose.pivots, ...(p.pose.buddy ? { buddy: p.pose.buddy } : {}), cells: cellsOf(p.pose.b) }))]
   }
   // 걷기 자세(poses.mjs). 머리 장식의 축은 머리와 같은 만큼 옮긴다.
   const walk = walkPose(sp, sit);
@@ -58,7 +61,8 @@ const models = SPECIES.flatMap(sp => {
     pivots: { body: [0, 0, 0], ...held, tail: hold.tailPivot, ...hold.legPivots },
     cells: cellsOf(hold.b)
   }, {
-    id: sp.id + '-walk', name: sp.name, yaw: 1.15, ...(sp.o.tone ? { tone: sp.o.tone } : {}), ...extraOf(sp),
+    // 걷는 도마뱀은 0.85로 고양이와 강아지(1.15)보다 얼굴 쪽으로 더 돌려 둔다. 낮고 긴 몸에서 얼굴이 보이게 한 시안이다(2026-12-03, FB-16).
+    id: sp.id + '-walk', name: sp.name, yaw: sp.o.paws ? 1.15 : 0.85, ...(sp.o.tone ? { tone: sp.o.tone } : {}), ...extraOf(sp),
     pivots: { body: [0, 0, 0], ...moved, tail: walk.tailPivot, ...walk.legPivots },
     cells: cellsOf(walk.b)
   }, {
@@ -88,6 +92,14 @@ for (const m of models.filter(m => m.id.endsWith('-sleep'))) {
   const sit = models.find(s => s.id === sitId)
   const headBelly = (x) => x.cells.filter(c => c.part === 'head' && c.slot === 'belly').length
   if (sit && headBelly(sit) > 0 && headBelly(m) < headBelly(sit) * 0.15) throw new Error(`${m.id}: 잠 머리의 밝은 칸이 앉은 머리의 15%보다 적다(${headBelly(m)}/${headBelly(sit)})`)
+}
+// 검사: 고양이와 강아지의 들림 몸통은 세로(몸 길이, z)가 가로(폭, x)보다 길어야 한다. 앱이 세워서 매달면 z가 세로가 된다.
+// 걷기 몸에 비율을 곱해 만들던 때 걷기를 다듬자 몸통이 가로로 더 길어져 짧고 통통해 보였다(FB-16).
+for (const m of models.filter(m => m.id.endsWith('-hold'))) {
+  if (!SPECIES.find(s => s.id === m.id.slice(0, -'-hold'.length))?.o?.paws) continue
+  const body = m.cells.filter(c => c.part === 'body')
+  const span = (k) => Math.max(...body.map(c => c.p[k] + c.s[k] / 2)) - Math.min(...body.map(c => c.p[k] - c.s[k] / 2))
+  if (span(2) <= span(0)) throw new Error(`${m.id}: 들림 몸통 세로(${span(2)})가 가로(${span(0)})보다 길지 않다`)
 }
 // 앱이 읽는 압축 형식(2026-11-25, EOLLA-43). 칸마다 위치, 크기, 부위, 슬롯 이름을 다 적으면 12MB가 넘었다.
 // 모델마다 칸 종류(부위, 슬롯, 크기, 회전) 표 kinds를 두고, 같은 종류가 이어지는 칸을 묶음 하나([종류 번호, x, y, z, x, y, z, ...])로 적는다.

@@ -2,9 +2,13 @@
   "foods": [
     { "id": "cricket", "name": { "ko": "귀뚜라미", "en": "Cricket", "ja": "コオロギ", "zh-Hans": "蟋蟀" }, "kind": "snack", "model": "food-cricket" },
     { "id": "fruit", "name": { "ko": "과일 퓨레", "en": "Fruit Puree", "ja": "フルーツピューレ", "zh-Hans": "果泥" }, "kind": "snack", "model": "food-fruit" },
-    { "id": "greens", "name": { "ko": "채소", "en": "Greens", "ja": "野菜", "zh-Hans": "蔬菜" }, "kind": "snack", "model": "food-greens" },
     { "id": "fish", "name": { "ko": "생선", "en": "Fish", "ja": "お魚", "zh-Hans": "鱼" }, "kind": "snack", "model": "food-fish" },
     { "id": "bone", "name": { "ko": "뼈 간식", "en": "Bone Treat", "ja": "ほねおやつ", "zh-Hans": "骨头零食" }, "kind": "snack", "model": "food-bone" },
+    { "id": "chicken", "name": { "ko": "닭고기 퓨레", "en": "Chicken Puree", "ja": "チキンピューレ", "zh-Hans": "鸡肉泥" }, "kind": "snack", "model": "food-chicken-puree" },
+    { "id": "sweetpotato", "name": { "ko": "고구마", "en": "Sweet Potato", "ja": "さつまいも", "zh-Hans": "红薯" }, "kind": "snack", "model": "food-sweet-potato" },
+    { "id": "clam", "name": { "ko": "조개", "en": "Clam", "ja": "貝", "zh-Hans": "蛤蜊" }, "kind": "snack", "model": "food-clam" },
+    { "id": "sponge", "name": { "ko": "해면", "en": "Sea Sponge", "ja": "カイメン", "zh-Hans": "海绵" }, "kind": "snack", "model": "food-sponge" },
+    { "id": "jellyfish", "name": { "ko": "해파리", "en": "Jellyfish", "ja": "クラゲ", "zh-Hans": "水母" }, "kind": "snack", "model": "food-jellyfish" },
     { "id": "water", "name": { "ko": "물", "en": "Water", "ja": "お水", "zh-Hans": "水" }, "kind": "drink", "model": "food-water" }
   ]
 }

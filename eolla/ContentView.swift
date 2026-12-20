@@ -16,11 +16,12 @@ struct HabitatStyle {
 }
 
 // feedback은 피드백 보내기(EOLLA-213). 설정이나 메뉴 막대에서 연다.
-enum PetHomePage { case settings, collection, shop, pets, feedback }
+// items는 아이템(치장, EOLLA-292). events는 관리자 페이지에서 만든 이벤트(EOLLA-338).
+enum PetHomePage { case settings, collection, shop, pets, feedback, items, events, notices }
 
 struct ContentView: View {
     @EnvironmentObject private var store: PetStore
-    // 설정, 도감, 상점, 내 펫은 따로 작은 창을 띄우지 않고 이 창 전체에 펼친다(사용자 결정, 2026-11-12).
+    // 설정, 도감, 상점, 내 펫, 아이템, 이벤트는 따로 작은 창을 띄우지 않고 이 창 전체에 펼친다(사용자 결정, 2026-11-12).
     private var page: PetHomePage? {
         get { store.homePage }
         nonmutating set { store.homePage = newValue }
@@ -68,6 +69,9 @@ struct ContentView: View {
                     case .collection: PetCollectionView(onShop: { self.page = .shop }) { self.page = nil }
                     case .shop: PetShopView { self.page = nil }
                     case .pets: PetMyPetsView { self.page = nil }
+                    case .items: PetItemsView { self.page = nil }
+                    case .events: PetEventsView { self.page = nil }
+                    case .notices: PetNoticesView { self.page = nil }
                     case .feedback: PetFeedbackView { self.page = feedbackReturn }
                     }
                 }
@@ -95,7 +99,8 @@ struct ContentView: View {
         .frame(minWidth: HabitatStyle.window.width, maxWidth: .infinity, minHeight: HabitatStyle.window.height, maxHeight: .infinity)
     }
 
-    // 위쪽 줄: 오른쪽에 둥근 유리 버튼(내 펫, 도감, 상점, 설정, 공유). 도움말은 뺐다(사용자 결정, 2026-11-17). 이벤트 화면은 나중에 다시 만들기로 하고 뺐다(사용자 결정, 2026-11-18). 로고와 앱 이름은 두지 않는다(사용자 결정, 2026-11-12). 온보딩에는 이 줄이 없다.
+    // 위쪽 줄: 오른쪽에 둥근 유리 버튼(내 펫, 아이템, 도감, 이벤트, 상점, 설정, 공유). 도움말은 뺐다(사용자 결정, 2026-11-17).
+    // 이벤트 화면은 2026-11-18에 뺐다가 관리자 페이지에서 만든 이벤트를 보여 주도록 되살렸다(EOLLA-338). 로고와 앱 이름은 두지 않는다(사용자 결정, 2026-11-12). 온보딩에는 이 줄이 없다.
     private var header: some View {
         HStack(spacing: 10) {
             Spacer()
@@ -117,12 +122,16 @@ struct ContentView: View {
                 .transition(.opacity)
             }
             HStack(spacing: 8) {
-                headerButton("pawprint", "내 펫") { page = .pets }
-                headerButton("square.grid.2x2", "도감") { page = .collection }
+                PetHeaderButton("pawprint", "내 펫") { page = .pets }
+                // 아이템(치장, EOLLA-292). 펫에게 입힐 아이템을 고르고 크게 미리 본다.
+                PetHeaderButton("tshirt", "아이템") { page = .items }
+                PetHeaderButton("square.grid.2x2", "도감") { page = .collection }
+                // 이벤트(EOLLA-338). 열린 이벤트가 없어도 늘 두어 날짜에 따라 숨는 기능으로 보이지 않게 한다(심사, docs/app-review.md).
+                EventsHeaderButton { page = .events }
                 // 1.0은 앱 내 구입 없이 내므로 상점 버튼을 숨긴다(BreedShop.enabled, 사용자 결정 2026-11-18).
                 // 상점 상태는 이 작은 뷰만 지켜본다. 관리 창 전체가 결제 상태가 바뀔 때마다 다시 그려지지 않게 한다.
-                ShopHeaderButton { headerButton("bag", "상점") { page = .shop } }
-                headerButton("slider.horizontal.3", "설정") { page = .settings }
+                ShopHeaderButton { PetHeaderButton("bag", "상점") { page = .shop } }
+                PetHeaderButton("slider.horizontal.3", "설정") { page = .settings }
                 shareButton
             }
         }
@@ -151,6 +160,8 @@ struct ContentView: View {
     // 공식 홈페이지와 튜토리얼이다(EOLLA-46, 2026-11-27에 "튜토리얼 다시 보기"를 "튜토리얼"로 줄임). 개발자 소개는 설정 맨 아래로 옮겼다. 튜토리얼은 알이면 숨긴다.
     private var links: some View {
         HStack(spacing: 18) {
+            // 공지사항(EOLLA-339). 안 읽은 새 공지가 있으면 앞에 금빛 점을 찍는다.
+            NoticesLink { page = .notices }
             Link("공식 홈페이지", destination: Self.homepage).petPointer()
             // 피드백 보내기(EOLLA-213). 위쪽 버튼 줄에 두었다가 너무 커서 이 작은 글자 링크로 옮겼다(사용자 요청, 2026-11-30).
             // 설정의 피드백 카드도 그대로 둔다.
@@ -167,14 +178,6 @@ struct ContentView: View {
         .padding(.trailing, 40).padding(.bottom, 24)
     }
 
-    private func headerButton(_ symbol: String, _ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol).petFont(13, .medium)
-                .padding(.horizontal, 16).frame(height: 40).contentShape(Capsule())
-        }
-        .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
-        .help(title).accessibilityLabel(title)
-    }
 
     // 오른쪽 무대. 메뉴 막대와 같은 옅은 카드와 바닥 빛(PetStageBackground)이고, 단계마다 펫이 차지하는 높이를 키운다.
     private func habitat(scale: CGFloat) -> some View {
@@ -185,6 +188,7 @@ struct ContentView: View {
                           egg: store.eggPhase, paused: page != nil || store.guide != nil,
                           crisp: true,
                           fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.shownStage) * 0.92),
+                          outfits: store.sceneOutfits,
                           onEggTap: { store.greet() })
                 // VoiceOver와 음성 명령에서는 무대의 펫이 누를 수 있는 버튼 하나다. 누르면 화면을 누른 것과 같다.
                 .accessibilityLabel(Text(store.name))
@@ -250,16 +254,20 @@ struct ContentView: View {
     // 지금 펫이 어디로 가는지는 받은 뒤 내 펫 화면에 보인다. 누르면 확인 없이 바로 데려온다(2026-11-17).
     // 무대 위로 내려오지 않게 한 줄 높이로 둔다. 세로 카드는 가장 작은 창에서 키 큰 어른(코기, 메인쿤)의 귀와 닿았다.
     // 자라는 펫이 셋이면 알이 오지 않고(EOLLA-45), 남아 있어도 받을 수 없으니 숨긴다.
+    // 좌우 여백은 알약 높이에서 버튼 높이를 뺀 절반(15)으로 맞춰, 알과 버튼이 알약 끝에서 위아래와 같은 거리에 놓인다(EOLLA-278).
+    // 알 그림은 46pt 칸 가운데 약 25pt만 차지해서, 칸 폭으로 자리를 잡으면 왼쪽 여백이 오른쪽의 두 배 넘게 보였다.
+    // 그래서 그림은 46pt로 그리되 자리는 알 폭(26pt)만큼만 잡는다. 칸 양옆의 빈 곳은 투명해 알약 밖으로 넘쳐도 보이지 않는다.
     private var newEggNotice: some View {
         HStack(spacing: 12) {
             PetPortrait(modelID: "egg", color: store.doorEgg?.sceneColor ?? PetPalette.defaultID)
                 .frame(width: 46, height: 44)
+                .frame(width: 26)
                 .accessibilityHidden(true)
             Text("새 알이 도착했어요").petFont(14, .semibold).lineLimit(1)
             // 꼬마일 때 찾아온 알도 받을 수 있게 문 앞 알을 데려오는 길(takeDoorEgg)로 받는다. adopt는 어른일 때만 받는다.
             PetPrimaryButton(title: "알 받기", height: 30, padding: 16) { store.takeDoorEgg() }.fixedSize()
         }
-        .padding(.leading, 10).padding(.trailing, 8).padding(.vertical, 8)
+        .padding(.horizontal, 15).padding(.vertical, 8)
         .petGlass(in: Capsule())
         // 무대의 어두운 바탕에서 알약 끝이 묻히지 않게 옅은 테두리를 한 번 더 두른다(사용자 요청, 2026-12-01).
         .overlay { Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 1) }
@@ -346,6 +354,9 @@ struct PetOnboardingView: View {
     @State private var color = PetPalette.defaultID
     @State private var name = ""
     @State private var keepInCloud = false
+    // 첫 알을 받기 전에 iCloud의 기존 기록을 기다리는 중(EOLLA-282). 빈 계정은 알림이 오지 않으므로 잠시 뒤 "알 받기"를 보인다.
+    @State private var waitingForCloud = false
+    @State private var canSkipCloudWait = false
     // 로그인 시 자동 실행은 온보딩에서 물어 고른 사람만 등록한다(App Store 심사 2.4.5, 사용자 결정 2026-11-17).
     @State private var launchAtLogin = false
     @State private var sequence: Task<Void, Never>?
@@ -380,13 +391,15 @@ struct PetOnboardingView: View {
                 .offset(y: eggShown || calm ? 0 : -72)
                 .offset(y: calm ? 0 : (floating ? -5 : 5))
                 .accessibilityLabel("작은 점무늬 알")
-            Text(title)
+            Text(waitingForCloud ? "iCloud에서 펫을 불러오는 중이에요" : title)
                 .petFont(26, .bold).lineSpacing(4).multilineTextAlignment(.center)
                 .frame(height: 80)
                 .accessibilityAddTraits(.isHeader)
                 .modifier(Reveal(shown: reveal >= 2, calm: calm))
             Group {
-                if step == Self.nameStep {
+                if waitingForCloud {
+                    Text(store.cloudStatus).petFont(14).foregroundStyle(HabitatStyle.secondary)
+                } else if step == Self.nameStep {
                     // 이름 입력: 옅은 캡슐 안에 가운데 정렬 이름과, 오른쪽 안쪽에 다른 이름을 뽑는 주사위.
                     ZStack(alignment: .trailing) {
                         TextField("이름", text: $name)
@@ -417,6 +430,23 @@ struct PetOnboardingView: View {
             Group {
                 if let message = store.storageMessage {
                     Text(message).petFont(12).foregroundStyle(HabitatStyle.muted)
+                } else if waitingForCloud {
+                    HStack(spacing: 10) {
+                        PetSoftButton(title: "이 Mac에만", symbol: "laptopcomputer", height: 40) {
+                            keepInCloud = false
+                            finish()
+                        }
+                        if canSkipCloudWait && !store.cloudBlocked {
+                            PetPrimaryButton(title: "알 받기", height: 40) {
+                                store.skipFirstCloudWait()
+                                receiveFirstEgg()
+                            }
+                            .keyboardShortcut(.defaultAction)
+                        } else {
+                            PetPrimaryButton(title: "다시 시도", height: 40) { store.syncCloudNow() }
+                        }
+                    }
+                    .frame(width: 340)
                 } else if step == 1 {
                     HStack(spacing: 10) {
                         PetSoftButton(title: "이 Mac에만", symbol: "laptopcomputer", height: 40) { keepInCloud = false; go(to: 2) }
@@ -480,7 +510,13 @@ struct PetOnboardingView: View {
             sequence = Task { await appear() }
             PetAnalytics.shared.log("tutorial_begin")
         }
-        .onDisappear { sequence?.cancel() }
+        .onChange(of: store.awaitingFirstCloudRecord) {
+            if waitingForCloud && !store.awaitingFirstCloudRecord && store.current == nil { receiveFirstEgg() }
+        }
+        .onDisappear {
+            sequence?.cancel()
+            if waitingForCloud && store.current != nil { completeRestored() }
+        }
     }
 
     // 알 도착, iCloud, 로그인 시 자동 실행, 사용 통계, 이름 순서다. 이름이 마지막 단계다.
@@ -548,22 +584,52 @@ struct PetOnboardingView: View {
         }
     }
 
+    // iCloud를 고르면 기존 기록이 내려오기 전에는 알을 받지 않는다(EOLLA-282). 기존 친구가 내려오면 그 친구로 온보딩을 마친다.
     private func finish() {
+        nameFocused = false
+        if launchAtLogin { LaunchAtLogin.shared.setEnabled(true) }
+        store.setCloudSync(keepInCloud)
+        guard store.awaitingFirstCloudRecord else { receiveFirstEgg(); return }
+        waitingForCloud = true
+        canSkipCloudWait = false
+        store.syncCloudNow()
+        sequence?.cancel()
+        sequence = Task {
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.3)) { canSkipCloudWait = true }
+        }
+    }
+
+    private func receiveFirstEgg() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         sequence?.cancel()
         sequence = Task {
-            nameFocused = false
             withAnimation(.easeIn(duration: 0.6)) { reveal = 0; eggShown = false }
             try? await Task.sleep(for: .seconds(0.65))
-            // iCloud에 이미 친구가 있으면 그 친구를 받고, 없으면 새로 분양한다.
-            store.setCloudSync(keepInCloud)
-            if launchAtLogin { LaunchAtLogin.shared.setEnabled(true) }
-            store.adopt(species: species, color: color, name: trimmed.isEmpty ? nil : trimmed)
-            PetAnalytics.shared.log("tutorial_complete", ["cloud_sync": keepInCloud, "launch_at_login": launchAtLogin, "name_empty": trimmed.isEmpty])
+            waitingForCloud = false
+            store.adopt(species: species, color: color, name: trimmed.isEmpty ? nil : trimmed, firstOnly: true)
+            // 받지 못했으면(저장할 수 없거나 아직 기다려야 하면) 화면을 되돌린다.
+            guard store.current != nil else {
+                waitingForCloud = store.awaitingFirstCloudRecord
+                withAnimation(.easeOut(duration: 0.4)) { reveal = 4; eggShown = true }
+                return
+            }
+            logComplete()
             // 바탕화면 구석에 나타난 알이 한 번 콩닥해 어디에 왔는지 알린다.
             try? await Task.sleep(for: .seconds(0.8))
             store.welcome()
         }
+    }
+
+    // iCloud에서 기존 친구가 내려와 온보딩 화면이 닫힐 때 부른다. 새 알을 받지 않았으므로 콩닥 연출은 하지 않는다.
+    private func completeRestored() {
+        waitingForCloud = false
+        logComplete()
+    }
+
+    private func logComplete() {
+        PetAnalytics.shared.log("tutorial_complete", ["cloud_sync": keepInCloud, "launch_at_login": launchAtLogin, "name_empty": name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty])
     }
 }
 
@@ -645,6 +711,7 @@ struct PetSettingsView: View {
     @EnvironmentObject private var store: PetStore
     @ObservedObject private var launchAtLogin = LaunchAtLogin.shared
     @ObservedObject private var careNotifications = PetCareNotifications.shared
+    @ObservedObject private var push = PetPush.shared
     @ObservedObject private var update = AppUpdate.shared
     @ObservedObject private var shop = BreedShop.shared
     @ObservedObject private var analytics = PetAnalytics.shared
@@ -889,6 +956,15 @@ struct PetSettingsView: View {
                         .padding(.horizontal, 22).padding(.bottom, 20)
                 }
                 line
+                // 선물 푸시(PetPush)를 앱 안에서 끌 수 있게 둔다(App Store 심사 지침 4.5.4, EOLLA-346). 무엇이 오는지 설명을 같이 적는다.
+                row("선물 알림", detail: "선물이 도착하면 알려 줍니다.") {
+                    toggle("선물 알림", Binding(get: { push.alertsEnabled }, set: { enabled in
+                        push.alertsEnabled = enabled
+                        // 알림 권한을 아직 답하지 않았으면 켤 때 묻는다.
+                        if enabled { Task { await careNotifications.authorizeIfNeeded(); await push.sync() } }
+                    }))
+                }
+                line
                 // App Store 새 버전을 시스템 알림으로 알린다(AppUpdate, EOLLA-234). 끄면 관리 창 위쪽, 메뉴 막대, 이 화면 맨 아래 표시만 남는다.
                 // 설명 문구는 뺐다(사용자 결정, 2026-12-03, EOLLA-266).
                 row("업데이트 알림") {
@@ -1064,6 +1140,48 @@ private struct PrivacyNoteButton: View {
 #Preview { PrivacyNoteButton(message: "키를 누른 횟수만 세며, 어떤 키를 눌렀는지는 읽지도 보내지도 않습니다.").padding() }
 
 // 위쪽 버튼 줄의 상점 버튼. 상점이 열려 있을 때만(BreedShop.isOpen) 보인다.
+// 이벤트 버튼. 진행 중이고 아직 받지 않은 보상이 있으면 오른쪽 위에 금빛 점을 찍는다(색만으로 알리지 않게 VoiceOver 값에도 적는다).
+// 이벤트 목록은 이 작은 뷰만 지켜본다. 관리 창 전체가 목록이 바뀔 때마다 다시 그려지지 않게 한다.
+private struct EventsHeaderButton: View {
+    @EnvironmentObject private var store: PetStore
+    @ObservedObject private var board = PetEventBoard.shared
+    let action: () -> Void
+
+    var body: some View {
+        let fresh = board.hasNewReward(store: store)
+        PetHeaderButton("gift", "이벤트", action: action)
+            .overlay(alignment: .topTrailing) {
+                if fresh {
+                    Circle().fill(HabitatStyle.gold).frame(width: 9, height: 9)
+                        .overlay { Circle().strokeBorder(HabitatStyle.paper, lineWidth: 1.5) }
+                        .offset(x: -2, y: 2).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .accessibilityValue(fresh ? Text("받을 보상 있음") : Text(verbatim: ""))
+            .accessibilityInputLabels([Text("이벤트")])
+    }
+}
+
+// 첫 화면 오른쪽 아래의 "공지사항" 글자 링크. 안 읽은 새 공지가 있으면 앞에 금빛 점을 찍고 VoiceOver 값에 "새 공지 있음"을 적는다.
+// 공지 목록은 이 작은 뷰만 지켜본다. 관리 창 전체가 목록이 바뀔 때마다 다시 그려지지 않게 한다.
+private struct NoticesLink: View {
+    @ObservedObject private var board = PetNoticeBoard.shared
+    let action: () -> Void
+
+    var body: some View {
+        let fresh = board.hasNew()
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if fresh { Circle().fill(HabitatStyle.gold).frame(width: 6, height: 6).accessibilityHidden(true) }
+                Text("공지사항").foregroundStyle(fresh ? HabitatStyle.ink : HabitatStyle.muted)
+            }
+        }
+        .buttonStyle(.plain).petPointer()
+        .accessibilityValue(fresh ? Text("새 공지 있음") : Text(verbatim: ""))
+        .accessibilityInputLabels([Text("공지사항"), Text("공지")])
+    }
+}
+
 private struct ShopHeaderButton<Content: View>: View {
     @ObservedObject private var shop = BreedShop.shared
     @ViewBuilder var content: Content
@@ -1110,7 +1228,7 @@ struct PetCollectionView: View {
     var body: some View {
         ZStack {
             if showingOdds {
-                PetOddsView(onClose: { showingOdds = false }, met: store.metSpecies).transition(.opacity)
+                PetOddsView(onClose: { showingOdds = false }, met: store.metSpecies, eggArrived: store.doorEgg != nil).transition(.opacity)
             } else {
                 collection.transition(.opacity)
             }
@@ -1329,6 +1447,14 @@ struct PetPage<Content: View, Trailing: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(HabitatStyle.ink)
+    }
+}
+
+extension View {
+    // PetPage 안의 내용을 스크롤 영역 가운데에 둔다. 빈 화면 표시가 쓴다(EOLLA-341).
+    // PetPage가 내용 위아래에 두는 여백(위 20, 아래 48)을 빼서 스크롤이 생기지 않게 한다.
+    func petPageCentered() -> some View {
+        containerRelativeFrame(.vertical) { height, _ in max(height - 68, 0) }
     }
 }
 
