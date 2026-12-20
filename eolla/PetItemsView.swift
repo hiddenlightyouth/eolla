@@ -4,7 +4,7 @@ import SceneKit
 
 // 아이템 화면(EOLLA-292, docs/pet-development.md). 관리 창 전체에 펼친다.
 // 왼쪽은 종류 단추(전체, 머리, 목, 몸통, 다리, 음식, 기타)와 내 아이템 칸(게임 가방처럼 그림과 짧은 표시만), 오른쪽은 지금 펫의 큰 무대다. "전체"는 종류마다 제목을 붙여 나눠 보인다.
-// 선물함과 프로모션 코드는 위쪽 버튼에서 연다.
+// 선물함은 위쪽 버튼에서 연다. 프로모션 코드 입력란은 1.2.0 제출 전에 뺐다(App Store 심사 지침 3.1.1, EOLLA-346).
 // 치장 카드를 누르면 확인 없이 바로 입고 바탕화면 펫에도 보인다. 자리(머리, 목, 몸통, 다리)마다 하나씩 동시에 입고, 입은 카드를 다시 누르면 벗는다.
 // 같은 아이템을 또 받으면 카드가 하나 더 생긴다. 소모 아이템(슈퍼푸드)은 카드 하나에 남은 수를 적고 카드를 누를 때마다 하나씩 쓴다.
 // 칸에 포인터를 올리면 옆에 이름, 설명, 기한 같은 자세한 설명 창이 뜨고, 칸에는 숨기기와 지우기 버튼, 입은 칸은 크기 점이 나온다.
@@ -15,9 +15,6 @@ struct PetItemsView: View {
     var onClose: () -> Void = {}
     @ObservedObject private var inbox = PetGiftInbox.shared
     @State private var giftsOpen = false
-    @State private var codeOpen = false
-    @State private var code = ""
-    @FocusState private var codeFocused: Bool
     // 고른 종류. nil이면 전체다.
     @State private var category: String?
     // 기한이 지난 아이템과 숨긴 아이템 보기. 이 Mac에서 다음에도 기억한다.
@@ -130,10 +127,6 @@ struct PetItemsView: View {
                 .popover(isPresented: $giftsOpen, arrowEdge: .bottom) {
                     giftSection.frame(width: 365, height: 330)
                 }
-            PetHeaderButton("ticket", "프로모션 코드") { codeOpen = true }
-                .popover(isPresented: $codeOpen, arrowEdge: .bottom) {
-                    codeSection.padding(20).frame(width: 350)
-                }
         }
         .padding(.horizontal, Self.gutter).padding(.top, 20).padding(.bottom, 20)
     }
@@ -146,6 +139,7 @@ struct PetItemsView: View {
 
     // 선물함. 관리자가 선물 받는 번호로 보낸 아이템을 받는다. 목록은 하루에 한 번 저절로 새로 받고, 새로 고침을 누르면 바로 묻는다.
     // 새로 고침 중에도 크기가 바뀌지 않게 한다. 단추 자리는 28pt로 고정하고 안에서 화살표와 도는 표시만 바꾼다.
+    // 맨 아래에 선물 받는 번호(고유 정보)를 작게 보인다. 관리자에게 알려 줄 때 누르면 복사된다(EOLLA-346, 전에는 프로모션 코드 창에 있었다).
     // 받을 선물이 없으면 창 가운데에 "받을 선물이 없어요"를 둔다. 확인하는 동안에도 문구를 바꾸지 않는다(단추 자리의 표시로 알린다).
     private var giftSection: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -192,39 +186,8 @@ struct PetItemsView: View {
                     .padding(.horizontal, 20).padding(.bottom, 20)
                 }
             }
-        }
-    }
-
-    // 프로모션 코드 입력. 등록하면 서버가 확인하고 아이템을 바로 내 아이템에 넣는다.
-    // 아래에 선물 받는 번호를 작게 보인다. 관리자에게 알려 줄 때 누르면 복사된다.
-    private var codeSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("프로모션 코드")
-            HStack(spacing: 8) {
-                TextField("코드", text: $code, prompt: Text("코드 입력"))
-                    .textFieldStyle(.plain).petFont(14)
-                    .focused($codeFocused)
-                    .padding(.horizontal, 16).frame(height: 40)
-                    .background(Capsule().fill(.black.opacity(0.25)))
-                    .overlay { Capsule().strokeBorder(.white.opacity(codeFocused ? 0.3 : 0.1), lineWidth: 1) }
-                    .onSubmit(redeem)
-                    .accessibilityLabel(Text("코드"))
-                Button(action: redeem) {
-                    Group {
-                        if inbox.redeeming { ProgressView().controlSize(.small) } else { Text("등록").petFont(13, .semibold) }
-                    }
-                    .padding(.horizontal, 18).frame(height: 40).contentShape(Capsule())
-                }
-                .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
-                .disabled(code.trimmingCharacters(in: .whitespaces).isEmpty || inbox.redeeming)
-                .accessibilityLabel(Text("코드 등록"))
-                .accessibilityInputLabels([Text("등록"), Text("코드 등록")])
-            }
-            if let message = inbox.codeMessage {
-                Text(message).petFont(12, .semibold).foregroundStyle(HabitatStyle.secondary)
-            }
             if let id = store.habitat.giftID {
-                giftIDLine(id)
+                giftIDLine(id).padding(.horizontal, 20).padding(.bottom, 16)
             }
         }
         .onAppear { _ = store.ensureGiftID() }
@@ -256,14 +219,6 @@ struct PetItemsView: View {
             .accessibilityInputLabels([Text("고유 정보 복사하기"), Text("복사")])
         }
         .foregroundStyle(HabitatStyle.muted)
-    }
-
-    private func redeem() {
-        let typed = code
-        guard !typed.trimmingCharacters(in: .whitespaces).isEmpty, !inbox.redeeming else { return }
-        Task {
-            if await inbox.redeem(typed, store) { code = "" }
-        }
     }
 
     // 받은 아이템 카드. 치장은 받은 기록마다 하나(데이터 순서, 먼저 받은 순서), 소모 아이템은 남은 수가 있는 지급 기록마다 하나다.
@@ -525,6 +480,7 @@ enum PetItemCard: Identifiable {
         }
         switch source {
         case "gift": return "관리자"
+        // 코드 입력란이 있던 시험 버전(TestFlight)에서 받은 기록이다. 입력란은 뺐지만 기록은 그대로 보인다(EOLLA-346).
         case "code": return "프로모션 코드"
         case "event": return "이벤트"
         case "debug": return "개발 도구"

@@ -3083,34 +3083,6 @@
         }
       }
     },
-    "기한이 지난 코드예요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This code has expired"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "期限切れのコードです"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "기한이 지난 코드예요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "兑换码已过期"
-          }
-        }
-      }
-    },
     "기한이 지났어요" : {
       "localizations" : {
         "en" : {
@@ -4764,34 +4736,6 @@
         }
       }
     },
-    "등록" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Redeem"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登録"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "등록"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "兑换"
-          }
-        }
-      }
-    },
     "또 만나요!" : {
       "localizations" : {
         "en" : {
@@ -6177,34 +6121,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "快来使用收到的物品吧!"
-          }
-        }
-      }
-    },
-    "받은 아이템을 저장하지 못했어요. 같은 코드를 다시 넣으면 이어서 받아요." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't save the item. Enter the same code again to finish receiving it."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "受け取ったアイテムを保存できませんでした。同じコードをもう一度入力すると続きから受け取れます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "받은 아이템을 저장하지 못했어요. 같은 코드를 다시 넣으면 이어서 받아요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未能保存收到的物品。再次输入相同的兑换码即可继续领取。"
           }
         }
       }
@@ -7822,6 +7738,34 @@
         }
       }
     },
+    "선물 알림" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gift alerts"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ギフトの通知"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선물 알림"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "礼物提醒"
+          }
+        }
+      }
+    },
     "선물을 찾지 못했어요" : {
       "localizations" : {
         "en" : {
@@ -7874,6 +7818,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在查看礼物"
+          }
+        }
+      }
+    },
+    "선물이 도착하면 알려 줍니다." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets you know when a gift arrives."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ギフトが届いたらお知らせします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선물이 도착하면 알려 줍니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有礼物送达时通知你。"
           }
         }
       }
@@ -10108,34 +10080,6 @@
         }
       }
     },
-    "올바른 코드가 아닙니다" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This code isn't valid"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正しいコードではありません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "올바른 코드가 아닙니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "兑换码不正确"
-          }
-        }
-      }
-    },
     "왔어요?" : {
       "localizations" : {
         "en" : {
@@ -10749,34 +10693,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已经领取过这份礼物"
-          }
-        }
-      }
-    },
-    "이미 쓴 코드예요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This code has already been used"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すでに使われたコードです"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이미 쓴 코드예요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "兑换码已被使用"
           }
         }
       }
@@ -13018,90 +12934,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以匿名方式向开发团队发送开启时长、使用的功能和错误。\n你可以随时在设置中更改。"
-          }
-        }
-      }
-    },
-    "코드" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Code"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コード"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "코드"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "兑换码"
-          }
-        }
-      }
-    },
-    "코드 등록" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Redeem Code"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コードを登録"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "코드 등록"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "兑换兑换码"
-          }
-        }
-      }
-    },
-    "코드 입력" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter a Code"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コードを入力"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "코드 입력"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "输入兑换码"
           }
         }
       }

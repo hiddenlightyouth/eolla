@@ -99,7 +99,8 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 3. Location is approximate and only used for weather. It is never stored, and weather reactions can be turned off in Settings.
 4. To check for updates, Eolla asks Apple's public App Store lookup for the latest version, sending only the app's bundle ID.
 5. Send Feedback sends your message to the Eolla server (`api.eolla.hidly.dev`) only when you click Send, together with the app and macOS versions, the computer model, the current pet's state and main settings. An email address is sent only if you check "Email me when it's resolved". Your pet's name and your location are not sent.
-6. Full privacy policy: https://eolla.hidly.dev/privacy/ (also linked in Settings, Privacy).
+6. Gifts and events use a random Gift ID made by the app. It goes to the Eolla server when the app checks for gifts and events, and when you claim a reward or check in. If you allow notifications and Gift alerts is on, a push token is sent too.
+7. Full privacy policy: https://eolla.hidly.dev/privacy/ (also linked in Settings, Privacy).
 
 ---
 

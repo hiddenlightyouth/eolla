@@ -2,7 +2,7 @@ import AppKit
 import SceneKit
 
 // 펫이 입는 치장 아이템 하나(EOLLA-292). 앱 번들의 items.json에서 읽는다. docs/pet-development.md
-// 아이템은 받아야 입는다(PetOwnedOutfit). 관리자가 프로모션 코드나 선물로 주고, 받는 순간 서버가 쓸 수 있는 기간을 정한다.
+// 아이템은 받아야 입는다(PetOwnedOutfit). 관리자가 선물이나 이벤트로 주고, 받는 순간 서버가 쓸 수 있는 기간을 정한다.
 // 종류(category)가 입는 자리다(머리, 얼굴, 목, 몸통, 다리). 자리마다 하나씩 동시에 입고, 펫마다 PetRecord.worn에 자리별 받은 기록 id를 저장한다.
 // 모양(shape)만 Swift에 있고, 이름, 색, 입을 수 있는 종족과 종과 단계는 데이터가 정한다.
 nonisolated struct PetOutfit: Decodable, Identifiable, Sendable {
