@@ -371,7 +371,10 @@ struct PetMeal: Equatable {
     enum Reaction: String { case favorite, normal, full }
 
     let id: Int
+    // 음식 id(foods.json). 음식 아이템이면 아이템 id(items.json)다.
     let food: String
+    // 음식 아이템의 블록 모델(food-models.json). nil이면 음식의 모델을 쓴다.
+    var model: String? = nil
     let reaction: Reaction
     // 같은 반응도 매번 같지 않도록 두 가지 중 하나를 고른다.
     let variant: Int
@@ -834,6 +837,10 @@ final class PetStore: ObservableObject {
             if last.reaction == .full { return String(localized: "배불러서 더는 못 먹어요") }
             if last.reaction == .favorite { return String(localized: "\(food.localizedName) 정말 좋아해요!") }
             return food.kind == .drink ? String(localized: "물 마시니까 시원해요") : String(localized: "\(food.localizedName) 잘 먹었어요")
+        }
+        // 음식 아이템(슈퍼푸드)은 foods.json에 없으므로 아이템 이름으로 말한다.
+        if let last = lastMeal, Date().timeIntervalSince(last.at) < 900, let item = consumableDefinition(last.food) {
+            return String(localized: "\(PetContent.localized(item.name)) 잘 먹었어요")
         }
         return Self.idleLine(at: Date())
     }
@@ -1340,7 +1347,13 @@ final class PetStore: ObservableObject {
             habitat.current?.care = care
             refreshCraving()
             PetCareNotifications.shared.cancel()
-            serveMeal(food: consumable.model.flatMap { PetFood.find($0) == nil ? nil : $0 } ?? (foods(.snack).first?.id ?? "fruit"))
+            // 종족이 먹는 음식과 상관없이 카드 그림과 같은 모델을 먹는다. 전에는 모델 이름(food-fruit)을 음식 id(fruit) 목록에서 찾다가 못 찾아
+            // 모든 종족이 자기 첫 간식(거북은 해파리)을 먹었다(EOLLA-349).
+            if let model = consumable.model, FoodModel.all.contains(where: { $0.id == model }) {
+                serveMeal(food: item, model: model)
+            } else {
+                serveMeal(food: foods(.snack).first?.id ?? "fruit")
+            }
         case .openChest, nil:
             return false
         }
@@ -1835,13 +1848,13 @@ final class PetStore: ObservableObject {
     }
 
     // 먹는 모습을 시작한다(간식, 물, 슈퍼푸드). 게이지는 부르는 쪽이 채운다.
-    private func serveMeal(food: String, reaction: PetMeal.Reaction = .normal, side: Int? = nil) {
+    private func serveMeal(food: String, model: String? = nil, reaction: PetMeal.Reaction = .normal, side: Int? = nil) {
         mealCount += 1
         lastMeal = (food, reaction, Date())
         greeting = false
         reactionUntil = .distantFuture
         mood = .idle
-        let next = PetMeal(id: mealCount, food: food, reaction: reaction, variant: Int.random(in: 0...1), side: side ?? desktop?.feedingSide ?? 1)
+        let next = PetMeal(id: mealCount, food: food, model: model, reaction: reaction, variant: Int.random(in: 0...1), side: side ?? desktop?.feedingSide ?? 1)
         meal = next
         // 장면이 끝을 알리지 못하는 경우(창을 숨김 등)에도 먹기 상태가 남지 않게 한다.
         Task { @MainActor [weak self] in

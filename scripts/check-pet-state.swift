@@ -963,6 +963,33 @@ struct PetStateChecks {
             local.removePersistentDomain(forName: suite)
         }
         print("Passed: chest refund while items locked")
+        // 음식 아이템은 종족과 상관없이 카드 그림과 같은 모델을 먹는다(EOLLA-349). 모든 종족의 모든 종을 단계마다 본다.
+        do {
+            let suite = "eolla.check.item-food"
+            let local = UserDefaults(suiteName: suite)!
+            var checked = 0
+            for item in PetOutfits.consumables where item.kind?.feeds == true {
+                guard let model = item.model, FoodModel.all.contains(where: { $0.id == model }) else { preconditionFailure("\(item.id)의 음식 모델이 food-models.json에 없음") }
+                for family in PetContent.allFamilies {
+                    for species in family.species {
+                        for stage in [PetStage.baby, .little, .grown] {
+                            local.removePersistentDomain(forName: suite)
+                            let store = PetStore(defaults: local, startTimer: false)
+                            var pet = PetRecord(species: species.id, family: family.id)
+                            pet.hatched = true
+                            pet.activeSeconds = stage.start + 1
+                            store.habitat.current = pet
+                            store.debugGrantConsumable(item.id, count: 1)
+                            precondition(store.useConsumable(item.id) && store.meal?.model == model && store.meal?.food == item.id, "\(species.id) \(stage): \(item.id) 대신 \(store.meal?.food ?? "없음")을 먹음")
+                            checked += 1
+                        }
+                    }
+                }
+            }
+            precondition(checked > 0, "음식 아이템이 하나는 있음")
+            local.removePersistentDomain(forName: suite)
+            print("Passed: item food model (\(checked))")
+        }
         // 아이템 점검(2026-12-05): 저장 확인, 아이템 기록만 잠그기, 상자와 알 연결, 효과별 조건, 자리별 입기, 선물 번호 합치기.
         do {
             precondition(PetOutfits.invalidEntries.isEmpty, "items.json의 모든 항목을 읽음: \(PetOutfits.invalidEntries)")
