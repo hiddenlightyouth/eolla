@@ -52,13 +52,13 @@
 
 WeatherKit을 쓰는 앱은 Apple Weather 표시와 법적 고지 링크를 보여 줘야 한다(`WeatherService.attribution`). 설정의 날씨 토글 아래에 Apple Weather 표시와 "데이터 출처" 링크를 둔다.
 
-## 계정과 권한 준비 (윤환이형 계정에서 할 일)
+## 계정과 권한 준비 (개발자 계정에서 할 일)
 
 1. Apple Developer의 Certificates, Identifiers & Profiles에서 App ID `dev.hidly.eolla`에 WeatherKit을 켠다(Capabilities와 App Services 둘 다). 2026-11-12 완료.
 2. 프로젝트에 WeatherKit capability를 더한다(entitlement `com.apple.developer.weatherkit`). 2026-11-12 완료.
 3. 앱 샌드박스 권한에 위치(`com.apple.security.personal-information.location`)와 바깥 네트워크 연결(`com.apple.security.network.client`)을 더한다.
 4. Info.plist에 위치 사용 이유 문구(`NSLocationUsageDescription`)를 넣는다. 예: "지금 날씨에 맞춰 친구가 반응하도록 대략적인 위치를 사용해요."
-5. 날씨 받기는 윤환이형 계정으로 서명한 빌드나 TestFlight에서 확인한다. 반응 모습은 디버그 패널의 "날씨 바꾸기"로도 확인한다.
+5. 날씨 받기는 개발자 계정으로 서명한 빌드나 TestFlight에서 확인한다. 반응 모습은 디버그 패널의 "날씨 바꾸기"로도 확인한다.
 6. 2026-11-12, `xcodebuild -allowProvisioningUpdates`로 새 프로비저닝 프로파일을 받은 뒤 WeatherKit entitlement가 포함된 Debug 빌드 성공을 확인했다.
 
 ## 범위
@@ -75,7 +75,7 @@ WeatherKit을 쓰는 앱은 Apple Weather 표시와 법적 고지 링크를 보�
 
 - [x] 첫 버전은 효과와 떨기만. 우산, 목도리 소품은 꾸미기 시스템과 함께
 - [x] 추움 5도 이하, 더움 30도 이상
-- [x] 윤환이형 계정: App ID에 WeatherKit 켜기, `eolla.entitlements`에 `com.apple.developer.weatherkit` 추가(2026-11-12)
+- [x] 개발자 계정: App ID에 WeatherKit 켜기, `eolla.entitlements`에 `com.apple.developer.weatherkit` 추가(2026-11-12)
 
 ## 참고
 
