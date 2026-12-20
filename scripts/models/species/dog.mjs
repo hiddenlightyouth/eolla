@@ -17,10 +17,10 @@ export const DOG_BREEDS = [
     shape: { dims: { headY: 1, eyeX: -1 }, ear: 'none', muzzle: 'none', tail: 'puff', fur: 'long', paws: 'pom', cloud: { top: true, grow: 1.6, growY: 1.8, growZ: 1.6, lift: 0.4, chest: 'body', tufts: false } },
     coat: { nose: '2A211D', mark: 'belly' } },
   // 유료: 차우차우. 머리를 감싸는 커다란 사자 갈기, 갈기 위에 작고 둥근 귀, 넓적하고 짧은 주둥이와 큰 까만 코,
-  // 통통한 몸과 등 위로 말린 굵은 꼬리. 버릇은 파란 혀 빼꼼(차우차우의 상징).
-  { id: 'chowchow', name: '차우차우', paid: true, quirk: 'blep',
+  // 통통한 몸과 등 위로 말린 굵은 꼬리. 버릇은 갈기 부풀리기. 혀는 내밀지 않는다(EOLLA-351).
+  { id: 'chowchow', name: '차우차우', paid: true, quirk: 'puff',
     shape: { dims: { headX: 1, hw: 1 }, ear: 'nub', muzzle: 'broad', tail: 'curl', fur: 'long', cloud: { grow: 4, growY: 3.6, lift: -1.2, slot: 'body', tip: 'body', chest: 'body' } },
-    coat: { nose: '1E1816', tongue: '3E4A8C', mark: 'body' } },
+    coat: { nose: '1E1816', mark: 'body' } },
   // 유료: 웰시코기. 아주 짧은 다리와 긴 몸, 머리보다 큰 세모 귀, 밝은 이마 줄과 가슴, 꼬리 없는 하트 모양 밝은 엉덩이.
   { id: 'corgi', name: '웰시코기', paid: true, quirk: 'wiggle', blaze: true, shape: { dims: { depth: 3 }, ear: 'big', legs: 'short', tail: 'stub', cheeks: true, blaze: 'wide', butt: true },
     coat: { nose: '2E2420', mark: 'body' } },

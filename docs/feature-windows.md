@@ -70,6 +70,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 
 | 날짜 | 변경 | 이유 | 해야 할 일 |
 | --- | --- | --- | --- |
+| 2026-12-21 | EOLLA-351: 쉬는 동작에서 혀 날름을 빼고 하품과 기지개만 남김. 차우차우 파란 혀(`coat.tongue`)를 지우고 버릇을 `blep`에서 `puff`(갈기 부풀리기)로 바꿈 | 혀를 깔짝대는 것처럼 보이고 파란 혀가 어색하다는 의견 | `PetScene.Motion.cs`의 혀 날름과 `blep`을 빼고 `pet-models.json`을 다시 받는다 |
 | 2026-12-19 | FB-19: 연달아 눌러도 인사 말풍선을 매번 띄움(동작만 작아짐). 단계별 인사말을 늘리고 세 번째부터 장난 말, 배고픔과 목마름 말, 한 바퀴 섞어 뽑기(`PetStore.greet`, `pickLine`, `playfulLines`). 새 문구 24개 네 언어 | 이슈 라벨이 macOS뿐이다 | Windows 인사 동작과 문구, 번역을 맞춘다 |
 | 2026-12-19 | 출석 이벤트(EOLLA-344): 이벤트에 출석 설정(`attendance`: 연속이나 누적, 매일 보상, 목표 보상 최대 5개, 다시 세기)이 있으면 자세히 보기에 일반 이벤트와 같은 보상 카드로 보이고 매일 보상 카드의 "보상 받기"로 하루 한 번 출석해 보상을 받는다(`POST /v1/events/{id}/attend`, 이 기기 시간대 `offset`을 같이 보냄, 받은 기록 id `event-<id>:<날짜>`, `event-<id>:goal<날 수>:<바퀴>`) | 라벨이 macOS, Server, Admin이다. Windows에는 이벤트 화면과 아이템 기능이 아직 없다 | 이벤트 화면을 옮길 때 출석 보상 카드, 진행 계산(`PetServerEvent.progress`와 같은 규칙), 출석 요청, 목록을 받을 때 오늘 보상 되찾기를 같이 옮긴다 |
 | 2026-12-19 | EOLLA-342: 점박이물범 아랫배, 가슴 옆 점, 등 그림자 색(`back`). 물범 앞지느러미 발톱(바다코끼리 제외), 바다코끼리 곡선 주름(옆구리까지 감김), 하프물범 넓은 주둥이(모델만). 숲 정원 거북 살랑과 하프물범 바나나 버릇을 크게(`quirkOffsets`). 바다거북 맥북 칠 때 앞 지느러미를 옆으로 펼쳐 파닥(`flipperFold` 0). 산호 정원 거북 물고기 구경 버릇(`fish`). 앱 색 역할 목록에 `back` 추가(없으면 재질을 못 찾아 멈춤) | 이슈 라벨이 macOS뿐이다 | Windows 색 역할 목록에 `back`을 더하고 `pet-models.json`, `seal.family.json` 복사본을 맞춘다 |
@@ -147,6 +148,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 | `CLLocationManager`(대략적인 위치) | `Windows.Devices.Geolocation.Geolocator`(`DesiredAccuracyInMeters` 3000). 권한은 Windows 설정의 개인 정보 및 보안, 위치에서 정한다. 거절이면 설정의 "위치 설정 열기"가 `ms-settings:privacy-location`을 열고, 관리 창으로 돌아오면 다시 묻는다 |
 | WeatherKit | MET Norway Locationforecast 2.0(`api.met.no`, 2026-11-21). WeatherKit REST는 서명 키를 앱에 넣을 수 없어 서버가 필요하다. Open-Meteo는 무료 사용이 비상업 용도로 묶여 있어(Eolla는 유료 품종을 판다) 고르지 않았다. MET Norway는 키 없이 상업 이용이 되고 CC BY 4.0이라 설정에 "날씨 데이터: MET Norway"와 이용 조건 링크를 보인다(Apple 날씨 표시 자리). 날씨 기호 이름(`lightrainshowers_day`, `heavysnow` 등)을 macOS와 같은 낱말 규칙으로 나눈다. 좌표는 소수 둘째 자리로 줄여 보내고, 앱을 알리는 User-Agent만 붙인다 |
 | iCloud 보관 | 없음. `%LOCALAPPDATA%\Eolla\habitat.json`에 로컬로만 저장한다. 저장 JSON 형식은 macOS와 바이트까지 같게 맞춰 나중에 동기화할 여지를 남긴다. macOS에서 온 `cloudSync` 같은 값은 지우지 않고 그대로 다시 쓴다 |
+| 중복 실행 막기(`SingleInstance`, 새로 켠 앱이 이어받음) | 뮤텍스로 하나만 켠다. 먼저 켜진 앱이 남고 관리 창을 연다 |
 | `SMAppService` 로그인 항목 | 레지스트리 `Run` 키 (MSIX를 쓰지 않으므로) |
 | 관리 창 화면(SwiftUI, Liquid Glass) | WinUI 3로 같은 배치와 숫자(여백, 글자 크기, 버튼 높이, 색)를 옮겼다. Windows에는 유리 효과가 없어 macOS 15의 모습(흰색 옅은 바탕과 테두리 캡슐)을 쓴다(사용자 결정, 2026-11-20). SF Symbols 대신 비슷한 모양의 선 그림을 쓰고, 한국어 Pretendard는 굵기마다 그 굵기의 파일을 쓴다. macOS는 한국어 밖에서 시스템 글꼴(SF, 히라기노, 핑팡)을 쓰지만 Windows 기본 글꼴(Segoe, Yu Gothic, YaHei)은 결이 달라, 영어는 Pretendard, 일본어는 Pretendard JP, 중국어는 Noto Sans SC와 TC를 앱에 담았다(사용자 요청, 2026-11-21). 오른쪽 위에 Windows 창 단추가 있어 홈의 버튼 줄은 macOS보다 24 아래(위에서 44)에 놓는다 창 뒤 데스크톱을 흐리게 비치는 바탕(HabitatBackdrop)은 macOS의 투명도 줄이기 모습처럼 불투명한 흑연색이다. Windows 홈 무대는 모델을 바꿀 때 부화와 펫 교체 연출이 시작되기 전의 몸 크기를 기억한다. 창 크기가 바뀌어도 이 크기를 기준으로 카메라 구도를 계산한다. |
 | 홈페이지 공유 | 홈에서 Windows 기본 공유 창을 열어 화면 언어에 맞는 홈페이지 주소를 넘긴다 |

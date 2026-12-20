@@ -100,7 +100,7 @@ struct PetTint {
         }
     }
 
-    // 모델의 포인트 색(모델 JSON coat: 고양이 분홍 코, 차우차우 파란 혀 등)을 털색 위에 얹는다.
+    // 모델의 포인트 색(모델 JSON coat: 고양이 분홍 코, 차우차우 검은 코 등)을 털색 위에 얹는다.
     // 값이 RRGGBB면 고정 색, body, belly, stripe, mark면 그 역할 색을 그대로 쓴다(웰시코기 귀는 몸색).
     init(_ id: String, tone: [String: Float]? = nil, coat: [String: String]?) {
         self.init(id, tone: tone)
@@ -3858,13 +3858,13 @@ final class PetSceneController {
         boost(seconds + 0.1)
     }
 
-    // 쉬는 동안의 작은 동작 셋(하품, 혀 날름, 기지개). 바탕화면에서는 40에서 90초마다 하나씩, 같은 동작이 이어지지 않는 순서로 돈다.
+    // 쉬는 동안의 작은 동작 둘(하품, 기지개). 바탕화면에서는 40에서 90초마다 하나씩, 같은 동작이 이어지지 않는 순서로 돈다.
     // 말풍선 없이 동작만으로 살아 있음을 보인다. 부위 이름(머리, 몸, 팔, 혀, 눈꺼풀)만 쓰므로 모든 종족이 같이 쓴다.
     // 품종 버릇 동작(docs/eolla-rules.md 7절). 앉은 모델에서만 하고, 움직임 줄이기에서는 하지 않는다.
     // 무료 고양이는 꾹꾹이, 무료 강아지는 꼬리 흔들기, 유료 품종은 품종마다 다르다. 이름은 모델 JSON의 quirk.
     static let quirkLength: [String: CFTimeInterval] = [
         "knead": 2.6, "wag": 2.0, "slowblink": 2.2, "puff": 1.8, "sweep": 2.4,
-        "flop": 2.8, "bounce": 1.3, "wiggle": 1.6, "beg": 2.2, "spin": 1.1, "blep": 2.0, "bubble": 2.0, "wave": 2.4, "banana": 2.6, "proud": 2.4,
+        "flop": 2.8, "bounce": 1.3, "wiggle": 1.6, "beg": 2.2, "spin": 1.1, "bubble": 2.0, "wave": 2.4, "banana": 2.6, "proud": 2.4,
         "rustle": 1.8, "fish": 2.4,
     ]
 
@@ -4000,13 +4000,6 @@ final class PetSceneController {
             let turn = p < 0.5 ? 2 * p * p : 1 - pow(-2 * p + 2, 2) / 2
             habit.tilt.y = turn * .pi * 2
             habit.lift = sin(p * .pi) * 0.5
-        case "blep":
-            // 파란 혀를 빼꼼 내밀고 고개를 살짝 든다(차우차우). 평소 혀(낼름)보다 크게 늘어뜨려 멀리서도 보이게 한다. 끊기면 혀부터 넣는다.
-            let tongue = parts["tongue"]
-            tongue?.isHidden = quirkCut != nil || !(p > 0.15 && p < 0.85)
-            tongue?.scale = SCNVector3(1.7, 3.2, 1.5)
-            habit.head.x = -0.08 * ease
-            habit.head.z = 0.1 * ease
         default:
             endQuirk()
         }
@@ -4034,8 +4027,8 @@ final class PetSceneController {
 
     private func idleMoments() {
         guard parts["head"] != nil else { return }
-        // 품종 버릇이 있으면 하품, 혀, 기지개 사이에 끼워 넣는다(몇 분에 한 번).
-        let count = Self.model(key)?.quirk == nil ? 3 : 5
+        // 품종 버릇이 있으면 하품과 기지개 사이에 끼워 넣는다(몇 분에 한 번).
+        let count = Self.model(key)?.quirk == nil ? 2 : 4
         // 관리 화면과 도감은 잠깐 들여다보는 곳이라 2에서 34초(평균 18초)마다 보여 준다. 바탕화면은 15에서 115초마다다.
         // 다음 때를 따로 기억해 두고 남은 만큼만 기다린다. 바탕화면에서는 6에서 15초마다 걷고 앉을 때 animate가 동작을 모두 지우는데,
         // 그때마다 40에서 90초를 처음부터 다시 세서 하품과 기지개가 거의 나오지 않았다. 걷는 동안 때가 지났으면 앉고 잠시 뒤에 한다.
@@ -4055,25 +4048,20 @@ final class PetSceneController {
         body.runAction(.sequence([.wait(duration: max(1.5, momentAt - now)), moment]), forKey: "moments")
     }
 
-    // 쉬는 동안의 작은 동작 하나. 순서는 하품, 혀 날름, 기지개이고, 품종 버릇이 있으면 [하품, 버릇, 혀, 기지개, 버릇]이다.
-    // 하품, 혀, 기지개는 쉬는 박자(초당 30장)에서 하면 뚝뚝 끊겨 보여 하는 동안만 boost로 올린다(EOLLA-207). 혀는 0.08초라 30장이면 두세 장이었다.
+    // 쉬는 동안의 작은 동작 하나. 순서는 하품, 기지개이고, 품종 버릇이 있으면 [하품, 버릇, 기지개, 버릇]이다.
+    // 혀 날름은 혀를 깔짝대는 것처럼 보여 뺐다(EOLLA-351).
+    // 하품과 기지개는 쉬는 박자(초당 30장)에서 하면 뚝뚝 끊겨 보여 하는 동안만 boost로 올린다(EOLLA-207).
     private func playMoment(_ step: Int) {
         guard let head = parts["head"] else { return }
-        let lids = parts["eyesClosed"], tongue = parts["tongue"]
+        let lids = parts["eyesClosed"]
         let quirky = Self.model(key)?.quirk != nil
-        switch quirky ? [0, 3, 1, 2, 3][step % 5] : step % 3 {
+        switch quirky ? [0, 3, 2, 3][step % 4] : [0, 2][step % 2] {
         case 0:
             // 하품: 고개를 들며 눈을 감았다 뜬다. 쓰다듬기가 시작되면 고개는 그 자리에서 쓰다듬는 자세로 옮긴다(pettingChanged).
             boost(1.6)
             lids?.isHidden = false
             head.runAction(.sequence([.rotateBy(x: -0.22, y: 0, z: 0, duration: 0.4), .wait(duration: 0.7), .rotateBy(x: 0.22, y: 0, z: 0, duration: 0.4)]), forKey: "yawn")
             lids?.runAction(.sequence([.wait(duration: 1.4), .hide()]), forKey: "yawn")
-        case 1:
-            guard let tongue else { return }
-            boost(0.7)
-            let out = SCNAction.sequence([.unhide(), .scale(to: 1, duration: 0.08), .wait(duration: 0.08), .scale(to: 0.1, duration: 0.08), .hide()])
-            tongue.scale = SCNVector3(1, 1, 0.1)
-            tongue.runAction(.sequence([out, .wait(duration: 0.12), out]), forKey: "flick")
         case 2:
             playStretch()
         default:
@@ -4219,7 +4207,7 @@ final class PetSceneController {
         // 앉는 중(걷다 멈춘 직후)에 받으면 이어 주기를 끝까지 둔다. 전에는 여기서 한 프레임에 끝내 앉은 모습으로 툭 바뀌었다.
         // 먹이 자리는 이어 주기가 끝난 자리(worldBounds(settled:))로 측정한다.
         putAwayLaptop(animated: false)
-        guard modelID != "egg", let item = PetFood.find(meal.food), let model = FoodModel.all.first(where: { $0.id == item.model }) else {
+        guard modelID != "egg", let model = FoodModel.all.first(where: { $0.id == meal.model ?? PetFood.find(meal.food)?.model }) else {
             onMealEnd?(meal.id, 0)
             return
         }
@@ -4301,7 +4289,7 @@ final class PetSceneController {
         let leadTime = (lead ?? 0) > 0 ? min(0.6, max(0.3, Double(lead ?? 0) / 10)) : 0
         if let lead { mealLead = (CACurrentMediaTime(), leadTime, side * lead, foodX) }
         if leadTime == 0 { dropFood(node, reduced: reduced) }
-        let drink = item.kind == .drink
+        let drink = PetFood.find(meal.food)?.kind == .drink
         mealTask = Task { @MainActor [weak self] in
             guard let self else { return }
             let pause = { (seconds: Double) in await self.mealContinues(after: seconds, id: meal.id) }

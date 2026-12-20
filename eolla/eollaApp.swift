@@ -187,7 +187,11 @@ private struct MenuBarLabel: View {
 // 창을 모두 닫으면 Dock에서 사라지지만 앱은 계속 돈다. 정말 끝내려면 메뉴 막대의 종료를 쓴다.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let store = PetStore(cloud: .default)
+    // 저장 기록을 읽기 전에 먼저 켜진 Eolla를 끝낸다(EOLLA-350). 순서가 바뀌면 그 앱이 끝나며 저장한 것을 놓친다.
+    let store: PetStore = {
+        SingleInstance.takeOver()
+        return PetStore(cloud: .default)
+    }()
     var openHome: (() -> Void)?
     var homePending = false
     private var observers: [NSObjectProtocol] = []
@@ -196,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         Self.shared = self
+        SingleInstance.listen()
         // 포인터 설명(.help)이 macOS 기본값으로는 너무 늦게 떠서 0.3초로 줄인다(EOLLA-254). 첫 설명이 뜨기 전에 등록해야 한다.
         UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": 300])
         PetCareNotifications.shared.attach()
@@ -247,6 +252,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { self?.updatePolicy(closing: window) }
         })
         if store.current == nil { NSApp.activate() }
+        // 켜져 있는 앱을 다시 실행한 것과 같으므로 관리 창을 연다. 펫이 없으면 온보딩 창이 이미 뜬다.
+        else if SingleInstance.tookOver { showHome(from: "reopen") }
     }
 
     // 선물 푸시(EOLLA-330, PetPush). 토큰은 실행할 때마다 오고, 바뀌었을 때만 서버에 다시 등록한다.
