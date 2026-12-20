@@ -2,7 +2,9 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-21. 슈퍼푸드가 모든 종족에서 카드 그림과 같은 모습으로 나오게 고쳤다(EOLLA-349). Eolla가 두 개 켜져 펫이 두 마리가 되지 않게, 새로 켠 앱이 먼저 켜진 앱을 끝내고 이어받는다(`SingleInstance`, EOLLA-350).
+> 마지막 갱신 2026-12-21. 공개할 저장소에 보기만 허용하는 `LICENSE`를 더했다(EOLLA-352). 앱 동작은 바뀌지 않았다.
+
+> 같은 날 2026-12-21. 슈퍼푸드가 모든 종족에서 카드 그림과 같은 모습으로 나오게 고쳤다(EOLLA-349). Eolla가 두 개 켜져 펫이 두 마리가 되지 않게, 새로 켠 앱이 먼저 켜진 앱을 끝내고 이어받는다(`SingleInstance`, EOLLA-350).
 
 > 이전 갱신 2026-12-20. 1.2.0 심사 점검(EOLLA-346, [app-review.md](app-review.md) 고친 것 17번에서 21번). 아이템 화면의 프로모션 코드 입력란과 `PetGifts.redeem`을 빼고(App Store 심사 지침 3.1.1), 선물 받는 번호(고유 정보)를 선물함 맨 아래로 옮겼다. 설정 알림 카드에 "선물 알림" 토글을 더했다(`PetPush.alertsEnabled`, 이 Mac의 UserDefaults `gifts.alerts`, 기본 켜짐). 끄면 `NSApp.unregisterForRemoteNotifications()`로 푸시 등록을 풀고 토큰을 보내지 않으며 하루 한 번 확인의 알림도 보내지 않는다. 저장 형식은 바뀌지 않았고, 시험 버전에서 코드로 받은 기록(`source` code)은 그대로 보인다.
 
@@ -204,6 +206,7 @@
 | `scripts/check-pet-hit-testing.swift` | 모든 모델(`PetSceneController.modelIDs`, 지금 206개)의 표면 판정, 투명 여백, 숨긴 모델, 효과와 먹이의 클릭 제외 검증 |
 | `scripts/fixtures/test-turtle.family.json` | 데이터만으로 새 종족이 들어오는지 확인하는 시험용 종족(앱에는 넣지 않음) |
 | `scripts/check-pet-state.swift` | 별도 임시 저장소를 쓰는 성장, 저장, 먹이, 날씨 분류, 지운 장소 기록 정리 검증 프로그램 |
+| `LICENSE` | 저장소 라이선스. 보기만 허용하고 모든 권리를 보유한다(사용자 결정, 2026-12-21, EOLLA-352). Pretendard는 원래 라이선스(OFL)를 따른다 |
 | `references/pet/` | 후속 행동 이식을 위한 원본 TypeScript 참고 코드 |
 | `eolla/Assets.xcassets/` | 알 모델로 만든 AppIcon, AccentColor 자리, 이벤트 겨울 테마의 `ChristmasTree` |
 | `eolla/Localizable.xcstrings` | 화면 문구의 한국어, 영어, 일본어(`ja`), 중국어 간체(`zh-Hans`) 번역 (String Catalog) |

@@ -101,6 +101,7 @@ Swift 5 언어 모드, SwiftUI, Xcode 27.2, macOS 15.0 이상. 외부 패키지�
 4. Issue나 PR을 작성하거나 초안을 제안할 때는 [docs/github-convention.md](docs/github-convention.md)를 따른다
 5. 커밋 메시지와 PR 본문에 `Co-Authored-By`나 "Generated with ..." 같은 AI 표기를 절대 넣지 않는다. 에이전트 기본 템플릿에 있어도 제거한다
 6. 저장소는 지금 비공개지만 나중에 공개한다(사용자 결정, 2026-11-17). "비공개라 괜찮다"고 판단하지 않는다. API 키, 서비스 설정 파일(`GoogleService-Info.plist` 등), 인증서, 비밀번호는 커밋하지 않고 `.gitignore`에 넣는다. Xcode Cloud에 필요하면 워크플로 비밀 환경 변수와 `ci_scripts/`로 빌드 때 만든다
+7. 저장소는 공개해도 오픈 소스가 아니다. `LICENSE`는 보기만 허용하고 모든 권리를 보유한다(사용자 결정, 2026-12-21). 남의 코드, 그림, 글꼴을 넣을 때는 출처와 라이선스를 먼저 확인하고, 라이선스 원문을 함께 두고 `LICENSE` 5번에 적는다
 
 ## 작성 규칙 (모든 출력)
 
