@@ -227,3 +227,10 @@ Design and development notes live in [`docs/`](docs) (written in Korean).
 2. Commit messages follow [commit-convention.md](docs/commit-convention.md): `feat:`, `fix:`, `docs:`, `refactor:`, `build:`, `ci:`, `chore:`, `remove:`.
 3. Issue and PR templates are in [`.github/`](.github), and the rules are in [github-convention.md](docs/github-convention.md).
 4. If you change a screen, follow the checklist in [accessibility.md](docs/accessibility.md#화면을-만들-때-지킬-것) so VoiceOver, Voice Control and contrast keep working.
+5. By sending a contribution, you agree to the contribution terms in [LICENSE](LICENSE).
+
+---
+
+## License
+
+Eolla is **not open source**. You can read the code here, but the code, characters, models and images may not be used, redistributed or sold without permission. See [LICENSE](LICENSE). The Pretendard font is under the [SIL Open Font License 1.1](eolla/Resources/Fonts/Pretendard-LICENSE.txt).
