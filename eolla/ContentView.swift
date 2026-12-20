@@ -711,6 +711,7 @@ struct PetSettingsView: View {
     @EnvironmentObject private var store: PetStore
     @ObservedObject private var launchAtLogin = LaunchAtLogin.shared
     @ObservedObject private var careNotifications = PetCareNotifications.shared
+    @ObservedObject private var push = PetPush.shared
     @ObservedObject private var update = AppUpdate.shared
     @ObservedObject private var shop = BreedShop.shared
     @ObservedObject private var analytics = PetAnalytics.shared
@@ -953,6 +954,15 @@ struct PetSettingsView: View {
                     Text("알림을 설정하지 못했습니다. 다시 시도해 주세요")
                         .petFont(13).foregroundStyle(HabitatStyle.secondary)
                         .padding(.horizontal, 22).padding(.bottom, 20)
+                }
+                line
+                // 선물 푸시(PetPush)를 앱 안에서 끌 수 있게 둔다(App Store 심사 지침 4.5.4, EOLLA-346). 무엇이 오는지 설명을 같이 적는다.
+                row("선물 알림", detail: "선물이 도착하면 알려 줍니다.") {
+                    toggle("선물 알림", Binding(get: { push.alertsEnabled }, set: { enabled in
+                        push.alertsEnabled = enabled
+                        // 알림 권한을 아직 답하지 않았으면 켤 때 묻는다.
+                        if enabled { Task { await careNotifications.authorizeIfNeeded(); await push.sync() } }
+                    }))
                 }
                 line
                 // App Store 새 버전을 시스템 알림으로 알린다(AppUpdate, EOLLA-234). 끄면 관리 창 위쪽, 메뉴 막대, 이 화면 맨 아래 표시만 남는다.
