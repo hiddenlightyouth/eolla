@@ -4219,7 +4219,7 @@ final class PetSceneController {
         // 앉는 중(걷다 멈춘 직후)에 받으면 이어 주기를 끝까지 둔다. 전에는 여기서 한 프레임에 끝내 앉은 모습으로 툭 바뀌었다.
         // 먹이 자리는 이어 주기가 끝난 자리(worldBounds(settled:))로 측정한다.
         putAwayLaptop(animated: false)
-        guard modelID != "egg", let item = PetFood.find(meal.food), let model = FoodModel.all.first(where: { $0.id == item.model }) else {
+        guard modelID != "egg", let model = FoodModel.all.first(where: { $0.id == meal.model ?? PetFood.find(meal.food)?.model }) else {
             onMealEnd?(meal.id, 0)
             return
         }
@@ -4301,7 +4301,7 @@ final class PetSceneController {
         let leadTime = (lead ?? 0) > 0 ? min(0.6, max(0.3, Double(lead ?? 0) / 10)) : 0
         if let lead { mealLead = (CACurrentMediaTime(), leadTime, side * lead, foodX) }
         if leadTime == 0 { dropFood(node, reduced: reduced) }
-        let drink = item.kind == .drink
+        let drink = PetFood.find(meal.food)?.kind == .drink
         mealTask = Task { @MainActor [weak self] in
             guard let self else { return }
             let pause = { (seconds: Double) in await self.mealContinues(after: seconds, id: meal.id) }
