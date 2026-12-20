@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/readme/lineup.png" alt="Twelve grown Eolla pets: geckos, cats and dogs made of voxel blocks" width="100%" />
+  <img src="docs/images/readme/lineup.png" alt="All 24 grown Eolla pets made of voxel blocks: cats, dogs, lizards, turtles and seals" width="100%" />
 </p>
 
 ---
@@ -21,7 +21,7 @@ Eolla is a macOS desktop pet for people who keep their computer on all day. You 
 
 1. An egg arrives. After a while it starts knocking, and you click to hatch it.
 2. While you work, your pet breathes, looks around, wanders near where you put it, and reacts to what your Mac is doing.
-3. The longer the app is on, the more it grows. Its species only becomes clear once it's grown up.
+3. The longer the app is on, the more it grows. You find out its species when it hatches, and its signature features grow with it.
 4. When it's an adult, a new egg arrives for you to pick up, and you start collecting the species you haven't met yet.
 
 It never gets sick and never dies if you forget about it. A busy day is fine.
@@ -33,12 +33,12 @@ This repository is the macOS app. A Windows version is in beta in a separate rep
 ## Screenshots
 
 <p align="center">
-  <img src="docs/images/readme/home-adult.png" alt="Home window showing a grown dog named Mochi, fullness and water gauges, and Snack, Water and Hide Pet buttons" width="100%" />
+  <img src="docs/images/readme/home-adult.png" alt="Home window showing a grown dog named Mochi, fullness and water gauges, and Snack, Water and Hide Pet buttons. My Pets, Items, Collection, Events and Settings are along the top" width="100%" />
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/readme/onboarding.png" alt="Onboarding screen: Your egg has arrived, with a mint green speckled egg" /></td>
+    <td width="50%"><img src="docs/images/readme/onboarding.png" alt="Onboarding screen: Your egg has arrived, with a speckled egg" /></td>
     <td width="50%"><img src="docs/images/readme/home-egg.png" alt="Home window with a cracked egg and a Hatch button" /></td>
   </tr>
   <tr>
@@ -46,20 +46,28 @@ This repository is the macOS app. A Windows version is in beta in a separate rep
     <td align="center">Knock knock, time to hatch</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/readme/collection.png" alt="Collection screen with one discovered cat and silhouettes of species not met yet" /></td>
-    <td width="50%" align="center"><img src="docs/images/readme/work-along.png" alt="A gecko typing on a tiny block MacBook" /></td>
+    <td width="50%"><img src="docs/images/readme/my-pets.png" alt="My Pets screen: the current pet with Baby, Little and Grown looks to choose from, and two growing pets below" /></td>
+    <td width="50%"><img src="docs/images/readme/items.png" alt="Items screen: a dog wearing a Santa hat and a collar with a bell, next to the items it can wear" /></td>
+  </tr>
+  <tr>
+    <td align="center">All your pets in one place</td>
+    <td align="center">Dress up with items</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/collection.png" alt="Collection screen with two cats already met and silhouettes of species not met yet" /></td>
+    <td width="50%"><img src="docs/images/readme/odds.png" alt="About the Odds screen: regular breeds 97%, special breeds 3%, each color of a breed equally likely, rare golden pattern 5%" /></td>
   </tr>
   <tr>
     <td align="center">Collection of pets you've met</td>
-    <td align="center">Working along with you</td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/images/readme/odds.png" alt="Egg Odds screen: regular breeds 97%, special breeds 3%, natural colors 80%, fantasy colors 20%" /></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center">Every egg's odds, out in the open</td>
+    <td align="center">Every egg's odds, out in the open</td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="docs/images/readme/work-along.png" alt="A dog, a seal and a cat typing on tiny block laptops" width="80%" />
+  <br>
+  Working together with you
+</p>
 
 ---
 
@@ -73,33 +81,35 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 
 | Egg | Baby | Little | Grown |
 | :---: | :---: | :---: | :---: |
-| About 30 minutes, then it knocks | The same look for the whole family | Signature features start to show | The species is revealed |
+| About 30 minutes, then it knocks | Hatched, and you can see which species it is | Signature features start to show | Fully grown, and a new egg can arrive |
 
 ---
 
 ## Features
 
 1. **Lives on your desktop.** A transparent panel with only the pet on it. Clicks pass through everywhere except the pet itself, so it never gets in the way.
-2. **Reacts to your Mac.** It types on a tiny MacBook while you type, gets hot when your Mac heats up, dozes off when you step away or the battery runs low, cheers when you plug in the charger, and hides during screen capture if you want.
-3. **Reacts to the world.** With your permission, it feels the rain, snow and cold through WeatherKit. Only an approximate location is used.
-4. **Snacks and water.** Fullness and water slowly go down. A thought bubble pops up when it's hungry or thirsty, and each species has favorite foods. Care notifications can remind you, and you choose how often in Settings.
-5. **Pet it, pick it up.** Click to say hi, rub to pet, drag to move it somewhere else.
+2. **Reacts to your Mac.** It types on a tiny laptop while you type, gets hot when your Mac heats up, dozes off when you step away or the battery runs low, cheers when you plug in the charger, and hides during screen capture if you want.
+3. **Reacts to the world.** With your permission, it feels the rain, snow and cold through WeatherKit. Only an approximate location is used. You can switch this on or off right from the menu bar.
+4. **Snacks and water.** Fullness and water slowly go down. A thought bubble pops up when it's hungry or thirsty, and each family eats snacks that suit its diet. Care notifications can remind you, and you choose how often in Settings.
+5. **Pet it, pick it up.** Click to say hi, rub to pet, drag to move it somewhere else. In the main window, drag your pet to turn it around and see every side.
 6. **Up to three growing pets.** Only the pet that's out on the desktop grows. The others rest in My Pets in the main window until you bring them out again. Grown pets stay there too, and you can bring any of them back. When the pet that's out is grown, its card in My Pets lets you show it as a baby or a little one again.
-7. **Collection and egg odds.** Three families (lizards, cats, dogs) and 17 species. Every egg is free. Most bring a regular breed, and about 3 in 100 bring one of nine special breeds (never your first egg). About the Odds, at the top right of Collection, lists the exact chance of every breed, color and golden pattern.
-8. **Menu bar first.** After the first launch, the window steps aside. Snacks, water and hiding are in the menu bar, which also tells you when a new version is on the App Store. Switching pets and picking up new eggs happen in the main window.
-9. **iCloud backup.** Optional. Without it, everything stays on this Mac. There is no account to sign up for.
-10. **Four languages.** English, Korean, Japanese and Simplified Chinese. Follows your system language, or pick one in Settings.
-11. **Accessible.** VoiceOver, Voice Control, sufficient contrast, Reduce Motion and Dark Mode are supported. See [ACCESSIBILITY.md](.github/ACCESSIBILITY.md).
-12. **Send feedback.** Write to us from Settings or the menu bar. Everything sent along is shown before you send it, and you can ask for a reply by email.
+7. **Items and gifts.** Dress up your pet with hats, sunglasses and a collar, or feed it a Superfood. Items arrive as gifts or event rewards. Nothing is sold.
+8. **Events and notices.** Events shows what's going on, with rewards to claim and daily check-ins. Notices brings news from us.
+9. **Collection and egg odds.** Five families (cats, dogs, lizards, turtles, seals) and 24 species. Every egg is free. Most bring a regular breed, and about 3 in 100 bring one of 12 special breeds (never your first egg). About the Odds, at the top right of Collection, lists the exact chance of every breed, color and golden pattern.
+10. **Menu bar first.** After the first launch, the window steps aside. Snacks, water and hiding are in the menu bar, which also tells you when a new version is on the App Store. Switching pets and picking up new eggs happen in the main window.
+11. **iCloud backup.** Optional. Without it, everything stays on this Mac. There is no account to sign up for.
+12. **Four languages.** English, Korean, Japanese and Simplified Chinese. Follows your system language, or pick one in Settings.
+13. **Accessible.** VoiceOver, Voice Control, sufficient contrast, Reduce Motion and Dark Mode are supported. See [ACCESSIBILITY.md](.github/ACCESSIBILITY.md).
+14. **Send feedback.** Write to us from Settings or the menu bar. Everything sent along is shown before you send it, and you can ask for a reply by email.
 
 ### Privacy
 
 1. No tracking and no ads. Anonymous usage statistics (how long Eolla stays open and which features are used) are sent with Firebase Analytics only if you choose Send during onboarding or turn on Settings, Privacy, Share usage statistics. Nothing is sent before that. Your pet's name, your location and what you type are never sent. Firebase may estimate a rough region from the network address, as with any web request.
-2. "Work along" only counts how many keys you press. It never knows which keys.
+2. "Work together" only counts how many keys you press. It never knows which keys.
 3. Location is approximate and only used for weather. It is never stored, and weather reactions can be turned off in Settings.
 4. To check for updates, Eolla asks Apple's public App Store lookup for the latest version, sending only the app's bundle ID.
 5. Send Feedback sends your message to the Eolla server (`api.eolla.hidly.dev`) only when you click Send, together with the app and macOS versions, the computer model, the current pet's state and main settings. An email address is sent only if you check "Email me when it's resolved". Your pet's name and your location are not sent.
-6. Gifts and events use a random Gift ID made by the app. It goes to the Eolla server when the app checks for gifts and events, and when you claim a reward or check in. If you allow notifications and Gift alerts is on, a push token is sent too.
+6. Gifts and events use a random Gift ID made by the app. It goes to the Eolla server when the app checks for gifts and events, and when you claim a reward or check in. If you allow notifications and Gift alerts is on, a push token is sent too. Notices are downloaded without any ID.
 7. Full privacy policy: https://eolla.hidly.dev/privacy/ (also linked in Settings, Privacy).
 
 ---
@@ -136,6 +146,9 @@ eolla/
 ├── eollaApp.swift              # Entry point, menu bar, app lifecycle
 ├── ContentView.swift           # Onboarding, home, settings, collection
 ├── PetMyPetsView.swift         # My Pets (current, growing, grown)
+├── PetItemsView.swift          # Items and gifts
+├── PetEventsView.swift         # Events and daily check-ins
+├── PetNoticesView.swift        # Notices
 ├── PetOddsView.swift           # Egg odds
 ├── PetShopView.swift           # Shop (off for now)
 ├── DesktopPetController.swift  # Transparent desktop panel, dragging, wandering
@@ -143,14 +156,18 @@ eolla/
 ├── PetStore.swift              # State, growth, feeding, reactions, saving
 ├── PetContent.swift            # Families, species, foods, stages
 ├── PetWeather.swift            # WeatherKit
-├── PetWork.swift               # Work along (key press counter)
+├── PetWork.swift               # Work together (key press counter)
+├── PetOutfit.swift             # Hats, sunglasses and collars
+├── PetChest.swift              # Treasure chests
+├── PetGifts.swift, PetPush.swift  # Gifts from the server, gift alerts
+├── PetEvents.swift, PetNotices.swift  # Events and notices from the server
 ├── PetBattery.swift            # Battery level and charger (laptops only)
 ├── PetCareNotifications.swift  # Care notifications
 ├── AppUpdate.swift             # New version check
 ├── PetFeedback.swift           # Send Feedback (request and retry queue)
 ├── BreedShop.swift             # StoreKit 2 and the shop switch
 ├── PetAnalytics.swift          # Usage statistics (Firebase Analytics)
-├── Resources/                  # Family JSON, generated models, foods, colors
+├── Resources/                  # Family JSON, generated models, foods, items
 └── Localizable.xcstrings       # English, Korean, Japanese, Simplified Chinese
 
 scripts/

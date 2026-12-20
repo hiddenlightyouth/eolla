@@ -1355,6 +1355,8 @@ xcrun swiftc -D DEBUG -parse-as-library -swift-version 5 -default-isolation Main
   $(ls eolla/*.swift | grep -v eollaApp) scripts/render/one.swift -o /tmp/one.app/Contents/MacOS/t
 ```
 
+README 그림(`docs/images/readme/`)은 2026-12-21에 1.2.0 코드로 모두 다시 그렸다(EOLLA-353). 앱 화면은 영어, 폭 1,400px이다. 줄 세운 펫은 어른 24종을 같은 배율로, 성장 단계는 치즈 고양이 네 단계를 같은 배율로 그린다. 종족이나 종을 더하거나 첫 화면, 내 펫, 아이템, 도감, 확률 화면의 모습이 바뀌면 그림과 README의 종 수를 같이 고친다.
+
 ### 2026-11-27 수면 중 쓰다듬기
 
 자거나 조는 펫을 쓰다듬는 동안 바탕화면 하트는 초당 최대 60장, 절전 모드에서는 최대 30장으로 그린다. 쓰다듬기와 수면이 겹치면 하트에도 수면 제한이 걸리던 문제를 고쳤다.
