@@ -2,10 +2,11 @@ import AppKit
 import Combine
 import SwiftUI
 
-// 아이템 선물과 프로모션 코드(EOLLA-292, docs/pet-development.md).
-// 관리자가 선물 받는 번호(SavedHabitat.giftID)로 아이템을 보내거나 코드를 나눠 주면, 아이템 화면에서 받는다.
+// 아이템 선물(EOLLA-292, docs/pet-development.md).
+// 관리자가 선물 받는 번호(SavedHabitat.giftID)로 아이템을 보내면 아이템 화면의 선물함에서 받는다.
+// 프로모션 코드 입력은 1.2.0 제출 전에 뺐다(EOLLA-346). 앱이 자체 코드로 콘텐츠를 여는 것은 App Store 심사 지침 3.1.1에 걸린다. 다시 넣지 않는다.
 // 서버는 받는 순간에만 묻는다. 받으면 서버가 받은 때와 끝나는 때를 정해 주고, 그 뒤로는 앱이 이 기기의 시계로 남은 시간을 센다.
-// 서버는 eolla-server의 /v1/gifts, /v1/codes/redeem이다(2026-12-06, EOLLA-297). 원본 계약은 그 저장소의 docs/api.md "선물과 프로모션 코드"이고 아래는 요약이다.
+// 서버는 eolla-server의 /v1/gifts다(2026-12-06, EOLLA-297). 원본 계약은 그 저장소의 docs/api.md "선물과 프로모션 코드"이고 아래는 요약이다.
 // 관리자는 eolla-admin 페이지로 보낸다. 개발 빌드도 실제 서버를 쓴다(가짜 응답은 2026-12-06 지움, 사용자 결정). EOLLA_API_BASE로 다른 서버를 고를 수 있다.
 // 서버가 보내는 시각은 초까지만 쓴다(.iso8601이 밀리초를 읽지 못함). 커스텀 정의는 서버가 이 앱이 읽는 모양으로 다시 만들어 보낸다.
 //
@@ -21,15 +22,14 @@ import SwiftUI
 //    kind가 이 앱이 모르는 값이면 앱은 받지 않고 "앱을 업데이트하면 받을 수 있어요"를 보인다. grants로 업데이트 뒤에 되찾는다.
 //    치장(outfit)은 같은 아이템을 또 받아도 기록이 하나 더 생긴다. 소모 아이템(consumable, 예: 슈퍼푸드)은 count개가 남은 수에 더해진다.
 //    관리자 화면은 소모 아이템을 보낼 때 개수를 정한다.
-// 선물 목록과 두 받기 응답은 선택 필드 name, description에 언어 코드별 관리자 문구를 담는다.
-// 3. POST /v1/codes/redeem      {"user", "code", "platform", "version"}  200 {"grant": {...}}
-//    같은 번호가 같은 코드를 다시 넣으면 처음 준 grant를 다시 준다. 다른 번호가 이미 쓴 코드면 409다.
-// 4. 오류: 404 {"error": "not_found"}(없는 선물, 코드), 409 {"error": "already_claimed"}(이미 받음, 이미 쓴 코드), 410 {"error": "expired"}(코드 기한 지남),
+// 선물 목록과 받기 응답은 선택 필드 name, description에 언어 코드별 관리자 문구를 담는다.
+// 3. (뺌) 프로모션 코드 쓰기 POST /v1/codes/redeem. 서버에는 남아 있지만 앱은 부르지 않는다(EOLLA-346).
+// 4. 오류: 404 {"error": "not_found"}(없는 선물), 409 {"error": "already_claimed"}(이미 받음),
 //    426 {"error": "update_required"}(아이템의 minVersion보다 옛 앱), 429.
 // 6. 보물상자(EOLLA-295, docs/feature-chests.md): 번들 상자(rare-chest)는 kind "consumable"로 보낸다. 관리자가 만든 커스텀 상자는 선물과 받기 응답에
 //    "definition"(items.json의 consumables 항목과 같은 모양, effect "open-chest"와 chest)을 같이 보낸다. 앱은 받은 기록에 그 정의를 저장하고 그대로 연다.
 // 5. 아이템마다 쓸 수 있는 가장 낮은 앱 버전(minVersion)을 서버가 안다. 옛 앱은 모르는 아이템을 받아도 그릴 수 없으므로,
-//    서버는 목록에서는 선물을 보여 주되 minVersion을 붙이고, 받기와 코드는 426으로 거절한다. 앱은 그 선물에 "업데이트하면 받을 수 있어요"를 보인다.
+//    서버는 목록에서는 선물을 보여 주되 minVersion을 붙이고, 받기는 426으로 거절한다. 앱은 그 선물에 "업데이트하면 받을 수 있어요"를 보인다.
 // 7. 선물 푸시(EOLLA-330, PetPush): POST /v1/devices {"users": [번호 1에서 10개], "token"(16진수), "environment"("production" 또는 "development"),
 //    "platform": "macos", "version"} 200 {"ok": true}. 관리자가 선물을 보내면 서버가 등록된 기기에 APNs로 알리고, 받아 준 선물에는
 //    목록의 선물 한 줄에 "pushedAt"(ISO 8601, 선택)을 붙인다. 푸시는 aps 옆에 "eolla": "gift", "gift": "<선물 id>"를 담는다.
@@ -158,12 +158,6 @@ nonisolated enum PetGifts {
         _ = try await send(request)
     }
 
-    // 프로모션 코드를 쓴다. 앞뒤 공백은 빼고 대문자로 보낸다.
-    static func redeem(_ code: String, user: String) async throws(PetGiftError) -> PetGrant {
-        let code = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        return try await grant(base.appending(path: "v1/codes/redeem"), ["user": user, "code": code, "platform": platform, "version": version], source: "code")
-    }
-
     // 이벤트 보상 받기(PetEvents.swift)도 같이 쓴다.
     static func grant(_ url: URL, _ body: [String: String], source: String) async throws(PetGiftError) -> PetGrant {
         var request = URLRequest(url: url, timeoutInterval: 20)
@@ -209,7 +203,7 @@ nonisolated enum PetGifts {
     }
 }
 
-// 선물함과 코드 입력의 상태(EOLLA-292). 앱 전체에 하나다(관리 창 위쪽 버튼의 개수와 알림이 같은 목록을 본다).
+// 선물함의 상태(EOLLA-292). 앱 전체에 하나다(관리 창 위쪽 버튼의 개수와 알림이 같은 목록을 본다).
 // 서버(AWS Lambda) 요청을 아끼려고 받을 선물은 하루에 한 번만 묻는다(사용자 결정, 2026-12-05). 켤 때, 1시간마다, 깨어날 때 마지막 확인에서
 // 24시간이 지났는지 보고, 지났을 때만 묻는다. 받은 목록은 이 Mac에 기억해 두고 아이템 화면을 열 때는 그 목록을 보인다.
 // 선물함의 새로 고침 버튼과 선물 알림 누르기는 하루 규칙과 상관없이 바로 묻는다. 선물 받는 번호가 아직 없으면(아이템 화면을 연 적 없음) 묻지 않는다. 받을 선물이 있을 수 없다.
@@ -223,9 +217,7 @@ final class PetGiftInbox: ObservableObject {
     @Published var gifts: [PetGift] = []
     @Published var loading = false
     @Published var claiming: String?
-    @Published var redeeming = false
     @Published var giftMessage: String?
-    @Published var codeMessage: String?
     // 마지막으로 서버에서 목록을 받은 때(디버그 패널이 보인다).
     @Published private(set) var checkedAt: Date?
 
@@ -328,12 +320,13 @@ final class PetGiftInbox: ObservableObject {
             let fresh = gifts.filter { !notified.contains($0.id) && $0.pushedAt == nil }
             // 지금 목록에 없는 선물은 기억에서 지워 목록이 끝없이 늘지 않게 한다.
             UserDefaults.standard.set(gifts.map(\.id), forKey: Self.notifiedKey)
-            if announce, !fresh.isEmpty, await PetCareNotifications.shared.sendGift() {
+            // 설정의 "선물 알림"을 끈 Mac은 알리지 않는다(EOLLA-346). 선물함 목록과 개수는 그대로다.
+            if announce, !fresh.isEmpty, PetPush.shared.alertsEnabled, await PetCareNotifications.shared.sendGift() {
                 PetAnalytics.shared.log("gift_notified", ["count": fresh.count])
             }
         } catch {
             // 저절로 확인하다 실패하면 선물함에 오류를 띄우지 않는다. 1시간 뒤 타이머가 다시 해 본다.
-            if !announce { giftMessage = Self.text(error, code: false) }
+            if !announce { giftMessage = Self.text(error) }
         }
     }
 
@@ -379,28 +372,7 @@ final class PetGiftInbox: ObservableObject {
                 gifts.removeAll { $0.id == gift.id }
                 saveCache(user: primary)
             }
-            giftMessage = Self.text(error, code: false)
-        }
-    }
-
-    // 받으면 true. 입력란을 비운다.
-    func redeem(_ code: String, _ store: PetStore) async -> Bool {
-        guard !redeeming, let user = store.ensureGiftID() else { return false }
-        redeeming = true
-        defer { redeeming = false }
-        do {
-            let grant = try await PetGifts.redeem(code, user: user)
-            // 저장에 실패하면 입력란을 비우지 않는다. 같은 코드를 다시 넣으면 서버가 같은 기록을 다시 준다.
-            guard store.receive(grant) else {
-                codeMessage = String(localized: "받은 아이템을 저장하지 못했어요. 같은 코드를 다시 넣으면 이어서 받아요.")
-                return false
-            }
-            codeMessage = String(localized: "아이템을 받았어요")
-            AccessibilityNotification.Announcement(String(localized: "아이템을 받았어요")).post()
-            return true
-        } catch {
-            codeMessage = Self.text(error, code: true)
-            return false
+            giftMessage = Self.text(error)
         }
     }
 
@@ -417,7 +389,6 @@ final class PetGiftInbox: ObservableObject {
         checkedAt = nil
         gifts = []
         giftMessage = nil
-        codeMessage = nil
     }
 
     // 디버그 패널: 마지막 확인을 하루 전으로 옮기고 하루 규칙(checkIfDue)대로 확인한다. 하루가 안 지났으면 묻지 않는 것도 여기서 본다.
@@ -430,11 +401,12 @@ final class PetGiftInbox: ObservableObject {
 
     func debugCheckIfDue() async { await checkIfDue() }
 
-    private static func text(_ error: PetGiftError, code: Bool) -> String {
+    private static func text(_ error: PetGiftError) -> String {
         switch error {
-        case .notFound: code ? String(localized: "올바른 코드가 아닙니다") : String(localized: "선물을 찾지 못했어요")
-        case .alreadyClaimed: code ? String(localized: "이미 쓴 코드예요") : String(localized: "이미 받은 선물이에요")
-        case .expired: String(localized: "기한이 지난 코드예요")
+        case .notFound: String(localized: "선물을 찾지 못했어요")
+        case .alreadyClaimed: String(localized: "이미 받은 선물이에요")
+        // 선물 받기는 410을 주지 않는다(코드와 이벤트만 쓴다). 서버가 바뀌어 와도 빈 글이 되지 않게 둔다.
+        case .expired: String(localized: "기간이 끝나 받을 수 없어요")
         case .updateRequired: String(localized: "앱을 업데이트하면 받을 수 있어요")
         case .busy: String(localized: "잠시 뒤에 다시 해 주세요")
         case .offline: String(localized: "인터넷에 연결되어 있지 않아요")
