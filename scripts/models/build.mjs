@@ -101,6 +101,27 @@ for (const m of models.filter(m => m.id.endsWith('-hold'))) {
   const span = (k) => Math.max(...body.map(c => c.p[k] + c.s[k] / 2)) - Math.min(...body.map(c => c.p[k] - c.s[k] / 2))
   if (span(2) <= span(0)) throw new Error(`${m.id}: 들림 몸통 세로(${span(2)})가 가로(${span(0)})보다 길지 않다`)
 }
+// 검사: 고양이, 강아지, 도마뱀의 앉은 머리에서 귀와 귀 끝 털이 떨어져 있지 않아야 한다. 푸들 귀와 아기 메인쿤 귀 끝 털이 떠 있던 적이 있다(EOLLA-354).
+// 코는 주둥이 앞에 얇게 띄워 붙이고, 턱 아래 털끝은 앉은 몸통에 묻히므로 뺀다.
+for (const m of models.filter(m => !/^(egg|turtle|seal)/.test(m.id) && !/-(walk|sleep|hold)$/.test(m.id))) {
+  const chin = SPECIES.find(s => s.id === m.id).o.head.y0
+  const head = m.cells.filter(c => c.part === 'head' && !['eye', 'nose'].includes(c.slot) && c.p[1] >= chin)
+  const joined = new Set([head[0]]), todo = [head[0]]
+  while (todo.length) {
+    const a = todo.pop()
+    for (const c of head) if (!joined.has(c) && [0, 1, 2].every(d => Math.abs(a.p[d] - c.p[d]) <= (a.s[d] + c.s[d]) / 2 + 0.15)) { joined.add(c); todo.push(c) }
+  }
+  if (joined.size < head.length) throw new Error(`${m.id}: 머리에서 떨어진 칸이 ${head.length - joined.size}개 있다`)
+}
+// 검사: 웰시코기는 잘 때도 얼굴 앞면의 흰 볼이 앉았을 때와 같아야 한다(EOLLA-354).
+for (const stage of ['baby', 'little', 'grown']) {
+  const [sit, sleep] = ['', '-sleep'].map(p => models.find(m => m.id === `dog-${stage}-corgi${p}`))
+  const cheeks = (m) => {
+    const front = Math.max(...m.cells.filter(c => c.part === 'head' && c.slot === 'body').map(c => c.p[2]))
+    return m.cells.filter(c => c.part === 'head' && c.slot === 'belly' && c.p[2] >= front).length
+  }
+  if (cheeks(sleep) !== cheeks(sit)) throw new Error(`${sleep.id}: 잘 때 흰 볼 칸(${cheeks(sleep)})이 앉았을 때(${cheeks(sit)})와 다르다`)
+}
 // 앱이 읽는 압축 형식(2026-11-25, EOLLA-43). 칸마다 위치, 크기, 부위, 슬롯 이름을 다 적으면 12MB가 넘었다.
 // 모델마다 칸 종류(부위, 슬롯, 크기, 회전) 표 kinds를 두고, 같은 종류가 이어지는 칸을 묶음 하나([종류 번호, x, y, z, x, y, z, ...])로 적는다.
 // 크기 [1, 1, 1]과 회전 없음은 생략한다. 칸 순서는 그대로라 앱이 만드는 꼭짓점도 예전과 바이트까지 같다. 앱은 VoxelModel.init(from:)에서 칸 목록으로 되살린다.

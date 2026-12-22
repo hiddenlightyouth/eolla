@@ -119,6 +119,8 @@ export function walkPose(sp, sit, hold = false) {
   for (const c of flat ? trimWalkHead(headCells) : headCells) {
     // 들림은 턱 아래로 드리운 털 구름(갈기, 목털)을 뺀다. 바로 밑에서 몸통이 시작돼 가로줄만 남아 이나 웃는 입처럼 보였다(2026-12-03, FB-16).
     if (hold && mammal && c.fluff && c.y < H.y0) continue
+    // 걸을 때는 갈기 아래 끝의 털끝(반 칸 블록)만 뺀다. 가슴 앞으로 막대 둘이 튀어나와 보였다(EOLLA-354).
+    if (tune && c.fluff && c.s[2] !== 1 && c.y < H.y0) continue
     b.extras.push({ ...c, x: c.x, y: c.y + dy, z: c.z + dz, s: [...c.s] })
   }
 
@@ -150,7 +152,7 @@ export function walkPose(sp, sit, hold = false) {
         const ridge = flat && tz < 0.3 ? y1 - 1 : y1
         const spine = flat && ((y === ridge && x === 0 && (z - z0) % 2 === 0) || (side && y === ridge - 1 && (z - z0) % 3 === 1) || (y === ridge && Math.abs(x) === w - 1 && (z - z0) % 3 === 2))
         const base = belly || lowSide ? 'belly' : spine ? 'stripe' : flat && x === 0 && y === y1 ? 'body' : x === 0 && y === y1 ? 'stripe' : (mammal || flat) && z === z1 && y < y1 - 1 && Math.abs(x) <= w - 2 ? 'belly' : 'body'
-        b.put(x, y, z, (base === 'body' && o.walkPaint?.(x, y, z, { half: w, y0, y1, z0, z1 })) || base, 'body')
+        b.put(x, y, z, (base === 'body' && o.walkPaint?.(x, y, z, { half: w, y0, y1, z0, z1, hold })) || base, 'body')
       }
   }
 
@@ -195,12 +197,21 @@ export function walkPose(sp, sit, hold = false) {
     const top = mammal ? y1 + 3 : y1 + 0.5
     const w = mammal ? [2, 2] : (o.tailW ?? [2, 1])
     // 품종 꼬리(tailKind): 'stub'은 엉덩이에 작은 털 뭉치만, 'puff'는 등 위 털 뭉치, 'fan'은 등에 얹은 넓은 부채, 'curl'은 등 위로 동그랗게 말리고, 'pom'은 짧게 서서 끝에 방울이 달린다.
-    if (o.tailKind === 'stub') for (const s of [-1, 1]) b.half(s * 1, y0 + 1.5, z0 - 0.5, [2, 2.2, 1.2], 'belly', 'tail')
+    // 들린 웰시코기 엉덩이 털은 등 쪽에 붙인다. 걷기 자리에 두면 세웠을 때 다리 사이로 조각이 비어져 나왔다(EOLLA-354).
+    if (o.tailKind === 'stub') for (const s of [-1, 1]) b.half(s * 1, hold ? y1 : y0 + 1.5, hold ? z0 + 1.2 : z0 - 0.5, [2, hold ? 1.2 : 2.2, hold ? 2.2 : 1.2], 'belly', 'tail')
+    // 들린 누렁이, 흰둥이, 점박이, 포메라니안은 꼬리를 등에 붙여 몸 뒤로 숨긴다. 걷기 꼬리를 그대로 세우면 다리 사이로 찢어진 조각처럼 보였고,
+    // 고양이처럼 옆으로 늘어뜨리면 짧은 꼬리가 뒷다리와 겹쳐 신발처럼 보였다(EOLLA-354).
+    else if (hold && (o.tailKind === 'dog' || o.tailKind === 'fan')) tailLine(b, [[0, y1, z0 + 1], [0, y1 + 1, z0 + 2.5], [0, y1 + 1, z0 + 4]], 2, 2, (t) => (t > 0.75 ? 'belly' : 'body'))
     else if (o.tailKind === 'dog') {
       // 강아지 기본 꼬리: 엉덩이에서 뒤 위로 짧게 솟아 끝이 살짝 앞으로 휜다(고양이처럼 길게 S자로 솟지 않는다).
       const L = Math.max(3, Math.round(headH * 0.5))
       tailLine(b, [[0, y1 - 0.5, z0], [0, y1 + L * 0.5, z0 - L * 0.45], [0, y1 + L * 0.95, z0 - L * 0.5], [0, y1 + L * 1.1, z0 - L * 0.3]], 2, 2, (t) => (t > 0.75 ? 'belly' : 'body'))
-    } else if (o.tailKind === 'puff') b.half(0, y1 + 0.8, z0 + 0.4, [3, 2.6, 3], 'mark', 'tail')
+    } else if (o.tailKind === 'puff') {
+      // 비숑: 잘 때와 같은 둥근 솜뭉치. 블록 하나로 두니 네모난 상자를 얹은 것 같았다(EOLLA-354).
+      // 뒤 끝이 몸통 뒤 끝을 넘지 않게 앞으로 당겨 둔다(바탕화면 크기를 걷는 몸 길이로 정한다).
+      const r = { baby: 1.3, little: 1.5 }[sp.stage] ?? 1.75, y = y1 + 2, z = z0 + 2 // 중심을 칸에 맞춰야 고르게 둥글다
+      roundTail(b, [[0, y, z], [0, y, z + 0.01]], () => r, () => 'mark')
+    }
     else if (o.tailKind === 'fan') tailLine(b, [[0, y1 - 1, z0], [0, y1 + 1.5, z0 - 1], [0, y1 + 2.5, z0 + 1], [0, y1 + 2, z0 + 3]], 4, 4, (t) => (t > 0.5 ? 'stripe' : 'body'))
     else if (o.tailKind === 'curl') tailLine(b, [[0, y1 - 1, z0], [0, y1 + 1, z0 - 1], [0, y1 + 2.5, z0 + 0.5], [0, y1 + 2, z0 + 2.5], [0, y1 + 1, z0 + 3]], 2, 2, (t) => (t > 0.6 ? 'belly' : 'body'))
     else if (o.tailKind === 'pom') {
@@ -309,6 +320,14 @@ export function sleepPose(sp, sit) {
   const [tipX, tipZ] = [Math.round(sx(-12)), Math.round(sz(9.5))]
   for (const [x, y, z] of [[tipX, 1, tipZ], [tipX, 2, tipZ], [tipX, 3, tipZ - 1]]) b.put(x, y, z, 'body', 'tail')
 
+  // 턱 받침: 앱이 머리를 옆으로 0.22 기울여 오른쪽 턱이 들린다. 그 틈으로 바탕화면이 비쳐 하얀 이빨처럼 보였다(EOLLA-354).
+  // 얼굴보다 조금 안쪽에 몸 색 칸을 턱 높이까지 채운다.
+  const face = o.head.z1 + 0.5 + dz
+  for (let x = dx; x <= -1; x++) {
+    const rise = 0.55 + (x - 0.5 - dx) * Math.sin(0.22)
+    if (rise > 0.5) b.half(x, (rise - 0.5) / 2, face - 1.7, [1, rise + 0.5, 2.6], 'body', 'body')
+  }
+
   const shift = (p) => [p[0] + dx, p[1] + dy, p[2] + dz]
   return { b, shift, tailPivot: [sx(6), 0, sz(-10)] }
 }
@@ -324,7 +343,7 @@ const SLEEP_BREEDS = {
   ragdoll: { size: 0.97, round: [1.9, 0.3] },
   bichon: { size: 1.06, tall: 1.1, ball: 'mark' },
   chowchow: { size: 1.2, tall: 1.05, round: [1.8, 0.4] },
-  corgi: { size: 1.2, tall: 0.88, long: 1.08, butt: true, foot: 1.3 },
+  corgi: { size: 1.2, tall: 0.88, long: 1.08, butt: true, foot: 1.3, cheeks: true },
   poodle: { size: 1.02, tall: 1.08, ball: 'belly', tail: [2, 1, 0.5] },
   pomeranian: { size: 1.1, tall: 1.12, round: [1.8, 0.4], light: 0.5 },
   spotty: { patch: true },
@@ -446,7 +465,8 @@ function curlPose(sp, sit) {
     // 턱 밑의 밝은 칸은 입처럼 보여 몸 색으로 칠하고, 가운데 주둥이와 앞으로 나온 강아지 주둥이는 품종 얼굴이라 남긴다(EOLLA-34).
     // 비숑은 얼굴이 모두 흰색이라 턱 앞면을 통째로 칠한다.
     const light = c.part === 'head' && c.slot === 'belly'
-    const chin = low < 1.9 && Math.abs(c.x - headMid) > MUZZLE_HALF && !(dog && z + c.s[2] / 2 > face + 0.6)
+    // 웰시코기는 볼까지 흰 얼굴이라 앞면은 칠하지 않는다. 칠하면 흰 볼이 볼 위 얇은 띠만 남았다(EOLLA-354).
+    const chin = low < 1.9 && Math.abs(c.x - headMid) > MUZZLE_HALF && !(dog && z + c.s[2] / 2 > face + 0.6) && !(F.cheeks && z + c.s[2] / 2 > face - 0.1)
     b.extras.push({ ...c, slot: light && (chin || (breed === 'bichon' && z > face - 1.1)) ? 'body' : c.slot, x, y, z, s: [...c.s] })
   }
   b.half((fx + toe + fe) / 2, fh / 2 - 0.5, fz + fd / 2, [fe - fx - toe, fh, fd], 'body', 'body')

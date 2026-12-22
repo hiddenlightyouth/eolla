@@ -108,7 +108,8 @@ export const lizard = [
       for (let x = -11; x <= 11; x++)
         for (let y = -6; y <= 11; y++) {
           const r = Math.hypot(x, y * 1.05)
-          if (r > 9.6 || r < 3.2 || cy + y < 3) continue
+          // 가운데는 머리 뒤에 가려 비운다. 위쪽 절반은 반가워 목도리를 펼칠 때 머리 위로 구멍이 보여 채운다(EOLLA-354).
+          if (r > 9.6 || (r < 3.2 && y <= 0) || cy + y < 3) continue
           const a = Math.atan2(y, x)
           const rib = Math.abs(a - Math.round(a / step) * step) * r < 0.55
           b.put(x, Math.round(cy + y), cz, r > 8.7 ? 'stripe' : r < 6 ? 'belly' : rib ? 'stripe' : 'body', 'frill', true)
