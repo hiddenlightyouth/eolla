@@ -84,7 +84,7 @@ for (const m of models.filter(m => !/-(walk|sleep|hold)$/.test(m.id))) {
   if (cheek > edge - 0.5) throw new Error(`${m.id}: 볼(${cheek})이 머리 옆선(${edge})에 너무 붙었다`)
 }
 // 검사: 잠 자세의 머리는 앉은 머리를 옮긴 것이라 품종 얼굴 무늬(주둥이 같은 밝은 칸)가 남아 있어야 한다.
-// 머리의 밝은 칸을 모두 몸 색으로 칠해 모든 고양이와 강아지가 잘 때 단색이 된 적이 있다(EOLLA-34). 지금은 가장 적은 품종도 21%가 남는다.
+// 머리의 밝은 칸을 모두 몸 색으로 칠해 모든 고양이와 강아지가 잘 때 단색이 된 적이 있다(EOLLA-34). 지금은 가장 적은 품종도 19%가 남는다.
 // 주둥이 무늬가 있는 포유류(o.paws, 고양이와 강아지)만 본다. 도마뱀 머리의 밝은 칸은 턱 밑면뿐이라 잘 때 모두 몸 색이다.
 for (const m of models.filter(m => m.id.endsWith('-sleep'))) {
   const sitId = m.id.slice(0, -'-sleep'.length)

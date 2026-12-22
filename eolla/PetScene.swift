@@ -3699,6 +3699,9 @@ final class PetSceneController {
         }
     }
 
+    // 웅크리고 자는 고양이와 강아지의 고개 각도. 잠 모델은 이 각도에서 볼이 바닥에 닿게 만든다(scripts/models/poses.mjs의 SLEEP_TILT, SLEEP_PITCH).
+    private static let curlTilt = SCNVector3(0.13, 0, 0.28)
+
     private func animate(_ mood: PetMood, reduced: Bool) {
         // 앉은 몸은 프레임 구동(sitPose)이 고개, 팔, 꼬리를 지금 자세에서 새 자세로 옮긴다(posed, EOLLA-304).
         // 그 밖(잠 모델 등)은 고개와 팔을 새 자세로 바로 넣지 않고 지금 각도에서 0.3초에 걸쳐 옮긴다. 졸다 깰 때 고개가 한 프레임에 툭 섰다.
@@ -3713,7 +3716,11 @@ final class PetSceneController {
         // 졸거나 잘 때는 눈을 감고, 깨어 있을 때는 몇 초마다 깜빡인다(눈꺼풀이 0.12초 덮였다 사라진다).
         let resting = mood == .sleepy || mood == .asleep
         // 푹 잘 때는 고개를 옆으로 조금 눕힌다. 똑바로 앞을 보면 자는 얼굴이 아니라 앉은 얼굴처럼 보였다(2026-11-22, 디자인 점검).
-        if mood == .asleep, keyIsSleep { parts["head"]?.eulerAngles.z = 0.22 }
+        // 옆으로 웅크린 고양이와 강아지는 볼이 바닥에 닿게 더 눕히고 숙인다(curlTilt, EOLLA-262).
+        if mood == .asleep, keyIsSleep {
+            let curled = key.hasPrefix("cat-") || key.hasPrefix("dog-")
+            parts["head"]?.eulerAngles = curled ? Self.curlTilt : SCNVector3(0, 0, 0.22)
+        }
         parts["eyesClosed"]?.isHidden = !resting
         // 쓰다듬는 동안은 눈을 감고 있으므로 깜빡이지 않는다.
         if !reduced, !resting, !livePetting { blink() }
