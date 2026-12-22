@@ -2,7 +2,9 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-21. 공개할 저장소에 보기만 허용하는 `LICENSE`를 더했다(EOLLA-352). 앱 동작은 바뀌지 않았다.
+> 마지막 갱신 2026-12-22. 고양이와 강아지가 푹 잘 때 볼을 바닥에 대고 옆으로 웅크린다(`curlPose`, `PetSceneController.curlTilt`, EOLLA-262).
+
+> 이전 갱신 2026-12-21. 공개할 저장소에 보기만 허용하는 `LICENSE`를 더했다(EOLLA-352). 앱 동작은 바뀌지 않았다.
 
 > 같은 날 2026-12-21. 슈퍼푸드가 모든 종족에서 카드 그림과 같은 모습으로 나오게 고쳤다(EOLLA-349). Eolla가 두 개 켜져 펫이 두 마리가 되지 않게, 새로 켠 앱이 먼저 켜진 앱을 끝내고 이어받는다(`SingleInstance`, EOLLA-350).
 
@@ -193,7 +195,7 @@
 | `scripts/models/build.mjs` | 펫 모델 생성 입구. 종족 파일의 앉은 모델에 걷기, 잠, 들림 자세, 감은 눈, 혀를 더해 `pet-models.json`을 쓴다 (`node scripts/models/build.mjs`) |
 | `scripts/models/face.mjs` | 얼굴 공식(점 눈, 진한 볼, 감은 눈). 값 하나를 고치면 모든 종족에 반영된다 |
 | `scripts/models/voxel.mjs`, `shapes.mjs` | 블록 쌓기 도구와 여러 종족이 같이 쓰는 부품(꼬리 선, 둥근 꼬리, 발, 기울기) |
-| `scripts/models/poses.mjs` | 앉은 모델에서 걷기와 C자 잠 자세를 만든다(머리는 그대로 옮기고 몸통, 다리, 꼬리를 새로 쌓음). 걷는 고양이와 강아지의 품종 꼬리(`DOG_TAILS`, `breedTail`)도 여기 있다 |
+| `scripts/models/poses.mjs` | 앉은 모델에서 걷기와 웅크린 잠 자세를 만든다(머리는 그대로 옮기고 몸통, 다리, 꼬리를 새로 쌓음). 고양이와 강아지의 종별 잠 체형은 `SLEEP_BREEDS`에 있다. 걷는 고양이와 강아지의 품종 꼬리(`DOG_TAILS`, `breedTail`)도 여기 있다 |
 | `scripts/models/species/*.mjs` | 종족 파일(`egg`, `lizard`, `cat`, `dog`, `turtle`, `seal`). 새 종족은 여기에 파일을 더하고 `build.mjs`의 목록에 넣는다 |
 | `scripts/models/mammal.mjs` | 네 발로 앉는 포유류 공용 몸(둥근 머리, 몸통, 앞다리 armL/armR, 뒷다리, 둥근 발). 고양이와 강아지가 같이 쓴다 |
 | `eolla/Resources/cat.family.json`, `dog.family.json` | 고양이, 강아지 종족 데이터(품종, 모델 이름 규칙, 먹이) |
