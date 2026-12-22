@@ -55,7 +55,7 @@ function features(size, breed) {
     },
     // 걷는 몸통: 점박이는 등 뒤쪽 한쪽에 얼룩, 흰 엉덩이 품종(웰시코기)은 엉덩이 아래가 밝다.
     // 점박이: 양 옆구리에 큰 얼룩 하나씩과 등에 얼룩 하나. 예전에는 화면에서 안 보이는 쪽 등에만 작게 있어 점박이인데 점이 없었다(2026-11-22).
-    walkPaint: (x, y, z, w) => (shape.butt && z <= w.z0 + 1 && y <= w.y0 + 2 ? 'belly' : breed.patch && ((y >= w.y1 - 1 && z >= w.z0 + 1 && z <= w.z0 + 3) || (Math.abs(x) === w.half && y >= w.y0 + 1 && y <= w.y0 + 3 && z >= w.z1 - 4 && z <= w.z1 - 2)) ? 'mark' : undefined),
+    walkPaint: (x, y, z, w) => (shape.butt && !w.hold && z <= w.z0 + 1 && y <= w.y0 + 2 ? 'belly' : breed.patch && ((y >= w.y1 - 1 && z >= w.z0 + 1 && z <= w.z0 + 3) || (Math.abs(x) === w.half && y >= w.y0 + 1 && y <= w.y0 + 3 && z >= w.z1 - 4 && z <= w.z1 - 2)) ? 'mark' : undefined),
     // 앉은 몸은 옆구리가 엉덩이와 꼬리에 가려, 위에서 보이는 등과 화면 쪽(-x) 어깨에 얼룩을 둔다.
     torsoPaint: (x, y, z, hw, z0, y1) => (shape.butt && z === z0 && y <= 4 ? 'belly' : breed.patch && ((z <= z0 + 1 && y >= y1 - 1) || (x <= -hw + 1 && y >= y1 - 2 && z >= z0 + 1)) ? 'mark' : undefined),
     parts: (b) => {
@@ -123,7 +123,7 @@ function features(size, breed) {
             for (let dx = 0; dx <= 1; dx++)
               for (let z = -1; z <= 1; z++) {
                 if (Math.abs(z) === 1 && (i === 0 || i === len - 1) && dx === 1) continue
-                b.put(s * (H.x + (shape.cloud ? 1.5 : 0) + dx), H.y1 - i, z, 'mark', 'head', true)
+                b.put(s * (H.x + 1 + dx), H.y1 - i, z, 'mark', 'head', true) // 머리 옆면에 바로 붙인다. 반 칸 띄우면 들었을 때 귀가 떨어져 보였다(EOLLA-354)
               }
           continue
         }
