@@ -1113,6 +1113,10 @@ final class PetSceneController {
         }
     }
 
+    // 물범이 기어갈 때 창 속도에 곱하는 값. 가슴을 들며 앞지느러미로 밀 때 빠르고, 내려놓고 쉴 때 느리다. 한 걸음의 평균은 1이다.
+    // 먹이로 걸어갈 때는 쓰지 않는다(일정한 속도, EOLLA-306).
+    private var crawlSurge: CGFloat { keyIsWalk && keyUndulates ? 1 + 0.65 * cos(stride - 0.8) * gait : 1 }
+
     // 네 발 걸음의 박자(rate, 초당 라디안)와 다리마다 앞뒤로 흔드는 각도(swing, 라디안).
     // 딛고 있는 발은 땅에 붙어 있어야 하므로, 발이 반 걸음에 젓는 거리가 그동안 몸이 나간 거리와 같게 다리 길이와 실제 속도로 정한다.
     // 전에는 박자와 각도가 종족마다 정해져 있어, 강아지는 발이 몸보다 두 배 많이 저어 제자리에서 헛돌고
@@ -1401,7 +1405,7 @@ final class PetSceneController {
         moveBuddy(quirk == "fish" && quirkCut == nil ? dt * 3 : dt)
         // 창 이동도 발 동작과 같은 화면 박자에서 갱신한다.
         if let interaction = (view as? PetSCNView)?.interaction {
-            interaction.advanceWandering()
+            interaction.advanceWandering(surge: crawlSurge)
             stridePace = interaction.stridePace
             interaction.refreshMouseRouting()
             // 창이 정수 pt로만 옮겨지고 남은 소수 자리(DesktopPetController.walkNudge)를 장면 단위로 바꿔 펫을 옮겨 그린다(EOLLA-206).
@@ -1615,8 +1619,9 @@ final class PetSceneController {
             gait += (1 - gait) * min(1, dt * 3)
             stride += dt * (running ? 9 : 5.5) * (0.5 + 0.5 * gait)
             wantYaw = walkYaw()
-            // 들 때는 빠르게, 내려놓을 때는 천천히(pow). 머리는 몸보다 늦게 따라와 출렁임이 이어져 보인다.
-            let hump = pow(max(0, sin(stride)), 0.7)
+            // 가슴을 쉬지 않고 들었다 내리되 내려놓은 쪽에 조금 더 머문다(pow). 머리는 몸보다 늦게 따라와 출렁임이 이어져 보인다.
+            // 전에는 걸음의 절반 동안 가슴을 내려놓은 채 멈춰, 그동안 몸이 굳은 채 26pt(달릴 때 37pt) 미끄러졌다(EOLLA-363 측정).
+            let hump = pow((1 + sin(stride)) / 2, 1.6)
             for (index, name) in legs.enumerated() where index < 2 {
                 parts[name]?.eulerAngles = SCNVector3((0.1 + sin(stride + 0.5) * 0.4) * gait, 0, outward(index) * hump * 0.12 * gait)
             }
