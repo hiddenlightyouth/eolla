@@ -937,6 +937,9 @@ final class PetSceneController {
     private var liftWritten: CGFloat = 0
     // 털 부풀리기(버릇 puff)의 지금 크기. 먹이나 걷기로 버릇이 갑자기 끝나도 0.08초에 걸쳐 돌아온다.
     private var puffed: CGFloat = 1
+    // 축 늘어져(버릇 flop) 눌려 퍼진 정도. habitSag가 목표이고 puffed처럼 이어 옮긴다.
+    private var sagged: CGFloat = 0
+    private var habitSag: CGFloat = 0
     // 지금 그린 그림자 반너비(placeShadow). 0이면 아직 그리지 않았다.
     private var shadowShown: CGFloat = 0
     // 시선이 정한 고개의 바탕 자세. 쓰다듬는 동안은 시선을 고르지 않으므로 그 전 값을 둔다.
@@ -1103,6 +1106,7 @@ final class PetSceneController {
             quirk = nil
             quirkCut = nil
             puffed = 1
+            sagged = 0
             poseBody = nil
             workPosing = false
             workSwitch = nil
@@ -3713,6 +3717,7 @@ final class PetSceneController {
             let wag = sin(t * 10) * 0.22
             tail.eulerAngles.y = own + (wag - own) * pet
             if keyUndulates { tail.eulerAngles.x = habit.tailUp }
+            if tail.eulerAngles.z != habit.tailRoll { tail.eulerAngles.z = habit.tailRoll }
         }
         // 몸 기울기와 높이. 바뀔 때만 써서 몸에 건 동작(추위 떨림)을 덮지 않는다.
         let tilt = SCNVector3(habit.tilt.x, habit.tilt.y, habit.tilt.z + sin(t * 3.2) * 0.04 * pet)
@@ -3750,6 +3755,8 @@ final class PetSceneController {
         if abs(crouch - crouchGoal) < 0.0005 { crouch = crouchGoal }
         puffed = Self.approach(puffed, puff, dt: dt, tau: 0.08)
         if abs(puffed - puff) < 0.0005 { puffed = puff }
+        sagged = Self.approach(sagged, habitSag, dt: dt, tau: 0.05)
+        if abs(sagged - habitSag) < 0.0005 { sagged = habitSag }
         stepSnow(now, sitting: breathing)
         let stretch = stretchReach(now)
         if let at = stretchAt, now - at > 1.3 || stretchCut.map({ now - $0 > 0.3 }) == true {
@@ -3758,8 +3765,8 @@ final class PetSceneController {
         }
         let hop = sitting ? hopShape(now) : (height: 0, squash: 1)
         // 세로로 늘면 가로와 앞뒤는 조금 줄고, 눌리면 넓어진다. 숨은 위로 더 크게 쉰다.
-        let y = crouch * (1 + breath) * (1 + 0.06 * stretch) * hop.squash * puffed
-        let xz = (1 + breath * 0.6) * (1 - 0.015 * stretch) * (1 + (1 - hop.squash) * 0.5) * puffed
+        let y = crouch * (1 + breath) * (1 + 0.06 * stretch) * hop.squash * puffed * (1 - sagged)
+        let xz = (1 + breath * 0.6) * (1 - 0.015 * stretch) * (1 + (1 - hop.squash) * 0.5) * puffed * (1 + sagged * 0.5)
         Self.resize(bounce, to: SCNVector3(xz, y, xz))
         Self.place(bounce, at: SCNVector3(0, hop.height, 0))
     }
@@ -4028,6 +4035,8 @@ final class PetSceneController {
         var tail: CGFloat = 0
         // 꼬리를 위아래로 드는 각도(물범 바나나 자세). 물범만 쓴다.
         var tailUp: CGFloat = 0
+        // 몸이 옆으로 기울 때 꼬리를 바닥에 붙여 두려고 되돌리는 각도(랙돌 늘어지기).
+        var tailRoll: CGFloat = 0
         var tilt = SCNVector3Zero
         var lift: CGFloat = 0
         var puff: CGFloat = 1
@@ -4036,6 +4045,7 @@ final class PetSceneController {
     private func quirkOffsets(_ now: CFTimeInterval, t: CGFloat) -> Habit {
         var habit = Habit()
         habitShut = false
+        habitSag = 0
         guard let name = quirk else { return habit }
         guard let length = Self.quirkLength[name] else { endQuirk(); return habit }
         let p = CGFloat((now - quirkStart) / length)
@@ -4107,9 +4117,16 @@ final class PetSceneController {
             habit.tail = sin(clock * 5.2) * 0.6 * ease
             habit.head.z = 0.08 * ease
         case "flop":
-            // 옆으로 축 늘어지며 눈을 감는다(안기면 축 늘어지는 인형 고양이).
-            habit.tilt.z = -0.22 * ease
-            habit.head.z = -0.12 * ease
+            // 축 늘어지며 눈을 감는다(안기면 축 늘어지는 인형 고양이). 몸은 눌려 퍼지고 고개가 옆으로 툭 떨어진다.
+            // 몸을 통째로 13도 기울이던 때는 넘어지는 판자 같았고, 한쪽 발이 뜨고 꼬리가 바닥 아래로 14pt 내려갔다(EOLLA-365).
+            // 몸은 조금만 기울이고 꼬리는 그만큼 되돌려 바닥에 붙여 둔다.
+            let slump = Self.smoothstep(min(p / 0.3, (1 - p) / 0.22)) * fade
+            habitSag = 0.17 * slump
+            habit.tilt.z = -0.04 * slump
+            habit.tailRoll = 0.04 * slump
+            habit.head = SCNVector3(0.14 * slump, 0, -0.3 * slump)
+            habit.armL.z = -0.14 * slump
+            habit.armR.z = 0.14 * slump
             habitShut = whole && ease >= 0.5
         case "bounce":
             // 제자리에서 콩콩 두 번 뛴다.
@@ -4149,8 +4166,10 @@ final class PetSceneController {
             body.position.y = 0
             for name in ["armL", "armR"] { parts[name]?.eulerAngles = SCNVector3Zero }
             parts["head"]?.eulerAngles.y = 0
+            parts["tail"]?.eulerAngles.z = 0
         }
         habitShut = false
+        habitSag = 0
         parts["tongue"]?.isHidden = true
         parts["tongue"]?.scale = SCNVector3(1, 1, 1)
     }
