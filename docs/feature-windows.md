@@ -186,7 +186,7 @@ macOS에서 끌 때 펫 화면을 두 번째 창으로 옮기는 처리(EOLLA-16
 
 1. 옮기기 전에 동작 규칙을 `docs/pet-development.md`에 숫자 단위로 정리한다.
 2. 앞으로 새 동작은 가능하면 코드보다 종족 JSON 데이터로 표현한다.
-3. 도는 순서가 다르다(2026-12-23에 찾음, 고치지 않음). SceneKit의 `eulerAngles`는 x, y, z 순서로 도는데 Windows `Transform.Rotation`은 z, y, x 순서다. 한 축만 돌리면 같고, 두 축 이상 돌린 자세(앞으로 기울인 채 돌아선 몸, 옆으로 벌린 채 젓는 다리)는 조금 다르게 보인다. 고치려면 모든 자세를 실제 Windows에서 다시 봐야 한다.
+3. 도는 순서는 x, y, z다. SceneKit의 `eulerAngles`는 애플 문서 글(z, y, x)과 달리 x를 먼저 돌린다. Windows `Transform.Rotation`은 문서 글을 따르다 2026-12-23에 맞췄다(EOLLA-372). 두 축 이상 돌리는 코드를 옮길 때는 각을 그대로 옮기면 된다.
 
 ### 구현 순서
 
