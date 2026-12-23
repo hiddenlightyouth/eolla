@@ -1,0 +1,124 @@
+{
+  "id": "bird",
+  "class": "bird",
+  "hidden": true,
+  "name": {
+    "ko": "새",
+    "en": "Bird",
+    "ja": "トリ",
+    "zh-Hans": "鸟"
+  },
+  "models": {
+    "egg": "egg",
+    "baby": "bird-baby-{species}",
+    "little": "bird-little-{species}",
+    "grown": "bird-grown-{species}"
+  },
+  "diet": {
+    "eats": [
+      "cricket",
+      "fruit",
+      "water"
+    ],
+    "favorites": {
+      "sparrow": "cricket"
+    }
+  },
+  "voice": [
+    {
+      "ko": "짹!",
+      "en": "Chirp!",
+      "ja": "チュン！",
+      "zh-Hans": "啾！"
+    },
+    {
+      "ko": "짹짹!",
+      "en": "Chirp chirp!",
+      "ja": "チュンチュン！",
+      "zh-Hans": "叽叽喳喳！"
+    },
+    {
+      "ko": "짹짹짹!",
+      "en": "Cheep cheep cheep!",
+      "ja": "チュチュチュン！",
+      "zh-Hans": "啾啾啾！"
+    },
+    {
+      "ko": "파닥파닥!",
+      "en": "Flap flap!",
+      "ja": "パタパタ！",
+      "zh-Hans": "扑棱扑棱！"
+    }
+  ],
+  "species": [
+    {
+      "id": "sparrow",
+      "name": {
+        "ko": "참새",
+        "en": "Sparrow",
+        "ja": "スズメ",
+        "zh-Hans": "麻雀"
+      },
+      "weight": 1,
+      "colors": [
+        {
+          "id": "brown",
+          "name": {
+            "ko": "갈색",
+            "en": "Brown",
+            "ja": "ちゃいろ",
+            "zh-Hans": "棕色"
+          },
+          "coat": {
+            "body": "8E6A4A",
+            "belly": "E4D9C6",
+            "snout": "F6F1E7",
+            "back": "8F4C2C",
+            "mark": "3E2D22",
+            "stripe": "F1E9DA",
+            "nose": "E0A548",
+            "toe": "C9977A"
+          }
+        },
+        {
+          "id": "chestnut",
+          "name": {
+            "ko": "밤색",
+            "en": "Chestnut",
+            "ja": "くりいろ",
+            "zh-Hans": "栗色"
+          },
+          "coat": {
+            "body": "654330",
+            "belly": "D9CCB8",
+            "snout": "F1EADF",
+            "back": "74361F",
+            "mark": "2E211A",
+            "stripe": "E8DDCB",
+            "nose": "D29A42",
+            "toe": "BC8A6F"
+          }
+        },
+        {
+          "id": "sand",
+          "name": {
+            "ko": "연갈색",
+            "en": "Light Brown",
+            "ja": "うすちゃ",
+            "zh-Hans": "浅棕"
+          },
+          "coat": {
+            "body": "AE9070",
+            "belly": "ECE3D3",
+            "snout": "F8F4EC",
+            "back": "A86C44",
+            "mark": "5A4433",
+            "stripe": "F6EFE2",
+            "nose": "E8B25A",
+            "toe": "D3A78C"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -317,7 +317,7 @@ enum PetOutfits {
     // 흔들리는 마디(모자 끝, 방울)는 따로 합친 노드(sway-0부터)로 매달고, 장면이 joints를 보고 찾아 흔든다(EOLLA-302).
     static func node(_ outfit: PetOutfit, base: VoxelModel, size: PetOutfitSize = .medium) -> (node: SCNNode, joints: [PetSwayJoint])? {
         let key = "\(outfit.id)/\(base.id)/\(size.rawValue)"
-        if let ready = templates[key] { return ready.map { ($0.node.clone(), $0.joints) } }
+        if let ready = templates[key] { return ready.map { ($0.node.sceneCopy(), $0.joints) } }
         let made: (node: SCNNode, joints: [PetSwayJoint])? = layout(outfit, base: base, scale: size.scale).map { shape, origin in
             let node = assemble(shape, origin: origin, flatten: true)
             node.name = "outfit"
@@ -325,7 +325,7 @@ enum PetOutfits {
             return (node, swayJoints(shape))
         }
         templates[key] = .some(made)
-        return made.map { ($0.node.clone(), $0.joints) }
+        return made.map { ($0.node.sceneCopy(), $0.joints) }
     }
 
     private static var templates: [String: (node: SCNNode, joints: [PetSwayJoint])?] = [:]
@@ -400,7 +400,8 @@ enum PetOutfits {
         let shape: Shape = switch outfit.shape {
         case "santa-hat": santaHat(head: head, main: main, accent: accent, scale: scale)
         case "knit-hat": knitHat(head: head, main: main, accent: accent)
-        case "sunglasses": sunglasses(head: head, main: main, accent: accent)
+        // 새는 부리가 두 렌즈 사이로 나오므로 부리를 빼고 얼굴 앞면을 잰다. 부리 끝에 맞추면 옆에서 볼 때 안경이 얼굴에서 한 칸 떠 있었다.
+        case "sunglasses": sunglasses(head: base.gait == "hop" ? head.filter { $0.slot != "nose" } : head, main: main, accent: accent)
         case "collar": base.pivots["head"].map { collar(neck: SIMD3($0[0], $0[1], $0[2]), head: head, body: body, main: main, accent: accent, scale: scale) } ?? Shape()
         default: Shape()
         }

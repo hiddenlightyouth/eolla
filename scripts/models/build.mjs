@@ -11,8 +11,9 @@ import { cat } from './species/cat.mjs'
 import { dog } from './species/dog.mjs'
 import { turtle } from './species/turtle.mjs'
 import { seal } from './species/seal.mjs'
+import { bird } from './species/bird.mjs'
 
-const SPECIES = [...egg, ...lizard, ...cat, ...dog, ...turtle, ...seal]
+const SPECIES = [...egg, ...lizard, ...cat, ...dog, ...turtle, ...seal, ...bird]
 
 // 모델에 담는 단계(stage)와 품종 털색(coat). 앱은 단계로 카메라 거리를, 털색으로 칠할 색을 정한다.
 const extraOf = (sp) => ({ ...(sp.stage ? { stage: sp.stage } : {}), ...(sp.coat ? { coat: sp.coat } : {}), ...(sp.quirk ? { quirk: sp.quirk } : {}), ...(sp.gait ? { gait: sp.gait } : {}), ...(sp.sheds ? { sheds: true } : {}) })
@@ -71,7 +72,8 @@ const models = SPECIES.flatMap(sp => {
     cells: cellsOf(sleep.b)
   }];
 })
-models.forEach(addEyelids)
+const speciesOf = (m) => SPECIES.find(s => s.id === m.id.replace(/-(walk|sleep|hold)$/, ''))
+models.forEach(m => addEyelids(m, speciesOf(m)?.lid))
 for (const m of models) if (m.id !== 'egg') m.pivots.cheek = m.pivots.head
 models.forEach(addTongue)
 // 검사: 앉은 모델의 볼 바깥 끝이 머리 옆선 안에 있어야 한다. 삐져나오면 비스듬히 볼 때 얼굴이 잘려 보인다.

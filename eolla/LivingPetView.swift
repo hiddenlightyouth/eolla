@@ -25,7 +25,7 @@ struct LivingPetView: View {
     var still = false
     var spinResets = 0
     var onRotated: ((Bool) -> Void)? = nil
-    // 걷기(1, -1)와 달리기(2, -2), 그때 달리는 방향(PetSceneView.heading). 보물상자에서 펫이 달려올 때 쓴다.
+    // 걷기(1, -1)와 달리기(2, -2, 새는 날기), 그때 달리는 방향(PetSceneView.heading). 보물상자에서 펫이 달려올 때 쓴다.
     var walking = 0
     var heading: CGFloat? = nil
     var onEggTap: () -> Void = {}

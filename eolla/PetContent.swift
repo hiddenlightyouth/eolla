@@ -76,6 +76,8 @@ struct PetFamily: Decodable {
     // 저장 데이터를 읽을 때 옮기므로, 없앤 종을 키우던 사람도 친구를 잃지 않는다.
     let retired: [String: String]?
     let diet: Diet?
+    // 말풍선으로 인사할 때 섞어 하는 이 종족만의 소리(참새의 "짹짹!"). 언어별로 적는다. 없으면 모든 종족이 같이 쓰는 인사만 한다.
+    let voice: [[String: String]]?
     // 개발자 전용 종족(바다거북). 새 알 뽑기, 문 앞 알, 도감, 상점에는 나오지 않고 디버그 창의 관리자 칸에서만 고른다.
     let hidden: Bool?
 

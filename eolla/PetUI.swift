@@ -268,6 +268,9 @@ struct PetCareRow: View {
                     }
                 } label: {
                     Label("간식", systemImage: "carrot").labelStyle(CareLabelStyle(opensMenu: true)).frame(height: height)
+                        // 이름 하나로 묶는다. 두면 macOS 27에서 VoiceOver가 기호까지 "당근", "간식", "아래로 이동" 세 버튼으로 읽는다(27.3에서 확인).
+                        // 기호만 accessibilityHidden(true)로 숨겨도 아래 accessibilityHidden(eating)이 false이면 다시 드러난다.
+                        .accessibilityElement(children: .ignore).accessibilityLabel("간식")
                 }
                 .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain).petPointer()
                 .petGlass(in: Capsule())

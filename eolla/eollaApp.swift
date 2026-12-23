@@ -396,11 +396,30 @@ struct PetLabView: View {
     @State private var reduced = false
     @State private var rare = false
     @State private var egg = EggPhase.calm
+    @State private var walking = 0
+    @State private var act: (name: String, number: Int)?
+
+    // 새가 쉬는 동안 하는 짓의 이름. 다른 종족의 버릇은 모델에 적힌 이름 그대로 보인다.
+    private static let habitNames = ["flutter": "퍼덕이기", "chirp": "짹짹", "peck": "콕콕", "preen": "깃 고르기", "flick": "날개 툭툭", "bathe": "목욕",
+                                     "puff": "부풀리기", "reach": "한쪽 기지개", "stretch": "기지개", "quiver": "조르기"]
+
+    // 고른 모델에 칠할 수 있는 색. 종족 파일에 털색이 있는 종(고양이, 참새 등)은 그 털색, 없는 모델(알, 아기 도마뱀)은 예전 9색 팔레트다.
+    // 전에는 모든 모델을 9색으로만 칠해, 흰 얼굴과 밤색 모자가 특징인 참새도 온통 초록으로 보였다.
+    static func colors(for model: String) -> [(id: String, name: String)] {
+        let pose = ["-walk", "-sleep", "-hold"].first { model.hasSuffix($0) } ?? ""
+        let species = model.dropLast(pose.count).split(separator: "-").last.map(String.init) ?? ""
+        let coats = PetContent.colors(species: species).map { (id: "\(species)/\($0.id)", name: PetContent.localized($0.name)) }
+        return coats.isEmpty ? PetPalette.colors.map { ($0.id, String(localized: $0.name)) } : coats
+    }
+
     var body: some View {
+        let colors = Self.colors(for: model)
+        // 다른 종으로 바꿔 고른 색이 목록에 없으면 기본색(팔레트)이나 첫 털색으로 칠한다.
+        let shown = colors.contains { $0.id == color } ? color : (colors.first { $0.id == PetPalette.defaultID } ?? colors[0]).id
         VStack(spacing: 20) {
             Text("펫 작업실").font(.title2)
             Text("실제 펫의 성장과 저장 데이터에는 영향을 주지 않아요.").font(.caption).foregroundStyle(.secondary)
-            PetSceneView(modelID: model, color: color, mood: mood, reducedMotion: reduced, rare: rare, egg: egg).frame(height: 350)
+            PetSceneView(modelID: model, color: shown, mood: mood, reducedMotion: reduced, rare: rare, egg: egg, walking: walking, act: act).frame(height: 350)
                 .overlay {
                     GeometryReader { geometry in
                         if model == "egg" && egg == .ready { EggCallBubble(reducedMotion: reduced, area: geometry.size, top: 24) }
@@ -421,12 +440,29 @@ struct PetLabView: View {
                     }
                 }
             }
+            if model != "egg" {
+                HStack {
+                    // 창이 따라가지 않으므로 제자리에서 걷고 달린다. 새는 제자리에서 날아올랐다 내려앉기를 되풀이한다.
+                    Picker(selection: $walking) {
+                        Text(verbatim: "가만히").tag(0)
+                        Text(verbatim: PetSceneController.hops(model) ? "콩콩" : "걷기").tag(1)
+                        Text(verbatim: PetSceneController.hops(model) ? "날기" : "달리기").tag(2)
+                    } label: { Text(verbatim: "움직임") }.pickerStyle(.segmented).fixedSize()
+                    ScrollView(.horizontal) {
+                        HStack {
+                            ForEach(PetSceneController.habits(model), id: \.self) { name in
+                                Button { act = (name, (act?.number ?? 0) + 1) } label: { Text(verbatim: Self.habitNames[name] ?? name) }
+                            }
+                        }
+                    }.disabled(walking != 0 || mood != .idle)
+                }
+            }
             Picker("반응", selection: $mood) {
                 ForEach(PetMood.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented)
             HStack {
-                Picker("색", selection: $color) {
-                    ForEach(PetPalette.colors, id: \.id) { Text($0.name).tag($0.id) }
+                Picker("색", selection: Binding(get: { shown }, set: { color = $0 })) {
+                    ForEach(colors, id: \.id) { Text(verbatim: $0.name).tag($0.id) }
                 }.pickerStyle(.segmented)
                 Toggle("특별 무늬", isOn: $rare)
                 Toggle("움직임 줄이기", isOn: $reduced)

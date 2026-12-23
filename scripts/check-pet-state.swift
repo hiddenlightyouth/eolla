@@ -1100,6 +1100,58 @@ struct PetStateChecks {
             precondition(PetSceneController.quirkLength[quirk] != nil, "버릇 길이 없음: \(id) \(quirk)")
         }
         print("Passed: quirk lengths")
+        // 새(참새): 나는 길은 바닥에서 떠서 바닥으로 돌아오고, 뒤로 가지 않고 정한 거리만큼 간다. 바탕화면 창(180pt)을 벗어날 만큼 높이 날지 않는다.
+        for stage in ["baby", "little", "grown"] {
+            let reach = PetFlight.reach(stage)
+            precondition(reach.upperBound <= PetFlight.roam(stage) * 2, "한 번에 나는 거리는 돌아다니는 폭 안: \(stage)")
+            precondition(PetFlight.flutter(stage).height < PetFlight.bubbleLimit, "인사하며 퍼덕일 때는 말풍선을 감추지 않음: \(stage)")
+            let plans = [reach.lowerBound, (reach.lowerBound + reach.upperBound) / 2, reach.upperBound].flatMap { [PetFlight.trip(stage, distance: $0), PetFlight.trip(stage, distance: $0, turning: true)] }
+                + [PetFlight.flutter(stage), PetFlight.flutter(stage, small: true)]
+            for plan in plans {
+                var last: (x: CGFloat, y: CGFloat) = (0, 0), top: CGFloat = 0
+                for step in 0...Int(plan.length * 120) {
+                    let time = Double(step) / 120, x = plan.travelled(at: time), y = plan.altitude(at: time)
+                    precondition(x >= last.x - 0.0001, "뒤로 가지 않음: \(stage)")
+                    precondition(abs(y - last.y) < 1, "높이가 한 프레임에 튀지 않음: \(stage) \(time)")
+                    last = (x, y)
+                    top = max(top, y)
+                }
+                precondition(plan.altitude(at: 0) == 0 && last.y == 0, "바닥에서 떠서 바닥으로: \(stage)")
+                precondition(abs(last.x - plan.distance) < 0.001, "정한 거리만큼: \(stage)")
+                precondition(top > plan.height * 0.95 && top <= plan.height + 0.001 && plan.height <= 13, "높이: \(stage) \(top)")
+                precondition(plan.pose(at: 0).open == 0 && plan.pose(at: plan.length - 0.001).open == 0, "날개를 접고 시작해 접고 끝남: \(stage)")
+                precondition(plan.pose(at: plan.lead + plan.air * 0.5).open > 0, "날 때는 날개를 폄: \(stage)")
+            }
+        }
+        // 새가 쉬는 동안 하는 짓은 모두 길이가 있다.
+        for name in PetSceneController.habits("bird-grown-sparrow") where !["flutter", "stretch"].contains(name) {
+            precondition(PetSceneController.quirkLength[name] != nil, "버릇 길이 없음: \(name)")
+        }
+        // 새는 인사할 때 제 소리(짹짹!)도 낸다. 알은 내지 않고, 네 언어가 다 있다.
+        do {
+            let suite = "eolla.checks.bird-voice"
+            let box = UserDefaults(suiteName: suite)!; box.removePersistentDomain(forName: suite)
+            let voice = PetContent.family("bird")?.voice ?? []
+            precondition(voice.count >= 3 && voice.allSatisfy { Set($0.keys) == ["ko", "en", "ja", "zh-Hans"] }, "새의 소리 번역")
+            let calls = Set(voice.map(PetContent.localized))
+            // 4초 안에 다시 누르면 장난 말로 바뀌므로 볼 때마다 새로 연다. 소리와 말이 반반이라 60번이면 둘 다 나온다.
+            func lines(activeSeconds: Double) -> [String] {
+                (0..<60).map { _ in
+                    let store = PetStore(defaults: box, startTimer: false)
+                    var sparrow = PetRecord(species: "sparrow", family: "bird")
+                    sparrow.hatched = activeSeconds > 0
+                    sparrow.activeSeconds = activeSeconds
+                    store.habitat.current = sparrow
+                    store.greet()
+                    return store.greetingLine
+                }
+            }
+            let grown = lines(activeSeconds: PetStage.grown.start)
+            precondition(grown.contains(where: calls.contains) && !grown.allSatisfy(calls.contains), "제 소리와 말을 섞음: \(Set(grown))")
+            precondition(!lines(activeSeconds: 0).contains(where: calls.contains), "알은 짹짹거리지 않음")
+            box.removePersistentDomain(forName: suite)
+        }
+        print("Passed: sparrow flight and voice")
         // EOLLA-45: 자리가 꽉 차면 새 알은 오지 않고 나중에 다시 주지도 않는다. 꼬마가 되어도 오지 않고, 어른이 되면 자리가 비어 온다.
         do {
             let suite = "eolla.checks.full-slots"

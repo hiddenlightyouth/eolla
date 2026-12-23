@@ -400,6 +400,8 @@ enum EggPhase: String, CaseIterable {
 @MainActor
 final class DesktopMotion: ObservableObject {
     @Published var walking = 0
+    // 새가 말풍선 자리까지 높이 날고 있는지. 이때는 말풍선이 얼굴을 가려서 내려앉으면서 띄운다.
+    @Published var soaring = false
 }
 
 @MainActor
@@ -1890,7 +1892,10 @@ final class PetStore: ObservableObject {
         // 말은 누를 때마다 한다. 연달아 누를 때 작아지는 건 동작뿐이다. 1.1.0에서 말까지 같이 막혀 가끔만 말한다는 의견이 있었다(FB-19).
         // 인사말은 보이는 모습을 따른다. 아기 모습을 고른 어른은 아기 말을 한다(EOLLA-204).
         let stage = current?.shownStage
+        // 제 소리가 있는 종족(새)은 두 번에 한 번 그 소리로 인사한다.
+        let voice = stage == .egg ? [] : (current.flatMap { PetContent.family($0.family) }?.voice ?? []).map(PetContent.localized)
         let lines = greetLevel == 2 ? Self.playfulLines(stage: stage)
+            : !voice.isEmpty && Bool.random() ? voice
             : Self.greetingLines(stage: stage, at: now, hungry: hungerPercent >= 100, thirsty: thirstPercent >= 100)
         greetingLine = pickLine(lines)
         bubbleUntil = now.addingTimeInterval(2)

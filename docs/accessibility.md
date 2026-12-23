@@ -27,7 +27,7 @@ Apple 기준은 "그 기능만으로 앱의 일반적인 작업을 끝까지 할
 2. 바탕화면 펫(`DesktopPetView`)도 펫 이름의 버튼이다. 기본 동작은 인사(알이면 깨우기)이고, 이름 붙은 동작으로 "인사"나 "깨우기", "잠시 숨기기"가 있다. 배고프거나 목마를 때 뜨는 생각 풍선과 시무룩한 모습은 그림이라 같은 뜻의 말("배고파요, 간식 주세요" 등)을 값으로 읽는다.
 3. 설정의 토글은 화면에서는 이름을 숨기지만(`labelsHidden`) VoiceOver와 음성 명령에는 행 제목을 이름으로 준다(`toggle(_:_:)`).
 4. 펫 이름, 온보딩 제목, 설정 묶음 제목은 제목(`isHeader`)이라 VoiceOver 로터로 건너뛸 수 있다.
-5. 돌봄 게이지는 이름과 퍼센트 값 하나로 읽힌다. 간식 버튼은 배부를 때 값으로 "배불러요"를 알린다.
+5. 돌봄 게이지는 이름과 퍼센트 값 하나로 읽힌다. 간식 버튼은 배부를 때 값으로 "배불러요"를 알린다. 간식 버튼 안의 글자와 기호는 이름 하나로 묶는다. 묶지 않으면 macOS 27에서 "당근", "간식", "아래로 이동" 세 버튼으로 나뉘어 읽힌다(2026-12-23, 27.0과 27.3).
 6. 도감 칸은 한 번에 읽고, 장식용 물음표는 읽지 않는다. 만난 칸은 털색 동그라미를 하나씩 누를 수 있게 묶지 않고 담는다(`.contain`). 동그라미는 버튼이고 색 이름, 같은 색이 여럿이면 "n마리", 보이는 색이면 선택됨을 읽는다. 못 만난 색은 "아직 못 만난 색상"이고 누를 수 없다(EOLLA-39). 상점 링크가 있는 칸은 버튼을 따로 누를 수 있게 묶지 않고 담기만 한다(`.contain`). 새 알 확률 화면(`PetOddsView`)은 묶음 제목이 제목(`isHeader`)이고, 줄마다 "이름, 설명, 확률"을 한 번에 읽는다. 털색 점은 장식이라 숨기고, 숫자는 글자로 읽힌다. "품종별 확률", "색별 확률"은 버튼이고 값이 "펼침"이나 "접힘"이다.
 7. 상점 구매 버튼은 화면에 가격만 보이므로 VoiceOver 이름을 "품종 이름, 가격"으로 붙이고, 음성 명령은 가격이나 품종 이름으로 부를 수 있다(`accessibilityInputLabels`). 구매하는 동안 값이 "구매 중"이다.
 8. 부화나 자람처럼 화면을 보지 않으면 놓치는 순간은 상태 문장(`statusLine`)을 VoiceOver 알림으로 읽는다(`AccessibilityNotification.Announcement`). 화면의 상태 표시(`PetStatusTags`)는 "상태" 하나로 읽고 값이 표시한 낱말들이다.
@@ -60,7 +60,7 @@ Apple 기준은 "그 기능만으로 앱의 일반적인 작업을 끝까지 할
 2. `Toggle`, `Picker`, `Slider`는 빈 제목으로 만들지 않는다. 화면에서 숨길 때는 제목을 주고 `labelsHidden()`을 쓴다.
 3. `onTapGesture`로 만든 누를 수 있는 것은 `.accessibilityAddTraits(.isButton)`과 `.accessibilityAction`을 같이 둔다. 가능하면 `Button`을 쓴다.
 4. 화면에 보이는 글자가 뜻을 다 담지 못하면(가격만 있는 버튼 등) VoiceOver 이름을 보태고, 음성 명령용으로 화면 글자를 `accessibilityInputLabels`에 남긴다. 음성 명령은 화면에 보이는 글자로 부르기 때문이다.
-5. 장식은 `.accessibilityHidden(true)`, 여러 조각이 한 뜻이면 `.accessibilityElement(children: .combine)`로 묶는다. 안에 버튼이 있으면 `.contain`을 쓴다.
+5. 장식은 `.accessibilityHidden(true)`, 여러 조각이 한 뜻이면 `.accessibilityElement(children: .combine)`로 묶는다. 안에 버튼이 있으면 `.contain`을 쓴다. `Menu`의 이름표에 기호를 넣으면 이름표에 `.accessibilityElement(children: .ignore)`와 `.accessibilityLabel`을 붙인다. 기호만 숨겨도 바깥에 `.accessibilityHidden(값)`이 있고 값이 `false`이면 안쪽에서 숨긴 것이 다시 드러난다(macOS 27).
 6. 색이나 흐림만으로 상태를 알리지 않는다. 글자, 기호나 `accessibilityValue`를 같이 둔다.
 7. 글자색에 투명도를 곱하지 않고 `HabitatStyle`의 세 글자색을 쓴다. 새 색을 쓰면 `paper` 바탕에서 4.5:1(18pt 이상이나 14pt 굵은 글자는 3:1)을 넘는지 계산해 이 문서에 적는다.
 8. 움직임은 `store.reducedMotion`을 보고 멈추거나 투명도 변화로 바꾼다.

@@ -22,8 +22,8 @@ export function drawFace(b, { eye, front, nose }) {
 }
 
 // 감은 눈(eyesClosed): 눈 위에 몸 색 눈꺼풀을 덮고 가는 선을 긋는다. 평소에는 숨기고 깜빡일 때와 잘 때만 보인다.
-// 머리 축을 그대로 써서 고개를 돌려도 함께 움직인다.
-export function addEyelids(model) {
+// 머리 축을 그대로 써서 고개를 돌려도 함께 움직인다. 얼굴이 몸 색이 아닌 종(흰 얼굴 참새)은 lid로 눈꺼풀 슬롯을 정한다.
+export function addEyelids(model, lid = 'body') {
   const eyes = model.cells.filter(c => c.part === 'head' && c.slot === 'eye');
   if (!eyes.length) return;
   // 왼눈과 오른눈은 두 눈 사이 가운데를 기준으로 나눈다. 잠 자세처럼 머리를 옆으로 옮긴 모델에서도 두 눈이 섞이지 않는다.
@@ -31,7 +31,7 @@ export function addEyelids(model) {
   for (const side of [-1, 1]) {
     const cells = eyes.filter(c => Math.sign(c.p[0] - middle) === side);
     if (!cells.length) continue;
-    for (const c of cells) model.cells.push({ p: [c.p[0], c.p[1], c.p[2] + c.s[2] / 2 + 0.012], s: [c.s[0] + 0.1, c.s[1] + 0.1, 0.02], slot: 'body', part: 'eyesClosed' });
+    for (const c of cells) model.cells.push({ p: [c.p[0], c.p[1], c.p[2] + c.s[2] / 2 + 0.012], s: [c.s[0] + 0.1, c.s[1] + 0.1, 0.02], slot: lid, part: 'eyesClosed' });
     // 감은 눈의 선: 눈 아래쪽 3분의 1 높이에 눈보다 조금 넓게 긋는다.
     const lo = k => Math.min(...cells.map(c => c.p[k] - c.s[k] / 2));
     const hi = k => Math.max(...cells.map(c => c.p[k] + c.s[k] / 2));
@@ -43,7 +43,7 @@ export function addEyelids(model) {
     const h = y1 - y0, mid = (x0 + x1) / 2
     const outer = side > 0 ? [mid, x1 + 0.05] : [x0 - 0.05, mid], inner = side > 0 ? [x0 - 0.05, mid] : [mid, x1 + 0.05]
     for (const [[a, b], depth] of [[outer, 0.55], [inner, 0.35]]) {
-      model.cells.push({ p: [(a + b) / 2, y1 + 0.05 - (h * depth + 0.05) / 2, front + 0.03], s: [b - a, h * depth + 0.05, 0.04], slot: 'body', part: 'eyesDroop' });
+      model.cells.push({ p: [(a + b) / 2, y1 + 0.05 - (h * depth + 0.05) / 2, front + 0.03], s: [b - a, h * depth + 0.05, 0.04], slot: lid, part: 'eyesDroop' });
     }
   }
   model.pivots.eyesClosed = model.pivots.head;

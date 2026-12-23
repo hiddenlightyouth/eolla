@@ -46,11 +46,25 @@ final class DesktopPetController {
     private var wanderSpeed: CGFloat = 0
     // 걷는 속도를 최고 속도에 대한 비율로 장면에 알린다. 장면이 발 박자에 곱한다(PetSceneController.tick).
     private(set) var stridePace: CGFloat = 1
-    // 걷기 자세가 있는 모델인지. 매 프레임 묻으므로 모델 이름이 바뀔 때만 다시 찾는다.
-    private var walkable: (model: String, ok: Bool) = ("", false)
+    // 걷기 자세가 있는 모델인지와, 콩콩 뛰고 나는 새인지. 매 프레임 묻으므로 모델 이름이 바뀔 때만 다시 찾는다.
+    private var walkable: (model: String, ok: Bool, bird: Bool) = ("", false, false)
+    // 새가 나는 중인 길과 지난 시간(PetFlight). 장면이 같은 값으로 높이와 날갯짓을 그린다(PetSceneController.stepAir). from은 떠난 자리, side는 가는 쪽이다.
+    private(set) var flight: (plan: PetFlight, time: Double)?
+    private var flightFrom: CGFloat = 0
+    private var flightSide: CGFloat = 1
+    // 날던 중에 다른 일(먹이, 잠)이 생겼을 때 내려앉으며 조금 더 미끄러져 가는 빠르기(초당 pt)와 넘지 않을 자리. 창이 그 자리에 뚝 멈추지 않게 한다.
+    private var coast: (speed: CGFloat, limit: CGFloat)?
+    // 새는 서너 번 콩콩 뛰고 잠깐 멈춰 두리번거린다. 이번에 이어 뛸 거리와, 멈춰 있을 시각이다.
+    private var hopLeft: CGFloat = 0
+    private var hopPause: TimeInterval = 0
     private var lastWander = ProcessInfo.processInfo.systemUptime
 
     func attach(_ view: PetSCNView) { sceneView = view }
+
+    // 새가 높이 날고 있는지를 장면이 프레임마다 알려 준다. 바뀔 때만 발행한다.
+    func soar(_ high: Bool) {
+        if store.motion.soaring != high { store.motion.soaring = high }
+    }
 
     // 창이 클릭을 뒤 앱으로 흘려보낼지 정한다. 값이 바뀔 때만 넣는다.
     // AppKit은 같은 값을 다시 넣어도 창 서버에 창 태그를 새로 보내서, 매 프레임과 다른 앱 위의 마우스 이동마다
@@ -160,7 +174,7 @@ final class DesktopPetController {
     }
 
     // 사용자가 컴퓨터를 쓰는 동안(기분이 평소일 때) 놓아 둔 자리 양옆으로 조금씩 걷는다.
-    // 한 번에 40에서 110pt를 걷고 6에서 15초 쉰다. 거리는 펫 크기에 비례하고, 자리에서 110pt 넘게 벗어나지 않는다.
+    // 한 번에 40에서 110pt를 걷고 6에서 15초 쉰다. 거리는 펫 크기에 비례하고, 자리에서 110pt(새는 170pt) 넘게 벗어나지 않는다.
     private func startWandering() {
         guard !wandering else { return }
         lastWander = ProcessInfo.processInfo.systemUptime
@@ -171,6 +185,8 @@ final class DesktopPetController {
         wandering = false
         wanderTarget = nil
         wanderReturn = nil
+        flight = nil
+        coast = nil
         walkAnchor = nil
         if store.walking != 0 { store.walking = 0 }
     }
@@ -186,25 +202,70 @@ final class DesktopPetController {
         var free = pressOrigin == nil && !isTrackingMenu && store.mood.roams && store.meal == nil && store.work == nil && !store.petting && !store.hatching && !store.reducedMotion
         if free {
             let model = store.modelID
-            if walkable.model != model { walkable = (model, PetSceneController.hasModel(model + "-walk")) }
+            if walkable.model != model { walkable = (model, PetSceneController.hasModel(model + "-walk"), PetSceneController.hops(model)) }
             free = walkable.ok
         }
         guard free else {
             wanderSpeed = 0
             // 멈춘 자리에서 그대로 쉰다. 다시 걸을 수 있게 되면 잠깐 숨을 고른 뒤 걷는다.
+            // 날던 새는 그 자리에서 내려앉는다(PetSceneController.stepAir).
             wanderTarget = nil
             wanderReturn = nil
+            if let trip = flight {
+                let scale = store.habitat.preferences.size, ahead = trip.plan.travelled(at: trip.time + 0.02) - trip.plan.travelled(at: trip.time)
+                // 날아오르려고 웅크린 동안은 아직 가지 않았으니 그 자리에 그대로 있는다.
+                if ahead > 0 { coast = (flightSide * ahead / 0.02 * scale, flightFrom + flightSide * trip.plan.distance * scale) }
+                flight = nil
+            }
+            // 손에 잡힌 새는 바로 멈춘다.
+            if pressOrigin != nil || store.reducedMotion { coast = nil }
+            if let slide = coast, let walkAnchor {
+                let next = wanderOffset + slide.speed * elapsed
+                wanderOffset = slide.speed > 0 ? min(next, slide.limit) : max(next, slide.limit)
+                let speed = slide.speed * exp(-elapsed / 0.12)
+                coast = abs(speed) < 4 ? nil : (speed, slide.limit)
+                moveWhileWalking(panel, to: NSPoint(x: walkAnchor.x + wanderOffset, y: walkAnchor.y))
+            }
             if store.walking != 0 { store.walking = 0 }
             restUntil = max(restUntil, Date().addingTimeInterval(3))
             return
         }
+        coast = nil
         let scale = store.habitat.preferences.size
-        if let target = wanderTarget {
+        if let trip = flight {
+            let time = trip.time + Double(elapsed)
+            wanderOffset = flightFrom + flightSide * trip.plan.travelled(at: time) * scale
+            if let walkAnchor { moveWhileWalking(panel, to: NSPoint(x: walkAnchor.x + wanderOffset, y: walkAnchor.y)) }
+            guard time >= trip.plan.length else { flight = (trip.plan, time); return }
+            flight = nil
+            if let back = wanderReturn {
+                // 가운데 반대쪽으로 날았으면 돌아서서 몇 번 콩콩 뛰어 돌아온다.
+                wanderReturn = nil
+                wanderTarget = back
+                wanderSpeed = 0
+                hopLeft = abs(back - wanderOffset)
+                turnUntil = now + 0.3
+                store.walking = back > wanderOffset ? 1 : -1
+            } else {
+                store.walking = 0
+                restUntil = Date().addingTimeInterval(.random(in: 6...15))
+            }
+        } else if let target = wanderTarget {
             // 되돌아서는 동안은 제자리에서 몸만 돌린다. 발은 천천히 디딘다.
             guard now >= turnUntil else { stridePace = 0.35; return }
             // 걷기는 초당 45pt, 달리기는 110pt(크기 배율 곱)다. 0.15초쯤에 걸쳐 그 속도에 붙고(걸음이 커지는 박자와 같다),
             // 남은 거리가 걸음 몇 개(12pt) 안쪽이면 절반 가까이까지 줄인다.
             let distance = target - wanderOffset
+            if walkable.bird {
+                if now < hopPause { stridePace = 0; return }
+                if hopLeft <= 0, abs(distance) > 18 * scale {
+                    hopPause = now + .random(in: 0.4...0.9)
+                    hopLeft = .random(in: 26...54) * scale
+                    wanderSpeed = 0
+                    stridePace = 0
+                    return
+                }
+            }
             // 배고프거나 목마르면(시무룩) 느릿느릿 걷는다.
             let top = (wanderRuns ? 110 : store.craving.isEmpty ? 45 : 26) * scale
             wanderSpeed += (top - wanderSpeed) * min(1, elapsed * 7)
@@ -212,6 +273,7 @@ final class DesktopPetController {
             let step = max(wanderSpeed * brake, 8 * scale) * elapsed
             // 발 박자를 실제 속도에 맞춘다. 출발과 도착에서 몸은 느린데 발만 바빠 미끄러져 보였다.
             stridePace = max(0.35, min(1, step / elapsed / top))
+            hopLeft -= step
             if abs(distance) <= step, let back = wanderReturn {
                 // 가운데 반대쪽으로 나갔으면 쉬지 않고 돌아서서 되돌아온다. 걸음을 가운데 쪽에서 끝내야 앉은 뒤에 다시 돌아서지 않는다.
                 wanderOffset = target
@@ -236,6 +298,7 @@ final class DesktopPetController {
         } else if Date() >= restUntil {
             // 화면 가장자리와 앵커 둘레 안에서 갈 수 있는 쪽으로 걷는다. 갈 곳이 좁으면 이번에는 쉰다. 열 번에 한 번 달리고, 기분 좋을 때(PetStore.feelsLively)는 세 번에 한 번 달린다.
             let (low, high) = wanderLimits(size: panel.frame.size)
+            if walkable.bird, takeOff(low: low, high: high, scale: scale, panel: panel) { return }
             let length = CGFloat.random(in: 40...110) * scale
             var direction: CGFloat = Bool.random() ? 1 : -1
             if wanderOffset + direction * length > high || wanderOffset + direction * length < low { direction = -direction }
@@ -257,7 +320,9 @@ final class DesktopPetController {
             }
             if let plan {
                 walkAnchor = anchor(size: panel.frame.size)
-                wanderRuns = store.craving.isEmpty && Double.random(in: 0..<1) < (store.feelsLively ? 1.0 / 3 : 0.1)
+                // 새는 달리는 대신 난다(takeOff).
+                wanderRuns = !walkable.bird && store.craving.isEmpty && Double.random(in: 0..<1) < (store.feelsLively ? 1.0 / 3 : 0.1)
+                hopLeft = .random(in: 26...54) * scale
                 wanderTarget = plan.target
                 wanderReturn = plan.back
                 // 앉아 있을 때는 화면 가운데 쪽을 본다. 그 반대로 출발하면 먼저 제자리에서 돌아선다. 바로 걸으면 0.3초쯤 뒷걸음질했다.
@@ -271,6 +336,33 @@ final class DesktopPetController {
         }
     }
 
+    // 새가 날아서 자리를 옮긴다. 옮길 때 다섯 번에 세 번, 기분 좋을 때(PetStore.feelsLively)는 열 번에 아홉 번 난다. 나머지는 콩콩 뛴다. 배고프거나 목마르면 날지 않고 천천히 뛴다.
+    // 가운데 반대쪽을 보고 내려앉게 되면 다시 돌아서서 몇 번 뛰어 돌아온다(걷기와 같은 까닭). 날 만큼 넓은 쪽이 없으면 날지 않고 false를 돌려준다.
+    private func takeOff(low: CGFloat, high: CGFloat, scale: CGFloat, panel: NSPanel) -> Bool {
+        guard store.craving.isEmpty, Double.random(in: 0..<1) < (store.feelsLively ? 0.9 : 0.6) else { return false }
+        let stage = PetSceneController.stage(walkable.model), reach = PetFlight.reach(stage)
+        let first: CGFloat = Bool.random() ? 1 : -1
+        for side in [first, -first] {
+            let room = (side > 0 ? high - wanderOffset : wanderOffset - low) / scale
+            guard room >= reach.lowerBound else { continue }
+            let distance = CGFloat.random(in: reach.lowerBound...min(reach.upperBound, room))
+            // gap은 화면 가운데까지의 거리다(양수면 오른쪽). 앉으면 가운데 쪽을 본다.
+            let gap = (panel.screen ?? NSScreen.main).map { $0.frame.midX - panel.frame.midX } ?? 0
+            let turning = gap * side < 0
+            flight = (PetFlight.trip(stage, distance: distance, turning: turning), 0)
+            flightFrom = wanderOffset
+            flightSide = side
+            // 가운데를 지나쳐 내려앉는 거리. 그보다 많이 돌아오면 가운데를 다시 등진다.
+            let over = distance - gap * side / scale
+            wanderReturn = over > 2 ? wanderOffset + side * (distance - min(over, distance * 0.5, .random(in: 24...40))) * scale : nil
+            walkAnchor = anchor(size: panel.frame.size)
+            wanderSpeed = 0
+            store.walking = side > 0 ? 2 : -2
+            return true
+        }
+        return false
+    }
+
     // 사용자가 놓아 둔 자리. 옮긴 적이 없으면 화면 오른쪽 아래다.
     // 기준은 메뉴 막대가 있는 첫 화면이다. NSScreen.main은 앞에 있는 창의 화면을 따라가서, 옮긴 적 없는 펫이 다른 모니터로 건너뛰었다.
     private func anchor(size: NSSize) -> NSPoint {
@@ -281,7 +373,9 @@ final class DesktopPetController {
     }
 
     private func wanderLimits(size: NSSize) -> (CGFloat, CGFloat) {
-        let range = 110 * store.habitat.preferences.size
+        // 나는 새는 걷는 친구보다 멀리까지 다녀온다.
+        let model = store.modelID
+        let range = (PetSceneController.hops(model) ? PetFlight.roam(PetSceneController.stage(model)) : 110) * store.habitat.preferences.size
         let point = anchor(size: size)
         let screen = NSScreen.screens.first { $0.visibleFrame.intersects(NSRect(origin: point, size: size)) }?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
         let slack = size.width * Self.edgeSlack
@@ -678,6 +772,14 @@ struct DesktopPetView: View {
         store.debugBounds
     }
 
+    // 인사 말풍선을 띄울 때. 높이 날고 있던 새는 내려앉으면서 말한다. 움직임 줄이기에서는 날지 않고 장면이 높이를 알려 주지도 않으므로 바로 띄운다.
+    private var speaking: Bool { store.greeting && (!motion.soaring || store.reducedMotion) }
+
+    // 말풍선 윗변의 자리. 머리 위에 10pt 띄우고, 반가워 퍼덕이며 떠오르는 새는 머리가 닿지 않게 더 띄운다. 크게 키울수록 높이 떠올라 창 높이에 맞춘다(크기 1이면 14pt).
+    static func bubbleTop(_ modelID: String, height: CGFloat) -> CGFloat {
+        max(0, height * PetSceneController.headroom(modelID: modelID) - 42 - (PetSceneController.hops(modelID) ? height * 14 / 180 : 0))
+    }
+
     var body: some View {
         PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, petKey: store.current?.sceneKey, meal: store.meal, work: store.work, petting: store.petting, paused: store.renderRest, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats, greets: store.greets, greetLevel: store.greetLevel, power: store.power, upcoming: store.current?.nextModelID, outfits: store.sceneOutfits)
             // 디버그: 투명 창의 테두리. 이 사각형 안이라도 펫 표면이 아니면 클릭은 뒤 앱으로 지나간다.
@@ -688,19 +790,19 @@ struct DesktopPetView: View {
                         EggCallBubble(reducedMotion: store.reducedMotion, area: geometry.size, top: max(0, geometry.size.height * PetSceneController.headroom(modelID: "egg") - 40))
                             .frame(maxWidth: .infinity)
                             .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
-                    } else if store.greeting {
+                    } else if speaking {
                         // 말풍선(높이 약 32)을 머리 바로 위에 둔다. 인사할 때 뛰는 높이만큼 틈을 남긴다.
                         // 말이 바뀔 때마다 말풍선이 다시 톡 튀어나온다(FB-19).
                         SpeechBubble(text: store.greetingLine)
                             .id(store.greetingLine)
                             .frame(maxWidth: .infinity)
-                            .offset(y: max(0, geometry.size.height * PetSceneController.headroom(modelID: store.modelID) - 42))
+                            .offset(y: Self.bubbleTop(store.modelID, height: geometry.size.height))
                             .transition(.scale(scale: 0.7, anchor: .bottom).combined(with: .opacity))
                     }
                 }
                 .allowsHitTesting(false)
                 .animation(store.reducedMotion ? nil : .spring(duration: 0.35, bounce: 0.4), value: store.isEggWaiting)
-                .animation(store.reducedMotion ? nil : .spring(duration: 0.3, bounce: 0.45), value: store.greeting)
+                .animation(store.reducedMotion ? nil : .spring(duration: 0.3, bounce: 0.45), value: speaking)
                 .animation(store.reducedMotion ? nil : .spring(duration: 0.3, bounce: 0.45), value: store.greetingLine)
             }
             .accessibilityElement()
