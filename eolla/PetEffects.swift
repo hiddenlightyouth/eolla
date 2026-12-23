@@ -11,6 +11,26 @@ extension SCNNode {
             DispatchQueue.main.async { self?.removeFromParentNode() }
         }
     }
+
+    // 여러 장면이 나눠 쓰는 본(하트, 풍선, 음식, 아이템)에서 이 장면만 쓸 노드를 만든다. 꼭짓점 데이터는 같이 쓰고 도형(SCNGeometry)은 새로 만든다.
+    // clone()은 도형까지 같이 쓴다. 바탕화면과 관리 창은 렌더 스레드가 따로라, 같은 도형을 두 화면이 동시에 처음 그리면
+    // SceneKit이 메모리를 깨뜨려 앱이 죽었다(macOS 27.3에서 재현). 본은 어느 장면에도 직접 붙이지 않는다.
+    func sceneCopy() -> SCNNode {
+        // flattenedClone은 처음 그릴 때까지 비어 있다. 여기서 미리 합친다. 합치기 전에 sources를 읽으면 빈 값이 굳으므로 elements로만 확인한다.
+        enumerateHierarchy { node, _ in
+            if node.geometry?.elements.isEmpty == true { Self.merger.prepare(node, shouldAbortBlock: nil) }
+        }
+        let copy = clone()
+        copy.enumerateHierarchy { node, _ in
+            guard let shared = node.geometry, !shared.elements.isEmpty, !shared.sources.isEmpty else { return }
+            let own = SCNGeometry(sources: shared.sources, elements: shared.elements)
+            own.materials = shared.materials
+            node.geometry = own
+        }
+        return copy
+    }
+
+    private static let merger = SCNRenderer(device: nil, options: nil)
 }
 
 // 펫 위에 겹쳐 보이는 효과(반짝임). 모델이나 종족과 무관하게 위치와 크기만 받아서 동작한다.
@@ -26,6 +46,13 @@ final class PetEffects {
 
     let root = SCNNode()
     private let palette: [SCNMaterial]
+    // 이 장면 몫으로 만든 하트, 거품, 풍선 본. 장면마다 한 번 만들고(sceneCopy) 그 뒤로는 복제한다.
+    private var owned: [ObjectIdentifier: SCNNode] = [:]
+    private func own(_ template: SCNNode) -> SCNNode {
+        let key = ObjectIdentifier(template), mine = owned[key] ?? template.sceneCopy()
+        owned[key] = mine
+        return mine.clone()
+    }
     // 비와 눈을 처음 뿌린 가운데. 펫이 돌아서거나 자세가 바뀌면 recenterWeather가 이 기준에서 옮긴다.
     private var weatherCenter: CGFloat = 0
 
@@ -174,7 +201,7 @@ final class PetEffects {
     // 쓰다듬을 때 머리 위로 떠오르는 블록 하트. 작게 나타나 커지며 살짝 흔들리며 올라가고, 위에서 쏙 작아지며 사라진다.
     // 옅어지게 하면 어두운 바탕에서 회색으로 탁해 보여서, 색은 그대로 두고 크기로 사라지게 한다.
     func heart(at point: SCNVector3, size: CGFloat = 1) {
-        let node = Self.heartTemplate.clone()
+        let node = own(Self.heartTemplate)
         node.position = point
         node.scale = SCNVector3(0.3 * size, 0.3 * size, 0.3 * size)
         root.addChildNode(node)
@@ -192,7 +219,7 @@ final class PetEffects {
     // 거품은 연한 하늘색 테두리에 왼쪽 위 한 칸만 하얀 윤기를 둔다(하트처럼 깊이와 조명을 무시해 늘 앞에 보인다).
     func bubbles(at point: SCNVector3, size: CGFloat = 1) {
         for i in 0..<5 {
-            let node = Self.bubbleTemplate.clone()
+            let node = own(Self.bubbleTemplate)
             let s = size * [0.9, 0.6, 1.1, 0.7, 0.5][i]
             node.position = SCNVector3(point.x + CGFloat.random(in: -1.2...1.2), point.y, point.z)
             node.scale = SCNVector3(0.01, 0.01, 0.01)
@@ -219,7 +246,7 @@ final class PetEffects {
         holder.position = point
         let pop = SCNNode()
         pop.name = "pop"
-        let plate = Self.thoughtTemplate.clone()
+        let plate = own(Self.thoughtTemplate)
         plate.name = "plate"
         plate.scale.x = mirrored ? -1 : 1
         pop.addChildNode(plate)
@@ -282,7 +309,7 @@ final class PetEffects {
     // 입체 먹이 블록을 줄여 담았을 때는 작아서 무엇인지 알아보기 어려웠다(사용자 의견, 2026-11-17).
     func thoughtIcon(_ icon: ThoughtIcon) -> SCNNode {
         let item = SCNNode()
-        item.addChildNode((icon == .food ? Self.meatIcon : Self.dropIcon).clone())
+        item.addChildNode(own(icon == .food ? Self.meatIcon : Self.dropIcon))
         return item
     }
 

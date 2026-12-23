@@ -217,9 +217,9 @@ struct FoodModel: Decodable {
 
     private static var templates: [String: SCNNode] = [:]
 
-    // 같은 색 칸을 한 재질로 묶고 노드 하나로 합친다. 조명은 받되 클릭 판정에서는 빠진다(PetEffects.foodMask).
+    // 같은 색 칸을 한 재질로 묶고 노드 하나로 합친다. 장면마다 도형을 따로 갖는다(sceneCopy). 조명은 받되 클릭 판정에서는 빠진다(PetEffects.foodMask).
     func node() -> SCNNode {
-        if let ready = Self.templates[id] { return ready.clone() }
+        if let ready = Self.templates[id] { return ready.sceneCopy() }
         let group = SCNNode()
         var materials: [String: SCNMaterial] = [:]
         for cell in cells {
@@ -240,7 +240,7 @@ struct FoodModel: Decodable {
         let merged = group.flattenedClone()
         merged.categoryBitMask = PetEffects.foodMask
         Self.templates[id] = merged
-        return merged.clone()
+        return merged.sceneCopy()
     }
 }
 
