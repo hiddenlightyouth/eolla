@@ -909,6 +909,8 @@ final class PetSceneController {
     private var snowHops: [CFTimeInterval] = []
     // 기뻐할 때 고개를 갸웃했다 돌아오는 것의 시작 시각(sitPose).
     private var happyAt: CFTimeInterval = -10
+    // 목도리도마뱀의 목도리를 펼친 정도(0에서 1). 기뻐할 때 0.2초에 펼쳐 1초까지 두었다가 0.4초에 접는다(stepFrill).
+    private var frillRamp: CGFloat = 0
     // 쓰다듬는 자세의 세기(0에서 1). 받기 시작하면 0.25초, 끝나면 0.35초에 걸쳐 바뀐다(sitPose).
     private var petRamp: CGFloat = 0
     // 품종 버릇이 다른 일(쓰다듬기, 맥북, 졸기)로 끊긴 시각. 그때부터 0.25초에 걸쳐 빠진다(quirkOffsets).
@@ -1083,6 +1085,7 @@ final class PetSceneController {
             hopAt = -10
             snowHops = []
             happyAt = -10
+            frillRamp = 0
             petRamp = 0
             // 버릇은 프레임 구동이 그리므로 같이 멈춘다. 남은 눈꺼풀과 혀는 뒤이어 부르는 animate가 되돌린다(resetPose).
             quirk = nil
@@ -1445,6 +1448,7 @@ final class PetSceneController {
             dropTail(side: Bool.random() ? 1 : -1)
         }
         applyTail(now)
+        stepFrill(now, dt: dt)
 
         // 먹이 연출은 방향과 자세를 직접 정한다. 끝나면 그 방향에서 이어 간다.
         let turnWeight = morphTurnWeight(now)
@@ -3743,7 +3747,6 @@ final class PetSceneController {
                 boost(0.9)
             }
             happyAt = now
-            if key.contains("frilled") { parts["frill"]?.runAction(.sequence([.scale(to: 1.15, duration: 0.2), .wait(duration: 0.8), .scale(to: 0.85, duration: 0.4)])) }
             // 반가울 때 폴짝 뛴 뒤 품종 버릇을 한 번 보여 준다.
             if Self.model(key)?.quirk != nil { body.runAction(.sequence([.wait(duration: 0.8), .run { [weak self] _ in DispatchQueue.main.async { self?.playQuirk() } }]), forKey: "habit") }
         } else if keyIsWalk, mood != .held {
@@ -3796,8 +3799,6 @@ final class PetSceneController {
     private func resetPose() {
         tuckApplied = 0
         let soft = driving && key != "egg" && !keyIsWalk && !keyIsSleep && mealID == nil
-        // 펼친 목도리(기뻐할 때 1.15배)의 지금 크기. 동작을 지운 뒤 한 번에 접지 않고 이어서 접는다(EOLLA-336).
-        let frillScale = parts["frill"]?.scale
         body.removeAllActions()
         if !soft {
             // 폴짝(moveBy)은 몸을 상대 위치로 올렸다 내리므로, 도중에 동작을 지우면 올라간 높이가 그대로 남는다(EOLLA-261). 앉은 몸의 높이는 늘 0이다.
@@ -3816,22 +3817,32 @@ final class PetSceneController {
         }
         glow.light?.removeAllAnimations()
         effects.stopTwinkle()
-        // 목도리는 접힌 크기로 둔다. 기쁨이 접기(1.4초)보다 일찍 끝나면(내려놓은 뒤 1초, 쓰다듬은 뒤와 알이 깬 뒤 1.5초)
-        // 펼친 목도리가 한 프레임에 툭 줄었다(EOLLA-336). 프레임 구동 중이고 펼쳐져 있었으면 0.25초에 걸쳐 접는다.
+        // 부위를 모두 1배로 돌렸으므로 목도리는 지금 펼친 만큼으로 다시 맞춘다. 펼치고 접는 것은 stepFrill이 이어 간다.
         if let frill = parts["frill"] {
-            frill.scale = SCNVector3(0.85, 0.85, 1)
-            if driving, let from = frillScale, abs(from.x - 0.85) > 0.01 {
-                frill.scale = from
-                let fold = SCNAction.scale(to: 0.85, duration: 0.25)
-                fold.timingMode = .easeInEaseOut
-                frill.runAction(fold, forKey: "fold")
-                boost(0.35)
-            }
+            frill.scale = frillScale
             frill.eulerAngles.x = -0.35
         }
         parts["eyesClosed"]?.isHidden = true
         // 혀를 날름하던 도중에 동작을 지우면 혀가 나온 채 남았다.
         parts["tongue"]?.isHidden = true
+    }
+
+    // 목도리 크기: 접으면 0.85배, 활짝 펴면 1.15배다. 두께(z)는 접었을 때 그대로 두고 펼칠 때만 같이 커진다.
+    private var frillScale: SCNVector3 {
+        let open = Self.smoothstep(frillRamp)
+        return SCNVector3(0.85 + 0.3 * open, 0.85 + 0.3 * open, 1 + 0.15 * open)
+    }
+
+    // 목도리를 펼친 정도를 지금 값에서 이어 옮긴다. 기쁨이 도중에 끝나거나 자세 모델이 바뀌어도 그 자리에서 접는다.
+    // 전에는 펼치기(기분 동작)와 접기(resetPose)를 목도리에 따로 걸어 같은 크기를 서로 덮어썼다. 놓은 뒤와 걷다 누른 뒤에
+    // 접기가 늦게 끝나며 활짝 편 목도리가 한 프레임에 접힌 크기로 줄었다(EOLLA-357).
+    private func stepFrill(_ now: CFTimeInterval, dt: CGFloat) {
+        guard let frill = parts["frill"] else { return }
+        let open = liveMood == .happy && now - happyAt < 1
+        frillRamp = open ? min(1, frillRamp + dt / 0.2) : max(0, frillRamp - dt / 0.4)
+        // 기쁨이 끝나 쉬는 박자(초당 30장)로 돌아간 뒤에 접을 때도 부드럽게 그린다.
+        if !open, frillRamp > 0 { boost(0.1) }
+        Self.resize(frill, to: frillScale)
     }
 
     // resetPose처럼 기본 자세로 돌리되 다리, 꼬리, 몸은 지금 자세에서 seconds에 걸쳐 내려놓는다.
