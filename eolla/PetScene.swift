@@ -739,6 +739,7 @@ final class PetSceneController {
     private var modelBack: CGFloat = 0
     private var modelFront: CGFloat = 0
     private var shadowHalf: CGFloat = 6
+    private var modelRump: (back: CGFloat, half: CGFloat) = (6, 4)
     // 몸을 세우면 머리만 다시 앞을 보게 돌린다. 그때 머리가 몸통에서 떨어지지 않도록 머리를 옮길 거리(몸 기준 위아래, 앞뒤).
     private var neck = SCNVector3Zero
     private static let stand: CGFloat = -1.5
@@ -1217,9 +1218,12 @@ final class PetSceneController {
         let node = SCNNode(geometry: pick.box)
         node.scale = SCNVector3(size, size, size)
         node.categoryBitMask = PetEffects.effectMask
-        node.position = SCNVector3(-walkSide * (shadowHalf * 0.8), CGFloat.random(in: 1...6), modelFront + 4)
+        // 엉덩이 끝에서 나와 땅에 남듯 뒤로 밀린다. 몸보다 뒤에 두어 겹치는 부분은 몸에 가린다.
+        // 전에는 옆구리 앞에서 나와 펫을 따라와, 몸에 점이 찍혔다 사라지는 것처럼 보였다(EOLLA-364).
+        let side = abs(sin(yaw)), rump = modelRump
+        node.position = SCNVector3(-walkSide * (rump.back * side + rump.half * abs(cos(yaw)) - 0.5), CGFloat.random(in: 1...5), -12)
         scene.rootNode.addChildNode(node)
-        node.runThenRemove(.group([.moveBy(x: -walkSide * CGFloat.random(in: 2...5), y: 0, z: 0, duration: 0.45), .rotateBy(x: 0, y: 0, z: CGFloat.random(in: -2...2), duration: 0.45), .scale(to: 0.01 * size, duration: 0.45)]))
+        node.runThenRemove(.group([.moveBy(x: -walkSide * CGFloat.random(in: 5...9), y: 0, z: 0, duration: 0.45), .rotateBy(x: 0, y: 0, z: CGFloat.random(in: -2...2), duration: 0.45), .scale(to: 0.01 * size, duration: 0.45)]))
     }
 
     // 바탕화면 펫 아래의 그림자. 뜬 높이만큼 작고 옅어진다.
@@ -2657,6 +2661,8 @@ final class PetSceneController {
         var core: (lo: SIMD3<Float>, hi: SIMD3<Float>)?
         // 다리(legs 순서)마다 관절에서 발바닥까지의 길이와 발의 가로 자리. 걸음 폭을 정한다(footing).
         var feet: [(length: CGFloat, x: CGFloat)] = []
+        // 엉덩이: 꼬리를 뺀 몸의 뒤 끝까지 거리와 몸통 반너비. 달릴 때 날리는 블록이 나오는 자리다(trail).
+        var rump: (back: CGFloat, half: CGFloat) = (6, 4)
     }
     private static var shapes: [String: Shape] = [:]
     private static func shape(of model: VoxelModel) -> Shape {
@@ -2695,6 +2701,10 @@ final class PetSceneController {
             shape.neck = SCNVector3(0, CGFloat((bottom + top) / 2 - (near + far) / 2 - forward), CGFloat(front - 1 - low))
         }
         shape.core = coreBox(torso, pivot: model.pivots["body"] ?? [0, 0, 0])
+        let trunk = model.cells.filter { $0.part == "body" || $0.part.hasPrefix("leg") }
+        if !trunk.isEmpty {
+            shape.rump = (CGFloat(-(trunk.map { $0.p[2] - $0.s[2] / 2 }.min() ?? 0)), CGFloat(torso.map { $0.p[0] + $0.s[0] / 2 }.max() ?? 4))
+        }
         for name in legs {
             let leg = model.cells.filter { $0.part == name }
             guard let pivot = model.pivots[name], let sole = leg.map({ $0.p[1] - $0.s[1] / 2 }).min() else { continue }
@@ -3326,6 +3336,7 @@ final class PetSceneController {
         modelBack = shape.back
         modelFront = shape.front
         shadowHalf = shape.shadowHalf
+        modelRump = shape.rump
         neck = shape.neck
         // 뒤집는 종족과 뒤집지 않는 종족(거북) 사이로 바뀌면 새 모델에 맞춰 바로 바꾼다.
         let mirrored = mirrors
