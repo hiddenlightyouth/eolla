@@ -1113,6 +1113,49 @@ final class PetSceneController {
         }
     }
 
+    // 네 발 걸음의 박자(rate, 초당 라디안)와 다리마다 앞뒤로 흔드는 각도(swing, 라디안).
+    // 딛고 있는 발은 땅에 붙어 있어야 하므로, 발이 반 걸음에 젓는 거리가 그동안 몸이 나간 거리와 같게 다리 길이와 실제 속도로 정한다.
+    // 전에는 박자와 각도가 종족마다 정해져 있어, 강아지는 발이 몸보다 두 배 많이 저어 제자리에서 헛돌고
+    // 다리가 짧은 웰시코기는 발이 반만 저어 몸이 미끄러졌다(EOLLA-362 측정).
+    private struct Footing { var rate: CGFloat; var swing: [CGFloat] }
+    private static var footings: [String: Footing] = [:]
+    // 걸을 때 몸을 좌우로 비트는 각도. 도마뱀은 크게, 등딱지가 단단한 거북과 강아지는 조금, 고양이는 비틀지 않는다.
+    // 거북은 0.14였는데 넓은 몸이 돌며 한쪽 발만 끌려 반으로 줄였다(EOLLA-362).
+    private var walkTwist: CGFloat { key.hasPrefix("cat-") ? 0 : key.hasPrefix("dog-") ? 0.03 : key.hasPrefix("turtle-") ? 0.07 : 0.14 }
+    private func footing() -> Footing {
+        // 화면 쪽으로 달리는 장면(보물상자)은 나아가는 거리가 화면에 보이지 않아 정한 값으로 달린다.
+        if heading != nil { return Footing(rate: running ? 16 : 11, swing: [0.9, 0.9, 0.9, 0.9]) }
+        let id = "\(key) \(running ? "run" : mealWalking ? "meal" : sulky ? "sulk" : "walk")"
+        if let known = Self.footings[id] { return known }
+        let cat = key.hasPrefix("cat-"), dog = key.hasPrefix("dog-")
+        // 종족마다 다른 박자(고양이는 사뿐사뿐, 강아지는 잰걸음)를 바탕으로 두고 다리 각도를 먼저 맞춘다.
+        // 시무룩하거나 먹이로 걸어갈 때는 천천히 가므로 발도 느리게 딛는다.
+        let beat: CGFloat = running ? 16 : mealWalking || sulky ? 7 : cat ? 9 : dog ? 12 : 11
+        // 초당 나아가는 거리(칸). 바탕화면 창의 걷기, 시무룩, 달리기 속도(DesktopPetController.advanceWandering)와 먹이로 걷는 속도다.
+        // 달릴 때는 발이 조금 더 저어도 몸이 떠 있는 동안이라 헛돌아 보이지 않는다.
+        let speed = mealWalking && !running ? 5.5 : DesktopPetController.pace(runs: running, sulky: sulky) * Self.viewScale(Self.baseID(key)) / 90
+        let reach = speed * (running ? 1.05 : 1) * .pi / 2
+        let most: CGFloat = running ? 1.1 : cat ? 0.6 : 0.85
+        let side = abs(sin(modelYaw + Self.walkYawExtra + (running ? 0.2 : 0)))
+        let feet = Self.model(key).map { Self.shape(of: $0).feet } ?? []
+        guard feet.count == 4, side > 0.3, feet.allSatisfy({ $0.length > 0.5 }) else {
+            return Footing(rate: beat, swing: [0.7, 0.7, 0.7, 0.7])
+        }
+        // 몸을 비틀면 앞발은 덜 젓고 뒷발은 더 젓는다. 그만큼 다리 각도로 채운다.
+        let twist = feet.map { abs($0.x) * side * (running ? 0 : walkTwist) }
+        // 다리 각도만으로 모자라면(짧은 다리) 박자를 올리고, 다리가 너무 조금 움직이면(긴 다리로 천천히) 박자를 내린다.
+        let room = feet.indices.map { side * feet[$0].length * sin(most) - ($0 < 2 ? twist[$0] : -twist[$0]) }.min() ?? 1
+        let least = side * (feet.map(\.length).min() ?? 1) * sin(0.3)
+        let rate = min(24, reach / min(room, max(least, reach / beat)))
+        let swing = feet.indices.map { index -> CGFloat in
+            let need = reach / rate + (index < 2 ? twist[index] : -twist[index])
+            return asin(max(0, min(sin(most), need / (side * feet[index].length))))
+        }
+        let result = Footing(rate: rate, swing: swing)
+        Self.footings[id] = result
+        return result
+    }
+
     // 떨어진 꼬리는 숨기고, 다시 자랄 때는 작게 시작해 커진다.
     private func applyTail(_ now: CFTimeInterval) {
         guard let tail = parts["tail"] else { return }
@@ -1609,12 +1652,13 @@ final class PetSceneController {
         } else if walkModel {
             gait += (1 - gait) * min(1, dt * 7)
             body.eulerAngles.z = 0
+            let feet = footing()
             if running {
                 // 다다다 달린다. 발이 빨라지고 몸이 통통 튀며 뒤로 흔적이 날린다.
-                stride += dt * 16 * stridePace
+                stride += dt * feet.rate * stridePace
                 wantYaw = walkYaw(0.2)
                 for (index, name) in legs.enumerated() {
-                    parts[name]?.eulerAngles = SCNVector3(sin(stride + pair(index)) * 0.9 * gait, 0, outward(index) * 0.2 * gait)
+                    parts[name]?.eulerAngles = SCNVector3(sin(stride + pair(index)) * feet.swing[index] * gait, 0, outward(index) * 0.2 * gait)
                 }
                 body.eulerAngles.x = sin(stride * 2) * 0.04 * gait
                 body.eulerAngles.y = 0
@@ -1631,16 +1675,15 @@ final class PetSceneController {
                 // 1. 도마뱀: 다리를 옆으로 벌리고 걸음마다 몸과 꼬리를 좌우로 비튼다.
                 // 2. 고양이: 몸을 수평으로 두고 사뿐사뿐 딛는다. 몸을 비틀지 않고 꼬리는 거의 흔들지 않는다.
                 // 3. 강아지: 걸음마다 통통 튀고 꼬리를 빠르게 흔든다.
-                // 먹이로 걸어갈 때는 돌아다닐 때보다 느리게 가므로(초당 5.5칸, 돌아다니기는 9칸) 발도 그만큼 천천히 딛는다.
-                // 배고프거나 목마르면(시무룩) 발도 느릿느릿 딛는다(sulky).
+                // 발 박자와 다리 각도는 다리 길이와 걷는 속도로 정한다(footing).
                 let cat = key.hasPrefix("cat-"), dog = key.hasPrefix("dog-")
-                stride += dt * (mealWalking ? 7 : sulky ? 7 : cat ? 9 : dog ? 12 : 11) * (0.5 + 0.5 * gait) * (mealWalking ? 1 : stridePace)
+                stride += dt * feet.rate * (0.5 + 0.5 * gait) * (mealWalking ? 1 : stridePace)
                 wantYaw = walkYaw()
                 for (index, name) in legs.enumerated() {
-                    parts[name]?.eulerAngles = SCNVector3(sin(stride + pair(index)) * (cat ? 0.55 : dog ? 0.75 : 0.7) * gait, 0, outward(index) * (cat || dog ? 0.1 : 0.3) * gait)
+                    parts[name]?.eulerAngles = SCNVector3(sin(stride + pair(index)) * feet.swing[index] * gait, 0, outward(index) * (cat || dog ? 0.1 : 0.3) * gait)
                 }
                 body.eulerAngles.x = 0
-                body.eulerAngles.y = sin(stride) * (cat ? 0 : dog ? 0.03 : 0.14) * gait
+                body.eulerAngles.y = sin(stride) * walkTwist * gait
                 body.position.y = (dog ? abs(sin(stride)) * 0.5 : (1 - cos(stride * 2)) / 2 * (cat ? 0.12 : 0.4)) * gait
                 parts["tail"]?.eulerAngles.y = (dog && !sulky ? sin(t * 18) * 0.35 : -sin(stride) * (cat ? 0.08 : 0.35)) * gait
                 // 고개를 숙이면 뒤통수가 들려 목이 몸통에서 떨어져 보인다. 걸음에 맞춰 아주 조금만 끄덕인다.
@@ -2607,6 +2650,8 @@ final class PetSceneController {
         var back: CGFloat = 0, front: CGFloat = 0, shadowHalf: CGFloat = 6, neck = SCNVector3Zero
         // 몸통 블록이 빈틈없이 채운 가장 큰 상자(몸통 부위 좌표). 자세를 이을 때 다른 몸통을 이 안에 숨긴다(beginMorph).
         var core: (lo: SIMD3<Float>, hi: SIMD3<Float>)?
+        // 다리(legs 순서)마다 관절에서 발바닥까지의 길이와 발의 가로 자리. 걸음 폭을 정한다(footing).
+        var feet: [(length: CGFloat, x: CGFloat)] = []
     }
     private static var shapes: [String: Shape] = [:]
     private static func shape(of model: VoxelModel) -> Shape {
@@ -2645,6 +2690,12 @@ final class PetSceneController {
             shape.neck = SCNVector3(0, CGFloat((bottom + top) / 2 - (near + far) / 2 - forward), CGFloat(front - 1 - low))
         }
         shape.core = coreBox(torso, pivot: model.pivots["body"] ?? [0, 0, 0])
+        for name in legs {
+            let leg = model.cells.filter { $0.part == name }
+            guard let pivot = model.pivots[name], let sole = leg.map({ $0.p[1] - $0.s[1] / 2 }).min() else { continue }
+            let xs = leg.map(\.p[0])
+            shape.feet.append((CGFloat(pivot[1] - sole), CGFloat((xs.min() ?? 0) + (xs.max() ?? 0)) / 2))
+        }
         shapes[model.id] = shape
         return shape
     }
