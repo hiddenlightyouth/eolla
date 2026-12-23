@@ -317,7 +317,7 @@ enum PetOutfits {
     // 흔들리는 마디(모자 끝, 방울)는 따로 합친 노드(sway-0부터)로 매달고, 장면이 joints를 보고 찾아 흔든다(EOLLA-302).
     static func node(_ outfit: PetOutfit, base: VoxelModel, size: PetOutfitSize = .medium) -> (node: SCNNode, joints: [PetSwayJoint])? {
         let key = "\(outfit.id)/\(base.id)/\(size.rawValue)"
-        if let ready = templates[key] { return ready.map { ($0.node.clone(), $0.joints) } }
+        if let ready = templates[key] { return ready.map { ($0.node.sceneCopy(), $0.joints) } }
         let made: (node: SCNNode, joints: [PetSwayJoint])? = layout(outfit, base: base, scale: size.scale).map { shape, origin in
             let node = assemble(shape, origin: origin, flatten: true)
             node.name = "outfit"
@@ -325,7 +325,7 @@ enum PetOutfits {
             return (node, swayJoints(shape))
         }
         templates[key] = .some(made)
-        return made.map { ($0.node.clone(), $0.joints) }
+        return made.map { ($0.node.sceneCopy(), $0.joints) }
     }
 
     private static var templates: [String: (node: SCNNode, joints: [PetSwayJoint])?] = [:]

@@ -217,9 +217,9 @@ struct FoodModel: Decodable {
 
     private static var templates: [String: SCNNode] = [:]
 
-    // 같은 색 칸을 한 재질로 묶고 노드 하나로 합친다. 조명은 받되 클릭 판정에서는 빠진다(PetEffects.foodMask).
+    // 같은 색 칸을 한 재질로 묶고 노드 하나로 합친다. 장면마다 도형을 따로 갖는다(sceneCopy). 조명은 받되 클릭 판정에서는 빠진다(PetEffects.foodMask).
     func node() -> SCNNode {
-        if let ready = Self.templates[id] { return ready.clone() }
+        if let ready = Self.templates[id] { return ready.sceneCopy() }
         let group = SCNNode()
         var materials: [String: SCNMaterial] = [:]
         for cell in cells {
@@ -240,7 +240,7 @@ struct FoodModel: Decodable {
         let merged = group.flattenedClone()
         merged.categoryBitMask = PetEffects.foodMask
         Self.templates[id] = merged
-        return merged.clone()
+        return merged.sceneCopy()
     }
 }
 
@@ -3069,6 +3069,15 @@ final class PetSceneController {
         morphTracks.removeAll()
     }
 
+    // 이어 줄 앞 부위를 앞 몸이 장면에 있는 동안 먼저 뗀다. 앞 몸을 떼기 전에 부른다(rebuild).
+    // SceneKit은 장면 안의 변경은 모아 두었다가 커밋할 때 하고, 장면 밖 노드의 변경은 그 자리에서 바로 한다. 자세를 잇는 도중(0.16초에서 0.42초)에
+    // 자세가 또 바뀌면 finishMorph가 부위를 몸에 도로 붙이는 일은 아직 밀려 있는데, 앞 몸을 뗀 뒤에 그 부위를 새 몸으로 옮기면 떼기만 먼저 실행된다.
+    // 그러면 한 노드가 두 부모에 붙어(child is already inserted in a tree) 장면 트리가 어긋나고 다음 커밋에서 앱이 죽었다(EOLLA-325, macOS 27.0 VM에서 재현).
+    private func detach(_ source: MorphSource) {
+        for name in Self.morphParts where source.seen[name] != nil { source.nodes[name]?.removeFromParentNode() }
+        for extra in source.extras { extra.node.removeFromParentNode() }
+    }
+
     private func beginMorph(from source: MorphSource, id: String) {
         finishMorph()
         guard let model = Self.model(id) else { return }
@@ -3137,8 +3146,9 @@ final class PetSceneController {
         func adopt(_ node: SCNNode, keepOutfit: Bool = false) {
             node.removeAllActions()
             node.removeAllAnimations()
-            if !keepOutfit { for child in node.childNodes where child.name == "outfit" { child.removeFromParentNode() } }
+            // 먼저 장면에 붙이고 나서 치장을 뗀다. 장면 밖 노드는 바로 바뀌어 앞서 넘긴 변경과 순서가 어긋난다(detach).
             body.addChildNode(node)
+            if !keepOutfit { for child in node.childNodes where child.name == "outfit" { child.removeFromParentNode() } }
         }
         let hidden: Float = 0.9
         let bodyDelay: Float = dog && !standing ? 0.1 : 0
@@ -3352,6 +3362,7 @@ final class PetSceneController {
     private func rebuild(_ id: String, sitting: Bool = false, captured: MorphSource? = nil) {
         let source = captured ?? (sitting && canMorph(into: id) ? captureMorph() : nil)
         finishMorph()
+        if let source { detach(source) }
         let sit = source != nil
         fitted = nil
         // 멈춘 장면은 presentation이 갱신되지 않아 머리 자리가 마지막으로 그린 때의 값이다. 그 값으로 맞추면 높이가 틀어지므로(EOLLA-261) 이어 주지 않는다.
