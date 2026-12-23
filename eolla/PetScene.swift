@@ -949,6 +949,8 @@ final class PetSceneController {
     private var shadowShown: CGFloat = 0
     // 시선이 정한 고개의 바탕 자세. 쓰다듬는 동안은 시선을 고르지 않으므로 그 전 값을 둔다.
     private var gazeRest = SCNVector3Zero
+    // 앉은 자세에 더하는 버릇, 갸웃, 쓰다듬기의 쪽(1 그대로, -1 좌우를 바꿈). 하는 도중에 거울상이 바뀌면 뒤집어, 화면에서는 하던 쪽으로 이어진다(turnOver).
+    private var poseSide: CGFloat = 1
     // 바탕 자세 위에 더한 고개 각도(버릇, 기뻐서 갸웃). 고개에 동작이 걸린 동안 바탕 자세를 되찾는 데 쓴다.
     private var headExtra = SCNVector3Zero
     // 맥북 치는 꼬리 흔들림. 치기와 생각을 오갈 때 튀지 않게 옮긴다.
@@ -968,6 +970,8 @@ final class PetSceneController {
     private var workShown: PetWork?
     private var workOut: WorkAngles = (SCNVector3Zero, SCNVector3Zero, SCNVector3Zero, 0)
     private var workSwitch: (from: WorkAngles, at: CFTimeInterval, length: CGFloat)?
+    // 맥북 쪽으로 돌아앉는 중이라 거울상이 아직 반대쪽이면 참이다. 그동안은 자세를 좌우로 바꿔 넣어, 화면에는 처음부터 다 돌아앉았을 때의 쪽으로 보인다.
+    private var workAway = false
     // 지난 프레임에 맥북 앞 자세를 맞췄는지. 아니면 다음에 맞출 때 지금 자세에서 섞기 시작한다.
     private var workPosing = false
     // 바탕화면 걸음의 빠르기 비율(DesktopPetController.stridePace). 다른 곳에서는 1이다.
@@ -1361,11 +1365,13 @@ final class PetSceneController {
         }
         if turn.scale.x != mirrorSide {
             // 걷는 중에 거울상을 바꾸면 왼발과 오른발이 서로 바뀌어 디디던 발과 비튼 몸이 한 프레임에 반대로 튀었다.
-            // 걸음 박자를 반 바퀴 옮기면 바뀐 쪽 발이 그대로 이어 딛는다. 헤엄은 양쪽 지느러미를 같이 저어 좌우가 같으므로 옮기지 않는다.
-            if keyIsWalk, !keySwims { stride += .pi }
+            // 걸음 박자를 반 바퀴 옮기면 바뀐 쪽 발이 그대로 이어 딛는다. 물범은 양쪽 지느러미를 같이 젓고 고개, 꼬리, 몸만 두 박자에 한 번 좌우로 흔들므로
+            // 한 바퀴를 옮긴다. 그러면 흔들던 쪽만 바뀐다(EOLLA-367).
+            if keyIsWalk { stride += keySwims ? 2 * .pi : .pi }
             // 갸웃한 고개(z)도 거울상에서는 반대로 보인다. 보이는 기울기가 이어지게 뒤집는다. 먹이 연출의 고개는 mealGlance가 맞춘다.
             headTilt = -headTilt
-            if mealGlance == nil, let head = parts["head"], !head.hasActions { head.eulerAngles.z = -head.eulerAngles.z }
+            if sitPosing { turnOver() }
+            else if mealGlance == nil, let head = parts["head"], !head.hasActions { head.eulerAngles.z = -head.eulerAngles.z }
             turn.scale = SCNVector3(mirrorSide, 1, 1)
             recenterWeather()
         }
@@ -1543,8 +1549,7 @@ final class PetSceneController {
             drop = nil
             yaw = turn.eulerAngles.y
             yawSpeed = 0
-            shuffling = 0
-            shuffle = 0
+            stepShuffle(0, dt: dt)
             // 음식 쪽으로 돌아설 때도 앉은 꼬리를 먼저 몸 뒤로 넘긴 뒤 거울상을 바꾼다.
             // 바로 바꾸면 옆으로 뻗은 꼬리가 한 프레임에 반대쪽으로 튀었다(2026-12-09 측정). 몸은 동작이 돌리므로 붙잡지 않는다.
             mirrorForYaw(dt: dt, want: mealFacing ?? yaw, holds: false)
@@ -1803,7 +1808,11 @@ final class PetSceneController {
             yaw += step
             yawSpeed = step / dt
         }
-        // 꼬리를 넘기느라 도는 것이 멈춰도(mirrorForYaw) 들린 몸이 한 프레임에 내려앉지 않게 세기를 이어 옮긴다.
+        stepShuffle(hopping, dt: dt)
+    }
+
+    // 돌아앉을 때의 들썩임. 꼬리를 넘기느라 도는 것이 멈추거나(mirrorForYaw) 먹이를 받아도 들린 몸이 한 프레임에 내려앉지 않게 세기를 이어 옮긴다.
+    private func stepShuffle(_ hopping: CGFloat, dt: CGFloat) {
         shuffling = Self.approach(shuffling, hopping, dt: dt, tau: 0.05)
         if shuffling < 0.01, hopping == 0 { shuffling = 0; shuffled = 0 }
         shuffle = abs(sin(shuffled / 0.2 * .pi)) * 0.4 * shuffling
@@ -3626,6 +3635,37 @@ final class PetSceneController {
         if !SCNVector3EqualToVector3(node.eulerAngles, angles) { node.eulerAngles = angles }
     }
 
+    // 좌우를 바꾼 각도. 거울상 안에서 이 각도로 두면 화면에는 바꾸기 전과 같은 쪽으로 보인다.
+    private static func mirrored(_ a: SCNVector3) -> SCNVector3 { SCNVector3(a.x, -a.y, -a.z) }
+
+    private static func mirrored(_ pose: WorkAngles) -> WorkAngles {
+        (mirrored(pose.head), mirrored(pose.armR), mirrored(pose.armL), pose.lift)
+    }
+
+    // 앉아서 돌아보다 거울상이 바뀌는 순간, 화면에 보이던 고개, 손, 꼬리, 몸 기울기가 그대로 이어지게 좌우를 바꾼다.
+    // 전에는 고개의 지금 각도만 뒤집고 바탕 자세와 버릇은 두어, 다음 프레임에 갸웃한 고개가 반대쪽으로 27도까지 꺾이고
+    // 흔들던 손이 반대쪽 손으로 옮겨 갔다. 바탕화면 펫을 빠르게 세 번 누르면 늘 보였다(EOLLA-367).
+    private func turnOver() {
+        poseSide = -poseSide
+        headRest = Self.mirrored(headRest)
+        headExtra = Self.mirrored(headExtra)
+        gazeRest = Self.mirrored(gazeRest)
+        armRest = (Self.mirrored(armRest.right), Self.mirrored(armRest.left))
+        workTail = -workTail
+        workOut = Self.mirrored(workOut)
+        if let fade = workSwitch { workSwitch = (Self.mirrored(fade.from), fade.at, fade.length) }
+        workAway.toggle()
+        if let head = parts["head"], !head.hasActions { head.eulerAngles = Self.mirrored(head.eulerAngles) }
+        if let armL = parts["armL"], let armR = parts["armR"], !armL.hasActions, !armR.hasActions {
+            (armL.eulerAngles, armR.eulerAngles) = (Self.mirrored(armR.eulerAngles), Self.mirrored(armL.eulerAngles))
+        }
+        if let tail = parts["tail"], !tail.hasActions { tail.eulerAngles = Self.mirrored(tail.eulerAngles) }
+        if !body.hasActions || !SCNVector3EqualToVector3(tiltWritten, SCNVector3Zero) {
+            tiltWritten = Self.mirrored(tiltWritten)
+            body.eulerAngles = tiltWritten
+        }
+    }
+
     // 앉은 몸(졸 때 포함)의 고개, 팔, 꼬리, 몸 기울기와 높이를 맞추고, 털을 부풀린 정도(bounce 크기 배율)를 돌려준다.
     // 시선, 졸기, 쓰다듬기, 맥북, 품종 버릇, 기지개, 기뻐서 갸웃은 서로 덮어쓰지 않고 세기(0에서 1)로 섞는다.
     // 전에는 쓰다듬기가 시작하고 끝날 때마다 animate가 자세를 0으로 되돌리고 동작을 처음부터 다시 걸어,
@@ -3645,6 +3685,7 @@ final class PetSceneController {
             workTail = tail?.eulerAngles.y ?? 0
             nodAt = -10
             yawnAt = -10
+            poseSide = 1
         }
         sitPosing = true
         // 쓰다듬기: 눈을 감고 손 쪽으로 고개를 기울이며 몸을 살살 기댄다. 꼬리를 빠르게 살랑인다. 받기 시작하면 0.25초, 끝나면 0.35초에 걸쳐 옮긴다.
@@ -3657,7 +3698,7 @@ final class PetSceneController {
         // 쓰다듬기, 맥북, 졸기가 시작되면 하던 버릇과 기지개를 0.25초에 걸쳐 거둔다.
         if quirk != nil, quirkCut == nil, livePetting || working != nil || dozing { quirkCut = now }
         if stretchAt != nil, stretchCut == nil, livePetting || working != nil { stretchCut = now }
-        let habit = quirkOffsets(now, t: t)
+        let habit = poseSide < 0 ? quirkOffsets(now, t: t).mirrored : quirkOffsets(now, t: t)
         let stretch = stretchReach(now)
         // 하품은 고개를 0.4초에 들고 0.7초 머문 뒤 0.4초에 내린다. 바탕 자세와 버릇 위에 더한다.
         // 두 번째로 누른 갸웃은 0.25초에 기울이고 0.6초 머문 뒤 0.3초에 돌아온다. 그동안은 하던 고개 자세 대신 갸웃을 보인다(섞는 비율).
@@ -3666,7 +3707,7 @@ final class PetSceneController {
         let yawn = -0.22 * Self.envelope(CGFloat(now - yawnAt), rise: 0.4, hold: 0.7, fall: 0.4) * (1 - pet)
         let nod = Self.envelope(CGFloat(now - nodAt), rise: 0.25, hold: 0.6, fall: 0.3) * (1 - pet)
         func nodded(_ angles: SCNVector3) -> SCNVector3 {
-            nod > 0 ? Self.mix(angles, SCNVector3(0, 0, -0.2), nod) : angles
+            nod > 0 ? Self.mix(angles, SCNVector3(0, 0, -0.2 * poseSide), nod) : angles
         }
         let roaming = liveMood.roams && !still && !dozing
         // 바라보는 쪽과 고개의 바탕 자세. 맥북 앞에서는 화면 쪽으로 돌아 앉는다. 옆으로 많이 돌면 눈이 옆얼굴에 붙어 어색하고 맥북에 몸이 가린다.
@@ -3683,10 +3724,12 @@ final class PetSceneController {
             let pitch = gaze.pitch * (sulky ? 0.4 : 1) + (liveMood == .rainy ? -0.08 : 0) + (liveMood == .cold ? 0.1 : 0) + (sulky ? 0.16 + sigh : 0)
             gazeRest = SCNVector3(pitch, 0, headTilt * (sulky ? 0.5 : 1))
         }
+        // 기뻐하면 고개를 갸웃했다가 돌아온다. 쓰다듬는 동안은 이미 기울이고 있다.
+        let cheer = 0.22 * Self.envelope(CGFloat(now - happyAt), rise: 0.3, hold: 0.6, fall: 0.3) * (1 - pet) * poseSide
         var goal = dozing ? SCNVector3(0.22, 0, 0) : roaming ? gazeRest : SCNVector3Zero
         var rate: (x: CGFloat, y: CGFloat, z: CGFloat) = dozing ? (3, 8, 3) : roaming ? (sulky ? 3 : 5, 8, 4) : (4, 8, 4)
         if pet > 0 {
-            let lean = SCNVector3(-0.06, 0, 0.2 + sin(t * 3.2) * 0.06)
+            let lean = SCNVector3(-0.06, 0, (0.2 + sin(t * 3.2) * 0.06) * poseSide)
             goal = SCNVector3(goal.x + (lean.x - goal.x) * pet, goal.y * (1 - pet), goal.z + (lean.z - goal.z) * pet)
             rate = (rate.x + (8 - rate.x) * pet, 8, rate.z + (8 - rate.z) * pet)
         }
@@ -3701,11 +3744,13 @@ final class PetSceneController {
                 workOut = (head?.eulerAngles ?? SCNVector3Zero, armL?.eulerAngles ?? SCNVector3Zero, armR?.eulerAngles ?? SCNVector3Zero, 0)
                 workSwitch = (workOut, now, 0.3)
             }
+            let away = mirrors && wantYaw * mirrorSide < -0.10
+            if !workPosing { workAway = away }
             workPosing = true
-            let pose = workPose(working, t: t, now: now, typing: !livePetting)
+            let pose = workPose(working, t: t, now: now, typing: !livePetting, away: away)
             workTail = Self.approach(workTail, pose.tail, dt: dt, tau: 0.06)
             workLift = pose.lift
-            let lean = SCNVector3(-0.06, 0, 0.2 + sin(t * 3.2) * 0.06)
+            let lean = SCNVector3(-0.06, 0, (0.2 + sin(t * 3.2) * 0.06) * poseSide)
             let paws = keyLies ? (left: SCNVector3Zero, right: SCNVector3Zero) : keyUndulates ? (left: SCNVector3(Self.sealReach, Self.sealTwist, Self.sealFold), right: SCNVector3(Self.sealReach, -Self.sealTwist, -Self.sealFold)) : keySwims ? (left: SCNVector3(0, Self.flipperFold, 0), right: SCNVector3(0, -Self.flipperFold, 0)) : (left: SCNVector3(-0.7, 0, 0), right: SCNVector3(-0.7, 0, 0))
             headRest = Self.mix(pose.head, lean, pet)
             // 갸웃하는 도중에 맥북을 넣어도 바탕 자세를 되찾게 더한 각도를 적어 둔다.
@@ -3723,8 +3768,6 @@ final class PetSceneController {
                     headRest = SCNVector3(head.eulerAngles.x - headExtra.x, head.eulerAngles.y - headExtra.y, head.eulerAngles.z - headExtra.z)
                 } else {
                     headRest = Self.approach(headRest, goal, rate: rate, dt: dt)
-                    // 기뻐하면 고개를 갸웃했다가 돌아온다. 쓰다듬는 동안은 이미 기울이고 있다.
-                    let cheer = 0.22 * Self.envelope(CGFloat(now - happyAt), rise: 0.3, hold: 0.6, fall: 0.3) * (1 - pet)
                     let shown = nodded(SCNVector3(headRest.x + habit.head.x + yawn, headRest.y + habit.head.y, headRest.z + habit.head.z + cheer))
                     headExtra = SCNVector3(shown.x - headRest.x, shown.y - headRest.y, shown.z - headRest.z)
                     Self.orient(head, to: shown)
@@ -3746,17 +3789,17 @@ final class PetSceneController {
         if roaming {
             if now >= tailFlickAt + 0.5 { tailFlickAt = now + .random(in: 5...12) * (sulky ? 2 : 1) }
             let x = CGFloat(now - tailFlickAt)
-            flick = x > 0 && x < 0.5 ? sin(x / 0.5 * .pi * 2) * 0.12 : 0
+            flick = x > 0 && x < 0.5 ? sin(x / 0.5 * .pi * 2) * 0.12 * poseSide : 0
         }
         if let tail, !tail.hasActions {
             let own = workTail + flick + habit.tail
-            let wag = sin(t * 10) * 0.22
+            let wag = sin(t * 10) * 0.22 * poseSide
             tail.eulerAngles.y = own + (wag - own) * pet
             if keyUndulates { tail.eulerAngles.x = habit.tailUp }
             if tail.eulerAngles.z != habit.tailRoll { tail.eulerAngles.z = habit.tailRoll }
         }
         // 몸 기울기와 높이. 바뀔 때만 써서 몸에 건 동작(추위 떨림)을 덮지 않는다.
-        let tilt = SCNVector3(habit.tilt.x, habit.tilt.y, habit.tilt.z + sin(t * 3.2) * 0.04 * pet)
+        let tilt = SCNVector3(habit.tilt.x, habit.tilt.y, habit.tilt.z + sin(t * 3.2) * 0.04 * pet * poseSide)
         if !SCNVector3EqualToVector3(tilt, tiltWritten) {
             body.eulerAngles = tilt
             tiltWritten = tilt
@@ -3766,6 +3809,8 @@ final class PetSceneController {
             body.position.y = lift
             liftWritten = lift
         }
+        // 하던 것이 모두 끝나면 다음 버릇과 갸웃은 정한 쪽으로 한다.
+        if quirk == nil, pet == 0, nod == 0, cheer == 0, flick == 0 { poseSide = 1 }
         return habit.puff
     }
 
@@ -4005,8 +4050,12 @@ final class PetSceneController {
     private func restPose(over seconds: TimeInterval) {
         // 고개와 팔도 같이 내린다. 버릇이나 쓰다듬기 도중에 먹이를 받으면 전에는 한 프레임에 0으로 돌아갔다(EOLLA-304).
         let names = ["legFL", "legFR", "legBL", "legBR", "tail", "head", "armL", "armR"]
+        untuckTail()
+        defer { tuckTail() }
         let angles = names.reduce(into: [String: SCNVector3]()) { $0[$1] = parts[$1]?.eulerAngles }
         let lifted = body.position.y, tilted = body.eulerAngles
+        // 돌아앉느라 꼬리를 넘기던 중이면 넘긴 만큼은 빼고 내린 뒤 다시 얹는다. 전에는 넘긴 각도에 한 번 더 더해져
+        // 돌아앉다가 먹이를 받으면 꼬리가 한 프레임에 2라디안까지 튀었다(EOLLA-367).
         resetPose()
         func eased(_ action: SCNAction) -> SCNAction {
             action.timingMode = .easeInEaseOut
@@ -4076,6 +4125,18 @@ final class PetSceneController {
         var tilt = SCNVector3Zero
         var lift: CGFloat = 0
         var puff: CGFloat = 1
+
+        // 좌우를 바꾼 버릇(poseSide).
+        var mirrored: Habit {
+            var other = self
+            other.head = PetSceneController.mirrored(head)
+            other.armL = PetSceneController.mirrored(armR)
+            other.armR = PetSceneController.mirrored(armL)
+            other.tail = -tail
+            other.tailRoll = -tailRoll
+            other.tilt = PetSceneController.mirrored(tilt)
+            return other
+        }
     }
 
     private func quirkOffsets(_ now: CFTimeInterval, t: CGFloat) -> Habit {
@@ -4783,10 +4844,11 @@ final class PetSceneController {
     // 자세는 그때그때 바로 정하고, 바뀌면(치기, 빨리, 생각 사이) 그때 보이던 자세에서 0.2초에 걸쳐 섞어 옮긴다(workSwitch).
     // 치는 손은 빠른 박자도 그대로 보이게 직접 넣으므로, 전에는 생각하다 다시 칠 때 앞발이 한 프레임에 0.7에서 1라디안,
     // 빨리 치다 보통으로 칠 때 박자가 달라 0.4라디안 튀었다(EOLLA-304 측정). typing이 아니면(쓰다듬는 동안) 화면에 글자가 오르지 않는다.
-    private func workPose(_ work: PetWork, t: CGFloat, now: CFTimeInterval, typing: Bool) -> (head: SCNVector3, armL: SCNVector3, armR: SCNVector3, lift: CGFloat, tail: CGFloat) {
-        if work != workShown {
+    private func workPose(_ work: PetWork, t: CGFloat, now: CFTimeInterval, typing: Bool, away: Bool) -> (head: SCNVector3, armL: SCNVector3, armR: SCNVector3, lift: CGFloat, tail: CGFloat) {
+        if work != workShown || away != workAway {
             workSwitch = (workOut, now, 0.2)
             workShown = work
+            workAway = away
         }
         var pose: WorkAngles
         var tail: CGFloat = 0
@@ -4830,6 +4892,7 @@ final class PetSceneController {
             nextScribble = now + (work == .fast ? 0.1 : 0.28)
             laptop?.scribble()
         }
+        if away { (pose, tail) = (Self.mirrored(pose), -tail) }
         if let fade = workSwitch {
             let w = Self.smoothstep(CGFloat(now - fade.at) / fade.length)
             if w < 1 {
