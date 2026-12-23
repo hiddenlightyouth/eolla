@@ -10,9 +10,17 @@ struct HabitatStyle {
     static let gold = Color(red: 0.93, green: 0.76, blue: 0.39)
     // 되돌리기 같은 초기화 동작에만 쓰는 붉은색.
     static let danger = Color(red: 0.95, green: 0.42, blue: 0.40)
-    // 관리 창의 처음 크기이자 가장 작은 크기. 종족이 늘어 도감이 비좁아져 850x610에서 키웠다(사용자 결정, 2026-11-14).
+    // 관리 창의 처음 크기이자 가장 작은 크기. 메뉴 막대와 Dock을 뺀 자리가 이보다 낮은 화면에서는 높이만 그만큼 낮춘다(PetWindowFit, EOLLA-371). 종족이 늘어 도감이 비좁아져 850x610에서 키웠다(사용자 결정, 2026-11-14).
     // 창은 이보다 크게 늘릴 수 있고, 늘리면 무대의 펫이 함께 커진다.
     static let window = CGSize(width: 1000, height: 700)
+    // 낮은 화면에서 줄이는 한계. 튜토리얼 카드(약 530)가 잘리지 않는 높이다.
+    static let lowestHeight: CGFloat = 560
+    static func minHeight(in room: CGFloat) -> CGFloat { min(window.height, max(lowestHeight, room.rounded(.down))) }
+    // 창을 만들기 전에 어림하는 높이. 창이 생기면 PetWindowFit이 그 창의 제목 막대와 화면으로 다시 정한다.
+    static var startHeight: CGFloat {
+        guard let room = NSScreen.main?.visibleFrame.height else { return window.height }
+        return minHeight(in: room - NSWindow.frameRect(forContentRect: .zero, styleMask: .titled).height)
+    }
 }
 
 // feedback은 피드백 보내기(EOLLA-213). 설정이나 메뉴 막대에서 연다.
@@ -35,6 +43,8 @@ struct ContentView: View {
     @State private var feedbackReturn: PetHomePage?
     // 관리 창이 화면에 보이는지. 보이지 않는 동안은 유리 효과를 만들지 않는다(petGlass, EOLLA-268).
     @State private var windowVisible = true
+    // 창의 가장 작은 높이. 보통 700이고 낮은 화면에서만 줄어든다(PetWindowFit).
+    @State private var minHeight = HabitatStyle.startHeight
 
     var body: some View {
         ZStack {
@@ -45,7 +55,8 @@ struct ContentView: View {
                 ZStack(alignment: .bottomLeading) {
                     // 창을 늘리면 무대도 같은 비율로 커진다. 왼쪽 글 묶음(444까지)은 그대로 두고 남은 자리의 가운데에 선다.
                     GeometryReader { proxy in
-                        let scale = max(1, min((proxy.size.width - 460) / Self.stageSize.width, (proxy.size.height - 140) / Self.stageSize.height))
+                        // 1000x700에서 1배다. 낮은 화면에서 창이 700보다 낮으면 무대도 줄여 위아래가 잘리지 않게 한다(EOLLA-371).
+                        let scale = max(0.7, min((proxy.size.width - 460) / Self.stageSize.width, (proxy.size.height - 140) / Self.stageSize.height))
                         habitat(scale: scale).frame(maxWidth: .infinity, maxHeight: .infinity)
                             .padding(.leading, 444).padding(.trailing, 16).padding(.top, 36)
                     }
@@ -96,7 +107,8 @@ struct ContentView: View {
         .background { HabitatSurface() }
         .containerBackground(.clear, for: .window)
         .preferredColorScheme(.dark)
-        .frame(minWidth: HabitatStyle.window.width, maxWidth: .infinity, minHeight: HabitatStyle.window.height, maxHeight: .infinity)
+        .frame(minWidth: HabitatStyle.window.width, maxWidth: .infinity, minHeight: minHeight, maxHeight: .infinity)
+        .background { PetWindowFit(minHeight: $minHeight) }
     }
 
     // 위쪽 줄: 오른쪽에 둥근 유리 버튼(내 펫, 아이템, 도감, 이벤트, 상점, 설정, 공유). 도움말은 뺐다(사용자 결정, 2026-11-17).
@@ -197,7 +209,7 @@ struct ContentView: View {
         .frame(width: Self.stageSize.width * scale, height: Self.stageSize.height * scale)
     }
 
-    // 가장 작은 창에서의 무대 크기. 왼쪽 글 묶음(40에서 360)의 유리 버튼과 겹치지 않는 폭이다. 겹치면 유리가 장면이 그려질 때마다 다시 합성된다.
+    // 1000x700 창에서의 무대 크기. 왼쪽 글 묶음(40에서 360)의 유리 버튼과 겹치지 않는 폭이다. 겹치면 유리가 장면이 그려질 때마다 다시 합성된다.
     private static let stageSize = CGSize(width: 540, height: 560)
 
     // 왼쪽 위 글 묶음. 함께한 시간(작게), 이름(크게), 지금 상태(기호와 짧은 낱말) 순서다.
