@@ -1226,6 +1226,14 @@ final class PetSceneController {
     // 정면에서는 좌우가 거의 같아서 바뀌는 게 보이지 않는다. 옆으로 뻗은 꼬리만 반대쪽으로 튀므로,
     // 앉은 모델은 도는 동안 꼬리를 몸 뒤로 넘겼다가(tuck) 돌아선 쪽으로 다시 내민다. 걷기 모델은 꼬리가 뒤로 곧아서 그대로 바꾼다.
     // 정면 부근의 작은 흔들림에는 바꾸지 않는다(0.10라디안을 넘어야 바꾼다).
+    //
+    // 거북은 뒤집지 않고 그대로 돌린다(EOLLA-359). 등 위 나무, 산호, 등 위 친구와 등딱지 무늬가 좌우가 달라, 뒤집는 프레임에 반대쪽으로 순간 이동했다.
+    // 거북은 머리, 팔, 꼬리가 모두 몸 가운데 줄을 기준으로 좌우가 같아서 반대쪽에서 봐도 떨어져 보이는 곳이 없다.
+    private static func mirrors(_ id: String) -> Bool { !id.hasPrefix("turtle-") }
+    // 지금 모델을 뒤집는지. 모델을 만들 때 정한다(rebuild).
+    private var mirrors = true
+    // 화면에서 보고 있는 쪽(오른쪽 1, 왼쪽 -1).
+    private var seenSide: CGFloat { mirrors ? mirrorSide : turn.eulerAngles.y < 0 ? -1 : 1 }
     private var mirrorSide: CGFloat = 1
     // 꼬리를 넘긴 정도(0에서 1). tuckRamp가 일정한 빠르기로 오가고 tuck은 그 처음과 끝을 부드럽게 한 값이다.
     // 전에는 목표로 지수처럼 다가가 첫 프레임에 40도 가까이 돌았고, 85%만 넘긴 채 거울상을 바꿔 꼬리 끝이 40px쯤 튀었다(2026-12-09 측정).
@@ -1253,8 +1261,8 @@ final class PetSceneController {
         let angle = turn.eulerAngles.y
         var side = mirrorSide
         if angle < -0.10 { side = -1 }
-        if angle > 0.10 { side = 1 }
-        if let dt, let want, tucksTail {
+        if angle > 0.10 || !mirrors { side = 1 }
+        if let dt, let want, mirrors, tucksTail {
             // 반대쪽으로 돌기 시작하면 꼬리부터 몸 바로 뒤로 넘기고, 다 넘어간 뒤에 거울상을 바꾼다.
             // 몸 바로 뒤로 간 꼬리는 거울상을 바꿔도 같은 자리이고, 정면을 보는 몸에 가려 거의 보이지 않는다.
             let turning = (want < -0.10 && mirrorSide > 0) || (want > 0.10 && mirrorSide < 0)
@@ -1871,7 +1879,7 @@ final class PetSceneController {
         let whole = worldBounds(), bounds = worldBounds(excludingTail: true)
         // 꼬리가 몸 밖으로 더 나온 쪽. 꼬리가 없거나 숨었으면 바라보는 쪽의 반대다.
         let right = whole.maxX - bounds.maxX, left = bounds.minX - whole.minX
-        let side: CGFloat = max(right, left) > 0.5 ? (right >= left ? 1 : -1) : -turn.scale.x
+        let side: CGFloat = max(right, left) > 0.5 ? (right >= left ? 1 : -1) : -seenSide
         let aspect = view.map { $0.bounds.width / max(1, $0.bounds.height) } ?? 1.2
         let half = lens.orthographicScale * aspect - (PetEffects.thoughtHalf + 0.3) * size
         let x = min(camera.position.x + half, max(camera.position.x - half, (side > 0 ? bounds.maxX : bounds.minX) + side * 1.5 * size))
@@ -3250,6 +3258,10 @@ final class PetSceneController {
         modelFront = shape.front
         shadowHalf = shape.shadowHalf
         neck = shape.neck
+        // 뒤집는 종족과 뒤집지 않는 종족(거북) 사이로 바뀌면 새 모델에 맞춰 바로 바꾼다.
+        let mirrored = mirrors
+        mirrors = Self.mirrors(id)
+        if mirrored != mirrors { mirrorForYaw() }
         // 프레임 구동 중에는 방향을 바로 바꾸지 않고 천천히 돌아선다. 처음 그릴 때와 움직임 줄이기에서는 바로 맞춘다.
         if !driving || !hasYaw {
             yaw = restYaw(id)
@@ -4264,7 +4276,7 @@ final class PetSceneController {
             }
             if let probe = mealProbe {
                 probe.turn.eulerAngles = SCNVector3(0.22, walkYaw, 0)
-                probe.turn.scale = SCNVector3(side, 1, 1)
+                probe.turn.scale = SCNVector3(mirrors ? side : 1, 1, 1)
                 // 부모가 없는 측정 노드의 좌표를 장면 좌표로 쓴다.
                 bounds = Self.bounds(of: probe.parts, relativeTo: nil)
             }
@@ -4524,7 +4536,7 @@ final class PetSceneController {
             settled.eulerAngles = SCNVector3(turn.eulerAngles.x, workSide * modelYaw * Self.workTurn, turn.eulerAngles.z)
             level.eulerAngles = SCNVector3(turn.eulerAngles.x, 0, turn.eulerAngles.z)
             var q = settled.simdOrientation.inverse * level.simdOrientation
-            let m = Float(workSide)
+            let m = mirrors ? Float(workSide) : 1
             q = simd_quatf(ix: q.imag.x, iy: q.imag.y * m, iz: q.imag.z * m, r: q.real)
             node.simdOrientation = q * node.simdOrientation
             let front = zs.max() ?? 0
@@ -4782,7 +4794,7 @@ final class PetSceneController {
         if sitting && keyIsWalk {
             show(Self.baseID(key))
             let rest = restYaw(key) * (liveMood.roams && !still ? 0.75 : 1)
-            let want = rest * mirrorSide >= 0 || abs(rest) <= 0.10 ? rest : -rest
+            let want = rest * seenSide >= 0 || abs(rest) <= 0.10 ? rest : -rest
             // 반대면 바라보는 쪽도 먹던 쪽으로 잠시 붙잡는다. 붙잡지 않으면 프레임 구동이 곧바로 화면 가운데 쪽으로 돌아앉혔다.
             if want != rest {
                 facing = -facing
