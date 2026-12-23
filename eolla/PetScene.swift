@@ -745,6 +745,11 @@ final class PetSceneController {
     private static let stand: CGFloat = -1.5
     private static let headTurn: CGFloat = 1.38
     private var yaw: CGFloat = 0
+    // 앉은 채 돌아볼 때의 도는 빠르기(초당 라디안), 돈 각도, 들썩이는 세기(0에서 1)와 높이(stepTurn).
+    private var yawSpeed: CGFloat = 0
+    private var shuffled: CGFloat = 0
+    private var shuffling: CGFloat = 0
+    private var shuffle: CGFloat = 0
     private var hasYaw = false
     // 바탕화면에서 바라보는 쪽. 1이면 오른쪽, -1이면 왼쪽이다. 관리 창과 메뉴 막대에서는 1이다.
     // 놓인 자리에 따라 화면 가운데 쪽을 본다. 화면 왼쪽에 놓이면 오른쪽을, 오른쪽에 놓이면 왼쪽을 본다.
@@ -1091,6 +1096,9 @@ final class PetSceneController {
             plop = nil
             bounce.position = SCNVector3Zero
             bounce.scale = SCNVector3(1, 1, 1)
+            yawSpeed = 0
+            shuffling = 0
+            shuffle = 0
             breathDepth = 0
             crouch = 1
             stretchAt = nil
@@ -1338,6 +1346,7 @@ final class PetSceneController {
                 } else if holds {
                     let limit: CGFloat = mirrorSide > 0 ? -0.10 : 0.10
                     yaw += limit - angle
+                    yawSpeed = 0
                     turn.eulerAngles.y = limit
                 }
             }
@@ -1533,6 +1542,9 @@ final class PetSceneController {
             // 떨어지던 중에 먹기 시작하면 남은 높이는 평소처럼 천천히 내린다.
             drop = nil
             yaw = turn.eulerAngles.y
+            yawSpeed = 0
+            shuffling = 0
+            shuffle = 0
             // 음식 쪽으로 돌아설 때도 앉은 꼬리를 먼저 몸 뒤로 넘긴 뒤 거울상을 바꾼다.
             // 바로 바꾸면 옆으로 뻗은 꼬리가 한 프레임에 반대쪽으로 튀었다(2026-12-09 측정). 몸은 동작이 돌리므로 붙잡지 않는다.
             mirrorForYaw(dt: dt, want: mealFacing ?? yaw, holds: false)
@@ -1740,7 +1752,7 @@ final class PetSceneController {
         stepTears(now, walking: walkModel)
         // 발을 짚은 뒤에 방향을 바꾼다. 첫 프레임부터 빠르게 돌아서면 발이 미끄러져 보인다.
         // 손으로 돌려 본 동안은 스스로 둘러보며 몸을 돌리지 않는다. 끄는 손과 다른 쪽으로 돌면 손에 붙어 있지 않은 것처럼 보였다(EOLLA-291).
-        if !spinActive { yaw += (wantYaw - yaw) * min(1, dt * 6) * turnWeight }
+        stepTurn(to: wantYaw, dt: dt, weight: turnWeight)
         if boostUntil > 0, now > boostUntil { boostUntil = 0; refreshFrameRate() }
         let follow = min(1, dt * 5)
         leanNow = CGPoint(x: leanNow.x + (lean.x - leanNow.x) * follow, y: leanNow.y + (lean.y - leanNow.y) * follow)
@@ -1771,6 +1783,30 @@ final class PetSceneController {
         placeShadow(height: max(0, height), hidden: false, faint: held, dt: dt)
         // 몸과 고개를 모두 옮긴 뒤에 치장의 흔들리는 마디를 따라오게 한다.
         stepSway(dt: dt)
+    }
+
+    // 바라볼 쪽으로 몸을 돌린다. 앉아서 돌아볼 때는 천천히 돌기 시작해 가운데서 빨라지고 천천히 멈추며,
+    // 0.2라디안 돌 때마다 엉덩이를 한 번 살짝 들썩여 자리를 옮겨 앉는다. 전에는 첫 프레임이 가장 빨라 회전판 위의 인형처럼 휙 돌았다(EOLLA-366).
+    // 걷기, 들림, 잠은 전처럼 바로 돌기 시작한다. 그때의 빠르기를 이어받아 앉으므로 앉는 순간 도는 빠르기가 끊기지 않는다.
+    private func stepTurn(to want: CGFloat, dt: CGFloat, weight: CGFloat) {
+        var hopping: CGFloat = 0
+        if spinActive || dt <= 0 {
+            yawSpeed = 0
+        } else if sitPosing {
+            let before = yaw
+            Self.follow(&yaw, to: want, velocity: &yawSpeed, time: 0.26, dt: dt * weight)
+            // 조금 고쳐 앉는 정도(시선이 조금 바뀔 때)로는 들썩이지 않는다. 자세를 잇는 동안도 들썩이지 않는다.
+            if morphTracks.isEmpty { hopping = Self.smoothstep((abs(yawSpeed) * weight - 0.2) / 0.5) }
+            shuffled += abs(yaw - before)
+        } else {
+            let step = (want - yaw) * min(1, dt * 6) * weight
+            yaw += step
+            yawSpeed = step / dt
+        }
+        // 꼬리를 넘기느라 도는 것이 멈춰도(mirrorForYaw) 들린 몸이 한 프레임에 내려앉지 않게 세기를 이어 옮긴다.
+        shuffling = Self.approach(shuffling, hopping, dt: dt, tau: 0.05)
+        if shuffling < 0.01, hopping == 0 { shuffling = 0; shuffled = 0 }
+        shuffle = abs(sin(shuffled / 0.2 * .pi)) * 0.4 * shuffling
     }
 
     // 지금 보이는 몸(이어 주는 앞 부위 포함)의 가장 낮은 곳과 다 앉았을 때의 가장 낮은 곳(바닥). 둘 다 sway 좌표다.
@@ -3768,7 +3804,7 @@ final class PetSceneController {
         let y = crouch * (1 + breath) * (1 + 0.06 * stretch) * hop.squash * puffed * (1 - sagged)
         let xz = (1 + breath * 0.6) * (1 - 0.015 * stretch) * (1 + (1 - hop.squash) * 0.5) * puffed * (1 + sagged * 0.5)
         Self.resize(bounce, to: SCNVector3(xz, y, xz))
-        Self.place(bounce, at: SCNVector3(0, hop.height, 0))
+        Self.place(bounce, at: SCNVector3(0, hop.height + shuffle, 0))
     }
 
     // 눈 오는 날의 폴짝. 눈이 오기 시작하면 신나서 두 번 뛰고(animate), 그 뒤로는 4에서 24초마다 한 번 뛴다.
