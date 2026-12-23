@@ -880,7 +880,7 @@ final class PetSceneController {
         if level == 1 {
             nodAt = CACurrentMediaTime()
         } else {
-            parts["eyesClosed"]?.runAction(.sequence([.unhide(), .wait(duration: 0.3), .hide()]))
+            shutUntil = CACurrentMediaTime() + 0.3
             setLook(displayOnly ? .front : .other, until: CACurrentMediaTime() + 1.6)
         }
     }
@@ -913,6 +913,11 @@ final class PetSceneController {
     // 전에는 고개에 동작으로 걸어, 도는 동안 버릇이 바뀐 만큼이 동작이 끝나는 프레임에 한꺼번에 나타나 고개가 4도에서 12도 튀었다(EOLLA-360).
     private var nodAt: CFTimeInterval = -10
     private var yawnAt: CFTimeInterval = -10
+    // 눈꺼풀(stepLids). 다음에 깜빡일 때, 잠깐 감아 두는 끝(시선 옮기기, 세 번째 누르기, 깜빡임), 품종 버릇과 먹이 연출이 감기는지.
+    private var blinkAt: CFTimeInterval = 0
+    private var shutUntil: CFTimeInterval = 0
+    private var habitShut = false
+    private var mealShut = false
     // 목도리도마뱀의 목도리를 펼친 정도(0에서 1). 기뻐할 때 0.2초에 펼쳐 1초까지 두었다가 0.4초에 접는다(stepFrill).
     private var frillRamp: CGFloat = 0
     // 쓰다듬는 자세의 세기(0에서 1). 받기 시작하면 0.25초, 끝나면 0.35초에 걸쳐 바뀐다(sitPose).
@@ -1483,6 +1488,7 @@ final class PetSceneController {
             }
             stepMorph(now)
             tuckTail()
+            stepLids(now)
             // 자다 깨며 켜는 기지개(startMeal)의 팔. 먹이 연출은 팔을 쓰지 않는다. 다 켜면 stepRest가 기지개를 지운다.
             // 먹이를 받아 끊긴 기지개의 팔은 restPose가 내린다.
             if stretchAt != nil, stretchCut == nil {
@@ -1673,6 +1679,7 @@ final class PetSceneController {
         if quirk != nil, walkModel || held || keyIsSleep { endQuirk(abrupt: true) }
         if !sitPosing { petRamp = 0; nodAt = -10; yawnAt = -10 }
         if upright || dropping { body.position.y = 0 }
+        stepLids(now)
         applyDroop()
         stepTears(now, walking: walkModel)
         // 발을 짚은 뒤에 방향을 바꾼다. 첫 프레임부터 빠르게 돌아서면 발이 미끄러져 보인다.
@@ -1982,7 +1989,7 @@ final class PetSceneController {
         headTilt = .random(in: -0.07...0.07)
         guard next != look else { return }
         look = next
-        if let lids = parts["eyesClosed"], lids.isHidden { lids.runAction(.sequence([.unhide(), .wait(duration: 0.1), .hide()])) }
+        shutUntil = max(shutUntil, CACurrentMediaTime() + 0.1)
     }
 
     // 화면에 담는 범위. 알에서 아기로 바뀔 때는 갑자기 바뀌지 않고 천천히 물러난다.
@@ -2255,9 +2262,9 @@ final class PetSceneController {
         defer { if !driving { stillThought() } }
         if petting != livePetting {
             livePetting = petting
-            // 앉은 몸은 쓰다듬는 자세를 sitPose가 세기로 옮기므로 눈꺼풀만 맞춘다. 알, 먹이 연출, 움직임 줄이기에서는 전처럼 기분 동작을 다시 건다.
+            // 앉은 몸은 쓰다듬는 자세를 sitPose가 세기로 옮기므로 하던 버릇만 거둔다. 알, 먹이 연출, 움직임 줄이기에서는 전처럼 기분 동작을 다시 건다.
             // 전에는 늘 기분 동작을 다시 걸어 숨쉬기가 처음부터 다시 시작하고 하던 버릇과 하품이 한 프레임에 끊겼다(EOLLA-304).
-            if driving, key != "egg", mealID == nil { pettingChanged(petting, mood: mood) } else { previousMood = nil }
+            if driving, key != "egg", mealID == nil { pettingChanged(petting) } else { previousMood = nil }
         }
         // 새 갱신이 오면 떨어지는 동안 미뤄 둔 갱신은 버린다. 아직 떨어지는 중이면 아래에서 새 값으로 다시 미룬다.
         landingUpdate = nil
@@ -3539,7 +3546,6 @@ final class PetSceneController {
         petRamp = petting ? min(1, petRamp + dt / 0.25) : max(0, petRamp - dt / 0.35)
         let pet = Self.smoothstep(petRamp)
         if livePetting { floatHeart(now) }
-        if petting { parts["eyesClosed"]?.isHidden = false }
         let working = laptop != nil ? liveWork : nil
         // 쓰다듬기, 맥북, 졸기가 시작되면 하던 버릇과 기지개를 0.25초에 걸쳐 거둔다.
         if quirk != nil, quirkCut == nil, livePetting || working != nil || dozing { quirkCut = now }
@@ -3765,9 +3771,8 @@ final class PetSceneController {
             let curled = key.hasPrefix("cat-") || key.hasPrefix("dog-")
             parts["head"]?.eulerAngles = curled ? Self.curlTilt : SCNVector3(0, 0, 0.22)
         }
-        parts["eyesClosed"]?.isHidden = !resting
-        // 쓰다듬는 동안은 눈을 감고 있으므로 깜빡이지 않는다.
-        if !reduced, !resting, !livePetting { blink() }
+        // 프레임 구동에서는 stepLids가 정한다.
+        if driving { stepLids(CACurrentMediaTime()) } else { parts["eyesClosed"]?.isHidden = !resting }
         // 들렸을 때의 흔들림과 버둥거림은 프레임 구동(tick)이 그린다.
         if mood == .held { parts["armL"]?.eulerAngles.z = -0.8; parts["armR"]?.eulerAngles.z = 0.8 }
         // 바깥 날씨: 비와 눈은 펫 둘레에 내리고(알도), 비가 오면 고개를 살짝 들어 비를 구경한다. 움직임 줄이기에서는 효과를 띄우지 않는다.
@@ -3862,7 +3867,7 @@ final class PetSceneController {
             frill.scale = frillScale
             frill.eulerAngles.x = -0.35
         }
-        parts["eyesClosed"]?.isHidden = true
+        if !driving { parts["eyesClosed"]?.isHidden = true }
         // 혀를 날름하던 도중에 동작을 지우면 혀가 나온 채 남았다.
         parts["tongue"]?.isHidden = true
     }
@@ -3963,6 +3968,7 @@ final class PetSceneController {
 
     private func quirkOffsets(_ now: CFTimeInterval, t: CGFloat) -> Habit {
         var habit = Habit()
+        habitShut = false
         guard let name = quirk else { return habit }
         guard let length = Self.quirkLength[name] else { endQuirk(); return habit }
         let p = CGFloat((now - quirkStart) / length)
@@ -3973,14 +3979,14 @@ final class PetSceneController {
         // sin만 쓰면 세기가 0에서 곧게 붙고 곧게 끝나, 빠르게 흔드는 버릇(씰룩, 꼬리 흔들기)이 시작하고 끝나는 프레임에 툭 움직였다(EOLLA-304 측정).
         let ease = sin(min(1, p) * .pi) * Self.smoothstep(min(p, 1 - p) / 0.12) * fade
         let clock = CGFloat(now - quirkStart)
-        // 끊긴 뒤에는 눈꺼풀을 건드리지 않는다. 쓰다듬기와 졸기는 눈을 감기고, 맥북을 꺼내면 끝날 때(endQuirk) 뜬다.
-        let lids = quirkCut == nil ? parts["eyesClosed"] : nil
+        // 끊긴 뒤에는 눈을 감기지 않는다. 쓰다듬기와 졸기는 stepLids가 따로 감긴다.
+        let whole = quirkCut == nil
         switch name {
         case "knead":
             // 꾹꾹이: 앞발을 번갈아 누르며 눈을 지그시 감는다.
             habit.armL.x = sin(clock * 7) * 0.32 * ease
             habit.armR.x = sin(clock * 7 + .pi) * 0.32 * ease
-            lids?.isHidden = p < 0.15 || p > 0.85
+            habitShut = whole && p >= 0.15 && p <= 0.85
             habit.head.x = 0.06 * ease
         case "wag":
             // 꼬리를 붕붕 흔들고 몸이 살짝 따라 흔들린다.
@@ -4022,7 +4028,7 @@ final class PetSceneController {
             habit.tilt.z = -0.05 * ease
         case "slowblink":
             // 천천히 눈을 감았다 뜨는 고양이 인사. 고개를 살짝 숙이고 꼬리 끝을 톡톡.
-            lids?.isHidden = !(p > 0.3 && p < 0.7)
+            habitShut = whole && p > 0.3 && p < 0.7
             habit.head.x = 0.1 * ease
             habit.tail = sin(t * 9) * 0.12 * ease
         case "puff":
@@ -4037,7 +4043,7 @@ final class PetSceneController {
             // 옆으로 축 늘어지며 눈을 감는다(안기면 축 늘어지는 인형 고양이).
             habit.tilt.z = -0.22 * ease
             habit.head.z = -0.12 * ease
-            lids?.isHidden = ease < 0.5
+            habitShut = whole && ease >= 0.5
         case "bounce":
             // 제자리에서 콩콩 두 번 뛴다.
             habit.lift = abs(sin(p * .pi * 2)) * 1.6 * fade
@@ -4077,8 +4083,7 @@ final class PetSceneController {
             for name in ["armL", "armR"] { parts[name]?.eulerAngles = SCNVector3Zero }
             parts["head"]?.eulerAngles.y = 0
         }
-        // 쓰다듬는 동안과 졸 때는 눈을 감은 채 둔다.
-        if !livePetting, liveMood != .sleepy, liveMood != .asleep { parts["eyesClosed"]?.isHidden = true }
+        habitShut = false
         parts["tongue"]?.isHidden = true
         parts["tongue"]?.scale = SCNVector3(1, 1, 1)
     }
@@ -4110,15 +4115,12 @@ final class PetSceneController {
     // 혀 날름은 혀를 깔짝대는 것처럼 보여 뺐다(EOLLA-351).
     // 하품과 기지개는 쉬는 박자(초당 30장)에서 하면 뚝뚝 끊겨 보여 하는 동안만 boost로 올린다(EOLLA-207).
     private func playMoment(_ step: Int) {
-        let lids = parts["eyesClosed"]
         let quirky = Self.model(key)?.quirk != nil
         switch quirky ? [0, 3, 2, 3][step % 4] : [0, 2][step % 2] {
         case 0:
-            // 하품: 고개를 들며 눈을 감았다 뜬다. 고개는 sitPose가 섞는다(yawnAt).
+            // 하품: 고개를 들며 눈을 감았다 뜬다. 고개는 sitPose가, 눈은 stepLids가 맞춘다(yawnAt).
             boost(1.6)
-            lids?.isHidden = false
             yawnAt = CACurrentMediaTime()
-            lids?.runAction(.sequence([.wait(duration: 1.4), .hide()]), forKey: "yawn")
         case 2:
             playStretch()
         default:
@@ -4163,29 +4165,37 @@ final class PetSceneController {
         body.runAction(.sequence([.wait(duration: max(1.5, shiverAt - now)), speedUp, Self.shiver(0.025, 4), next]), forKey: "shiver")
     }
 
-    private func blink() {
+    // 눈을 감고 뜨는 것은 여기 한 곳에서만 정한다. 졸음, 쓰다듬기, 하품, 버릇, 깜빡임 가운데 하나라도 감아야 하면 감고 모두 아니면 뜬다.
+    // 전에는 저마다 눈꺼풀을 숨기고 보여서, 몇 초마다 도는 깜빡임이 끝나며 하품하거나 버릇으로 감은 눈까지 뜨게 했다(EOLLA-361).
+    // 깜빡임은 눈을 뜬 지 2에서 5.2초마다 0.12초 감는다. 버릇을 하는 동안은 버릇이 눈을 감기 직전에 깜빡여 겹쳐 보이지 않게 미룬다. 먹는 동안은 먹이 연출이 감을 때를 정한다(mealShut).
+    private func stepLids(_ now: CFTimeInterval) {
         guard let lids = parts["eyesClosed"] else { return }
-        let blink = SCNAction.sequence([.unhide(), .wait(duration: 0.12), .hide()])
-        lids.runAction(.repeatForever(.sequence([.wait(duration: 3.6, withRange: 3.2), blink])), forKey: "blink")
+        let resting = liveMood == .sleepy || liveMood == .asleep
+        let shut = mealID != nil ? mealShut : resting || livePetting && liveMood != .held || habitShut || now - yawnAt < 1.4
+        if shut || blinkAt < now - 60 {
+            blinkAt = now + .random(in: 2...5.2)
+        } else if quirk != nil {
+            blinkAt = max(blinkAt, now + 0.4)
+        } else if now >= blinkAt {
+            shutUntil = max(shutUntil, now + 0.12)
+            blinkAt = now + 0.12 + .random(in: 2...5.2)
+        }
+        let open = !shut && now >= shutUntil
+        if lids.isHidden != open { lids.isHidden = open }
     }
 
-    // 쓰다듬기가 시작하고 끝날 때. 자세는 sitPose가 세기(petRamp)로 옮기므로 여기서는 눈꺼풀과 하던 동작만 맞춘다.
-    private func pettingChanged(_ petting: Bool, mood: PetMood) {
-        let lids = parts["eyesClosed"]
+    // 먹이 연출에서 눈을 감고 뜬다. 프레임 구동이 없는 움직임 줄이기에서는 바로 바꾼다.
+    private func shutForMeal(_ shut: Bool) {
+        mealShut = shut
+        if !driving { parts["eyesClosed"]?.isHidden = !shut }
+    }
+
+    // 쓰다듬기가 시작하고 끝날 때. 자세는 sitPose가 세기(petRamp)로, 눈은 stepLids가 옮기므로 여기서는 하던 버릇과 기지개만 0.25초에 걸쳐 거둔다.
+    private func pettingChanged(_ petting: Bool) {
+        guard petting else { return }
         let now = CACurrentMediaTime()
-        let resting = mood == .sleepy || mood == .asleep
-        if petting {
-            // 깜빡임과 하품의 눈꺼풀 동작은 지워 눈을 감은 채 둔다.
-            lids?.removeAllActions()
-            if !resting { lids?.isHidden = false }
-            // 하던 버릇과 기지개는 0.25초에 걸쳐 거둔다.
-            if quirk != nil, quirkCut == nil { quirkCut = now }
-            if stretchAt != nil, stretchCut == nil { stretchCut = now }
-        } else if !resting {
-            lids?.removeAllActions()
-            lids?.isHidden = true
-            blink()
-        }
+        if quirk != nil, quirkCut == nil { quirkCut = now }
+        if stretchAt != nil, stretchCut == nil { stretchCut = now }
     }
 
     static let glowColor = NSColor(srgbRed: 1, green: 0.96, blue: 0.84, alpha: 1)
@@ -4323,11 +4333,11 @@ final class PetSceneController {
         // 몸은 깰 때까지 웅크린다(mealCrouch, stepRest).
         let wake = reduced ? nil : mealWake
         mealCrouch = wake != nil
+        shutForMeal(wake != nil)
         if wake != nil {
-            parts["eyesClosed"]?.isHidden = false
             parts["head"]?.removeAction(forKey: "rest")
             parts["head"]?.eulerAngles.x = 0.22
-        } else if !reduced { blink() }
+        }
         let front = side > 0 ? bounds.maxX : bounds.minX
         let node = SCNNode()
         node.addChildNode(model.node())
@@ -4356,8 +4366,7 @@ final class PetSceneController {
             if let wake {
                 // 깨어나기: 잠시 뒤 눈을 뜨고 고개를 든다. 푹 자던 중이면 기지개까지 켜고, 졸던 중이면 짧게 넘어간다.
                 guard await pause(wake == .asleep ? 0.6 : 0.3) else { return }
-                self.parts["eyesClosed"]?.isHidden = true
-                self.blink()
+                self.shutForMeal(false)
                 let lift = SCNAction.rotateTo(x: 0, y: 0, z: 0, duration: 0.3)
                 lift.timingMode = .easeOut
                 self.play(self.parts["head"], lift)
@@ -4401,7 +4410,6 @@ final class PetSceneController {
                 self.yaw = walkYaw
                 self.mirrorForYaw()
                 self.resetPose()
-                self.blink()
                 // 걸음은 돌아다닐 때와 같은 프레임 구동이 그린다. 예전에는 따로 만든 걸음(walkCycle)을 틀어서
                 // 돌아다닐 때와 걸음새가 달랐고, 헤엄치는 바다거북도 먹이 앞에서는 다리로 걸었다.
                 self.walkSide = side
@@ -4417,7 +4425,6 @@ final class PetSceneController {
                 // 고개는 곧바로 먹는 동작이 숙이므로 내려놓기에서 뺀다. 두 동작이 같이 돌면 서로 각도를 덮어쓴다.
                 self.restPose(over: 0.12)
                 self.parts["head"]?.removeAction(forKey: "rest")
-                self.blink()
             } else if !reduced {
                 // 걸어갈 수 없는 화면(관리 창, 메뉴 막대)에서는 음식 쪽으로 몸을 기울여 다가간다.
                 self.mealGlance = nil
@@ -4426,7 +4433,7 @@ final class PetSceneController {
             }
             if reduced {
                 // 움직임 줄이기: 눈을 감았다 뜨는 것만으로 먹은 것을 알린다.
-                self.parts["eyesClosed"]?.isHidden = meal.reaction == .full
+                self.shutForMeal(meal.reaction != .full)
                 guard await pause(0.8) else { return }
                 self.endMeal(sitting: true)
                 return
@@ -4443,7 +4450,7 @@ final class PetSceneController {
                     puff.timingMode = .easeOut
                     self.play(self.body, .sequence([puff, .scale(to: 1, duration: 0.18), puff, .scale(to: 1, duration: 0.25)]))
                 }
-                self.parts["eyesClosed"]?.isHidden = false
+                self.shutForMeal(true)
                 node.runThenRemove(.sequence([.wait(duration: 0.5), .scale(to: 0.01, duration: 0.35)]))
                 guard await pause(1.4) else { return }
                 self.endMeal(sitting: true)
@@ -4465,14 +4472,14 @@ final class PetSceneController {
             // 반응이 끝나면 바로 앉는다. 전에는 반응 길이와 상관없이 1.1초를 기다려, 짧은 반응 뒤 펫이 0.3초쯤 완전히 멈춰 끊긴 것처럼 보였다(EOLLA-287).
             // 다 먹으면 먼저 눈을 감고 고개를 갸웃하며 음미한다(EOLLA-308). 전에는 보통 간식의 반에서만 나왔고 좋아하는 간식에서는 나오지 않아,
             // 간식이 둘뿐인 강아지는 거의 볼 수 없었다. 좋아하는 간식은 음미한 뒤 폴짝 뛰거나 꼬리를 흔든다.
-            self.parts["eyesClosed"]?.isHidden = false
+            self.shutForMeal(true)
             self.play(head, .sequence([.rotateTo(x: 0, y: 0, z: 0.24, duration: 0.25), .wait(duration: 0.5), .rotateTo(x: 0, y: 0, z: 0, duration: 0.25)]))
             guard await pause(meal.reaction == .favorite ? 1.0 : 1.05) else { return }
             guard meal.reaction == .favorite else {
                 self.endMeal(sitting: true)
                 return
             }
-            self.parts["eyesClosed"]?.isHidden = true
+            self.shutForMeal(false)
             let reaction: Double
             if meal.variant == 0 {
                 // 좋아하는 음식: 폴짝 두 번 뛰고 반짝임이 퍼진다.
@@ -4484,7 +4491,7 @@ final class PetSceneController {
             } else {
                 // 좋아하는 음식: 꼬리를 크게 흔들며 반짝임이 맴돈다.
                 self.play(self.parts["tail"], .repeat(.sequence([.rotateTo(x: 0, y: 0.45, z: 0, duration: 0.14), .rotateTo(x: 0, y: -0.45, z: 0, duration: 0.14)]), count: 3))
-                self.parts["eyesClosed"]?.isHidden = false
+                self.shutForMeal(true)
                 self.effects.twinkle(around: self.anchor(0.6), radius: self.halfWidth + 1.5, count: 7, size: 0.9)
                 reaction = 0.84
             }
@@ -4789,6 +4796,7 @@ final class PetSceneController {
         mealFacing = nil
         mealGlance = nil
         mealCrouch = false
+        mealShut = false
         guard let id = mealID else { return }
         mealID = nil
         if sitting && driving && !scene.isPaused { boost(0.9) } else { refreshFrameRate() }
