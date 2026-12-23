@@ -2,7 +2,9 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-23. 흔들어 떨어뜨린 도마뱀 꼬리가 바닥에서 앞뒤로 뒤집히거나 거꾸로 눕지 않는다(`dropTail`, EOLLA-373). 저장 형식과 리소스 JSON은 바뀌지 않았다.
+> 마지막 갱신 2026-12-23. 앱 버전을 1.2.1로 올렸다(`MARKETING_VERSION`, EOLLA-356). 1.2.0이 App Store에 올라가 그 버전으로는 새 빌드를 올릴 수 없다. 앱 동작은 바뀌지 않았다.
+
+> 이전 갱신 2026-12-23. 흔들어 떨어뜨린 도마뱀 꼬리가 바닥에서 앞뒤로 뒤집히거나 거꾸로 눕지 않는다(`dropTail`, EOLLA-373). 저장 형식과 리소스 JSON은 바뀌지 않았다.
 
 > 이전 갱신 2026-12-23. 모든 캐릭터의 움직임을 프레임마다 재서 어색한 열한 군데를 고쳤다(EOLLA-357에서 EOLLA-367). 저장 형식과 리소스 JSON은 바뀌지 않았다. 측정값과 까닭은 [pet-development.md](pet-development.md)의 "2026-12-23 모든 캐릭터 움직임 점검"에 있다.
 > 1. 한 프레임에 튀던 것: 목도리 접기(`stepFrill`, EOLLA-357), 잠들고 깰 때 거북 등딱지(`beginMorph`의 `shell`, EOLLA-358), 정원 거북의 나무와 산호(거북은 거울상 없이 돈다, `mirrors`, EOLLA-359), 연달아 누를 때와 하품의 고개(`nodAt`, `yawnAt`, EOLLA-360), 돌아앉다 정면을 지날 때의 고개, 손, 꼬리(`turnOver`, EOLLA-367).
@@ -147,7 +149,7 @@
 | 스킴 | `eolla` |
 | 구성 | Debug, Release (기본값 Release) |
 | 번들 ID | `dev.hidly.eolla` |
-| 버전 | `MARKETING_VERSION 1.2.0`, `CURRENT_PROJECT_VERSION 1` |
+| 버전 | `MARKETING_VERSION 1.2.1`, `CURRENT_PROJECT_VERSION 1` |
 | 외부 의존성 | Firebase Analytics(`firebase-ios-sdk` 13.2.0의 `FirebaseAnalytics`, 사용자 결정 2026-11-17). Swift Package로 넣었다([analytics.md](analytics.md)) |
 | 엔트리 | `eolla/eollaApp.swift` (`@main struct eollaApp`) |
 
