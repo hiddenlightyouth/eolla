@@ -1199,16 +1199,26 @@ final class PetSceneController {
     private func dropTail(side: CGFloat) {
         guard shedsTail, Self.tailGoneAt == nil, let tail = parts["tail"], !tail.isHidden else { return }
         let piece = tail.clone()
-        piece.transform = tail.worldTransform
+        // 보이던 자리와 방향 그대로 떼어 낸다. 왼쪽을 보던 펫은 거울상이라, 세계 변환을 통째로 넣으면 SceneKit이 세 축의 크기를
+        // 모두 음수로 나눠 바닥에 눕힌 꼬리의 위아래가 뒤집힌다. 음수는 x축에만 남긴다(EOLLA-373).
+        let world = tail.simdWorldTransform
+        var axes = simd_float3x3(simd_make_float3(world.columns.0), simd_make_float3(world.columns.1), simd_make_float3(world.columns.2))
+        let size = SIMD3(simd_length(axes.columns.0) * (axes.determinant < 0 ? -1 : 1), simd_length(axes.columns.1), simd_length(axes.columns.2))
+        axes = simd_float3x3(axes.columns.0 / size.x, axes.columns.1 / size.y, axes.columns.2 / size.z)
+        piece.simdPosition = simd_make_float3(world.columns.3)
+        piece.simdOrientation = simd_quatf(axes)
+        piece.simdScale = size
         // 조명은 받되 클릭 판정에서는 빠진다.
         piece.categoryBitMask = PetEffects.foodMask
         scene.rootNode.addChildNode(piece)
         let fall = SCNAction.group([.move(to: SCNVector3(max(-19, min(19, piece.position.x + side * 17)), 0.5, piece.position.z), duration: 0.5), .rotateTo(x: 0, y: .pi / 2, z: 0, duration: 0.45, usesShortestUnitArc: true)])
         fall.timingMode = .easeIn
+        // 옆으로 90도 누운 뒤에는 SceneKit이 각을 반대쪽(-90도)으로 읽어, 각을 더하는 rotateBy(x:y:z:)로 꿈틀대면 첫 프레임에 앞뒤가 뒤집혔다(EOLLA-373).
+        // 축으로 돌리면 지금 방향에서 이어진다.
         var wiggle: [SCNAction] = []
         for step in 0..<18 {
             let amount = 0.35 * (1 - CGFloat(step) / 18)
-            wiggle.append(.rotateBy(x: 0, y: (step % 2 == 0 ? 1 : -1) * amount, z: 0, duration: 0.13))
+            wiggle.append(.rotate(by: (step % 2 == 0 ? 1 : -1) * amount, around: SCNVector3(0, 1, 0), duration: 0.13))
         }
         piece.runThenRemove(.sequence([fall] + wiggle + [.scale(to: 0.01, duration: 0.3)]))
         Self.tailGoneAt = CACurrentMediaTime()
