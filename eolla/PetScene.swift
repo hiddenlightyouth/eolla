@@ -2964,6 +2964,9 @@ final class PetSceneController {
         let newCore = newBody.flatMap { core(of: model, part: $0) }
         let oldCore = oldBody.flatMap { core(of: Self.model(source.key), part: $0) }
         let newBodyPivot = newBody.map { SIMD3<Float>($0.simdPosition) } ?? .zero
+        // 거북의 등딱지 꼭대기가 앞 몸보다 새 몸에서 내려간 높이(부위 좌표). 잠들면 다리를 넣고 등딱지가 바닥으로 내려가고(양수), 깨면 다시 올라온다(음수).
+        // 전에는 몸의 축만 이어서, 앞 몸에서 새 몸으로 바꿔 보이는 프레임에 등딱지가 통째로 1에서 2칸(어른 9pt) 튀었다(EOLLA-358).
+        let sink: Float = shell ? (oldBody.flatMap(box)?.hi.y ?? 0) - (newBody.flatMap(box)?.hi.y ?? 0) : 0
         // 접어 넣는 곳은 새 몸통 안쪽 상자를 조금 줄인 곳, 펴져 나오는 곳은 앞 몸통 안쪽 상자를 그때 보이던 자리로 옮긴 곳이다.
         let foldBox = newCore.map { (lo: $0.lo + newBodyPivot + 0.4, hi: $0.hi + newBodyPivot - 0.4) }
         let unfoldBox: (lo: SIMD3<Float>, hi: SIMD3<Float>)? = {
@@ -3019,15 +3022,20 @@ final class PetSceneController {
             if shell {
                 // 등딱지 안쪽(몸 가운데 쪽)으로 당긴 자리. 부위 뿌리를 가운데로 60% 옮기고 조금 줄이면 등딱지에 가려 구멍으로 들어가 보인다.
                 func tucked(_ p: SIMD3<Float>) -> SIMD3<Float> { SIMD3(p.x * 0.4, p.y, p.z * 0.4) }
+                // 머리는 등딱지가 오르내리는 만큼 같이 옮겨 목 구멍에 맞춘다. 다리는 그대로 둔다. 같이 내리면 발이 바닥 아래로 나왔다.
+                let neckDrop = SIMD3<Float>(0, abs(sink), 0)
                 switch name {
                 case "body":
-                    // 몸은 줄이지 않고 자리(앉은 몸이 든 높이)만 옮긴다. 잠들 때는 가운데까지 앞 몸이, 깰 때는 처음부터 새 몸이 보인다.
-                    var new = MorphTrack(node: joint, pivot: pivot, from: MorphPose(t: from.t, r: from.r, s: from.s), to: rest, delay: 0)
-                    new.shown = kind == .lie ? (0.55, 2) : (0, 2)
+                    // 몸은 줄이지 않고 자리만 옮긴다. 두 몸의 등딱지 꼭대기를 같은 높이로 옮겨 어느 프레임에 바꿔 보여도 등딱지가 그대로 이어진다.
+                    // 잠들 때는 가운데(55%)까지 앞 몸이, 깰 때는 60%까지 잠든 몸이 보인다. 앉은 몸에는 뒷다리가 붙어 있어,
+                    // 등딱지가 낮을 때 보이면 발이 바닥 아래로 9pt까지 내려간다. 잠들 때는 앞 몸이 보이는 동안 덜 내려가게 조금 늦게 내린다.
+                    let lying = kind == .lie, late: Float = lying ? 0.3 : 0
+                    var new = MorphTrack(node: joint, pivot: pivot, from: MorphPose(t: from.t + SIMD3(0, sink, 0), r: from.r, s: from.s), to: rest, delay: late)
+                    new.shown = lying ? (0.55, 2) : (0.6, 2)
                     tracks.append(new)
                     adopt(old)
-                    var gone = MorphTrack(node: old, pivot: nil, from: from, to: MorphPose(t: pivot, r: from.r, s: from.s), delay: 0)
-                    gone.shown = kind == .lie ? (0, 0.55) : (2, 3)
+                    var gone = MorphTrack(node: old, pivot: nil, from: from, to: MorphPose(t: pivot - SIMD3(0, sink, 0), r: from.r, s: from.s), delay: late)
+                    gone.shown = lying ? (0, 0.55) : (0, 0.6)
                     tracks.append(gone)
                 case "head" where kind == .lie:
                     // 잠든 머리는 등딱지 속 한 칸이라 그대로 숨겨 두고, 앞 머리를 목 구멍으로 넣는다.
@@ -3036,12 +3044,12 @@ final class PetSceneController {
                     tracks.append(new)
                     adopt(old)
                     // 아기는 머리가 등딱지만 해서 끝까지 얼굴이 보이다 툭 사라졌다. 더 작게 줄이고 거의 다 들어간 뒤(85%)에 감춘다.
-                    var tuck = MorphTrack(node: old, pivot: nil, from: from, to: MorphPose(t: tucked(from.t), r: from.r, s: from.s * 0.35), delay: 0)
+                    var tuck = MorphTrack(node: old, pivot: nil, from: from, to: MorphPose(t: tucked(from.t) - neckDrop, r: from.r, s: from.s * 0.35), delay: 0)
                     tuck.shown = (0, 0.85)
                     tracks.append(tuck)
                 case "head":
                     // 깰 때는 숨은 머리 칸을 바로 감추고 새 머리를 목 구멍 안쪽에서 내민다.
-                    tracks.append(MorphTrack(node: joint, pivot: pivot, from: MorphPose(t: tucked(pivot), s: SIMD3(repeating: 0.35)), to: rest, delay: 0.1))
+                    tracks.append(MorphTrack(node: joint, pivot: pivot, from: MorphPose(t: tucked(pivot) - neckDrop, s: SIMD3(repeating: 0.35)), to: rest, delay: 0.1))
                     adopt(old)
                     var gone = MorphTrack(node: old, pivot: nil, from: from, to: from, delay: 0)
                     gone.shown = (2, 3)
