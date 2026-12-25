@@ -164,6 +164,7 @@ struct PetTint {
     // snout는 물범의 주둥이 색이고, 참새의 흰 얼굴 색이다.
     // coral, coral2, coral3, fish는 산호 정원 거북의 분홍 가지 산호, 노란 뇌 산호, 보라 말미잘, 물고기다.
     // back은 물범의 등 그림자 색(몸보다 살짝 진하다)이고, 참새의 밤색 모자 색이다.
+    // 독수리는 snout과 back을 흰 머리와 갈기에, rim을 노란 홍채에 쓴다.
     static let slots = ["body", "belly", "stripe", "mark", "toe", "dark", "earIn", "cheek", "nose", "line", "eye", "tongue", "gold", "carapace", "rim", "streak", "moss", "moss2", "snout", "coral", "coral2", "coral3", "fish", "leaf", "back"]
 
     private static func hsl(_ color: NSColor) -> (CGFloat, CGFloat, CGFloat) {
@@ -469,6 +470,8 @@ final class PetSceneController {
     static func viewScale(_ id: String) -> CGFloat {
         if id == "egg" { return 15 }
         let stage = model(id)?.stage
+        // 어른 독수리는 키가 크고 날개가 길다. 모자를 쓰고 날거나 들려서 날개를 치켜들 때 창 위로 잘리지 않게 카메라를 그만큼 물린다.
+        if stage == "grown", flight(id) == .eagle { return 21.5 }
         let base: CGFloat = stage == "baby" || stage == "little" ? 18 : 19.5
         // 덩치 큰 유료 품종(메인쿤 등)은 같은 단계의 무료 고양이(치즈)보다 큰 만큼만 카메라를 물려 걷기와 들림에서 잘리지 않게 한다.
         // 앉은 키와 걷는 몸 길이(들림은 걷는 몸을 세로로 매단다) 중 더 많이 넘는 쪽을 따른다. 앉은 키는 2% 여유를 둔다. 도마뱀은 지금 구도를 그대로 쓴다(포유류만 맞춘다).
@@ -2088,6 +2091,7 @@ final class PetSceneController {
 
     // 눈물: 시무룩한 눈을 뜨고 있을 때 가끔 한쪽 눈꼬리에서 작은 물방울 하나가 볼을 따라 똑 떨어진다(사용자 요청, 2026-11-17).
     // 담백하게 두려고 7에서 12초에 한 방울, 두 눈을 번갈아, 걷는 동안에는 흘리지 않는다. 프레임 구동이 있을 때만(움직임 줄이기에서는 없음).
+    // 독수리는 눈물을 보이지 않는다. 배고프면 반쯤 감은 눈으로 노려볼 뿐이다.
     private var nextTear: CFTimeInterval = 0
     private var tearSide: CGFloat = 1
     private static let tearMaterial: SCNMaterial = {
@@ -2098,7 +2102,7 @@ final class PetSceneController {
         return material
     }()
     private func stepTears(_ now: CFTimeInterval, walking: Bool) {
-        guard let droop = parts["eyesDroop"], !droop.isHidden, !walking, let head = parts["head"] else {
+        guard !keyStruts, let droop = parts["eyesDroop"], !droop.isHidden, !walking, let head = parts["head"] else {
             nextTear = max(nextTear, now + 3)
             return
         }
@@ -2146,8 +2150,8 @@ final class PetSceneController {
         // 새가 버릇과 기지개를 하는 동안은 돌아앉지 않는다. 거울상이 바뀌면 고르던 날개가 반대쪽으로 넘어간다.
         if now >= lookUntil, !keyFlies || quirk == nil && stretchAt == nil {
             let before = aim(look)
-            // 독수리는 보는 사람을 정면으로 보는 일이 드물고, 바닥을 킁킁대지 않는다. 턱을 들고 먼 곳을 보거나 돌아앉는다.
-            let roll = keyStruts ? [0.2, 0.2, 0.2, 0.2, 0.5, 0.7, 0.7, 0.85, 0.85, 0.85].randomElement() ?? 0.2 : Double.random(in: 0..<1)
+            // 독수리는 바닥을 킁킁대지 않는다. 턱을 들고 먼 곳을 보거나 돌아앉고, 가끔(20%) 보는 사람을 정면으로 노려본다.
+            let roll = keyStruts ? [0.2, 0.2, 0.2, 0.5, 0.5, 0.7, 0.7, 0.85, 0.85, 0.85].randomElement() ?? 0.2 : Double.random(in: 0..<1)
             // 관리 화면과 도감에서는 반대쪽으로 돌아서지 않는다. 크게 보이는 무대에서 몸을 통째로 뒤집으면 어색하다. 그만큼 정면을 더 본다.
             let next: Look = roll < 0.4 ? .rest : roll < 0.65 ? .front : roll < 0.8 ? (displayOnly ? .front : .other) : roll < 0.9 ? .up : .down
             setLook(next, until: now + (next == .rest ? .random(in: 4...9) : keyStruts ? .random(in: 3...6) : .random(in: 1.5...4)))
@@ -3765,6 +3769,8 @@ final class PetSceneController {
     // 새의 머리 높이(머리 관절이 바닥에서 1.8칸보다 높은 만큼, 어른 참새가 1). 쪼아 먹거나 자판을 쫄 때 숙이는 정도에 곱한다.
     // 머리가 낮은 아기가 어른만큼 숙이면 부리가 바닥에 박히고 얼굴이 맥북 뚜껑에 가렸다.
     private var headHeight: CGFloat { min(1, max(0, (CGFloat(basePositions["head"]?.y ?? 0) - 1.8) / 4.2)) }
+    // 졸 때 고개를 떨구는 각도. 독수리는 조금만 숙인다. 깊이 숙이면 감은 눈이 눈썹뼈에 가려 보이지 않는다.
+    private var dozeBow: CGFloat { keyStruts ? 0.08 : 0.22 }
     // 새가 몸을 앞으로 숙일 때(angle) 엉덩이 관절(다리 피벗)이 제자리에 있도록 몸을 옮기는 거리. 몸은 바닥 가운데를 축으로 돌므로 그대로 숙이면 발이 바닥을 파고들며 미끄러진다.
     // 다리를 같은 각도만큼 되돌리면 발은 바닥에 붙은 채 몸만 숙는다.
     private func hipShift(_ angle: CGFloat) -> (y: CGFloat, z: CGFloat) {
@@ -4079,7 +4085,7 @@ final class PetSceneController {
             // 새가 고개를 크게 돌리는 버릇이나 인사를 하는 동안은 정면까지만 돌고, 끝나면 마저 돌아앉는다. 도중에 거울상이 바뀌면 돌린 고개와 편 날개가 한 프레임에 반대쪽으로 튀었다(다른 자리로 불러왔을 때).
             if keyFlies, quirk != nil || head?.hasActions == true, wantYaw * mirrorSide < 0 { wantYaw = 0 }
         }
-        var goal = dozing ? SCNVector3(0.22, 0, 0) : roaming ? gazeRest : SCNVector3Zero
+        var goal = dozing ? SCNVector3(dozeBow, 0, 0) : roaming ? gazeRest : SCNVector3Zero
         // 새는 고개를 천천히 돌리지 않고 홱 돌려 멈추며 두리번거린다. 시무룩하거나 졸 때는 다른 종족처럼 천천히 움직인다.
         let perky = keyHops && roaming && !sulky
         // 독수리는 반대로 서두르지 않는다. 턱을 든 채 천천히 고개를 돌려 한참 바라본다. 배고파도 고개를 조금만 떨군다.
@@ -4183,8 +4189,8 @@ final class PetSceneController {
         }
         if let tail, !tail.hasActions {
             let own = workTail + (keyFlies ? 0 : flick) + habit.tail
-            // 쓰다듬으면 꼬리를 살랑인다. 독수리는 얼굴은 모른 척해도 꼬리는 천천히 흔든다.
-            let wag = keyStruts ? sin(t * 4) * 0.16 : sin(t * 10) * 0.22
+            // 쓰다듬으면 꼬리를 살랑인다. 독수리는 꼬리를 흔들지 않는다.
+            let wag = keyStruts ? 0 : sin(t * 10) * 0.22
             tail.eulerAngles.y = own + (wag - own) * pet
             // 새가 자판을 쪼려고 숙이면 든 꼬리가 머리 위로 올라와 깃 장식처럼 보인다. 숙인 만큼 내린다. 독수리는 꼬리가 처져 있어 조금만 내린다.
             if keyUndulates { tail.eulerAngles.x = habit.tailUp } else if keyFlies { tail.eulerAngles.x = max(flick, habit.tailUp) - workLean * (keyStruts ? 0.8 : 4) }
@@ -4329,12 +4335,13 @@ final class PetSceneController {
         defer { settle(from: before) }
         // 졸 때는 고개를 떨구고 몸을 조금 웅크린다. 프레임 구동에서는 sitPose와 stepRest가 천천히 옮긴다.
         // 움직임 줄이기에서는 숨쉬기 노드(bounce)가 움직이지 않으므로 몸에 바로 준다.
-        if mood == .sleepy, !posed { parts["head"]?.eulerAngles.x = 0.22 }
+        if mood == .sleepy, !posed { parts["head"]?.eulerAngles.x = dozeBow }
         if mood == .sleepy, reduced { body.scale.y = 0.92 }
         // 졸거나 잘 때는 눈을 감고, 깨어 있을 때는 몇 초마다 깜빡인다(눈꺼풀이 0.12초 덮였다 사라진다).
         let resting = mood == .sleepy || mood == .asleep
         // 푹 잘 때는 고개를 옆으로 조금 눕힌다. 똑바로 앞을 보면 자는 얼굴이 아니라 앉은 얼굴처럼 보였다(2026-11-22, 디자인 점검).
-        if mood == .asleep, keyIsSleep { parts["head"]?.eulerAngles.z = 0.22 }
+        // 독수리는 잘 때도 고개를 거의 기울이지 않는다. 많이 눕히면 갸웃하는 것처럼 귀여워졌다.
+        if mood == .asleep, keyIsSleep { parts["head"]?.eulerAngles.z = keyStruts ? 0.06 : 0.22 }
         parts["eyesClosed"]?.isHidden = !resting
         // 쓰다듬는 동안은 눈을 감고 있으므로 깜빡이지 않는다.
         if !reduced, !resting, !livePetting { blink() }
@@ -4365,9 +4372,9 @@ final class PetSceneController {
             if key.contains("frilled") { parts["frill"]?.runAction(.sequence([.scale(to: 1.15, duration: 0.2), .wait(duration: 0.8), .scale(to: 0.85, duration: 0.4)])) }
             // 반가울 때 폴짝 뛴 뒤 품종 버릇을 한 번 보여 준다.
             // 참새는 퍼덕이고 내려앉은 뒤 짹짹거린다. 세 번에 한 번은 깃털을 부풀려 턴다.
-            // 독수리는 반가워도 뛰지 않는다. 누르자마자 흥 하고 고개를 돌렸다가 슬쩍 곁눈질한다. 세 번에 한 번은 두 날개를 활짝 펴 뽐낸다.
+            // 독수리는 반가워도 뛰지 않는다. 누르자마자 두 날개를 활짝 펴 보인다. 세 번에 한 번은 흥 하고 고개를 돌렸다가 곁눈질한다.
             if Self.model(key)?.quirk != nil {
-                let song = keyHops && Int.random(in: 0..<3) > 0 ? "chirp" : keyStruts && Int.random(in: 0..<3) == 0 ? "unfurl" : nil
+                let song = keyHops && Int.random(in: 0..<3) > 0 ? "chirp" : keyStruts && Int.random(in: 0..<3) > 0 ? "unfurl" : nil
                 body.runAction(.sequence([.wait(duration: keyStruts ? 0.1 : keyHops ? 1.5 : 0.8), .run { [weak self] _ in DispatchQueue.main.async { self?.playQuirk(song) } }]), forKey: "habit")
             }
         } else if keyIsWalk, mood != .held {
@@ -4682,9 +4689,10 @@ final class PetSceneController {
             }
         case "reach":
             // 한쪽 기지개: 보이는 쪽 날개와 다리를 뒤로 길게 뻗고 버틴다. 새가 쉬다 말고 하는 기지개다.
-            // 독수리는 몸이 넓어 뻗는 쪽으로 기울면 딛은 발이 바닥에서 뜬다. 딛은 발 쪽으로 기댄다.
+            // 독수리는 몸이 넓어 뻗는 쪽으로 기울면 딛은 발이 바닥에서 뜬다. 딛은 발 쪽으로 기댄다. 날개는 세워서 깃이 한 장씩 다 보이게 한다.
             let out = Self.envelope(clock - 0.05, rise: 0.4, hold: 1.25, fall: 0.4) * fade
             habit.wings.left = out
+            if keyStruts { habit.twist = 0.9 * out }
             habit.flaps.left = (-0.5 + 0.03 * sin(clock * 22)) * out
             habit.leg = 0.95 * out
             habit.bow = 0.12 * out
@@ -4746,7 +4754,7 @@ final class PetSceneController {
             habit.leg = (-0.8 + 0.12 * sin(clock * 7) * look) * up
             habit.foot = up
             habit.tilt.z = -0.05 * up
-            habit.head = SCNVector3(0.36 * look - 0.14 * proud, -0.2 * look, 0)
+            habit.head = SCNVector3(0.2 * look - 0.14 * proud, -0.3 * look, 0)
         case "unfurl":
             // 날개 자랑(독수리): 가슴을 펴고 두 날개를 천천히 활짝 펼쳐 보인 뒤, 당연하다는 듯 천천히 접는다. 날개를 세워(twist) 앞에서 깃이 한 장씩 다 보이게 한다.
             let out = Self.envelope(clock - 0.05, rise: 0.7, hold: 1.5, fall: 0.85) * fade
@@ -4920,7 +4928,7 @@ final class PetSceneController {
     private func birdMoment() -> String {
         if keyStruts {
             if sulky { return Self.model(key)?.stage == "baby" && lastMoment != "quiver" ? "quiver" : lastMoment == "hmph" ? "gaze" : "hmph" }
-            var list = liveMood == .cold ? ["rouse", "rouse", "gaze", "groom"] : ["gaze", "gaze", "hmph", "hmph", "groom", "groom", "talon", "unfurl", "reach", "rouse"]
+            var list = liveMood == .cold ? ["rouse", "rouse", "gaze", "groom"] : ["gaze", "gaze", "unfurl", "unfurl", "groom", "groom", "hmph", "talon", "reach", "rouse"]
             if liveMood == .rainy || liveMood == .snowy { list += ["rouse", "rouse", "rouse"] }
             return list.filter { $0 != lastMoment }.randomElement() ?? "gaze"
         }
@@ -5135,7 +5143,7 @@ final class PetSceneController {
         if wake != nil {
             parts["eyesClosed"]?.isHidden = false
             parts["head"]?.removeAction(forKey: "rest")
-            parts["head"]?.eulerAngles.x = 0.22
+            parts["head"]?.eulerAngles.x = dozeBow
         } else if !reduced { blink() }
         let front = side > 0 ? bounds.maxX : bounds.minX
         let node = SCNNode()
@@ -5145,7 +5153,7 @@ final class PetSceneController {
         // 물그릇도 간식과 같은 자리에 떨어진다. 혀로 마시게 했을 때(EOLLA-280)는 걸어간 뒤 입 아래에 바로 떨어져
         // 앉아 있는 펫의 앞발과 꼬리에 겹쳤고, 간식 자리로 옮기고 더 걷게 했을 때(EOLLA-305)는 처음 모습이 낫다는 의견이었다(EOLLA-306).
         // 새는 부리로 바로 앞을 쪼므로 더 가까이 둔다. 다른 종족만큼 떼면 숙여도 부리가 닿지 않았다.
-        let foodX = front + side * (distance + (keyFlies ? 0.5 : 2.6) * k)
+        let foodX = front + side * (distance + (keyStruts ? tearing.near : keyFlies ? 0.5 : 2.6) * k)
         node.position = SCNVector3(foodX, bounds.floor.y, bounds.floor.z + 2)
         food = node
         // 창을 먼저 옮기면 다 옮긴 뒤에 떨어뜨린다. 창은 보이지 않고 펫은 바탕화면 제자리에 있어, 음식이 조금 늦게 떨어지는 것만 다르다.
@@ -5264,10 +5272,10 @@ final class PetSceneController {
             // 새는 부리가 바닥에 닿게 몸을 숙인 채 먹는다. 참새는 간식을 콕콕콕콕 네 번 쪼고, 독수리는 키가 커서 깊이 숙여 크게 두 번 뜯는다. 물은 다른 종족처럼 세 번 숙여 마신다.
             let beak = self.keyFlies, grand = self.keyStruts, tall = self.headHeight
             let bites = drink ? 3 : beak && !grand ? 4 : 2
-            let dip: CGFloat = grand ? 0.4 + 0.25 * tall : beak ? 0.34 + 0.3 * tall : drink ? 0.3 : 0.42
+            let dip: CGFloat = grand ? 0.42 : beak ? 0.34 + 0.3 * tall : drink ? 0.3 : 0.42
             let pace = drink ? (grand ? 0.17 : 0.13) : grand ? 0.22 : beak ? 0.09 : 0.2
             if beak {
-                self.bow(to: grand ? 0.3 + 0.65 * tall : 0.06 + 0.52 * tall, over: grand ? 0.38 : 0.2)
+                self.bow(to: grand ? self.tearing.lean : 0.06 + 0.52 * tall, over: grand ? 0.38 : 0.2)
                 guard await pause(grand ? 0.32 : 0.16) else { return }
             }
             for bite in 0..<bites {
@@ -5288,9 +5296,9 @@ final class PetSceneController {
             // 반응이 끝나면 바로 앉는다. 전에는 반응 길이와 상관없이 1.1초를 기다려, 짧은 반응 뒤 펫이 0.3초쯤 완전히 멈춰 끊긴 것처럼 보였다(EOLLA-287).
             // 다 먹으면 먼저 눈을 감고 고개를 갸웃하며 음미한다(EOLLA-308). 전에는 보통 간식의 반에서만 나왔고 좋아하는 간식에서는 나오지 않아,
             // 간식이 둘뿐인 강아지는 거의 볼 수 없었다. 좋아하는 간식은 음미한 뒤 폴짝 뛰거나 꼬리를 흔든다.
-            // 독수리는 턱을 든 채 조금만 갸웃한다. 맛있다고 대놓고 티 내지 않는다.
+            // 독수리는 갸웃하지 않고 턱을 든 채 눈만 지그시 감는다. 맛있다고 대놓고 티 내지 않는다.
             self.parts["eyesClosed"]?.isHidden = false
-            self.play(head, .sequence([.rotateTo(x: grand ? -0.1 : 0, y: 0, z: grand ? 0.12 : 0.24, duration: 0.25), .wait(duration: 0.5), .rotateTo(x: 0, y: 0, z: 0, duration: 0.25)]))
+            self.play(head, .sequence([.rotateTo(x: grand ? -0.12 : 0, y: 0, z: grand ? 0 : 0.24, duration: 0.25), .wait(duration: 0.5), .rotateTo(x: 0, y: 0, z: 0, duration: 0.25)]))
             guard await pause(meal.reaction == .favorite ? 1.0 : 1.05) else { return }
             guard meal.reaction == .favorite else {
                 self.endMeal(sitting: true)
@@ -5315,13 +5323,12 @@ final class PetSceneController {
                 }
                 self.burstAround()
             } else {
-                // 좋아하는 음식: 꼬리를 크게 흔들며 반짝임이 맴돈다.
-                self.parts["eyesClosed"]?.isHidden = false
+                // 좋아하는 음식: 꼬리를 크게 흔들며 반짝임이 맴돈다. 독수리는 눈을 뜬 채다.
+                self.parts["eyesClosed"]?.isHidden = grand
                 self.effects.twinkle(around: self.anchor(0.6), radius: self.halfWidth + 1.5, count: 7, size: 0.9)
                 if grand {
-                    // 독수리는 눈을 감고 고개를 돌려 모른 척하는데 꼬리는 살랑거린다.
-                    self.play(head, .sequence([.rotateTo(x: -0.14, y: 0.45, z: 0, duration: 0.3), .wait(duration: 0.9), .rotateTo(x: 0, y: 0, z: 0, duration: 0.3)]))
-                    self.play(self.parts["tail"], .repeat(.sequence([.rotateTo(x: 0.1, y: 0.24, z: 0, duration: 0.18), .rotateTo(x: 0.1, y: -0.24, z: 0, duration: 0.18)]), count: 4))
+                    // 독수리는 꼬리를 흔들지 않는다. 고개를 뒤로 젖혀 하늘을 보며 길게 한 번 운다.
+                    self.play(head, .sequence([.rotateTo(x: -0.5, y: 0.2, z: 0, duration: 0.35), .wait(duration: 0.75), .rotateTo(x: 0, y: 0, z: 0, duration: 0.4)]))
                     reaction = 1.5
                 } else if beak {
                     // 참새는 꼬리를 흔드는 대신 고개를 젖히며 세 번 지저귄다. 울 때마다 꼬리를 까딱 든다.
@@ -5363,7 +5370,7 @@ final class PetSceneController {
         updateFacing()
         workSide = facing >= 0 ? 1 : -1
         // 새는 고개를 크게 돌리거나 몸을 숙이고 깃을 부풀리고 있을 때가 많다. 그 자세로 측정하면 맥북이 머리보다 커지고 부리에 겹쳐 놓인다. 바로 앉은 모습으로 측정하고 되돌린다.
-        let posed = keyFlies ? ([bounce, body] + ["head", "legBL", "legBR"].compactMap { parts[$0] }).map { (node: $0, angles: $0.eulerAngles, scale: $0.scale, place: $0.position) } : []
+        let posed = keyFlies ? ([bounce, body] + ["head", "armL", "armR", "legBL", "legBR"].compactMap { parts[$0] }).map { (node: $0, angles: $0.eulerAngles, scale: $0.scale, place: $0.position) } : []
         for (node, _, _, _) in posed {
             node.eulerAngles = SCNVector3Zero
             node.scale = SCNVector3(1, 1, 1)
@@ -5386,7 +5393,10 @@ final class PetSceneController {
         if let head = parts["head"], let (low, high) = head.geometry?.boundingBox {
             for x in [low.x, high.x] { for y in [low.y, high.y] { for z in [low.z, high.z] { headXs.append(settledPoint(SCNVector3(x, y, z), of: head).x) } } }
         }
-        let headWidth = headXs.isEmpty ? ((xs.max() ?? 10) - (xs.min() ?? 0)) / 2 : (headXs.max() ?? 0) - (headXs.min() ?? 0)
+        // 독수리는 어깨가 넓고 머리가 작아, 머리에 맞추면 맥북이 한쪽 발 앞에 놓인 장난감처럼 보였다. 접은 날개까지 넣은 어깨너비의 3분의 2에 맞춘다.
+        // 날개를 펴던 중에는 접은 날개가 숨어 있으므로 장면이 아니라 모델에서 측정한다.
+        let shoulder = keyStruts ? Self.model(key)?.cells.filter { $0.part == "armR" }.map { CGFloat($0.p[0] + $0.s[0] / 2) }.max() : nil
+        let headWidth = shoulder.map { $0 * 1.32 } ?? (headXs.isEmpty ? ((xs.max() ?? 10) - (xs.min() ?? 0)) / 2 : (headXs.max() ?? 0) - (headXs.min() ?? 0))
         let k = Self.laptopFit * headWidth / 6
         // 헤엄치는 종족(바다거북)은 머리가 앞 지느러미보다 훨씬 앞으로 나와 있어 손 앞에 두면 맥북이 머리 밑에 깔린다.
         // 머리 바로 앞에 놓고, 지느러미는 옆에서 파닥이며 친다(workPose). 처음엔 작게 두었는데 너무 작아 보인다는 사용자 의견으로 키웠다(2026-11-14).
@@ -5562,17 +5572,18 @@ final class PetSceneController {
                 pose = (SCNVector3(x < 0.9 ? 0.04 + 0.36 * peck(x / 0.3) : 0.04 - 0.1 * look, 0, side * 0.2 * look), SCNVector3Zero, SCNVector3Zero, 0)
             }
         case .typing where keyStruts, .fast where keyStruts:
-            // 독수리: 몸을 숙여 자판을 두 번 톡톡 치고, 다시 가슴을 펴고 턱을 든 채 화면을 내려다본다(2.6초마다). 이 정도면 됐다는 얼굴이다.
+            // 독수리: 몸을 숙여 부리로 자판을 두 번 톡톡 치고, 다시 가슴을 펴고 화면을 내려다본다(2.6초마다). 이 정도면 됐다는 얼굴이다.
+            // 숙인 동안에도 고개는 들어 화면을 노려본다. 고개까지 같이 숙이면 얼굴이 머리깃에 가려 정수리만 보였다.
             // 빨리 칠 때는 숙인 채 쉬지 않고 친다. 날개는 퍼덕이지 않는다.
             func tap(_ x: CGFloat) -> CGFloat { let s = sin(.pi * (x - floor(x))); return s * s }
-            let low = 0.55 - 0.6 * (1 - headHeight)
+            let low = 0.5 - 0.5 * (1 - headHeight), up = 0.7 * low
             if work == .fast {
                 bow = low
-                pose = (SCNVector3(0.12 + 0.34 * tap(t * 3.2), 0, 0), SCNVector3Zero, SCNVector3Zero, 0)
+                pose = (SCNVector3(0.32 * tap(t * 3.2) - up, 0, 0), SCNVector3Zero, SCNVector3Zero, 0)
             } else {
                 let x = (t / 2.6 - floor(t / 2.6)) * 2.6, down = Self.envelope(x, rise: 0.4, hold: 0.7, fall: 0.4)
                 bow = low * down
-                pose = (SCNVector3(0.12 * down + 0.34 * (Self.pulse(x - 0.4, 0.34) + Self.pulse(x - 0.78, 0.34)) - 0.06 * (1 - down), 0, 0), SCNVector3Zero, SCNVector3Zero, 0)
+                pose = (SCNVector3(0.32 * (Self.pulse(x - 0.4, 0.34) + Self.pulse(x - 0.78, 0.34)) - up * down, 0, 0), SCNVector3Zero, SCNVector3Zero, 0)
             }
         case .thinking where keyStruts:
             // 독수리: 턱을 들고 화면이 아니라 먼 데를 본다. 생각도 도도하게 한다.
@@ -5631,6 +5642,12 @@ final class PetSceneController {
                 node.position.z = start.z + (z - start.z) * e
             }, forKey: "bow")
         }
+    }
+
+    // 독수리가 뜯어 먹는 자세. 몸을 숙이는 각도(lean)와 음식을 두는 거리(near, 음식 크기의 몇 배인지)다.
+    // 단계마다 키와 목 길이가 달라, 부리 끝이 음식에 닿고 바닥에 묻히지 않게 측정해 정했다. 목이 짧은 아기와 꼬마는 숙이면 부리가 몸 쪽으로 말려 들어와 음식을 발치까지 당겨 둔다.
+    private var tearing: (lean: CGFloat, near: CGFloat) {
+        switch Self.model(key)?.stage { case "baby": (0.5, -2); case "little": (1.12, -0.4); default: (1.2, 0.5) }
     }
 
     // 기다린 뒤에도 같은 먹이가 진행 중인지. 취소되거나 끌어서 끝났으면 멈춘다.

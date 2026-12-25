@@ -137,16 +137,10 @@
       ],
       "voice": [
         {
-          "ko": "흥.",
-          "en": "Hmph.",
-          "ja": "フン。",
-          "zh-Hans": "哼。"
-        },
-        {
-          "ko": "왔어요?",
-          "en": "Oh, it's you.",
-          "ja": "来たんですね",
-          "zh-Hans": "你来了？"
+          "ko": "왔군요",
+          "en": "So, you're here.",
+          "ja": "来ましたね",
+          "zh-Hans": "你来了"
         },
         {
           "ko": "볼일 있어요?",
@@ -155,10 +149,22 @@
           "zh-Hans": "有事吗？"
         },
         {
-          "ko": "안 기다렸어요",
-          "en": "I wasn't waiting.",
-          "ja": "待ってませんよ",
-          "zh-Hans": "我可没在等你"
+          "ko": "다 보고 있어요",
+          "en": "I see everything.",
+          "ja": "全部見えています",
+          "zh-Hans": "我都看在眼里"
+        },
+        {
+          "ko": "하늘은 제 거예요",
+          "en": "The sky is mine.",
+          "ja": "空は私のものです",
+          "zh-Hans": "天空归我"
+        },
+        {
+          "ko": "서두르지 않아요",
+          "en": "I never rush.",
+          "ja": "急ぎませんよ",
+          "zh-Hans": "我从不着急"
         },
         {
           "ko": "구경은 공짜예요",
@@ -167,22 +173,10 @@
           "zh-Hans": "看看不收钱"
         },
         {
-          "ko": "좀 멋있죠?",
-          "en": "Impressive, right?",
-          "ja": "かっこいいでしょう？",
-          "zh-Hans": "挺帅的吧？"
-        },
-        {
-          "ko": "바쁜 몸이에요",
-          "en": "I'm rather busy.",
-          "ja": "忙しい身なんです",
-          "zh-Hans": "我可是很忙的"
-        },
-        {
-          "ko": "뭐, 반갑네요",
-          "en": "Fine, good to see you.",
-          "ja": "まあ、うれしいです",
-          "zh-Hans": "好吧，见到你挺高兴"
+          "ko": "멋있는 거 알아요",
+          "en": "I know I look good.",
+          "ja": "かっこいいのは知ってます",
+          "zh-Hans": "我知道自己很帅"
         },
         {
           "ko": "깃털은 조심해요",
@@ -191,18 +185,24 @@
           "zh-Hans": "小心我的羽毛"
         },
         {
-          "ko": "잠깐만이에요",
-          "en": "Just for a moment.",
-          "ja": "少しだけですよ",
-          "zh-Hans": "就一会儿"
+          "ko": "혼자 날아요",
+          "en": "I fly solo.",
+          "ja": "一羽で飛びます",
+          "zh-Hans": "我独自飞翔"
+        },
+        {
+          "ko": "바람이 좋네요",
+          "en": "Good wind today.",
+          "ja": "いい風ですね",
+          "zh-Hans": "今天风不错"
         }
       ],
       "babyVoice": [
         {
-          "ko": "삐!",
-          "en": "Peep!",
-          "ja": "ピィ！",
-          "zh-Hans": "唧！"
+          "ko": "삐익!",
+          "en": "Screee!",
+          "ja": "ピィーッ！",
+          "zh-Hans": "唳！"
         },
         {
           "ko": "흥!",
@@ -223,10 +223,10 @@
           "zh-Hans": "嗯哼"
         },
         {
-          "ko": "나 멋져?",
-          "en": "Am I cool?",
-          "ja": "かっこいい？",
-          "zh-Hans": "我帅吗？"
+          "ko": "날 거야",
+          "en": "I'm gonna fly.",
+          "ja": "飛ぶからね",
+          "zh-Hans": "我要飞"
         }
       ],
       "colors": [
@@ -239,14 +239,15 @@
             "zh-Hans": "棕色"
           },
           "coat": {
-            "body": "5C4333",
-            "belly": "6E5240",
-            "snout": "FAF7F0",
-            "back": "EBE3D3",
-            "mark": "36271F",
-            "stripe": "9C7A58",
-            "nose": "F0B23A",
-            "toe": "EDB044"
+            "body": "4B372C",
+            "belly": "5A4335",
+            "snout": "E8E3D9",
+            "back": "CFC6B7",
+            "mark": "241A16",
+            "stripe": "8B6B4E",
+            "nose": "F6B425",
+            "toe": "EDA32B",
+            "rim": "FFD34D"
           }
         }
       ]

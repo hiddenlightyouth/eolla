@@ -49,9 +49,9 @@ nonisolated struct PetFlight: Equatable, Sendable {
                 let hops = max(2, Int((distance / 20).rounded()))
                 return PetFlight(style: style, distance: distance, height: 2.2, lead: lead, air: Double(hops) * 0.5, hops: hops, hurry: 1)
             case "little":
-                return PetFlight(style: style, distance: distance, height: min(6.5, 4 + distance / 60), lead: lead, air: max(1.5, Double(distance) / 95), hops: 1, hurry: 1.15)
+                return PetFlight(style: style, distance: distance, height: min(4.8, 2.6 + distance / 60), lead: lead, air: max(1.5, Double(distance) / 95), hops: 1, hurry: 1.15)
             default:
-                return PetFlight(style: style, distance: distance, height: min(7, 4.5 + distance / 80), lead: lead, air: max(1.8, Double(distance) / 105), hops: 1, hurry: 1)
+                return PetFlight(style: style, distance: distance, height: min(5.5, 3 + distance / 80), lead: lead, air: max(1.8, Double(distance) / 105), hops: 1, hurry: 1)
             }
         }
         let lead = turning ? 0.38 : 0.24

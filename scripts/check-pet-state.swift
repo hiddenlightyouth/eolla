@@ -1121,9 +1121,9 @@ struct PetStateChecks {
                     last = (x, y)
                     top = max(top, y)
                     if style == .eagle, stage == "grown" {
-                        // 어른 독수리의 편 날개는 어깨(12칸)에서 13.5칸이다. 가장 높이 치켜든 날개 끝도 창 윗변(30.3칸) 아래에 있다.
+                        // 어른 독수리의 편 날개는 어깨(12.2칸)에서 17.5칸이다. 가장 높이 치켜든 날개 끝도 창 윗변(33.4칸) 아래에 있다.
                         let pose = plan.pose(at: time)
-                        precondition(y + 12 + 13.5 * sin(min(.pi / 2, pose.flap + pose.reach)) <= 30.3, "날개 끝이 창 안: \(time)")
+                        precondition(y + 12.2 + 17.5 * sin(min(.pi / 2, pose.flap + pose.reach)) <= 33.4, "날개 끝이 창 안: \(time)")
                     }
                 }
                 precondition(plan.altitude(at: 0) == 0 && last.y == 0, "바닥에서 떠서 바닥으로: \(stage)")

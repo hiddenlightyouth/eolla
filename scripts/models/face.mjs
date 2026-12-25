@@ -28,7 +28,9 @@ export function addEyelids(model, lid = 'body') {
   if (!eyes.length) return;
   // 왼눈과 오른눈은 두 눈 사이 가운데를 기준으로 나눈다. 잠 자세처럼 머리를 옆으로 옮긴 모델에서도 두 눈이 섞이지 않는다.
   const middle = (Math.min(...eyes.map(c => c.p[0])) + Math.max(...eyes.map(c => c.p[0]))) / 2;
-  for (const side of [-1, 1]) {
+  // 눈꺼풀을 스스로 그린 모델(눈이 비스듬한 면에 박힌 독수리)은 축만 정한다.
+  const drawn = model.cells.some(c => c.part === 'eyesClosed');
+  if (!drawn) for (const side of [-1, 1]) {
     const cells = eyes.filter(c => Math.sign(c.p[0] - middle) === side);
     if (!cells.length) continue;
     for (const c of cells) model.cells.push({ p: [c.p[0], c.p[1], c.p[2] + c.s[2] / 2 + 0.012], s: [c.s[0] + 0.1, c.s[1] + 0.1, 0.02], slot: lid, part: 'eyesClosed' });

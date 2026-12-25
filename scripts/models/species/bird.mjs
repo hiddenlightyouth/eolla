@@ -150,11 +150,11 @@ function sparrow(stage, sleep = false) {
 
 // build.mjs가 쓰는 항목. 쉴 때와 움직일 때(-walk)는 같은 몸이고 바라보는 각도만 다르다. 잘 때는 부푼 모델(-sleep)로 바뀐다.
 // gait는 움직임의 갈래다(PetScene). 참새 hop은 콩콩 뛰고, 독수리 strut은 두 발을 번갈아 느긋하게 내딛는다.
-// lid는 눈꺼풀 색이다. 얼굴이 흰색이라 다른 종족처럼 몸색으로 덮으면 눈에 갈색 안대를 쓴 것처럼 보인다.
+// lid는 참새의 눈꺼풀 색이다. 얼굴이 흰색이라 다른 종족처럼 몸색으로 덮으면 눈에 갈색 안대를 쓴 것처럼 보인다. 독수리는 얼굴과 눈꺼풀을 eagle.mjs에서 스스로 그린다.
 // quirk는 버릇 동작이다. 참새는 깃털을 부풀려 부르르 털고, 독수리는 흥 하고 고개를 돌렸다가 곁눈으로 슬쩍 본다.
 const KINDS = {
   sparrow: { name: '참새', quirk: 'puff', gait: 'hop', lid: 'snout', make: sparrow, stages: STAGES },
-  eagle: { name: '독수리', quirk: 'hmph', gait: 'strut', lid: 'snout', make: eagle, stages: EAGLE },
+  eagle: { name: '독수리', quirk: 'hmph', gait: 'strut', make: eagle, stages: EAGLE },
 }
 export const bird = Object.entries(KINDS).flatMap(([kind, { name, quirk, gait, lid, make, stages }]) => ['baby', 'little', 'grown'].map((stage) => {
   const id = `bird-${stage}-${kind}`, sit = make(stage)
