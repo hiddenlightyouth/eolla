@@ -66,6 +66,11 @@ final class DesktopPetController {
         if store.motion.soaring != high { store.motion.soaring = high }
     }
 
+    // 새가 깃을 고르거나 목욕하거나 기지개를 켜는 중인지. 장면이 프레임마다 알려 준다. 그동안은 걷기 시작하지 않는다.
+    // 새는 몇 초마다 이런 짓을 해서, 하다 말고 걸어가는 일이 잦았다. 길어야 3초라 끝나면 바로 걷는다.
+    private var engaged = false
+    func engage(_ acting: Bool) { engaged = acting }
+
     // 창이 클릭을 뒤 앱으로 흘려보낼지 정한다. 값이 바뀔 때만 넣는다.
     // AppKit은 같은 값을 다시 넣어도 창 서버에 창 태그를 새로 보내서, 매 프레임과 다른 앱 위의 마우스 이동마다
     // 창 서버 트랜잭션과 펜스가 생겼다(설치한 앱을 sample로 확인, 2026-11-17).
@@ -295,7 +300,7 @@ final class DesktopPetController {
                 if store.walking != direction { store.walking = direction }
             }
             if let walkAnchor { moveWhileWalking(panel, to: NSPoint(x: walkAnchor.x + wanderOffset, y: walkAnchor.y)) }
-        } else if Date() >= restUntil {
+        } else if Date() >= restUntil, !engaged {
             // 화면 가장자리와 앵커 둘레 안에서 갈 수 있는 쪽으로 걷는다. 갈 곳이 좁으면 이번에는 쉰다. 열 번에 한 번 달리고, 기분 좋을 때(PetStore.feelsLively)는 세 번에 한 번 달린다.
             let (low, high) = wanderLimits(size: panel.frame.size)
             if walkable.bird, takeOff(low: low, high: high, scale: scale, panel: panel) { return }

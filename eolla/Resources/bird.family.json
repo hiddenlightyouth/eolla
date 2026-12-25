@@ -70,52 +70,14 @@
             "zh-Hans": "棕色"
           },
           "coat": {
-            "body": "8E6A4A",
-            "belly": "E4D9C6",
+            "body": "946A46",
+            "belly": "E6D9C3",
             "snout": "F6F1E7",
-            "back": "8F4C2C",
-            "mark": "3E2D22",
+            "back": "7E3E24",
+            "mark": "35261C",
             "stripe": "F1E9DA",
             "nose": "E0A548",
             "toe": "C9977A"
-          }
-        },
-        {
-          "id": "chestnut",
-          "name": {
-            "ko": "밤색",
-            "en": "Chestnut",
-            "ja": "くりいろ",
-            "zh-Hans": "栗色"
-          },
-          "coat": {
-            "body": "654330",
-            "belly": "D9CCB8",
-            "snout": "F1EADF",
-            "back": "74361F",
-            "mark": "2E211A",
-            "stripe": "E8DDCB",
-            "nose": "D29A42",
-            "toe": "BC8A6F"
-          }
-        },
-        {
-          "id": "sand",
-          "name": {
-            "ko": "연갈색",
-            "en": "Light Brown",
-            "ja": "うすちゃ",
-            "zh-Hans": "浅棕"
-          },
-          "coat": {
-            "body": "AE9070",
-            "belly": "ECE3D3",
-            "snout": "F8F4EC",
-            "back": "A86C44",
-            "mark": "5A4433",
-            "stripe": "F6EFE2",
-            "nose": "E8B25A",
-            "toe": "D3A78C"
           }
         }
       ]

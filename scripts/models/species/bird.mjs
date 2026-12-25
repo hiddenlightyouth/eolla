@@ -8,31 +8,31 @@ import { drawFace } from '../face.mjs'
 // body는 높이마다 [y, 반폭, 앞 끝, 뒤 끝]. wing은 앞뒤 위치 z마다 [아래, 위, 바깥면 x]. cap은 얼굴 앞에서 모자가 시작하는 높이, peak는 모자 앞선이 두 눈 사이로 내려오는 깃 한 단의 높이다.
 // nap은 잠 자세의 몸이다. 발을 배 밑에 감추고 깃털을 부풀려 앉은 몸보다 한 칸 넓고 낮다. drop은 머리가 내려오는 칸 수(다리 길이)다.
 // fly는 편 날개다. root는 어깨 [x, y, z], arm은 어깨에서 손목까지의 길이, chord는 덮깃의 앞뒤 길이, quill은 팔에 달린 깃의 길이들(몸 쪽부터),
-// fan은 손목에서 부채처럼 펼친 깃 [뿌리 x, 뿌리 z, 벌린 각도, 길이]다. 0이면 뒤로, 1.57이면 옆으로 뻗는다.
+// fan은 손목에서 부채처럼 펼친 깃 [뿌리 x, 뿌리 z, 벌린 각도, 길이]다. 0이면 뒤로, 1.57이면 옆으로 뻗는다. quillWidth는 그 깃의 폭이다.
 const STAGES = {
   baby: {
-    H: { x: 3, y0: 3, y1: 7, z0: -2, z1: 3 }, eye: { x: 1.4, y: 4.45 }, cap: 6, peak: 0.3, beak: [1.25, 0.55, 0.55], spot: 0.8,
+    H: { x: 3, y0: 3, y1: 7, z0: -2, z1: 3 }, eye: { x: 1.4, y: 4.45 }, cap: 6, peak: 0.3, beak: [1.25, 0.55, 0.55],
     body: [[1, 2, 1, -1], [2, 3, 2, -3], [3, 3, 2, -4], [4, 3, 1, -3]],
     wing: { 0: [2, 3, 4.2], '-1': [2, 3, 4.2], '-2': [2, 3, 3.9], '-3': [3, 3, 3] }, bar: null,
     tail: { w: 1.7, l: 3.4, tip: 0.45, y: 3, z: -2.2 }, leg: { x: 1.2, z: 0.2, w: 0.5, foot: 0.75 },
     nap: { drop: 1, body: [[0, 2, 3, -3], [1, 4, 4, -4], [2, 4, 3, -4], [3, 4, 2, -4], [4, 3, 1, -3]] },
-    fly: { root: [2.9, 3.4, 0.2], arm: 1.5, chord: 1.5, quill: [1.3, 1.5], fan: [[0.35, -0.5, 0.2, 1.7], [0.75, -0.35, 0.7, 1.8], [1, 0, 1.15, 1.7]] },
+    fly: { root: [2.9, 3.4, 0.2], arm: 1.5, chord: 1.5, quill: [1.3, 1.5], quillWidth: 0.85, fan: [[0.3, -0.5, 0.1, 1.6], [0.55, -0.45, 0.45, 1.8], [0.8, -0.25, 0.8, 1.85], [1, 0.05, 1.15, 1.7]] },
   },
   little: {
-    H: { x: 3, y0: 4, y1: 8, z0: -2, z1: 3 }, eye: { x: 1.45, y: 5.45 }, cap: 7, peak: 0.36, beak: [1, 0.65, 0.75], spot: 1,
+    H: { x: 3, y0: 4, y1: 8, z0: -2, z1: 3 }, eye: { x: 1.45, y: 5.45 }, cap: 7, peak: 0.36, beak: [1, 0.65, 0.75],
     body: [[1, 2, 1, -1], [2, 3, 2, -3], [3, 3, 3, -5], [4, 3, 2, -5], [5, 3, 1, -3]],
     wing: { 0: [2, 4, 4.7], '-1': [2, 4, 4.7], '-2': [2, 4, 4.7], '-3': [3, 4, 4.2], '-4': [3, 4, 3.5], '-5': [4, 4, 2.7] }, bar: -1,
     tail: { w: 2, l: 3.25, tip: 0.75, y: 3.8, z: -3.4 }, leg: { x: 1.4, z: 0.2, w: 0.5, foot: 0.85 },
     nap: { drop: 1, body: [[0, 3, 3, -3], [1, 4, 4, -5], [2, 4, 4, -5], [3, 4, 3, -5], [4, 4, 2, -4], [5, 3, 1, -3]] },
-    fly: { root: [3.1, 4.3, 0.2], arm: 2.4, chord: 2, quill: [1.9, 2.2, 2.4], fan: [[0.4, -0.8, 0.12, 2.6], [0.9, -0.7, 0.5, 2.9], [1.3, -0.4, 0.88, 3.1], [1.6, 0.05, 1.25, 2.9]] },
+    fly: { root: [3.1, 4.3, 0.2], arm: 2.4, chord: 2, quill: [1.9, 2.2, 2.4], quillWidth: 0.98, fan: [[0.3, -0.85, 0.05, 2.45], [0.6, -0.8, 0.3, 2.75], [0.95, -0.65, 0.55, 3], [1.25, -0.45, 0.8, 3.1], [1.5, -0.15, 1.05, 3], [1.65, 0.15, 1.3, 2.7]] },
   },
   grown: {
-    H: { x: 3, y0: 6, y1: 10, z0: -1, z1: 4 }, eye: { x: 1.5, y: 7.45 }, cap: 9, peak: 0.42, beak: [1.1, 0.7, 0.9], spot: 1.2,
+    H: { x: 3, y0: 6, y1: 10, z0: -1, z1: 4 }, eye: { x: 1.5, y: 7.45 }, cap: 9, peak: 0.42, beak: [1.1, 0.7, 0.9],
     body: [[2, 2, 2, -2], [3, 4, 3, -4], [4, 4, 4, -6], [5, 4, 4, -7], [6, 4, 3, -6], [7, 3, 2, -3]],
     wing: { 1: [4, 5, 5.2], 0: [3, 6, 5.7], '-1': [3, 6, 5.7], '-2': [3, 6, 5.7], '-3': [3, 6, 5.3], '-4': [4, 6, 4.7], '-5': [4, 6, 4], '-6': [5, 6, 3.2] }, bar: -1,
     tail: { w: 2.4, l: 4.7, tip: 1.1, y: 5.2, z: -4.6 }, leg: { x: 1.6, z: 0.4, w: 0.55, foot: 1 },
     nap: { drop: 2, body: [[0, 3, 4, -4], [1, 5, 5, -5], [2, 5, 5, -6], [3, 5, 5, -7], [4, 5, 3, -6], [5, 4, 2, -5], [6, 3, 1, -3]] },
-    fly: { root: [4, 6, 0.4], arm: 3.2, chord: 2.6, quill: [2.4, 2.7, 3], fan: [[0.5, -1.2, 0.1, 3.2], [1.1, -1.1, 0.42, 3.7], [1.6, -0.8, 0.74, 4], [2, -0.35, 1.05, 4.1], [2.3, 0.25, 1.35, 3.6]] },
+    fly: { root: [4, 6, 0.4], arm: 3.2, chord: 2.6, quill: [2.4, 2.7, 3], quillWidth: 1.14, fan: [[0.35, -1.25, 0.04, 3.05], [0.75, -1.2, 0.26, 3.4], [1.15, -1.05, 0.48, 3.75], [1.55, -0.8, 0.7, 4], [1.9, -0.5, 0.92, 4.1], [2.15, -0.1, 1.14, 3.95], [2.35, 0.3, 1.36, 3.5]] },
   },
 }
 
@@ -51,6 +51,19 @@ function torso(b, rows, H, streaks) {
   for (const [k, c] of [...b.cells]) if (c.y >= H.y0 && c.z >= H.z1 - 1) b.cells.delete(k)
   // 잘 때는 턱 앞 가슴 깃털을 반 칸 올려 부리 밑까지 파묻는다.
   if (H.nap) for (const c of [...b.cells.values()]) if (c.y === H.y0 - 1 && c.z > H.z1) b.half(c.x, c.y + 0.75, c.z, [1, 0.5, 1], 'belly', 'body')
+  // 배와 꽁무니가 한 칸씩 들어가는 자리 밑에 반 칸을 덧대 둥글게 한다. 날거나 들려 몸을 젖히면 밑면이 층층이 어두운 줄로 보였다.
+  const has = (x, y, z) => b.cells.has(`${x},${y},${z}`)
+  for (const c of [...b.cells.values()]) if (!H.nap && !has(c.x, c.y - 1, c.z)) {
+    const sx = Math.sign(c.x), sz = c.z > 0 ? 1 : -1
+    if (has(c.x, c.y - 1, c.z - sz)) b.half(c.x, c.y - 0.75, c.z - sz * 0.25, [1, 0.5, 0.5], c.slot, 'body')
+    else if (sx && has(c.x - sx, c.y - 1, c.z)) b.half(c.x - sx * 0.25, c.y - 0.75, c.z, [0.5, 0.5, 1], c.slot, 'body')
+  }
+  // 목: 머리 속에 숨은 밝은 기둥. 부리를 들고 울거나 조를 때 턱과 가슴 사이로 머리 밑의 어두운 면이 드러나 입을 벌린 것처럼 보였다.
+  // 뒤쪽은 등과 같은 색으로 더 높이 채운다. 날며 젖힌 몸에서 목을 빼거나 고개를 숙이면 뒤통수 밑이 벌어진다.
+  if (!H.nap) {
+    b.half(0, H.y0 + 0.3, (H.z0 + H.z1) / 2 + 0.7, [3.8, 1.8, H.z1 - H.z0 - 1.6], 'belly', 'body')
+    b.half(0, H.y0 + 0.9, H.z0 + 1.1, [4.6, 3, 1.8], 'body', 'body')
+  }
   // 등이 한 칸씩 낮아지는 자리에 반 칸을 덧대 등선을 매끈하게 한다.
   const above = (c, dz = 0) => b.cells.has(`${c.x},${c.y + 1},${c.z + dz}`)
   for (const c of [...b.cells.values()]) if (c.z < 0 && !above(c) && above(c, 1)) b.half(c.x, c.y + 0.75, c.z, [1, 0.5, 1], c.slot, 'body')
@@ -58,35 +71,46 @@ function torso(b, rows, H, streaks) {
   if (streaks) for (const c of b.cells.values()) if (c.slot === 'body' && !above(c) && Math.abs(c.x) === 1 && c.z < H.z0 && c.z > H.z0 - streaks) c.slot = 'mark'
 }
 
-// 머리: 칸마다 윗면 높이를 반 칸 단위로 정해 둥근 돔을 만든다. 머리가 작아서 roundHead의 한 칸 계단은 층층이 쌓은 모자처럼 보였다.
+// 머리: 반 칸 격자마다 윗면 높이를 반 칸 단위로 정해 둥근 돔을 만든다. 한 칸 격자로 두면 네모난 단이 층층이 쌓인 모자처럼 보였다.
 // 밤색 모자는 정수리에서 뒤통수로 갈수록 내려온다. 뺨은 흰색이고 옆면에 검은 점이 있다. 참새를 다른 작은 새와 가르는 표시다.
 function head(b, D, H, eye, cap) {
-  const drop = [0, 0, 0.5, 1.5], capped = (y, z) => y >= cap - Math.max(0, H.z1 - 1 - z) * 0.6
+  // 가운데에서 옆으로 u, 뒤로 v만큼(0에서 1) 떨어진 곳이 정수리보다 낮아지는 높이. 앞은 이마가 서도록 덜 낮춘다.
+  const middle = (H.z0 + H.z1) / 2, deep = H.z1 + 0.5 - middle
+  const top = (x, z) => {
+    const u = Math.abs(x) / (H.x + 0.5), v = Math.abs(z - middle) / (z > middle ? deep * 1.3 : deep)
+    return H.y1 + 0.5 - Math.round(3 * (1 - Math.max(0, 1 - u ** 2.5 - v ** 2.5) ** 0.4) * 2) / 2
+  }
+  // 모자 끝. 뒤통수 두 줄에서만 한 칸씩 내려온다. 더 앞에서 내려오면 갈색이 뺨 점에 붙어 눈썹 달린 눈처럼 보였다.
+  const capped = (y, z) => y >= cap - (z <= H.z0 ? 2 : z <= H.z0 + 1 ? 1 : 0)
   for (let x = -H.x; x <= H.x; x++) for (let z = H.z0; z <= H.z1; z++) {
-    const side = Math.sign(x) * 0.25, edge = Math.abs(x) === H.x, fall = z === H.z1 || z === H.z0 + 1 ? 0.5 : z === H.z0 ? 1.5 : 0
-    const top = H.y1 + 0.5 - Math.round(Math.hypot(drop[Math.abs(x)], fall) * 2) / 2
+    const edge = Math.abs(x) === H.x, tops = [-0.25, 0.25].map((dx) => [-0.25, 0.25].map((dz) => top(x + dx, z + dz)))
     for (let y = H.y0; y <= H.y1; y++) {
-      if (y === H.y0 && (edge || z === H.z0)) continue
+      if (y === H.y0 && (edge || z === H.z0) || edge && z === H.z0) continue
       // 잘 때 몸에 묻힌 뒤통수 아래는 뺀다. 앱이 잠든 머리를 옆으로 기울이면 날개 밖으로 비어져 나왔다.
       if (H.nap && y < H.y0 + (edge ? 3 : 2) && z < H.z1 - 2) continue
-      const slot = capped(y, z) ? 'back' : 'snout', over = y + 0.5 - top
-      if (edge && y === H.y1 - 2) {
-        // 모자와 뺨이 만나는 옆 모서리. 위쪽 반 칸을 안으로 깎아 한 곡선으로 이어지게 한다.
-        b.half(x, y - 0.25, z, [1, 0.5, 1], slot, 'head')
-        b.half(x - side, y + 0.25, z, [0.5, 0.5, 1], slot, 'head')
-      } else if (over <= 0) b.put(x, y, z, slot, 'head')
-      else if (over <= 0.5) edge ? b.half(x - side, y - 0.25, z, [0.5, 0.5, 1], slot, 'head') : b.half(x, y - 0.25, z, [1, 0.5, 1], slot, 'head')
+      const slot = capped(y, z) ? 'back' : 'snout'
+      // 한 칸을 위아래 두 켜로 나누고, 켜마다 네 조각 가운데 돔 안에 드는 것만 놓는다.
+      const fills = [-0.25, 0.25].map((dy) => tops.map((row) => row.map((t) => y + dy + 0.25 <= t + 0.01)))
+      if (fills.flat(2).every(Boolean)) { b.put(x, y, z, slot, 'head'); continue }
+      fills.forEach((fill, i) => {
+        const at = y + (i ? 0.25 : -0.25)
+        if (fill.flat().every(Boolean)) b.half(x, at, z, [1, 0.5, 1], slot, 'head')
+        else if (fill[0][0] && fill[1][0] || fill[0][1] && fill[1][1]) {
+          const near = fill[0][0] && fill[1][0] ? 0 : 1
+          b.half(x, at, z + (near ? 0.25 : -0.25), [1, 0.5, 0.5], slot, 'head')
+          for (const k of [0, 1]) if (fill[k][1 - near]) b.half(x + (k ? 0.25 : -0.25), at, z + (near ? -0.25 : 0.25), [0.5, 0.5, 0.5], slot, 'head')
+        } else for (const k of [0, 1]) {
+          if (fill[k][0] && fill[k][1]) b.half(x + (k ? 0.25 : -0.25), at, z, [0.5, 0.5, 1], slot, 'head')
+          else for (const m of [0, 1]) if (fill[k][m]) b.half(x + (k ? 0.25 : -0.25), at, z + (m ? 0.25 : -0.25), [0.5, 0.5, 0.5], slot, 'head')
+        }
+      })
     }
   }
-  // 볼: 흰 뺨을 반 칸 부풀리고 위 줄은 반 칸만 올려 둥글게 한다. 뺨 점은 이 면 위에 얇게 붙인다.
+  // 볼: 흰 뺨을 반 칸 부풀린다. 얼굴 앞면보다 한 칸 뒤에서 시작한다. 가까우면 비스듬히 볼 때 반대쪽 볼이 흰 혹처럼 비어져 나왔다.
   for (const s of [-1, 1]) {
-    for (let z = H.z1 - 3; z <= H.z1 - 1; z++) {
-      if (!capped(H.y0 + 1, z)) b.half(s * (H.x + 0.75), H.y0 + 1, z, [0.5, 1, 1], 'snout', 'head')
-      if (!capped(H.y0 + 2, z)) b.half(s * (H.x + 0.75), H.y0 + 1.75, z, [0.5, 0.5, 1], 'snout', 'head')
-    }
-    // 뺨 점은 눈보다 조금 낮은 쉼표 모양이다. 눈과 같은 높이에 네모로 두면 옆에서 볼 때 눈이 하나 더 있는 것처럼 보였다.
-    b.half(s * (H.x + 1.02), H.y0 + 1.1, H.z1 - 1.9, [0.08, D.spot * 0.6, D.spot * 1.2], 'mark', 'head')
-    b.half(s * (H.x + 1.02), H.y0 + 0.75, H.z1 - 2.15, [0.08, D.spot * 0.4, D.spot * 0.7], 'mark', 'head')
+    b.half(s * (H.x + 0.75), H.y0 + 1.25, H.z1 - 2.25, [0.5, 1.5, 2.5], 'snout', 'head')
+    // 뺨 점은 뒤에서 앞 아래로 비스듬히 휘는 쉼표다. 네모나 동그라미로 두면 옆에서 볼 때 눈이 하나 더 있는 것처럼 보였다.
+    for (const [y, z, h, l] of [[0.72, 1.95, 0.4, 0.9], [1.1, 2.35, 0.5, 0.8], [1.5, 2.6, 0.4, 0.6]]) b.half(s * (H.x + 1.02), H.y0 + y, H.z1 - z, [0.08, h, l], 'mark', 'head')
   }
   const front = H.z1 + 0.5, [w, h, d] = D.beak, y = eye.y - 0.7
   drawFace(b, { eye, front })
@@ -111,20 +135,20 @@ function spreadWing(b, F, s, pivots) {
   const front = rz + half
   plate('wing' + side, rx + F.arm / 2, front - F.chord * 0.22, F.arm + 0.5, F.chord * 0.44, 0.9, 'body', 'belly')
   plate('wing' + side, rx + F.arm / 2, front - F.chord * 0.7, F.arm + 0.4, F.chord * 0.6, 0.66, 'body', 'belly')
+  // 옆 깃과 조금 겹친다. 폭을 딱 맞추면 깃 사이로 바탕이 점선처럼 비쳤다.
   F.quill.forEach((l, i) => {
     const w = F.arm / F.quill.length
-    plate('wing' + side, rx + w * (i + 0.5), front - F.chord - l / 2 + 0.15, w * 0.96, l + 0.3, 0.42, 'mark', 'body')
+    plate('wing' + side, rx + w * (i + 0.5), front - F.chord - l / 2 + 0.15, w + 0.12, l + 0.3, 0.42, 'mark', 'body')
   })
   // 날개 흰 줄. 덮깃과 진한 깃 사이를 지난다. 아기는 두지 않는다(접은 날개와 같다).
   const wrist = rx + F.arm
   if (F.quill.length > 2) b.half(s * (rx + F.arm / 2 + 0.2), ry + 0.12, front - F.chord + 0.05, [F.arm + 0.3, 0.5, 0.42], 'stripe', 'wing' + side)
+  // 끝은 팔과 두께가 같다. 얇게 두면 손목에서 팔의 옆면이 드러나 날개를 가로지르는 흰 금처럼 보였다.
   const tw = F.fan.at(-1)[0] + 0.3
-  plate('tip' + side, wrist + tw / 2, front - F.chord * 0.25, tw, F.chord * 0.42, 0.78, 'body', 'belly', -0.12)
-  plate('tip' + side, wrist + tw * 0.42, front - F.chord * 0.72, tw * 0.84, F.chord * 0.62, 0.6, 'body', 'belly', -0.12)
-  F.fan.forEach(([x, z, a, l], i) => {
-    const w = F.chord * 0.38
-    plate('tip' + side, wrist + x + Math.sin(a) * l / 2, rz + z - Math.cos(a) * l / 2, w, l, 0.36 + i * 0.02, 'mark', 'body', a)
-  })
+  plate('tip' + side, wrist + tw / 2, front - F.chord * 0.25, tw, F.chord * 0.42, 0.9, 'body', 'belly', -0.12)
+  plate('tip' + side, wrist + tw * 0.42, front - F.chord * 0.72, tw * 0.84, F.chord * 0.62, 0.66, 'body', 'belly', -0.12)
+  // 깃은 뿌리부터 서로 겹치고 끝만 갈라진다. 뿌리부터 벌어지면 날개가 아니라 손가락을 편 손처럼 보였다.
+  F.fan.forEach(([x, z, a, l], i) => plate('tip' + side, wrist + x + Math.sin(a) * l / 2, rz + z - Math.cos(a) * l / 2, F.quillWidth, l, 0.42 + i * 0.02, 'mark', 'body', a))
   pivots['wing' + side] = [s * rx, ry, rz]
   pivots['tip' + side] = [s * wrist, ry, rz]
 }
@@ -178,6 +202,7 @@ function sparrow(stage, sleep = false) {
 }
 
 // build.mjs가 쓰는 항목. 쉴 때와 움직일 때(-walk)는 같은 몸이고 바라보는 각도만 다르다. 잘 때는 부푼 모델(-sleep)로 바뀐다.
+// 움직일 때는 0.9로 네발짐승(1.15)보다 얼굴 쪽으로 더 돌려 둔다. 1.15에서는 얼굴이 좁고 그늘져, 흰 옆머리와 뺨 점이 외눈 얼굴처럼 보였다.
 // lid는 눈꺼풀 색이다. 얼굴이 흰색이라 다른 종족처럼 몸색으로 덮으면 눈에 갈색 안대를 쓴 것처럼 보인다.
 // quirk는 버릇 동작이다. 참새는 깃털을 부풀려 부르르 턴다.
 const KINDS = { sparrow: { name: '참새', quirk: 'puff', make: sparrow } }
@@ -186,6 +211,6 @@ export const bird = Object.entries(KINDS).flatMap(([kind, { name, quirk, make }]
   return {
     id, name, stage, quirk, gait: 'hop', lid: 'snout',
     make: () => ({ b: sit.b }), o: { head: { y0: STAGES[stage].H.y0, z0: 0, z1: 0 } },
-    custom: { pivots: sit.pivots, poses: [{ id: id + '-walk', yaw: 1.15, pose: sit }, { id: id + '-sleep', yaw: 0.5, pose: make(stage, true) }] },
+    custom: { pivots: sit.pivots, poses: [{ id: id + '-walk', yaw: 0.9, pose: sit }, { id: id + '-sleep', yaw: 0.5, pose: make(stage, true) }] },
   }
 }))
