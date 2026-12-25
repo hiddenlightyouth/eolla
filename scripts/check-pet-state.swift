@@ -1100,13 +1100,18 @@ struct PetStateChecks {
             precondition(PetSceneController.quirkLength[quirk] != nil, "버릇 길이 없음: \(id) \(quirk)")
         }
         print("Passed: quirk lengths")
-        // 새(참새): 나는 길은 바닥에서 떠서 바닥으로 돌아오고, 뒤로 가지 않고 정한 거리만큼 간다. 바탕화면 창(180pt)을 벗어날 만큼 높이 날지 않는다.
-        for stage in ["baby", "little", "grown"] {
-            let reach = PetFlight.reach(stage)
+        // 새: 나는 길은 바닥에서 떠서 바닥으로 돌아오고, 뒤로 가지 않고 정한 거리만큼 간다. 바탕화면 창(180pt)을 벗어날 만큼 높이 날지 않는다.
+        // 참새(hop)와 독수리(strut)는 나는 모습이 다르고, 다른 종족은 날지 않는다.
+        for id in PetSceneController.modelIDs {
+            let style: PetFlight.Style? = !id.hasPrefix("bird-") ? nil : id.contains("-eagle") ? .eagle : .sparrow
+            precondition(PetSceneController.flight(id) == style && PetSceneController.flies(id) == (style != nil) && PetSceneController.hops(id) == (style == .sparrow), "나는 모습: \(id)")
+        }
+        for (stage, style) in ["baby", "little", "grown"].flatMap({ stage in [(stage, PetFlight.Style.sparrow), (stage, .eagle)] }) {
+            let reach = PetFlight.reach(stage, style: style)
             precondition(reach.upperBound <= PetFlight.roam(stage) * 2, "한 번에 나는 거리는 돌아다니는 폭 안: \(stage)")
             precondition(PetFlight.flutter(stage).height < PetFlight.bubbleLimit, "인사하며 퍼덕일 때는 말풍선을 감추지 않음: \(stage)")
-            let plans = [reach.lowerBound, (reach.lowerBound + reach.upperBound) / 2, reach.upperBound].flatMap { [PetFlight.trip(stage, distance: $0), PetFlight.trip(stage, distance: $0, turning: true)] }
-                + [PetFlight.flutter(stage), PetFlight.flutter(stage, small: true)]
+            let plans = [reach.lowerBound, (reach.lowerBound + reach.upperBound) / 2, reach.upperBound].flatMap { [PetFlight.trip(stage, distance: $0, style: style), PetFlight.trip(stage, distance: $0, turning: true, style: style)] }
+                + (style == .sparrow ? [PetFlight.flutter(stage), PetFlight.flutter(stage, small: true)] : [])
             for plan in plans {
                 var last: (x: CGFloat, y: CGFloat) = (0, 0), top: CGFloat = 0
                 for step in 0...Int(plan.length * 120) {
@@ -1115,6 +1120,11 @@ struct PetStateChecks {
                     precondition(abs(y - last.y) < 1, "높이가 한 프레임에 튀지 않음: \(stage) \(time)")
                     last = (x, y)
                     top = max(top, y)
+                    if style == .eagle, stage == "grown" {
+                        // 어른 독수리의 편 날개는 어깨(12칸)에서 13.5칸이다. 가장 높이 치켜든 날개 끝도 창 윗변(30.3칸) 아래에 있다.
+                        let pose = plan.pose(at: time)
+                        precondition(y + 12 + 13.5 * sin(min(.pi / 2, pose.flap + pose.reach)) <= 30.3, "날개 끝이 창 안: \(time)")
+                    }
                 }
                 precondition(plan.altitude(at: 0) == 0 && last.y == 0, "바닥에서 떠서 바닥으로: \(stage)")
                 precondition(abs(last.x - plan.distance) < 0.001, "정한 거리만큼: \(stage)")
@@ -1123,10 +1133,11 @@ struct PetStateChecks {
                 precondition(plan.pose(at: plan.lead + plan.air * 0.5).open > 0, "날 때는 날개를 폄: \(stage)")
             }
         }
-        // 새가 쉬는 동안 하는 짓은 모두 길이가 있다.
-        for name in PetSceneController.habits("bird-grown-sparrow") where !["flutter", "stretch"].contains(name) {
+        // 새가 쉬는 동안 하는 짓은 모두 길이가 있다. 독수리는 참새처럼 퍼덕이거나 짹짹거리거나 바닥을 쪼지 않는다.
+        for name in PetSceneController.habits("bird-grown-sparrow") + PetSceneController.habits("bird-grown-eagle") where !["flutter", "stretch"].contains(name) {
             precondition(PetSceneController.quirkLength[name] != nil, "버릇 길이 없음: \(name)")
         }
+        precondition(Set(PetSceneController.habits("bird-grown-eagle")).isDisjoint(with: ["flutter", "chirp", "peck", "bathe"]), "독수리는 참새 짓을 하지 않음")
         // 새는 인사할 때 제 소리(짹짹!)도 낸다. 알은 내지 않고, 네 언어가 다 있다.
         do {
             let suite = "eolla.checks.bird-voice"
@@ -1134,24 +1145,49 @@ struct PetStateChecks {
             let voice = PetContent.family("bird")?.voice ?? []
             precondition(voice.count >= 3 && voice.allSatisfy { Set($0.keys) == ["ko", "en", "ja", "zh-Hans"] }, "새의 소리 번역")
             let calls = Set(voice.map(PetContent.localized))
-            // 4초 안에 다시 누르면 장난 말로 바뀌므로 볼 때마다 새로 연다. 소리와 말이 반반이라 60번이면 둘 다 나온다.
-            func lines(activeSeconds: Double) -> [String] {
+            // 4초 안에 다시 누르면 장난 말로 바뀌므로 볼 때마다 새로 연다. 소리와 말이 반반이라 60번이면 둘 다 나온다. again이면 연달아 세 번 누른 말이다.
+            func lines(_ species: String = "sparrow", activeSeconds: Double, again: Bool = false) -> [String] {
                 (0..<60).map { _ in
                     let store = PetStore(defaults: box, startTimer: false)
-                    var sparrow = PetRecord(species: "sparrow", family: "bird")
-                    sparrow.hatched = activeSeconds > 0
-                    sparrow.activeSeconds = activeSeconds
-                    store.habitat.current = sparrow
-                    store.greet()
+                    var bird = PetRecord(species: species, family: "bird")
+                    bird.hatched = activeSeconds > 0
+                    bird.activeSeconds = activeSeconds
+                    store.habitat.current = bird
+                    for _ in 0..<(again ? 3 : 1) { store.greet() }
                     return store.greetingLine
                 }
             }
             let grown = lines(activeSeconds: PetStage.grown.start)
             precondition(grown.contains(where: calls.contains) && !grown.allSatisfy(calls.contains), "제 소리와 말을 섞음: \(Set(grown))")
             precondition(!lines(activeSeconds: 0).contains(where: calls.contains), "알은 짹짹거리지 않음")
+            // 독수리는 연달아 눌러도 제 말만 한다. 아기는 아기 말을 하고, 알은 다른 알과 같다. 네 언어가 다 있고 짧다.
+            let eagle = PetContent.species("eagle"), proud = eagle?.voice ?? [], small = eagle?.babyVoice ?? []
+            precondition(proud.count >= 8 && small.count >= 4 && (proud + small).allSatisfy { Set($0.keys) == ["ko", "en", "ja", "zh-Hans"] && $0.values.allSatisfy { !$0.isEmpty && $0.count <= 24 } }, "독수리의 말 번역")
+            for again in [false, true] {
+                for (seconds, own) in [(PetStage.baby.start, small), (PetStage.little.start, proud), (PetStage.grown.start, proud)] {
+                    let said = Set(lines("eagle", activeSeconds: seconds, again: again)), own = Set(own.map(PetContent.localized))
+                    precondition(said.count > 1 && said.isSubset(of: own), "독수리는 제 말만 함: \(said)")
+                }
+            }
+            precondition(Set(lines("eagle", activeSeconds: 0)).isDisjoint(with: (proud + small).map(PetContent.localized)), "알은 도도하지 않음")
+            // 독수리의 색은 가장 널리 알려진 흰머리수리 하나뿐이다. 새 알도, 모르는 색이 적힌 기록도 그 색이다.
+            precondition(PetContent.colors(species: "eagle").map(\.id) == ["brown"] && PetContent.randomColor(species: "eagle") == "brown", "독수리 색은 하나")
+            for other in ["golden", "gray", "orange", ""] {
+                precondition(PetContent.resolveColor(species: "eagle", other) == "brown" && PetContent.color(species: "eagle", other)?.id == "brown", "모르는 색도 갈색 독수리: \(other)")
+            }
+            // 같은 종족이라도 독수리는 생선과 닭고기를, 참새는 벌레와 열매를 먹는다. 종을 주지 않으면 종족이 먹는 것이다.
+            precondition(PetFood.menu(family: "bird", species: "eagle").map(\.id) == ["fish", "chicken", "water"], "독수리 음식")
+            precondition(PetFood.menu(family: "bird", species: "sparrow").map(\.id) == ["cricket", "fruit", "water"] && PetFood.menu(family: "bird").map(\.id) == ["cricket", "fruit", "water"], "참새 음식")
+            for family in PetContent.allFamilies {
+                for species in family.species {
+                    let menu = PetFood.menu(family: family.id, species: species.id)
+                    precondition(menu.count == family.eats(species.id).count && menu.contains { $0.kind == .drink }, "종마다 아는 음식과 물: \(species.id)")
+                    if let favorite = family.diet?.favorites?[species.id] { precondition(menu.contains { $0.id == favorite }, "좋아하는 음식은 먹는 음식: \(species.id)") }
+                }
+            }
             box.removePersistentDomain(forName: suite)
         }
-        print("Passed: sparrow flight and voice")
+        print("Passed: bird flight and voice")
         // EOLLA-45: 자리가 꽉 차면 새 알은 오지 않고 나중에 다시 주지도 않는다. 꼬마가 되어도 오지 않고, 어른이 되면 자리가 비어 온다.
         do {
             let suite = "eolla.checks.full-slots"

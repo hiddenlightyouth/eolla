@@ -55,6 +55,11 @@ struct PetFamily: Decodable {
         let colors: [Color]?
         // 유료 품종의 App Store 상품 id. 있으면 유료 품종이다. 산 사람은 상점에서 골라 받고(BreedShop), 무료 알에서는 3% 확률로만 나온다.
         let product: String?
+        // 이 종만 먹는 음식(foods.json의 id). 없으면 종족의 diet.eats를 따른다. 참새와 독수리처럼 같은 종족이라도 먹는 것이 다를 때만 적는다.
+        let eats: [String]?
+        // 이 종만의 인사말(언어별)과 아기일 때의 인사말. 있으면 모두가 같이 쓰는 인사말과 종족의 소리 대신 이 말만 한다. 도도한 독수리가 "헤헤"라고 하지 않게 한다.
+        let voice: [[String: String]]?
+        let babyVoice: [[String: String]]?
 
         var paid: Bool { product != nil }
     }
@@ -80,6 +85,17 @@ struct PetFamily: Decodable {
     let voice: [[String: String]]?
     // 개발자 전용 종족(바다거북). 새 알 뽑기, 문 앞 알, 도감, 상점에는 나오지 않고 디버그 창의 관리자 칸에서만 고른다.
     let hidden: Bool?
+
+    // 이 종이 먹는 음식의 id. 종에 따로 적혀 있지 않으면 종족이 먹는 것이다.
+    func eats(_ species: String?) -> [String] {
+        self.species.first { $0.id == species }?.eats ?? diet?.eats ?? []
+    }
+
+    // 이 종만의 인사말. 없으면 비어 있다. 아기에게 따로 적은 말이 없으면 아기도 같은 말을 한다.
+    func ownLines(_ species: String, baby: Bool) -> [String] {
+        let own = self.species.first { $0.id == species }
+        return ((baby ? own?.babyVoice : nil) ?? own?.voice ?? []).map { PetContent.localized($0) }
+    }
 
     // 저장된 종 id를 지금 쓰는 종 id로. 없앤 종이면 이어받을 종을 돌려준다.
     func current(_ species: String) -> String { retired?[species] ?? species }
@@ -138,9 +154,9 @@ struct PetFood: Decodable, Identifiable {
     private static let index = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     static func find(_ id: String) -> PetFood? { index[id] }
 
-    // 종족이 먹는 음식을 종족 파일에 적힌 순서대로 돌려준다.
-    static func menu(family: String?, kind: Kind? = nil) -> [PetFood] {
-        (PetContent.family(family)?.diet?.eats ?? []).compactMap(find).filter { kind == nil || $0.kind == kind }
+    // 종족(종을 주면 그 종)이 먹는 음식을 종족 파일에 적힌 순서대로 돌려준다.
+    static func menu(family: String?, species: String? = nil, kind: Kind? = nil) -> [PetFood] {
+        (PetContent.family(family)?.eats(species) ?? []).compactMap(find).filter { kind == nil || $0.kind == kind }
     }
 }
 

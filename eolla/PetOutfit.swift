@@ -400,8 +400,8 @@ enum PetOutfits {
         let shape: Shape = switch outfit.shape {
         case "santa-hat": santaHat(head: head, main: main, accent: accent, scale: scale)
         case "knit-hat": knitHat(head: head, main: main, accent: accent)
-        // 새는 부리가 두 렌즈 사이로 나오므로 부리를 빼고 얼굴 앞면을 잰다. 부리 끝에 맞추면 옆에서 볼 때 안경이 얼굴에서 한 칸 떠 있었다.
-        case "sunglasses": sunglasses(head: base.gait == "hop" ? head.filter { $0.slot != "nose" } : head, main: main, accent: accent)
+        // 새는 부리가 두 렌즈 사이로 나오므로 부리를 빼고 얼굴 앞면을 측정한다. 부리 끝에 맞추면 옆에서 볼 때 안경이 얼굴에서 한 칸 떠 있었다.
+        case "sunglasses": sunglasses(head: ["hop", "strut"].contains(base.gait) ? head.filter { $0.slot != "nose" } : head, main: main, accent: accent)
         case "collar": base.pivots["head"].map { collar(neck: SIMD3($0[0], $0[1], $0[2]), head: head, body: body, main: main, accent: accent, scale: scale) } ?? Shape()
         default: Shape()
         }

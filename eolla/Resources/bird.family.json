@@ -21,7 +21,8 @@
       "water"
     ],
     "favorites": {
-      "sparrow": "cricket"
+      "sparrow": "cricket",
+      "eagle": "fish"
     }
   },
   "voice": [
@@ -116,6 +117,136 @@
             "stripe": "F6EFE2",
             "nose": "E8B25A",
             "toe": "D3A78C"
+          }
+        }
+      ]
+    },
+    {
+      "id": "eagle",
+      "name": {
+        "ko": "독수리",
+        "en": "Eagle",
+        "ja": "ワシ",
+        "zh-Hans": "老鹰"
+      },
+      "weight": 1,
+      "eats": [
+        "fish",
+        "chicken",
+        "water"
+      ],
+      "voice": [
+        {
+          "ko": "흥.",
+          "en": "Hmph.",
+          "ja": "フン。",
+          "zh-Hans": "哼。"
+        },
+        {
+          "ko": "왔어요?",
+          "en": "Oh, it's you.",
+          "ja": "来たんですね",
+          "zh-Hans": "你来了？"
+        },
+        {
+          "ko": "볼일 있어요?",
+          "en": "Need something?",
+          "ja": "ご用ですか？",
+          "zh-Hans": "有事吗？"
+        },
+        {
+          "ko": "안 기다렸어요",
+          "en": "I wasn't waiting.",
+          "ja": "待ってませんよ",
+          "zh-Hans": "我可没在等你"
+        },
+        {
+          "ko": "구경은 공짜예요",
+          "en": "Looking is free.",
+          "ja": "見るだけならタダです",
+          "zh-Hans": "看看不收钱"
+        },
+        {
+          "ko": "좀 멋있죠?",
+          "en": "Impressive, right?",
+          "ja": "かっこいいでしょう？",
+          "zh-Hans": "挺帅的吧？"
+        },
+        {
+          "ko": "바쁜 몸이에요",
+          "en": "I'm rather busy.",
+          "ja": "忙しい身なんです",
+          "zh-Hans": "我可是很忙的"
+        },
+        {
+          "ko": "뭐, 반갑네요",
+          "en": "Fine, good to see you.",
+          "ja": "まあ、うれしいです",
+          "zh-Hans": "好吧，见到你挺高兴"
+        },
+        {
+          "ko": "깃털은 조심해요",
+          "en": "Mind the feathers.",
+          "ja": "羽には気をつけて",
+          "zh-Hans": "小心我的羽毛"
+        },
+        {
+          "ko": "잠깐만이에요",
+          "en": "Just for a moment.",
+          "ja": "少しだけですよ",
+          "zh-Hans": "就一会儿"
+        }
+      ],
+      "babyVoice": [
+        {
+          "ko": "삐!",
+          "en": "Peep!",
+          "ja": "ピィ！",
+          "zh-Hans": "唧！"
+        },
+        {
+          "ko": "흥!",
+          "en": "Hmph!",
+          "ja": "フン！",
+          "zh-Hans": "哼！"
+        },
+        {
+          "ko": "…뭐",
+          "en": "…What?",
+          "ja": "…なに",
+          "zh-Hans": "…干嘛"
+        },
+        {
+          "ko": "흐음",
+          "en": "Hmm",
+          "ja": "ふうん",
+          "zh-Hans": "嗯哼"
+        },
+        {
+          "ko": "나 멋져?",
+          "en": "Am I cool?",
+          "ja": "かっこいい？",
+          "zh-Hans": "我帅吗？"
+        }
+      ],
+      "colors": [
+        {
+          "id": "brown",
+          "name": {
+            "ko": "갈색",
+            "en": "Brown",
+            "ja": "ちゃいろ",
+            "zh-Hans": "棕色"
+          },
+          "coat": {
+            "body": "5C4333",
+            "belly": "6E5240",
+            "snout": "FAF7F0",
+            "back": "EBE3D3",
+            "mark": "36271F",
+            "stripe": "9C7A58",
+            "nose": "F0B23A",
+            "toe": "EDB044"
           }
         }
       ]

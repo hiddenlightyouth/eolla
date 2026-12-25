@@ -129,3 +129,34 @@ export function roundTail(b, ctrl, radius, paintAt, part = 'tail') {
     b.half(c.x + off[0], c.y + off[1], c.z + off[2], [off[0] ? 0.5 : 1, off[1] ? 0.5 : 1, off[2] ? 0.5 : 1], c.slot, part)
   }
 }
+
+// 편 날개: 날거나 파닥일 때만 보인다. 앱이 접은 날개(armL, armR)를 숨기고 바꿔 보인다. 어깨에서 손목까지(wingL, wingR)와 손목에서 꺾이는 끝(tipL, tipR) 두 마디다.
+// 접은 날개 판을 그대로 옆으로 돌리면 팔에 낀 막대처럼 보여 새의 날갯짓으로 읽히지 않았다. 깃이 부채처럼 벌어져야 한다.
+// 윗면은 갈색 덮깃과 진한 깃, 아랫면은 밝은 색이다. 위아래로 저을 때 두 면이 번갈아 보여 파닥이는 것이 또렷하다.
+export function spreadWing(b, F, s, pivots) {
+  const [rx, ry, rz] = F.root, side = s < 0 ? 'L' : 'R', half = F.chord / 2
+  // 뿌리 앞이 dx, dz인 판 한 장. 윗면과 아랫면을 다른 색으로 겹친다. 두께는 앞 가장자리가 가장 두껍다.
+  const plate = (part, x, z, w, d, thick, top, under, turn = 0) => {
+    b.half(s * x, ry + thick * 0.2, z, [w, thick * 0.6, d], top, part, [0, -s * turn, 0])
+    b.half(s * x, ry - thick * 0.3, z, [w - 0.06, thick * 0.4, d - 0.06], under, part, [0, -s * turn, 0])
+  }
+  const front = rz + half
+  plate('wing' + side, rx + F.arm / 2, front - F.chord * 0.22, F.arm + 0.5, F.chord * 0.44, 0.9, 'body', 'belly')
+  plate('wing' + side, rx + F.arm / 2, front - F.chord * 0.7, F.arm + 0.4, F.chord * 0.6, 0.66, 'body', 'belly')
+  F.quill.forEach((l, i) => {
+    const w = F.arm / F.quill.length
+    plate('wing' + side, rx + w * (i + 0.5), front - F.chord - l / 2 + 0.15, w * 0.96, l + 0.3, 0.42, 'mark', 'body')
+  })
+  // 날개 흰 줄. 덮깃과 진한 깃 사이를 지난다. 아기는 두지 않는다(접은 날개와 같다).
+  const wrist = rx + F.arm
+  if (F.quill.length > 2) b.half(s * (rx + F.arm / 2 + 0.2), ry + 0.12, front - F.chord + 0.05, [F.arm + 0.3, 0.5, 0.42], 'stripe', 'wing' + side)
+  const tw = F.fan.at(-1)[0] + 0.3
+  plate('tip' + side, wrist + tw / 2, front - F.chord * 0.25, tw, F.chord * 0.42, 0.78, 'body', 'belly', -0.12)
+  plate('tip' + side, wrist + tw * 0.42, front - F.chord * 0.72, tw * 0.84, F.chord * 0.62, 0.6, 'body', 'belly', -0.12)
+  F.fan.forEach(([x, z, a, l], i) => {
+    const w = F.chord * 0.38
+    plate('tip' + side, wrist + x + Math.sin(a) * l / 2, rz + z - Math.cos(a) * l / 2, w, l, 0.36 + i * 0.02, 'mark', 'body', a)
+  })
+  pivots['wing' + side] = [s * rx, ry, rz]
+  pivots['tip' + side] = [s * wrist, ry, rz]
+}

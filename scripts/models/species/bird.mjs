@@ -1,9 +1,11 @@
-// 새 종족. 첫 종은 참새다(시안, 2026-12-22). 바닥에 서 있다가 두 발을 모아 콩콩 뛰거나 퍼덕이며 날아 움직인다(docs/eolla-rules.md 7-4절).
-// 다른 종족과 달리 일부러 작게 만든다(어른 10.5칸, 꼬마 8.5칸, 아기 7.5칸). 다른 어른만큼 크게 만든 첫 시안은 작은 맛이 없었다(사용자 의견, 2026-12-22).
+// 새 종족. 바닥에 두 발로 서 있다가 걷거나 날아 움직인다(docs/eolla-rules.md 7-4절). 종마다 몸이 달라 만드는 함수도 따로 둔다. 독수리는 eagle.mjs에 있다.
+// 이 파일의 앞부분은 참새다(시안, 2026-12-22). 두 발을 모아 콩콩 뛰고 퍼덕이며 난다. 다른 종족과 달리 일부러 작게 만든다(어른 10.5칸, 꼬마 8.5칸, 아기 7.5칸). 다른 어른만큼 크게 만든 첫 시안은 작은 맛이 없었다(사용자 의견, 2026-12-22).
 // 머리는 세 단계 모두 같은 크기이고 몸, 날개, 꼬리, 다리만 자란다. 둥근 몸에 부리와 다리를 아주 작게 둬야 작은 새로 읽힌다.
 // 색 역할: 등과 날개 body, 가슴과 배 belly, 밤색 모자 back, 흰 뺨 snout, 뺨 점과 날개 끝과 꼬리 끝과 등 줄 mark, 날개 흰 줄 stripe, 부리 nose, 다리 toe.
 import { builder } from '../voxel.mjs'
 import { drawFace } from '../face.mjs'
+import { spreadWing } from '../shapes.mjs'
+import { eagle, EAGLE } from './eagle.mjs'
 
 // body는 높이마다 [y, 반폭, 앞 끝, 뒤 끝]. wing은 앞뒤 위치 z마다 [아래, 위, 바깥면 x]. cap은 얼굴 앞에서 모자가 시작하는 높이, peak는 모자 앞선이 두 눈 사이로 내려오는 깃 한 단의 높이다.
 // nap은 잠 자세의 몸이다. 발을 배 밑에 감추고 깃털을 부풀려 앉은 몸보다 한 칸 넓고 낮다. drop은 머리가 내려오는 칸 수(다리 길이)다.
@@ -98,37 +100,6 @@ function head(b, D, H, eye, cap) {
   b.half(0, y - h * 0.1, front + d * 0.8, [w * 0.55, h * 0.6, d * 0.4], 'nose', 'head')
 }
 
-// 편 날개: 날거나 파닥일 때만 보인다. 앱이 접은 날개(armL, armR)를 숨기고 바꿔 보인다. 어깨에서 손목까지(wingL, wingR)와 손목에서 꺾이는 끝(tipL, tipR) 두 마디다.
-// 접은 날개 판을 그대로 옆으로 돌리면 팔에 낀 막대처럼 보여 새의 날갯짓으로 읽히지 않았다. 깃이 부채처럼 벌어져야 한다.
-// 윗면은 갈색 덮깃과 진한 깃, 아랫면은 밝은 색이다. 위아래로 저을 때 두 면이 번갈아 보여 파닥이는 것이 또렷하다.
-function spreadWing(b, F, s, pivots) {
-  const [rx, ry, rz] = F.root, side = s < 0 ? 'L' : 'R', half = F.chord / 2
-  // 뿌리 앞이 dx, dz인 판 한 장. 윗면과 아랫면을 다른 색으로 겹친다. 두께는 앞 가장자리가 가장 두껍다.
-  const plate = (part, x, z, w, d, thick, top, under, turn = 0) => {
-    b.half(s * x, ry + thick * 0.2, z, [w, thick * 0.6, d], top, part, [0, -s * turn, 0])
-    b.half(s * x, ry - thick * 0.3, z, [w - 0.06, thick * 0.4, d - 0.06], under, part, [0, -s * turn, 0])
-  }
-  const front = rz + half
-  plate('wing' + side, rx + F.arm / 2, front - F.chord * 0.22, F.arm + 0.5, F.chord * 0.44, 0.9, 'body', 'belly')
-  plate('wing' + side, rx + F.arm / 2, front - F.chord * 0.7, F.arm + 0.4, F.chord * 0.6, 0.66, 'body', 'belly')
-  F.quill.forEach((l, i) => {
-    const w = F.arm / F.quill.length
-    plate('wing' + side, rx + w * (i + 0.5), front - F.chord - l / 2 + 0.15, w * 0.96, l + 0.3, 0.42, 'mark', 'body')
-  })
-  // 날개 흰 줄. 덮깃과 진한 깃 사이를 지난다. 아기는 두지 않는다(접은 날개와 같다).
-  const wrist = rx + F.arm
-  if (F.quill.length > 2) b.half(s * (rx + F.arm / 2 + 0.2), ry + 0.12, front - F.chord + 0.05, [F.arm + 0.3, 0.5, 0.42], 'stripe', 'wing' + side)
-  const tw = F.fan.at(-1)[0] + 0.3
-  plate('tip' + side, wrist + tw / 2, front - F.chord * 0.25, tw, F.chord * 0.42, 0.78, 'body', 'belly', -0.12)
-  plate('tip' + side, wrist + tw * 0.42, front - F.chord * 0.72, tw * 0.84, F.chord * 0.62, 0.6, 'body', 'belly', -0.12)
-  F.fan.forEach(([x, z, a, l], i) => {
-    const w = F.chord * 0.38
-    plate('tip' + side, wrist + x + Math.sin(a) * l / 2, rz + z - Math.cos(a) * l / 2, w, l, 0.36 + i * 0.02, 'mark', 'body', a)
-  })
-  pivots['wing' + side] = [s * rx, ry, rz]
-  pivots['tip' + side] = [s * wrist, ry, rz]
-}
-
 function sparrow(stage, sleep = false) {
   const D = STAGES[stage], b = builder()
   const sink = sleep ? D.nap.drop : 0, floor = D.body[0][0], lower = sleep ? floor : 0, puff = sleep ? 0.7 : 0
@@ -178,14 +149,18 @@ function sparrow(stage, sleep = false) {
 }
 
 // build.mjs가 쓰는 항목. 쉴 때와 움직일 때(-walk)는 같은 몸이고 바라보는 각도만 다르다. 잘 때는 부푼 모델(-sleep)로 바뀐다.
+// gait는 움직임의 갈래다(PetScene). 참새 hop은 콩콩 뛰고, 독수리 strut은 두 발을 번갈아 느긋하게 내딛는다.
 // lid는 눈꺼풀 색이다. 얼굴이 흰색이라 다른 종족처럼 몸색으로 덮으면 눈에 갈색 안대를 쓴 것처럼 보인다.
-// quirk는 버릇 동작이다. 참새는 깃털을 부풀려 부르르 턴다.
-const KINDS = { sparrow: { name: '참새', quirk: 'puff', make: sparrow } }
-export const bird = Object.entries(KINDS).flatMap(([kind, { name, quirk, make }]) => ['baby', 'little', 'grown'].map((stage) => {
+// quirk는 버릇 동작이다. 참새는 깃털을 부풀려 부르르 털고, 독수리는 흥 하고 고개를 돌렸다가 곁눈으로 슬쩍 본다.
+const KINDS = {
+  sparrow: { name: '참새', quirk: 'puff', gait: 'hop', lid: 'snout', make: sparrow, stages: STAGES },
+  eagle: { name: '독수리', quirk: 'hmph', gait: 'strut', lid: 'snout', make: eagle, stages: EAGLE },
+}
+export const bird = Object.entries(KINDS).flatMap(([kind, { name, quirk, gait, lid, make, stages }]) => ['baby', 'little', 'grown'].map((stage) => {
   const id = `bird-${stage}-${kind}`, sit = make(stage)
   return {
-    id, name, stage, quirk, gait: 'hop', lid: 'snout',
-    make: () => ({ b: sit.b }), o: { head: { y0: STAGES[stage].H.y0, z0: 0, z1: 0 } },
+    id, name, stage, quirk, gait, lid,
+    make: () => ({ b: sit.b }), o: { head: { y0: stages[stage].H.y0, z0: 0, z1: 0 } },
     custom: { pivots: sit.pivots, poses: [{ id: id + '-walk', yaw: 1.15, pose: sit }, { id: id + '-sleep', yaw: 0.5, pose: make(stage, true) }] },
   }
 }))
