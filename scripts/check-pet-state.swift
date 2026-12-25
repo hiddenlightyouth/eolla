@@ -1100,14 +1100,18 @@ struct PetStateChecks {
             precondition(PetSceneController.quirkLength[quirk] != nil, "버릇 길이 없음: \(id) \(quirk)")
         }
         print("Passed: quirk lengths")
-        // 새(참새): 나는 길은 바닥에서 떠서 바닥으로 돌아오고, 뒤로 가지 않고 정한 거리만큼 간다. 바탕화면 창(180pt)을 벗어날 만큼 높이 날지 않는다.
-        for stage in ["baby", "little", "grown"] {
-            let reach = PetFlight.reach(stage)
-            precondition(reach.upperBound <= PetFlight.roam(stage) * 2, "한 번에 나는 거리는 돌아다니는 폭 안: \(stage)")
-            precondition(PetFlight.flutter(stage).height < PetFlight.bubbleLimit, "인사하며 퍼덕일 때는 말풍선을 감추지 않음: \(stage)")
-            let plans = [reach.lowerBound, (reach.lowerBound + reach.upperBound) / 2, reach.upperBound].flatMap { [PetFlight.trip(stage, distance: $0), PetFlight.trip(stage, distance: $0, turning: true)] }
-                + [PetFlight.flutter(stage), PetFlight.flutter(stage, small: true)]
+        // 새(참새와 올빼미): 나는 길은 바닥에서 떠서 바닥으로 돌아오고, 뒤로 가지 않고 정한 거리만큼 간다. 바탕화면 창(180pt)을 벗어날 만큼 높이 날지 않는다.
+        let birds: [(bird: PetFlight.Bird, name: String, ceiling: CGFloat)] = [(.sparrow, "sparrow", 13), (.owl, "owl", 8.5)]
+        for (bird, name, ceiling) in birds { for size in ["baby", "little", "grown"] {
+            let stage = "\(size) \(name)", id = "bird-\(size)-\(name)"
+            precondition(["", "-walk", "-sleep"].allSatisfy { PetSceneController.bird(id + $0) == bird }, "모델이 어느 새인지: \(id)")
+            let reach = PetFlight.reach(size, bird)
+            precondition(reach.upperBound <= PetFlight.roam(size) * 2, "한 번에 나는 거리는 돌아다니는 폭 안: \(stage)")
+            precondition(PetFlight.flutter(size, bird: bird).height < bird.bubbleLimit, "인사하며 퍼덕일 때는 말풍선을 감추지 않음: \(stage)")
+            let plans = [reach.lowerBound, (reach.lowerBound + reach.upperBound) / 2, reach.upperBound].flatMap { [PetFlight.trip(size, distance: $0, bird: bird), PetFlight.trip(size, distance: $0, turning: true, bird: bird)] }
+                + [PetFlight.flutter(size, bird: bird), PetFlight.flutter(size, small: true, bird: bird)]
             for plan in plans {
+                precondition(plan.bird == bird && plan.length == plan.lead + plan.air + bird.settle, "새마다 제 길: \(stage)")
                 var last: (x: CGFloat, y: CGFloat) = (0, 0), top: CGFloat = 0
                 for step in 0...Int(plan.length * 120) {
                     let time = Double(step) / 120, x = plan.travelled(at: time), y = plan.altitude(at: time)
@@ -1118,40 +1122,70 @@ struct PetStateChecks {
                 }
                 precondition(plan.altitude(at: 0) == 0 && last.y == 0, "바닥에서 떠서 바닥으로: \(stage)")
                 precondition(abs(last.x - plan.distance) < 0.001, "정한 거리만큼: \(stage)")
-                precondition(top > plan.height * 0.95 && top <= plan.height + 0.001 && plan.height <= 13, "높이: \(stage) \(top)")
+                precondition(top > plan.height * 0.95 && top <= plan.height + 0.001 && plan.height <= ceiling, "높이: \(stage) \(top)")
                 precondition(plan.pose(at: 0).open == 0 && plan.pose(at: plan.length - 0.001).open == 0, "날개를 접고 시작해 접고 끝남: \(stage)")
                 precondition(plan.pose(at: plan.lead + plan.air * 0.5).open > 0, "날 때는 날개를 폄: \(stage)")
             }
+        } }
+        // 새가 쉬는 동안 하는 짓은 모두 길이가 있다. 두 새가 하는 짓은 서로 다르다.
+        for (bird, name, _) in birds {
+            let habits = PetSceneController.habits("bird-grown-\(name)")
+            for habit in habits where !["flutter", "stretch"].contains(habit) {
+                precondition(PetSceneController.quirkLength[habit] != nil, "버릇 길이 없음: \(name) \(habit)")
+            }
+            precondition(habits.contains("tilt") == (bird == .owl) && habits.contains("chirp") == (bird == .sparrow), "새마다 다른 짓: \(name) \(habits)")
         }
-        // 새가 쉬는 동안 하는 짓은 모두 길이가 있다.
-        for name in PetSceneController.habits("bird-grown-sparrow") where !["flutter", "stretch"].contains(name) {
-            precondition(PetSceneController.quirkLength[name] != nil, "버릇 길이 없음: \(name)")
-        }
-        // 새는 인사할 때 제 소리(짹짹!)도 낸다. 알은 내지 않고, 네 언어가 다 있다.
+        // 새도 모자를 쓴다. 모자는 정수리에 닿고(아기 올빼미의 솜털 끝에 얹히지 않음), 쓰고 날면 모자 끝이 창 위로 잘리지 않게 낮게 난다. 모자가 없으면 나는 높이를 막지 않는다.
+        for (bird, name, _) in birds { for size in ["baby", "little", "grown"] {
+            let id = "bird-\(size)-\(name)", model = PetSceneController.model(id)!, pivot = model.pivots["head"]![1]
+            let skull = model.cells.filter { $0.part == "head" && $0.r == nil }.map { $0.p[1] + $0.s[1] / 2 }.max()!
+            let free = PetFlight.trip(size, distance: PetFlight.reach(size, bird).upperBound, bird: bird)
+            precondition(PetSceneController.ceiling(id, outfits: []) == .infinity && PetSceneController.ceiling(id, outfits: [PetWornOutfit(item: "sunglasses", size: .medium)]) == .infinity, "모자가 없으면 높이를 막지 않음: \(id)")
+            for item in ["santa-hat", "knit-hat"] { for scale in PetOutfitSize.allCases {
+                let node = PetOutfits.node(PetOutfits.find(item)!, base: model, size: scale)!.node
+                precondition(Float(node.boundingBox.min.y) + pivot < skull, "모자가 정수리에 닿음: \(id) \(item)")
+                let ceiling = PetSceneController.ceiling(id, outfits: [PetWornOutfit(item: item, size: scale)])
+                let plan = PetFlight.trip(size, distance: PetFlight.reach(size, bird).upperBound, bird: bird, ceiling: ceiling)
+                precondition(plan.height <= free.height && (size == "baby" || plan.height <= ceiling) && plan.air == free.air && plan.distance == free.distance, "모자를 쓰면 낮게 남: \(id) \(item)")
+                let room = PetSceneController.headroom(modelID: id) * 2 * PetSceneController.viewScale(id)
+                precondition(plan.height + PetOutfits.rise(PetOutfits.find(item)!, base: model, size: scale) < room, "모자 끝이 창 안: \(id) \(item) \(scale)")
+            } }
+        } }
+        // 올빼미는 참새보다 천천히 걷고, 오래 멈춰 둘러본다. 새가 아닌 친구의 걸음새는 새로 보지 않는다.
+        precondition(PetFlight.Bird.owl.pace(sulky: false) < PetFlight.Bird.sparrow.pace(sulky: false) && PetFlight.Bird.owl.pause.lowerBound > PetFlight.Bird.sparrow.pause.upperBound, "올빼미는 느긋함")
+        for id in PetSceneController.modelIDs where !id.hasPrefix("bird-") { precondition(PetSceneController.bird(id) == nil, "새가 아님: \(id)") }
+        // 올빼미의 색은 누구나 떠올리는 갈색 하나다(사용자 결정, 2026-12-25). 알에서도 갈색만 나오고, 없는 색 기록도 갈색으로 읽는다.
+        precondition(PetContent.colors(species: "owl").map(\.id) == ["brown"] && PetContent.randomColor(species: "owl") == "brown" && PetContent.resolveColor(species: "owl", "gray") == "brown", "올빼미는 갈색 하나")
+        // 새는 인사할 때 제 소리(짹짹!, 우우…)도 낸다. 알은 내지 않고, 네 언어가 다 있다. 종에 소리가 있으면 종족의 소리 대신 그것만 낸다.
         do {
             let suite = "eolla.checks.bird-voice"
             let box = UserDefaults(suiteName: suite)!; box.removePersistentDomain(forName: suite)
-            let voice = PetContent.family("bird")?.voice ?? []
-            precondition(voice.count >= 3 && voice.allSatisfy { Set($0.keys) == ["ko", "en", "ja", "zh-Hans"] }, "새의 소리 번역")
-            let calls = Set(voice.map(PetContent.localized))
+            let family = PetContent.family("bird")!
+            let voices = [family.voice ?? [], family.species.first { $0.id == "owl" }?.voice ?? []]
+            precondition(voices.allSatisfy { $0.count >= 3 && $0.allSatisfy { Set($0.keys) == ["ko", "en", "ja", "zh-Hans"] } }, "새의 소리 번역")
             // 4초 안에 다시 누르면 장난 말로 바뀌므로 볼 때마다 새로 연다. 소리와 말이 반반이라 60번이면 둘 다 나온다.
-            func lines(activeSeconds: Double) -> [String] {
+            func lines(_ species: String, activeSeconds: Double) -> [String] {
                 (0..<60).map { _ in
                     let store = PetStore(defaults: box, startTimer: false)
-                    var sparrow = PetRecord(species: "sparrow", family: "bird")
-                    sparrow.hatched = activeSeconds > 0
-                    sparrow.activeSeconds = activeSeconds
-                    store.habitat.current = sparrow
+                    var bird = PetRecord(species: species, family: "bird")
+                    bird.hatched = activeSeconds > 0
+                    bird.activeSeconds = activeSeconds
+                    store.habitat.current = bird
                     store.greet()
                     return store.greetingLine
                 }
             }
-            let grown = lines(activeSeconds: PetStage.grown.start)
-            precondition(grown.contains(where: calls.contains) && !grown.allSatisfy(calls.contains), "제 소리와 말을 섞음: \(Set(grown))")
-            precondition(!lines(activeSeconds: 0).contains(where: calls.contains), "알은 짹짹거리지 않음")
+            for (_, name, _) in birds {
+                let calls = Set(family.calls(name)), others = Set(birds.filter { $0.name != name }.flatMap { family.calls($0.name) })
+                precondition(calls.count >= 3 && calls.isDisjoint(with: others), "새마다 제 소리: \(name)")
+                let grown = lines(name, activeSeconds: PetStage.grown.start)
+                precondition(grown.contains(where: calls.contains) && !grown.allSatisfy(calls.contains), "제 소리와 말을 섞음: \(name) \(Set(grown))")
+                precondition(!grown.contains(where: others.contains), "다른 새의 소리는 내지 않음: \(name)")
+                precondition(!lines(name, activeSeconds: 0).contains(where: calls.contains), "알은 울지 않음: \(name)")
+            }
             box.removePersistentDomain(forName: suite)
         }
-        print("Passed: sparrow flight and voice")
+        print("Passed: bird flight, hats and voice")
         // EOLLA-45: 자리가 꽉 차면 새 알은 오지 않고 나중에 다시 주지도 않는다. 꼬마가 되어도 오지 않고, 어른이 되면 자리가 비어 온다.
         do {
             let suite = "eolla.checks.full-slots"

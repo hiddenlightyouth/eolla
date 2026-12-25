@@ -55,6 +55,8 @@ struct PetFamily: Decodable {
         let colors: [Color]?
         // 유료 품종의 App Store 상품 id. 있으면 유료 품종이다. 산 사람은 상점에서 골라 받고(BreedShop), 무료 알에서는 3% 확률로만 나온다.
         let product: String?
+        // 이 종만의 소리(올빼미의 "우우…"). 있으면 종족의 소리(PetFamily.voice) 대신 쓴다.
+        let voice: [[String: String]]?
 
         var paid: Bool { product != nil }
     }
@@ -77,6 +79,7 @@ struct PetFamily: Decodable {
     let retired: [String: String]?
     let diet: Diet?
     // 말풍선으로 인사할 때 섞어 하는 이 종족만의 소리(참새의 "짹짹!"). 언어별로 적는다. 없으면 모든 종족이 같이 쓰는 인사만 한다.
+    // 한 종족 안에서도 우는 소리가 다르면 종에 따로 적는다(Species.voice).
     let voice: [[String: String]]?
     // 개발자 전용 종족(바다거북). 새 알 뽑기, 문 앞 알, 도감, 상점에는 나오지 않고 디버그 창의 관리자 칸에서만 고른다.
     let hidden: Bool?
@@ -92,6 +95,11 @@ struct PetFamily: Decodable {
 
     func speciesName(_ id: String) -> String? {
         species.first { $0.id == id }.map { PetContent.localized($0.name) }
+    }
+
+    // 이 종이 인사할 때 내는 소리. 종에 없으면 종족의 소리다.
+    func calls(_ species: String) -> [String] {
+        (self.species.first { $0.id == species }?.voice ?? voice ?? []).map(PetContent.localized)
     }
 
     // 무작위 알에서 나올 수 있는 종(무료 품종).

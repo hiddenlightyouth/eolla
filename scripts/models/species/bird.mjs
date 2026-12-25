@@ -1,9 +1,10 @@
-// 새 종족. 첫 종은 참새다(시안, 2026-12-22). 바닥에 서 있다가 두 발을 모아 콩콩 뛰거나 퍼덕이며 날아 움직인다(docs/eolla-rules.md 7-4절).
+// 새 종족. 첫 종은 참새다(시안, 2026-12-22). 바닥에 서 있다가 두 발을 모아 콩콩 뛰거나 퍼덕이며 날아 움직인다(docs/eolla-rules.md 7-4절). 둘째 종 올빼미는 owl.mjs에 있다.
 // 다른 종족과 달리 일부러 작게 만든다(어른 10.5칸, 꼬마 8.5칸, 아기 7.5칸). 다른 어른만큼 크게 만든 첫 시안은 작은 맛이 없었다(사용자 의견, 2026-12-22).
 // 머리는 세 단계 모두 같은 크기이고 몸, 날개, 꼬리, 다리만 자란다. 둥근 몸에 부리와 다리를 아주 작게 둬야 작은 새로 읽힌다.
 // 색 역할: 등과 날개 body, 가슴과 배 belly, 밤색 모자 back, 흰 뺨 snout, 뺨 점과 날개 끝과 꼬리 끝과 등 줄 mark, 날개 흰 줄 stripe, 부리 nose, 다리 toe.
 import { builder } from '../voxel.mjs'
 import { drawFace } from '../face.mjs'
+import { owl, OWL } from './owl.mjs'
 
 // body는 높이마다 [y, 반폭, 앞 끝, 뒤 끝]. wing은 앞뒤 위치 z마다 [아래, 위, 바깥면 x]. cap은 얼굴 앞에서 모자가 시작하는 높이, peak는 모자 앞선이 두 눈 사이로 내려오는 깃 한 단의 높이다.
 // nap은 잠 자세의 몸이다. 발을 배 밑에 감추고 깃털을 부풀려 앉은 몸보다 한 칸 넓고 낮다. drop은 머리가 내려오는 칸 수(다리 길이)다.
@@ -179,13 +180,18 @@ function sparrow(stage, sleep = false) {
 
 // build.mjs가 쓰는 항목. 쉴 때와 움직일 때(-walk)는 같은 몸이고 바라보는 각도만 다르다. 잘 때는 부푼 모델(-sleep)로 바뀐다.
 // lid는 눈꺼풀 색이다. 얼굴이 흰색이라 다른 종족처럼 몸색으로 덮으면 눈에 갈색 안대를 쓴 것처럼 보인다.
-// quirk는 버릇 동작이다. 참새는 깃털을 부풀려 부르르 턴다.
-const KINDS = { sparrow: { name: '참새', quirk: 'puff', make: sparrow } }
-export const bird = Object.entries(KINDS).flatMap(([kind, { name, quirk, make }]) => ['baby', 'little', 'grown'].map((stage) => {
+// quirk는 버릇 동작이다. 참새는 깃털을 부풀려 부르르 털고, 올빼미는 고개만 휙 돌려 뒤를 돌아본다.
+// gait는 걷는 방식이다. hop은 두 발을 모아 콩콩, toddle은 두 발을 번갈아 뒤뚱뒤뚱 걷는다. 둘 다 앱에서 새로 다뤄 날 수 있다(PetFlight.Bird).
+// walk는 걸을 때 바라보는 각도다. 올빼미는 얼굴판이 보이도록 덜 돌린다.
+const KINDS = {
+  sparrow: { name: '참새', quirk: 'puff', gait: 'hop', walk: 1.15, lid: 'snout', make: sparrow, stages: STAGES },
+  owl: { name: '올빼미', quirk: 'swivel', gait: 'toddle', walk: 0.9, lid: 'snout', make: owl, stages: OWL },
+}
+export const bird = Object.entries(KINDS).flatMap(([kind, { name, quirk, gait, walk, lid, make, stages }]) => ['baby', 'little', 'grown'].map((stage) => {
   const id = `bird-${stage}-${kind}`, sit = make(stage)
   return {
-    id, name, stage, quirk, gait: 'hop', lid: 'snout',
-    make: () => ({ b: sit.b }), o: { head: { y0: STAGES[stage].H.y0, z0: 0, z1: 0 } },
-    custom: { pivots: sit.pivots, poses: [{ id: id + '-walk', yaw: 1.15, pose: sit }, { id: id + '-sleep', yaw: 0.5, pose: make(stage, true) }] },
+    id, name, stage, quirk, gait, lid,
+    make: () => ({ b: sit.b }), o: { head: { y0: stages[stage].H.y0, z0: 0, z1: 0 } },
+    custom: { pivots: sit.pivots, poses: [{ id: id + '-walk', yaw: walk, pose: sit }, { id: id + '-sleep', yaw: 0.5, pose: make(stage, true) }] },
   }
 }))

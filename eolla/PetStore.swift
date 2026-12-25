@@ -1893,7 +1893,7 @@ final class PetStore: ObservableObject {
         // 인사말은 보이는 모습을 따른다. 아기 모습을 고른 어른은 아기 말을 한다(EOLLA-204).
         let stage = current?.shownStage
         // 제 소리가 있는 종족(새)은 두 번에 한 번 그 소리로 인사한다.
-        let voice = stage == .egg ? [] : (current.flatMap { PetContent.family($0.family) }?.voice ?? []).map(PetContent.localized)
+        let voice = stage == .egg ? [] : current.flatMap { pet in PetContent.family(pet.family)?.calls(pet.species) } ?? []
         let lines = greetLevel == 2 ? Self.playfulLines(stage: stage)
             : !voice.isEmpty && Bool.random() ? voice
             : Self.greetingLines(stage: stage, at: now, hungry: hungerPercent >= 100, thirsty: thirstPercent >= 100)

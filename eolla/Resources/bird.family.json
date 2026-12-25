@@ -21,7 +21,8 @@
       "water"
     ],
     "favorites": {
-      "sparrow": "cricket"
+      "sparrow": "cricket",
+      "owl": "cricket"
     }
   },
   "voice": [
@@ -116,6 +117,65 @@
             "stripe": "F6EFE2",
             "nose": "E8B25A",
             "toe": "D3A78C"
+          }
+        }
+      ]
+    },
+    {
+      "id": "owl",
+      "name": {
+        "ko": "올빼미",
+        "en": "Owl",
+        "ja": "フクロウ",
+        "zh-Hans": "猫头鹰"
+      },
+      "weight": 1,
+      "voice": [
+        {
+          "ko": "우우…",
+          "en": "Hoo…",
+          "ja": "ホー…",
+          "zh-Hans": "咕…"
+        },
+        {
+          "ko": "우우, 우우우",
+          "en": "Hoo, hoo-hoo",
+          "ja": "ホッ、ホホー",
+          "zh-Hans": "咕咕，咕咕咕"
+        },
+        {
+          "ko": "후우?",
+          "en": "Hoo?",
+          "ja": "ホウ？",
+          "zh-Hans": "呼？"
+        },
+        {
+          "ko": "갸웃갸웃?",
+          "en": "Tilt, tilt?",
+          "ja": "こてん？",
+          "zh-Hans": "歪歪头？"
+        }
+      ],
+      "colors": [
+        {
+          "id": "brown",
+          "name": {
+            "ko": "갈색",
+            "en": "Brown",
+            "ja": "ちゃいろ",
+            "zh-Hans": "棕色"
+          },
+          "coat": {
+            "body": "9A7753",
+            "belly": "EFE3CE",
+            "snout": "F6EDDD",
+            "back": "7B5A3E",
+            "mark": "4F3828",
+            "stripe": "F0E4CE",
+            "nose": "E5AE4E",
+            "toe": "DDB07A",
+            "rim": "654A34",
+            "streak": "BC9C74"
           }
         }
       ]
