@@ -1767,7 +1767,9 @@ final class PetSceneController {
                 body.eulerAngles.x = 0
                 body.eulerAngles.y = sin(stride) * walkTwist * gait
                 body.position.y = (dog ? abs(sin(stride)) * 0.5 : (1 - cos(stride * 2)) / 2 * (cat ? 0.12 : 0.4)) * gait
-                parts["tail"]?.eulerAngles.y = (dog && !sulky ? sin(t * 18) * 0.35 : -sin(stride) * (cat ? 0.08 : 0.35)) * gait
+                // 강아지 꼬리는 걸음이 아니라 시간으로 흔들어 걸음 박자(mirrorForYaw)로 이어지지 않는다. 거울상의 쪽을 곱해야 돌아서며 정면을 지날 때
+                // 흔들던 꼬리가 반대쪽으로 튀지 않는다(EOLLA-389).
+                parts["tail"]?.eulerAngles.y = (dog && !sulky ? sin(t * 18) * 0.35 * mirrorSide : -sin(stride) * (cat ? 0.08 : 0.35)) * gait
                 // 고개를 숙이면 뒤통수가 들려 목이 몸통에서 떨어져 보인다. 걸음에 맞춰 아주 조금만 끄덕인다.
                 parts["head"]?.eulerAngles = SCNVector3(sin(stride * 2) * 0.02 * gait, 0, 0)
             }
