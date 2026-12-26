@@ -1,9 +1,10 @@
-// 새 종족. 첫 종은 참새다(시안, 2026-12-22). 바닥에 서 있다가 두 발을 모아 콩콩 뛰거나 퍼덕이며 날아 움직인다(docs/eolla-rules.md 7-4절).
-// 다른 종족과 달리 일부러 작게 만든다(어른 10.5칸, 꼬마 8.5칸, 아기 7.5칸). 다른 어른만큼 크게 만든 첫 시안은 작은 맛이 없었다(사용자 의견, 2026-12-22).
+// 새 종족. 바닥에 두 발로 서 있다가 걷거나 날아 움직인다(docs/eolla-rules.md 7-4절). 종마다 몸이 달라 만드는 함수도 따로 둔다. 독수리는 eagle.mjs에 있다.
+// 이 파일의 앞부분은 참새다(시안, 2026-12-22). 두 발을 모아 콩콩 뛰고 퍼덕이며 난다. 다른 종족과 달리 일부러 작게 만든다(어른 10.5칸, 꼬마 8.5칸, 아기 7.5칸). 다른 어른만큼 크게 만든 첫 시안은 작은 맛이 없었다(사용자 의견, 2026-12-22).
 // 머리는 세 단계 모두 같은 크기이고 몸, 날개, 꼬리, 다리만 자란다. 둥근 몸에 부리와 다리를 아주 작게 둬야 작은 새로 읽힌다.
 // 색 역할: 등과 날개 body, 가슴과 배 belly, 밤색 모자 back, 흰 뺨 snout, 뺨 점과 날개 끝과 꼬리 끝과 등 줄 mark, 날개 흰 줄 stripe, 부리 nose, 다리 toe.
 import { builder } from '../voxel.mjs'
 import { drawFace } from '../face.mjs'
+import { eagle, EAGLE } from './eagle.mjs'
 
 // body는 높이마다 [y, 반폭, 앞 끝, 뒤 끝]. wing은 앞뒤 위치 z마다 [아래, 위, 바깥면 x]. cap은 얼굴 앞에서 모자가 시작하는 높이, peak는 모자 앞선이 두 눈 사이로 내려오는 깃 한 단의 높이다.
 // nap은 잠 자세의 몸이다. 발을 배 밑에 감추고 깃털을 부풀려 앉은 몸보다 한 칸 넓고 낮다. drop은 머리가 내려오는 칸 수(다리 길이)다.
@@ -202,15 +203,18 @@ function sparrow(stage, sleep = false) {
 }
 
 // build.mjs가 쓰는 항목. 쉴 때와 움직일 때(-walk)는 같은 몸이고 바라보는 각도만 다르다. 잘 때는 부푼 모델(-sleep)로 바뀐다.
-// 움직일 때는 0.9로 네발짐승(1.15)보다 얼굴 쪽으로 더 돌려 둔다. 1.15에서는 얼굴이 좁고 그늘져, 흰 옆머리와 뺨 점이 외눈 얼굴처럼 보였다.
-// quirk는 버릇 동작이다. 참새는 깃털을 부풀려 부르르 턴다.
-const KINDS = { sparrow: { name: '참새', quirk: 'puff', make: sparrow } }
-export const bird = Object.entries(KINDS).flatMap(([kind, { name, quirk, make }]) => ['baby', 'little', 'grown'].map((stage) => {
+// 움직일 때 참새는 0.9로 네발짐승(1.15)보다 얼굴 쪽으로 더 돌려 둔다. 1.15에서는 얼굴이 좁고 그늘져, 흰 옆머리와 뺨 점이 외눈 얼굴처럼 보였다.
+// gait는 움직임의 갈래다(PetScene). 참새 hop은 콩콩 뛰고, 독수리 strut은 두 발을 번갈아 느긋하게 내딛는다.
+// quirk는 버릇 동작이다. 참새는 깃털을 부풀려 부르르 털고, 독수리는 흥 하고 고개를 돌렸다가 곁눈으로 슬쩍 본다.
+const KINDS = {
+  sparrow: { name: '참새', quirk: 'puff', gait: 'hop', yaw: 0.9, make: sparrow, stages: STAGES },
+  eagle: { name: '독수리', quirk: 'hmph', gait: 'strut', yaw: 1.15, make: eagle, stages: EAGLE },
+}
+export const bird = Object.entries(KINDS).flatMap(([kind, { name, quirk, gait, yaw, make, stages }]) => ['baby', 'little', 'grown'].map((stage) => {
   const id = `bird-${stage}-${kind}`, sit = make(stage)
   return {
-    id, name, stage, quirk, gait: 'hop',
-
-    make: () => ({ b: sit.b }), o: { head: { y0: STAGES[stage].H.y0, z0: 0, z1: 0 } },
-    custom: { pivots: sit.pivots, poses: [{ id: id + '-walk', yaw: 0.9, pose: sit }, { id: id + '-sleep', yaw: 0.5, pose: make(stage, true) }] },
+    id, name, stage, quirk, gait,
+    make: () => ({ b: sit.b }), o: { head: { y0: stages[stage].H.y0, z0: 0, z1: 0 } },
+    custom: { pivots: sit.pivots, poses: [{ id: id + '-walk', yaw, pose: sit }, { id: id + '-sleep', yaw: 0.5, pose: make(stage, true) }] },
   }
 }))

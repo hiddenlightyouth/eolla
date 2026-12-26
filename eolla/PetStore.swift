@@ -1778,7 +1778,7 @@ final class PetStore: ObservableObject {
     // 이 펫이 먹을 수 있는 음식. 알은 먹지 않는다.
     func foods(_ kind: PetFood.Kind) -> [PetFood] {
         guard let pet = current, pet.stage != .egg else { return [] }
-        return PetFood.menu(family: pet.family, kind: kind)
+        return PetFood.menu(family: pet.family, species: pet.species, kind: kind)
     }
 
     // 10분 안에 간식을 다 먹어 배부른 동안. 간식 버튼을 흐리게 한다(물은 그대로).
@@ -1892,9 +1892,12 @@ final class PetStore: ObservableObject {
         // 말은 누를 때마다 한다. 연달아 누를 때 작아지는 건 동작뿐이다. 1.1.0에서 말까지 같이 막혀 가끔만 말한다는 의견이 있었다(FB-19).
         // 인사말은 보이는 모습을 따른다. 아기 모습을 고른 어른은 아기 말을 한다(EOLLA-204).
         let stage = current?.shownStage
-        // 제 소리가 있는 종족(새)은 두 번에 한 번 그 소리로 인사한다.
-        let voice = stage == .egg ? [] : (current.flatMap { PetContent.family($0.family) }?.voice ?? []).map(PetContent.localized)
-        let lines = greetLevel == 2 ? Self.playfulLines(stage: stage)
+        // 제 소리가 있는 종족(새)은 두 번에 한 번 그 소리로 인사한다. 제 말이 따로 있는 종(독수리)은 연달아 눌러도 그 말만 한다.
+        let family = stage == .egg ? nil : current.flatMap { PetContent.family($0.family) }
+        let own = current.flatMap { family?.ownLines($0.species, baby: stage == .baby) } ?? []
+        let voice = (family?.voice ?? []).map(PetContent.localized)
+        let lines = !own.isEmpty ? own
+            : greetLevel == 2 ? Self.playfulLines(stage: stage)
             : !voice.isEmpty && Bool.random() ? voice
             : Self.greetingLines(stage: stage, at: now, hungry: hungerPercent >= 100, thirsty: thirstPercent >= 100)
         greetingLine = pickLine(lines)

@@ -104,13 +104,22 @@ for (const m of models.filter(m => m.id.endsWith('-hold'))) {
 }
 // 검사: 고양이, 강아지, 도마뱀의 앉은 머리에서 귀, 귀 끝 털, 코가 떨어져 있지 않아야 한다. 푸들 귀와 아기 메인쿤 귀 끝 털이 떠 있던 적이 있다(EOLLA-354).
 // 코를 빼고 검사하던 때는 강아지 다섯 품종의 코가 주둥이에서 반 칸 떨어진 것을 놓쳤다(EOLLA-380). 턱 아래 털끝은 앉은 몸통에 묻히므로 뺀다.
+// 기울인 칸(독수리의 머리깃)은 그 칸을 감싸는 곧은 상자로 잰다. 기울이기 전 크기로 재면 이어진 깃도 떨어졌다고 나온다.
+const turn = (v, r) => r.reduceRight((p, a, k) => {
+  const [i, j] = [(k + 1) % 3, (k + 2) % 3], q = [...p]
+  q[i] = p[i] * Math.cos(a) - p[j] * Math.sin(a)
+  q[j] = p[i] * Math.sin(a) + p[j] * Math.cos(a)
+  return q
+}, v)
+const spanOf = ({ s, r }) => r ? [0, 1, 2].map(d => [0, 1, 2].reduce((sum, k) => sum + Math.abs(turn([0, 1, 2].map(i => i === k ? s[k] : 0), r)[d]), 0)) : s
 for (const m of models.filter(m => !/^(egg|turtle|seal)/.test(m.id) && !/-(walk|sleep|hold)$/.test(m.id))) {
   const chin = SPECIES.find(s => s.id === m.id).o.head.y0
   const head = m.cells.filter(c => c.part === 'head' && c.slot !== 'eye' && c.p[1] >= chin)
+  const span = new Map(head.map(c => [c, spanOf(c)]))
   const joined = new Set([head[0]]), todo = [head[0]]
   while (todo.length) {
     const a = todo.pop()
-    for (const c of head) if (!joined.has(c) && [0, 1, 2].every(d => Math.abs(a.p[d] - c.p[d]) <= (a.s[d] + c.s[d]) / 2 + 0.15)) { joined.add(c); todo.push(c) }
+    for (const c of head) if (!joined.has(c) && [0, 1, 2].every(d => Math.abs(a.p[d] - c.p[d]) <= (span.get(a)[d] + span.get(c)[d]) / 2 + 0.15)) { joined.add(c); todo.push(c) }
   }
   if (joined.size < head.length) throw new Error(`${m.id}: 머리에서 떨어진 칸이 ${head.length - joined.size}개 있다`)
 }

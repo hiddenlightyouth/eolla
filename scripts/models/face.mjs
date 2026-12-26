@@ -40,7 +40,9 @@ export function addEyelids(model) {
     if (pieces.every(c => c.slot === pieces[0].slot)) model.cells.push({ ...cell, slot: pieces[0]?.slot ?? 'body' });
     else model.cells.push(...pieces);
   };
-  for (const side of [-1, 1]) {
+  // 눈꺼풀을 스스로 그린 모델(눈이 비스듬한 면에 박힌 독수리)은 축만 정한다.
+  const drawn = model.cells.some(c => c.part === 'eyesClosed');
+  if (!drawn) for (const side of [-1, 1]) {
     const cells = eyes.filter(c => Math.sign(c.p[0] - middle) === side);
     if (!cells.length) continue;
     for (const c of cells) lid({ p: [c.p[0], c.p[1], c.p[2] + c.s[2] / 2 + 0.012], s: [c.s[0] + 0.1, c.s[1] + 0.1, 0.02], part: 'eyesClosed' });
