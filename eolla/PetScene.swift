@@ -1401,6 +1401,18 @@ final class PetSceneController {
         }
     }
 
+    // 걷거나 들린 자세의 좌우를 바꾼다. 거울상을 바꾸며 옮긴 걸음 박자(mirrorForYaw)나 바뀐 쪽(mirrorSide)으로 다시 맞춘 자세와 같다.
+    // 고개의 기울기(z)는 mirrorForYaw가 바꿨다.
+    private func strideOver() {
+        body.eulerAngles = Self.mirrored(body.eulerAngles)
+        if let head = parts["head"] { head.eulerAngles.y = -head.eulerAngles.y }
+        if let tail = parts["tail"] { tail.eulerAngles = Self.mirrored(tail.eulerAngles) }
+        for (left, right) in [("legFL", "legFR"), ("legBL", "legBR")] {
+            guard let left = parts[left], let right = parts[right] else { continue }
+            (left.eulerAngles, right.eulerAngles) = (Self.mirrored(right.eulerAngles), Self.mirrored(left.eulerAngles))
+        }
+    }
+
     // 넘긴 꼬리를 자세 계산 앞에서 되돌리고(untuck) 끝에서 다시 얹는다. 자세 계산은 넘기지 않은 각도를 기준으로 한다.
     private func untuckTail() {
         if tuckApplied != 0 { parts["tail"]?.eulerAngles.y -= tuckApplied }
@@ -1806,7 +1818,11 @@ final class PetSceneController {
                 if abs(turn.eulerAngles.x - tilt) > 0.001 { turn.eulerAngles.x += (tilt - turn.eulerAngles.x) * min(1, dt * 6) }
             }
         }
+        let mirrored = turn.scale.x
         if !spinActive { mirrorForYaw(dt: dt, want: wantYaw) }
+        // 이 프레임의 걷거나 들린 자세는 벌써 바꾸기 전 쪽으로 맞췄다. 여기서 같이 바꾸지 않으면 비튼 몸과 꼬리가 한 프레임 반대로 보이고,
+        // 도마뱀이 쓴 산타 모자의 끝이 그 바람에 튀었다(EOLLA-385).
+        if turn.scale.x != mirrored, walkModel { strideOver() }
         // 꼬리를 넘기는 정도(tuck)가 정해진 뒤에 자세 이어 주기를 옮긴다. 꼬리 이어 주기가 그 각도를 같이 쓴다.
         stepMorph(now)
         tuckTail()
@@ -2532,6 +2548,7 @@ final class PetSceneController {
     // 머리에 붙은 아이템을 모두 떼고 지금 아이템들을 앉은 모델 기준으로 만들어 붙인다. 도감 그림자와 알은 입지 않는다.
     // 아이템마다 정한 부위(PetOutfit.part, 기본 머리)에 붙인다. 목줄은 걷기 자세에서, 모자와 안경은 잠 자세에서 그 자세의 모델로 맞춘다(PetOutfits.fitsPose).
     // 흔들리는 마디(모자 끝, 방울)는 흔들림 목록(swayBobs)에 올린다. 자세를 바꿀 때마다 새로 입히므로 흔들리던 만큼을 넘겨받는다.
+    // 옆으로 기운 조각(산타 모자 끝)은 flopParts에 올리고, 넘어가던 중이면 그 자리에서 이어 간다.
     private func dressHead(_ id: String? = nil) {
         releaseSway()
         for part in PetOutfits.attachParts {
@@ -2549,9 +2566,14 @@ final class PetSceneController {
             parent.addChildNode(made.node)
             for joint in made.joints {
                 guard let node = made.node.childNode(withName: joint.name, recursively: true) else { continue }
-                swayBobs.append(SwayBob(key: "\(outfit.id)/\(joint.name)", node: node, tip: joint.tip, sway: joint.sway))
+                swayBobs.append(SwayBob(key: "\(outfit.id)/\(joint.name)", node: node, tip: joint.tip, sway: joint.sway, flop: joint.flop))
+            }
+            for part in made.flops {
+                guard let node = made.node.childNode(withName: part.name, recursively: true) else { continue }
+                flopParts.append((node, part))
             }
         }
+        if flop != 1 { placeFlop() }
     }
 
     // MARK: 치장 흔들림(EOLLA-302)
@@ -2565,6 +2587,8 @@ final class PetSceneController {
         weak var node: SCNNode?
         let tip: SIMD3<Float>
         let sway: PetSway
+        // tip의 x 가운데 옆으로 기운 만큼(PetSwayJoint.flop).
+        let flop: Float
         // 끝의 자리와 빠르기. 장면 좌표에 바탕화면 창이 화면에서 옮겨진 만큼을 더한 좌표다.
         var point = SIMD3<Float>.zero
         var velocity = SIMD3<Float>.zero
@@ -2585,12 +2609,44 @@ final class PetSceneController {
     private var swayCarry: [String: (offset: SIMD3<Float>, relative: SIMD3<Float>, wind: SIMD3<Float>)] = [:]
     private var swayMirror: CGFloat = 1
 
+    // 옆으로 기운 치장이 돌아설 때 넘어가는 정도(EOLLA-385). 1이면 만든 모양, -1이면 거울에 비친 모양, 0이면 똑바로 선 모양이다.
+    // 거울상이 바뀌는 프레임에 부호를 뒤집으면 보이는 자리가 그대로 이어지고, 거기서 0.4초쯤에 걸쳐 1로 돌아온다.
+    private var flop: Float = 1
+    private var flopSpeed: Float = 0
+    private var flopParts: [(node: SCNNode, part: PetFlopPart)] = []
+    private static let flopRate: Float = 14
+
+    private func placeFlop() {
+        for (node, part) in flopParts { node.simdPosition = part.position(flop: flop) }
+    }
+
+    private func stepFlop(flipped: Bool, steps: Int, step: Float) {
+        // 앞 프레임에 치장이 보였을 때만 이어 간다. 멈춘 장면에서 돌아섰거나 막 입었으면 이어 갈 자리가 없다.
+        if flipped, !swayCarry.isEmpty || swayBobs.contains(where: { $0.rest != nil }) {
+            flop = -flop
+            flopSpeed = -flopSpeed
+        }
+        guard flop != 1 else { return }
+        for _ in 0..<steps {
+            flopSpeed += (Self.flopRate * Self.flopRate * (1 - flop) - 2 * Self.flopRate * flopSpeed) * step
+            flop += flopSpeed * step
+        }
+        if abs(1 - flop) < 1e-3, abs(flopSpeed) < 1e-2 {
+            flop = 1
+            flopSpeed = 0
+        }
+        placeFlop()
+        // 마디의 쉴 때 방향이 바뀌었으므로 끝 방향이 거의 같아도 노드를 다시 쓴다.
+        for index in swayBobs.indices where swayBobs[index].flop != 0 { swayBobs[index].shown = nil }
+    }
+
     private func releaseSway() {
         swayCarry = [:]
         for bob in swayBobs {
             if let rest = bob.rest { swayCarry[bob.key] = (bob.point - rest, bob.velocity - bob.drift, bob.wind) }
         }
         swayBobs = []
+        flopParts = []
     }
 
     // 흔들림을 멈추고 마디를 모두 쉴 때 방향으로 되돌린다. 프레임 구동을 끌 때(동작 줄이기, 그리기 멈춤) 부른다.
@@ -2602,11 +2658,15 @@ final class PetSceneController {
             swayBobs[index].wind = .zero
         }
         swayCarry = [:]
+        flop = 1
+        flopSpeed = 0
+        placeFlop()
     }
 
     // 프레임 구동(tick) 끝에서 부른다. 자세, 고개, 방향을 모두 정한 뒤라 마디의 부모 자리가 이번 프레임의 자리다.
     // 바탕화면 펫은 창을 옮겨 걷고 들려 다니므로 창이 옮겨진 만큼을 더한다. 그래야 걸을 때 끝이 뒤로 처지고 멈추면 앞으로 출렁인다.
     // 거울상이 바뀌거나(정면을 지나 돌아설 때) 창이 한 번에 멀리 옮겨지면 쉴 때 자리가 한 번에 옮겨진다. 그때는 벗어나 있던 만큼만 이어 가고 빠르기를 더하지 않는다.
+    // 옆으로 기운 마디(산타 모자)는 기울기(flop)가 쉴 때 자리를 이어 주므로 거울상이 바뀌어도 하던 대로 흔들린다.
     private func stepSway(dt: CGFloat) {
         guard !swayBobs.isEmpty, dt > 0 else { return }
         let h = Float(dt)
@@ -2620,20 +2680,22 @@ final class PetSceneController {
         // 화면을 적게 그려도(바탕화면 30장) 같은 움직임이 되도록 240분의 1초 이하로 나눠 셈한다.
         let steps = max(1, Int((h * 240).rounded(.up)))
         let step = h / Float(steps)
+        stepFlop(flipped: flipped, steps: steps, step: step)
         for index in swayBobs.indices {
             var bob = swayBobs[index]
             guard let node = bob.node, let parent = node.parent else { continue }
+            let tip = SIMD3(bob.tip.x + bob.flop * (flop - 1), bob.tip.y, bob.tip.z)
             let world = parent.simdWorldTransform
             let linear = simd_float3x3(SIMD3(world.columns.0.x, world.columns.0.y, world.columns.0.z),
                                        SIMD3(world.columns.1.x, world.columns.1.y, world.columns.1.z),
                                        SIMD3(world.columns.2.x, world.columns.2.y, world.columns.2.z))
             let origin = SIMD3(world.columns.3.x, world.columns.3.y, world.columns.3.z) + shift
             let pivot = origin + linear * node.simdPosition
-            let rest = origin + linear * (node.simdPosition + bob.tip)
+            let rest = origin + linear * (node.simdPosition + tip)
             let length = simd_length(rest - pivot)
             guard length > 0.01 else { continue }
             var restVelocity = SIMD3<Float>.zero
-            if let before = bob.rest, !flipped, simd_length(rest - before) < max(12, 900 * h) {
+            if let before = bob.rest, !flipped || bob.flop != 0, simd_length(rest - before) < max(12, 900 * h) {
                 restVelocity = (rest - before) / h
                 if let resume = bob.resume {
                     bob.velocity = restVelocity + resume
@@ -2697,7 +2759,7 @@ final class PetSceneController {
             bob.pivot = pivot
             let shown = simd_normalize(linear.inverse * direction)
             if bob.shown.map({ simd_distance($0, shown) > 2e-4 }) ?? true {
-                node.simdOrientation = simd_quatf(from: simd_normalize(bob.tip), to: shown)
+                node.simdOrientation = simd_quatf(from: simd_normalize(tip), to: shown)
                 bob.shown = shown
             }
             swayBobs[index] = bob
