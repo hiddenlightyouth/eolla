@@ -462,7 +462,7 @@ struct PetChestOpeningView: View {
     // 등장. 다 자란 펫이 상자 속 빛에서 나와 화면 가운데로 곧게 달려오며 커지고, 앞에서 멈춰 앉는다. 앉은 자리 아래에 품종 이름이 나온다.
     // 펫은 다 자란 모습(PetRecord.modelID(for: .grown))이고, 금빛이면 금빛 무늬다.
     // 달리는 동안은 장면의 달리기 자세(walking 2, 다리를 번갈아 차고 몸이 통통 튐)를 화면 쪽(heading 0)으로 돌려 쓴다.
-    // 새는 달리는 대신 퍼덕이며 날아온다. 멈추는 순간(landAt)에 발이 닿도록 0.5초 먼저 내려앉기 시작한다. 독수리는 천천히 내려앉으므로 그만큼 더 먼저 시작한다.
+    // 새는 달리는 대신 퍼덕이며 날아온다. 멈추는 순간(landAt)에 발이 닿도록 0.5초 먼저 내려앉기 시작한다. 천천히 내려앉는 독수리와 갈매기는 그만큼 더 먼저 시작한다(PetFlight.Style.fall).
     // 카메라는 바탕화면처럼 모델마다 정해진 크기(viewScale)를 쓴다. 무대 맞춤(fit)은 달리기와 앉기 모델을 따로 재어 멈춰 앉을 때 크기가 툭 바뀌었다.
     private func walkout(_ pet: PetRecord, t: Double, center: CGPoint) -> some View {
         var scale = 1.0
@@ -470,7 +470,7 @@ struct PetChestOpeningView: View {
         var appear = 1.0
         let running = !calm && t < landAt
         let model = pet.modelID(for: .grown)
-        let moving = running && t < landAt - (PetSceneController.flight(model).map { 0.5 * Double($0.sink) } ?? 0)
+        let moving = running && t < landAt - (PetSceneController.flight(model).map { Double($0.fall(from: 5)) } ?? 0)
         if calm {
             appear = min(1, (t - walkAt) / 0.3)
         } else if running {

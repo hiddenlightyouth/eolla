@@ -402,7 +402,9 @@ struct PetLabView: View {
     // 새가 쉬는 동안 하는 짓의 이름. 다른 종족의 버릇은 모델에 적힌 이름 그대로 보인다.
     private static let habitNames = ["flutter": "퍼덕이기", "chirp": "짹짹", "peck": "콕콕", "preen": "깃 고르기", "flick": "날개 툭툭", "bathe": "목욕",
                                      "puff": "부풀리기", "reach": "한쪽 기지개", "stretch": "기지개", "quiver": "조르기",
-                                     "hmph": "흥", "gaze": "먼 산 보기", "groom": "깃 고르기", "talon": "발톱 살피기", "unfurl": "날개 자랑", "rouse": "깃 털기"]
+                                     "hmph": "흥", "gaze": "먼 산 보기", "groom": "깃 고르기", "talon": "발톱 살피기", "unfurl": "날개 자랑", "rouse": "깃 털기",
+                                     "longcall": "길게 외치기", "paddle": "발 구르기", "peek": "기웃거리기", "oneleg": "한 발 서기",
+                                     "waggle": "꼬리 털기", "shake": "푸르르 털기", "lunge": "한쪽 기지개", "toss": "인사", "plead": "먹이 조르기"]
 
     // 고른 모델에 칠할 수 있는 색. 종족 파일에 털색이 있는 종(고양이, 참새 등)은 그 털색, 없는 모델(알, 아기 도마뱀)은 예전 9색 팔레트다.
     // 전에는 모든 모델을 9색으로만 칠해, 흰 얼굴과 밤색 모자가 특징인 참새도 온통 초록으로 보였다.

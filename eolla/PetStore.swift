@@ -1859,8 +1859,9 @@ final class PetStore: ObservableObject {
         let next = PetMeal(id: mealCount, food: food, model: model, reaction: reaction, variant: Int.random(in: 0...1), side: side ?? desktop?.feedingSide ?? 1)
         meal = next
         // 장면이 끝을 알리지 못하는 경우(창을 숨김 등)에도 먹기 상태가 남지 않게 한다.
+        // 자던 갈매기가 깨어나 좋아하는 간식을 먹고 퍼덕이기까지 10초가 넘게 걸리므로 그보다 길게 기다린다.
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(10))
+            try? await Task.sleep(for: .seconds(13))
             self?.finishMeal(next.id)
         }
     }
@@ -1892,10 +1893,11 @@ final class PetStore: ObservableObject {
         // 말은 누를 때마다 한다. 연달아 누를 때 작아지는 건 동작뿐이다. 1.1.0에서 말까지 같이 막혀 가끔만 말한다는 의견이 있었다(FB-19).
         // 인사말은 보이는 모습을 따른다. 아기 모습을 고른 어른은 아기 말을 한다(EOLLA-204).
         let stage = current?.shownStage
-        // 제 소리가 있는 종족(새)은 두 번에 한 번 그 소리로 인사한다. 제 말이 따로 있는 종(독수리)은 연달아 눌러도 그 말만 한다.
+        // 제 소리가 있는 종족(새)은 두 번에 한 번 그 소리로 인사한다. 소리는 종마다 다르다(참새의 "짹짹!", 갈매기의 "끼룩끼룩!").
+        // 제 말이 따로 있는 종(독수리)은 연달아 눌러도 그 말만 한다.
         let family = stage == .egg ? nil : current.flatMap { PetContent.family($0.family) }
         let own = current.flatMap { family?.ownLines($0.species, baby: stage == .baby) } ?? []
-        let voice = (family?.voice ?? []).map(PetContent.localized)
+        let voice = family?.voice(current?.species) ?? []
         let lines = !own.isEmpty ? own
             : greetLevel == 2 ? Self.playfulLines(stage: stage)
             : !voice.isEmpty && Bool.random() ? voice

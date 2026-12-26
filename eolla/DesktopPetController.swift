@@ -54,7 +54,7 @@ final class DesktopPetController {
     private var flightSide: CGFloat = 1
     // 날던 중에 다른 일(먹이, 잠)이 생겼을 때 내려앉으며 조금 더 미끄러져 가는 빠르기(초당 pt)와 넘지 않을 자리. 창이 그 자리에 뚝 멈추지 않게 한다.
     private var coast: (speed: CGFloat, limit: CGFloat)?
-    // 참새는 서너 번 콩콩 뛰고 잠깐 멈춰 두리번거린다. 이번에 이어 뛸 거리와, 멈춰 있을 시각이다.
+    // 참새는 서너 번 콩콩 뛰고 잠깐 멈춰 두리번거린다. 이번에 이어 뛸 거리와, 멈춰 있을 시각이다. 독수리와 갈매기는 멈추지 않고 이어 걷는다.
     private var hopLeft: CGFloat = 0
     private var hopPause: TimeInterval = 0
     private var lastWander = ProcessInfo.processInfo.systemUptime
@@ -249,21 +249,21 @@ final class DesktopPetController {
             guard time >= trip.plan.length else { flight = (trip.plan, time); return }
             flight = nil
             if let back = wanderReturn {
-                // 가운데 반대쪽으로 날았으면 돌아서서 몇 번 콩콩 뛰어(독수리는 걸어서) 돌아온다.
+                // 가운데 반대쪽으로 날았으면 돌아서서 몇 번 콩콩 뛰어(독수리와 갈매기는 걸어서) 돌아온다.
                 wanderReturn = nil
                 wanderTarget = back
                 wanderSpeed = 0
                 hopLeft = abs(back - wanderOffset)
-                turnUntil = now + (walkable.flight == .eagle ? 0.6 : 0.3)
+                turnUntil = now + turnTime(0.3)
                 store.walking = back > wanderOffset ? 1 : -1
             } else {
                 store.walking = 0
                 restUntil = Date().addingTimeInterval(.random(in: 6...15))
             }
         } else if let target = wanderTarget {
-            // 되돌아서는 동안은 제자리에서 몸만 돌린다. 발은 천천히 디딘다.
-            guard now >= turnUntil else { stridePace = 0.35; return }
-            // 걷기는 초당 45pt(독수리는 더 느리다, PetSceneController.pace), 달리기는 110pt(크기 배율 곱)다. 0.15초쯤에 걸쳐 그 속도에 붙고(걸음이 커지는 박자와 같다),
+            // 되돌아서는 동안은 제자리에서 몸만 돌린다. 발은 천천히 디딘다. 갈매기는 앞으로 내딛지 않고 발을 동동 구르며 돌아선다(PetGull).
+            guard now >= turnUntil else { stridePace = walkable.flight == .gull ? 0 : 0.35; return }
+            // 걷기는 초당 45pt(독수리와 갈매기는 더 느리다, PetSceneController.pace), 달리기는 110pt(크기 배율 곱)다. 0.15초쯤에 걸쳐 그 속도에 붙고(걸음이 커지는 박자와 같다),
             // 남은 거리가 걸음 몇 개(12pt) 안쪽이면 절반 가까이까지 줄인다.
             let distance = target - wanderOffset
             if walkable.flight == .sparrow {
@@ -282,14 +282,14 @@ final class DesktopPetController {
             let pace = max(wanderSpeed * brake, 8 * scale)
             let step = pace * surge * elapsed
             // 발 박자를 실제 속도에 맞춘다. 출발과 도착에서 몸은 느린데 발만 바빠 미끄러져 보였다.
-            stridePace = max(0.35, min(1, pace / top))
+            stridePace = max(walkable.flight == .gull ? 0.05 : 0.35, min(1, pace / top))
             hopLeft -= step
             if abs(distance) <= step, let back = wanderReturn {
                 // 가운데 반대쪽으로 나갔으면 쉬지 않고 돌아서서 되돌아온다. 걸음을 가운데 쪽에서 끝내야 앉은 뒤에 다시 돌아서지 않는다.
                 wanderOffset = target
                 wanderReturn = nil
                 wanderTarget = back
-                turnUntil = now + (walkable.flight == .eagle ? 0.6 : 0.35)
+                turnUntil = now + turnTime(0.35)
                 wanderSpeed = 0
                 let direction = (back > wanderOffset ? 1 : -1) * (wanderRuns ? 2 : 1)
                 if store.walking != direction { store.walking = direction }
@@ -337,7 +337,7 @@ final class DesktopPetController {
                 // 앉아 있을 때는 화면 가운데 쪽을 본다. 그 반대로 출발하면 먼저 제자리에서 돌아선다. 바로 걸으면 0.3초쯤 뒷걸음질했다.
                 // 같은 쪽으로 출발해도 일어서는 동안(PetSceneController.beginMorph, 0.16초) 잠깐 기다린다. 창이 바로 움직이면 앉은 몸이 미끄러져 보였다.
                 let side: CGFloat = plan.target > wanderOffset ? 1 : -1
-                turnUntil = now + (gap != 0 && (side > 0) != (gap > 0) ? (walkable.flight == .eagle ? 0.6 : 0.35) : 0.2)
+                turnUntil = now + (gap != 0 && (side > 0) != (gap > 0) ? turnTime(0.35) : walkable.flight == .gull ? 0.25 : 0.2)
                 store.walking = Int(side) * (wanderRuns ? 2 : 1)
             } else {
                 restUntil = Date().addingTimeInterval(.random(in: 6...15))
@@ -345,14 +345,25 @@ final class DesktopPetController {
         }
     }
 
+    // 제자리에서 돌아설 때 기다리는 시간. 독수리와 갈매기는 천천히 돌아서므로 더 기다린다(PetSceneController.stepTurn). usual은 다른 펫의 시간이다.
+    private func turnTime(_ usual: TimeInterval) -> TimeInterval {
+        switch walkable.flight {
+        case .eagle: 0.6
+        case .gull: 0.42
+        default: usual
+        }
+    }
+
     // 새가 날아서 자리를 옮긴다. 참새는 옮길 때 다섯 번에 세 번, 기분 좋을 때(PetStore.feelsLively)는 열 번에 아홉 번 난다. 나머지는 콩콩 뛴다. 배고프거나 목마르면 날지 않고 천천히 뛴다.
     // 독수리는 도도하게 걷는 모습도 보여 주려고 절반(기분 좋을 때는 넷에 셋)만 난다. 아직 날지 못하는 아기 독수리는 대개 걷고 가끔 파닥이며 뛴다.
+    // 갈매기는 걸어 다니기도 좋아한다. 두 번에 한 번, 기분 좋을 때는 다섯 번에 네 번 난다.
     // 가운데 반대쪽을 보고 내려앉게 되면 다시 돌아서서 몇 번 뛰어 돌아온다(걷기와 같은 까닭). 날 만큼 넓은 쪽이 없으면 날지 않고 false를 돌려준다.
     private func takeOff(_ style: PetFlight.Style, low: CGFloat, high: CGFloat, scale: CGFloat, panel: NSPanel) -> Bool {
         let stage = PetSceneController.stage(walkable.model), reach = PetFlight.reach(stage, style: style)
         let often = switch style {
         case .sparrow: store.feelsLively ? 0.9 : 0.6
         case .eagle: stage == "baby" ? 0.3 : store.feelsLively ? 0.75 : 0.5
+        case .gull: store.feelsLively ? 0.8 : 0.5
         }
         guard store.craving.isEmpty, Double.random(in: 0..<1) < often else { return false }
         let first: CGFloat = Bool.random() ? 1 : -1
@@ -363,7 +374,7 @@ final class DesktopPetController {
             // gap은 화면 가운데까지의 거리다(양수면 오른쪽). 앉으면 가운데 쪽을 본다.
             let gap = (panel.screen ?? NSScreen.main).map { $0.frame.midX - panel.frame.midX } ?? 0
             let turning = gap * side < 0
-            flight = (PetFlight.trip(stage, distance: distance, turning: turning, style: style), 0)
+            flight = (PetFlight.trip(stage, distance: distance, turning: turning, style: style, ceiling: PetSceneController.ceiling(walkable.model, outfits: store.sceneOutfits)), 0)
             flightFrom = wanderOffset
             flightSide = side
             // 가운데를 지나쳐 내려앉는 거리. 그보다 많이 돌아오면 가운데를 다시 등진다.
@@ -389,7 +400,7 @@ final class DesktopPetController {
     private func wanderLimits(size: NSSize) -> (CGFloat, CGFloat) {
         // 나는 새는 걷는 친구보다 멀리까지 다녀온다.
         let model = store.modelID
-        let range = (PetSceneController.flies(model) ? PetFlight.roam(PetSceneController.stage(model)) : 110) * store.habitat.preferences.size
+        let range = (PetSceneController.flight(model).map { PetFlight.roam(PetSceneController.stage(model), style: $0) } ?? 110) * store.habitat.preferences.size
         let point = anchor(size: size)
         let screen = NSScreen.screens.first { $0.visibleFrame.intersects(NSRect(origin: point, size: size)) }?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
         let slack = size.width * Self.edgeSlack

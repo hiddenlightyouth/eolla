@@ -9,6 +9,7 @@
     { "id": "clam", "name": { "ko": "조개", "en": "Clam", "ja": "貝", "zh-Hans": "蛤蜊" }, "kind": "snack", "model": "food-clam" },
     { "id": "sponge", "name": { "ko": "해면", "en": "Sea Sponge", "ja": "カイメン", "zh-Hans": "海绵" }, "kind": "snack", "model": "food-sponge" },
     { "id": "jellyfish", "name": { "ko": "해파리", "en": "Jellyfish", "ja": "クラゲ", "zh-Hans": "水母" }, "kind": "snack", "model": "food-jellyfish" },
+    { "id": "shrimpcracker", "name": { "ko": "새우 과자", "en": "Shrimp Cracker", "ja": "えびせん", "zh-Hans": "虾条" }, "kind": "snack", "model": "food-shrimp-cracker" },
     { "id": "water", "name": { "ko": "물", "en": "Water", "ja": "お水", "zh-Hans": "水" }, "kind": "drink", "model": "food-water" }
   ]
 }

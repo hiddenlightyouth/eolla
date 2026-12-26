@@ -22,6 +22,57 @@ private final class FakeCloud: NSUbiquitousKeyValueStore {
     override func synchronize() -> Bool { true }
 }
 
+// 갈매기 모델의 칸 꼭짓점을 자세(PetGull)대로 옮긴 자리. 발과 부리가 바닥을 뚫거나 한 프레임에 튀지 않는지 본다. 안 보이는 부위는 뺀다.
+private struct GullShape {
+    let rig: PetGull.Rig
+    private let parts: [(name: String, parent: String?, pivot: SIMD3<Float>, corners: [SIMD3<Float>])]
+
+    init?(_ id: String) {
+        guard let model = PetSceneController.model(id), let rig = PetGull.Rig(model) else { return nil }
+        self.rig = rig
+        func pivot(_ name: String) -> SIMD3<Float> { model.pivots[name].map { SIMD3($0[0], $0[1], $0[2]) } ?? .zero }
+        let ways = (-2...2).flatMap { x in (-2...2).flatMap { y in (-2...2).map { SIMD3<Float>(Float(x), Float(y), Float($0)) } } }
+        let parents = ["jaw": "head", "tipL": "wingL", "tipR": "wingR", "eyesClosed": "head", "eyesDroop": "head", "cheek": "head"]
+        // 도마뱀이 날름거리는 혀(tongue)는 모든 모델에 있지만 갈매기는 늘 숨겨 둔다. 갈매기의 혀는 아랫부리(jaw)에 붙어 있다.
+        parts = Dictionary(grouping: model.cells.filter { $0.part != "tongue" }, by: \.part).map { name, cells in
+            let base = pivot(name), corners = cells.flatMap { cell in
+                (0..<8).map { i in
+                    SIMD3<Float>(cell.p[0] + cell.s[0] * (i & 1 == 0 ? -0.5 : 0.5), cell.p[1] + cell.s[1] * (i & 2 == 0 ? -0.5 : 0.5), cell.p[2] + cell.s[2] * (i & 4 == 0 ? -0.5 : 0.5)) - base
+                }
+            }
+            // 부위는 통째로 움직이므로 바깥으로 가장 튀어나온 꼭짓점들만 따라간다. 모두 따라가면 이 검사만 4분 가까이 걸린다.
+            let outer = Set(ways.compactMap { way in corners.indices.max { simd_dot(corners[$0], way) < simd_dot(corners[$1], way) } })
+            return (name, parents[name], base - (parents[name].map(pivot) ?? .zero), outer.sorted().map { corners[$0] })
+        }.sorted { $0.name < $1.name }
+    }
+
+    func points(_ pose: PetGull.Pose) -> [String: [SIMD3<Float>]] {
+        var joints: [String: PetGull.Joint] = [:]
+        let whole = PetGull.place(pose, on: rig) { joints[$0] = $1 }
+        return parts.reduce(into: [:]) { all, part in
+            let own = joints[part.name], above = part.parent.flatMap { joints[$0] }
+            guard own?.hidden != true, above?.hidden != true else { return }
+            all[part.name] = part.corners.map { corner in
+                var point = own.map { $0.rotation.act($0.scale * corner) } ?? corner
+                point += part.parent == nil ? own?.position ?? part.pivot : part.pivot
+                if let above { point = above.position + above.rotation.act(above.scale * point) }
+                return whole.position + whole.rotation.act(point)
+            }
+        }
+    }
+
+    // 부리에 문 간식 조각(PetSceneController.hold와 같은 자리와 크기)의 가장 낮은 높이. size는 PetGull.morsel이다.
+    func morsel(_ pose: PetGull.Pose, _ size: Float) -> Float {
+        var head = PetGull.Joint(position: .zero, rotation: simd_quatf(angle: 0, axis: [0, 1, 0]))
+        let whole = PetGull.place(pose, on: rig) { if $0 == "head" { head = $1 } }
+        return (0..<8).map { i in
+            let corner = SIMD3<Float>(i & 1 == 0 ? -0.46 : 0.46, i & 2 == 0 ? -0.46 : 0.46, i & 4 == 0 ? -1.3 : 1.3) * size * (0.5 + 0.5 * rig.size)
+            let point = rig.bill + [0, -0.3, 0.5] + simd_quatf(angle: 0.35, axis: [1, 0, 0]).act(corner)
+            return (whole.position + whole.rotation.act(head.position + head.rotation.act(point))).y
+        }.min() ?? 0
+    }
+}
+
 @main
 struct PetStateChecks {
     @MainActor static func main() async throws {
@@ -1101,17 +1152,21 @@ struct PetStateChecks {
         }
         print("Passed: quirk lengths")
         // 새: 나는 길은 바닥에서 떠서 바닥으로 돌아오고, 뒤로 가지 않고 정한 거리만큼 간다. 바탕화면 창(180pt)을 벗어날 만큼 높이 날지 않는다.
-        // 참새(hop)와 독수리(strut)는 나는 모습이 다르고, 다른 종족은 날지 않는다.
+        // 참새(hop), 독수리(strut), 갈매기(swagger)는 나는 모습이 다르고, 다른 종족은 날지 않는다.
+        let birds: [(style: PetFlight.Style, species: String)] = [(.sparrow, "sparrow"), (.eagle, "eagle"), (.gull, "seagull")]
         for id in PetSceneController.modelIDs {
-            let style: PetFlight.Style? = !id.hasPrefix("bird-") ? nil : id.contains("-eagle") ? .eagle : .sparrow
+            let style = !id.hasPrefix("bird-") ? nil : birds.first { id.contains("-" + $0.species) }?.style
             precondition(PetSceneController.flight(id) == style && PetSceneController.flies(id) == (style != nil) && PetSceneController.hops(id) == (style == .sparrow), "나는 모습: \(id)")
         }
-        for (stage, style) in ["baby", "little", "grown"].flatMap({ stage in [(stage, PetFlight.Style.sparrow), (stage, .eagle)] }) {
-            let reach = PetFlight.reach(stage, style: style)
-            precondition(reach.upperBound <= PetFlight.roam(stage) * 2, "한 번에 나는 거리는 돌아다니는 폭 안: \(stage)")
-            precondition(PetFlight.flutter(stage).height < PetFlight.bubbleLimit, "인사하며 퍼덕일 때는 말풍선을 감추지 않음: \(stage)")
-            let plans = [reach.lowerBound, (reach.lowerBound + reach.upperBound) / 2, reach.upperBound].flatMap { [PetFlight.trip(stage, distance: $0, style: style), PetFlight.trip(stage, distance: $0, turning: true, style: style)] }
-                + (style == .sparrow ? [PetFlight.flutter(stage), PetFlight.flutter(stage, small: true)] : [])
+        for (style, age) in birds.flatMap({ bird in ["baby", "little", "grown"].map { (bird.style, $0) } }) {
+            let reach = PetFlight.reach(age, style: style), stage = "\(style) \(age)"
+            precondition(reach.upperBound <= PetFlight.roam(age, style: style) * 2, "한 번에 나는 거리는 돌아다니는 폭 안: \(stage)")
+            // 아기 갈매기는 날지 못하고 바닥을 달리기만 한다.
+            precondition((PetFlight.trip(age, distance: 60, style: style).height == 0) == (style == .gull && age == "baby"), "아기 갈매기만 뜨지 않음: \(stage)")
+            // 독수리는 반가워도 제자리에서 퍼덕이지 않는다.
+            let flutters = style == .eagle ? [] : [PetFlight.flutter(age, style: style), PetFlight.flutter(age, small: true, style: style)]
+            precondition(flutters.allSatisfy { $0.height < PetFlight.bubbleLimit }, "인사하며 퍼덕일 때는 말풍선을 감추지 않음: \(stage)")
+            let plans = [reach.lowerBound, (reach.lowerBound + reach.upperBound) / 2, reach.upperBound].flatMap { [PetFlight.trip(age, distance: $0, style: style), PetFlight.trip(age, distance: $0, turning: true, style: style)] } + flutters
             for plan in plans {
                 var last: (x: CGFloat, y: CGFloat) = (0, 0), top: CGFloat = 0
                 for step in 0...Int(plan.length * 120) {
@@ -1120,7 +1175,7 @@ struct PetStateChecks {
                     precondition(abs(y - last.y) < 1, "높이가 한 프레임에 튀지 않음: \(stage) \(time)")
                     last = (x, y)
                     top = max(top, y)
-                    if style == .eagle, stage == "grown" {
+                    if style == .eagle, age == "grown" {
                         // 어른 독수리의 편 날개는 어깨(12.2칸)에서 17.5칸이다. 가장 높이 치켜든 날개 끝도 창 윗변(33.4칸) 아래에 있다.
                         let pose = plan.pose(at: time)
                         precondition(y + 12.2 + 17.5 * sin(min(.pi / 2, pose.flap + pose.reach)) <= 33.4, "날개 끝이 창 안: \(time)")
@@ -1128,9 +1183,12 @@ struct PetStateChecks {
                 }
                 precondition(plan.altitude(at: 0) == 0 && last.y == 0, "바닥에서 떠서 바닥으로: \(stage)")
                 precondition(abs(last.x - plan.distance) < 0.001, "정한 거리만큼: \(stage)")
-                precondition(top > plan.height * 0.95 && top <= plan.height + 0.001 && plan.height <= 13, "높이: \(stage) \(top)")
+                precondition(top >= plan.height * 0.95 && top <= plan.height + 0.001 && plan.height <= 13, "높이: \(stage) \(top)")
                 precondition(plan.pose(at: 0).open == 0 && plan.pose(at: plan.length - 0.001).open == 0, "날개를 접고 시작해 접고 끝남: \(stage)")
-                precondition(plan.pose(at: plan.lead + plan.air * 0.5).open > 0, "날 때는 날개를 폄: \(stage)")
+                precondition(plan.pose(at: plan.lead + plan.run + plan.air * 0.5).open > 0, "날 때는 날개를 폄: \(stage)")
+                // 아기 갈매기가 달리며 빨라지는 동안과 달리다 멈추는 동안은 발이 바닥에 있다. 나는 새는 둘 다 없이 그 자리에서 튀어 오른다.
+                precondition(plan.altitude(at: plan.lead + plan.run) == 0 && plan.altitude(at: plan.touch) == 0, "달리고 미끄러질 때는 바닥: \(stage)")
+                precondition(plan.height == 0 && plan.distance > 0 ? plan.run > 0 && plan.skid > 0 : plan.run == 0 && plan.skid == 0, "나는 새는 그 자리에서 튀어 오름: \(stage)")
             }
         }
         // 독수리가 맥북에 올라서서 자판을 밟는 박자(PetTread). 초당 그리는 장 수가 달라도 같고, 내려서면 아무것도 남지 않는다(Windows TreadTests와 같은 값).
@@ -1156,19 +1214,35 @@ struct PetStateChecks {
             precondition(strikes(2, nil) == 0 && !tread.active && tread.height == 0 && tread.shift == .zero && tread.feet.left == .zero, "맥북에서 내려섬: \(rate)")
         }
         // 새가 쉬는 동안 하는 짓은 모두 길이가 있다. 독수리는 참새처럼 퍼덕이거나 짹짹거리거나 바닥을 쪼지 않는다.
-        for name in PetSceneController.habits("bird-grown-sparrow") + PetSceneController.habits("bird-grown-eagle") where !["flutter", "stretch"].contains(name) {
+        for name in birds.flatMap({ PetSceneController.habits("bird-grown-" + $0.species) }) where !["flutter", "stretch"].contains(name) {
             precondition(PetSceneController.quirkLength[name] != nil, "버릇 길이 없음: \(name)")
         }
         precondition(Set(PetSceneController.habits("bird-grown-eagle")).isDisjoint(with: ["flutter", "chirp", "peck", "bathe"]), "독수리는 참새 짓을 하지 않음")
+        // 새도 모자를 쓴다. 쓰고 날면 모자 끝이 창 위로 잘리지 않게 낮게 난다. 모자가 없으면 나는 높이를 막지 않는다.
+        for (style, name) in birds { for size in ["baby", "little", "grown"] {
+            let id = "bird-\(size)-\(name)", model = PetSceneController.model(id)!, free = PetFlight.trip(size, distance: PetFlight.reach(size, style: style).upperBound, style: style)
+            precondition(PetSceneController.ceiling(id, outfits: []) == .infinity && PetSceneController.ceiling(id, outfits: [PetWornOutfit(item: "sunglasses", size: .medium)]) == .infinity, "모자가 없으면 높이를 막지 않음: \(id)")
+            for item in ["santa-hat", "knit-hat"] { for scale in PetOutfitSize.allCases {
+                let ceiling = PetSceneController.ceiling(id, outfits: [PetWornOutfit(item: item, size: scale)])
+                let plan = PetFlight.trip(size, distance: free.distance, style: style, ceiling: ceiling)
+                precondition(plan.height <= free.height && (size == "baby" || plan.height <= ceiling) && plan.length == free.length && plan.distance == free.distance, "모자를 쓰면 낮게 남: \(id) \(item)")
+                let room = PetSceneController.headroom(modelID: id) * 2 * PetSceneController.viewScale(id)
+                precondition(plan.height + PetOutfits.rise(PetOutfits.find(item)!, base: model, size: scale) < room, "모자 끝이 창 안: \(id) \(item) \(scale)")
+            } }
+        } }
         // 새는 인사할 때 제 소리(짹짹!)도 낸다. 알은 내지 않고, 네 언어가 다 있다.
         do {
             let suite = "eolla.checks.bird-voice"
             let box = UserDefaults(suiteName: suite)!; box.removePersistentDomain(forName: suite)
-            let voice = PetContent.family("bird")?.voice ?? []
-            precondition(voice.count >= 3 && voice.allSatisfy { Set($0.keys) == ["ko", "en", "ja", "zh-Hans"] }, "새의 소리 번역")
-            let calls = Set(voice.map(PetContent.localized))
+            // 갈매기는 참새와 다른 소리를 낸다.
+            func calls(_ species: String) -> Set<String> {
+                let family = PetContent.family("bird"), voice = PetContent.species(species)?.voice ?? family?.voice ?? []
+                precondition(voice.count >= 3 && voice.allSatisfy { Set($0.keys) == ["ko", "en", "ja", "zh-Hans"] }, "새의 소리 번역: \(species)")
+                return Set(family?.voice(species) ?? [])
+            }
+            precondition(calls("sparrow").isDisjoint(with: calls("seagull")), "참새와 갈매기의 소리가 다름")
             // 4초 안에 다시 누르면 장난 말로 바뀌므로 볼 때마다 새로 연다. 소리와 말이 반반이라 60번이면 둘 다 나온다. again이면 연달아 세 번 누른 말이다.
-            func lines(_ species: String = "sparrow", activeSeconds: Double, again: Bool = false) -> [String] {
+            func lines(_ species: String, activeSeconds: Double, again: Bool = false) -> [String] {
                 (0..<60).map { _ in
                     let store = PetStore(defaults: box, startTimer: false)
                     var bird = PetRecord(species: species, family: "bird")
@@ -1179,11 +1253,14 @@ struct PetStateChecks {
                     return store.greetingLine
                 }
             }
-            let grown = lines(activeSeconds: PetStage.grown.start)
-            precondition(grown.contains(where: calls.contains) && !grown.allSatisfy(calls.contains), "제 소리와 말을 섞음: \(Set(grown))")
-            precondition(!lines(activeSeconds: 0).contains(where: calls.contains), "알은 짹짹거리지 않음")
+            for (species, other) in [("sparrow", "seagull"), ("seagull", "sparrow")] {
+                let own = calls(species), grown = lines(species, activeSeconds: PetStage.grown.start)
+                precondition(grown.contains(where: own.contains) && !grown.allSatisfy(own.contains), "제 소리와 말을 섞음: \(Set(grown))")
+                precondition(!grown.contains(where: calls(other).contains), "다른 새의 소리를 내지 않음: \(species)")
+                precondition(!lines(species, activeSeconds: 0).contains(where: own.contains), "알은 소리를 내지 않음: \(species)")
+            }
             // 독수리는 연달아 눌러도 제 말만 한다. 아기는 아기 말을 하고, 알은 다른 알과 같다. 네 언어가 다 있고 짧다.
-            let eagle = PetContent.species("eagle"), proud = eagle?.voice ?? [], small = eagle?.babyVoice ?? []
+            let eagle = PetContent.species("eagle"), proud = eagle?.lines ?? [], small = eagle?.babyLines ?? []
             precondition(proud.count >= 8 && small.count >= 4 && (proud + small).allSatisfy { Set($0.keys) == ["ko", "en", "ja", "zh-Hans"] && $0.values.allSatisfy { !$0.isEmpty && $0.count <= 24 } }, "독수리의 말 번역")
             for again in [false, true] {
                 for (seconds, own) in [(PetStage.baby.start, small), (PetStage.little.start, proud), (PetStage.grown.start, proud)] {
@@ -1197,8 +1274,9 @@ struct PetStateChecks {
             for other in ["golden", "gray", "orange", ""] {
                 precondition(PetContent.resolveColor(species: "eagle", other) == "brown" && PetContent.color(species: "eagle", other)?.id == "brown", "모르는 색도 갈색 독수리: \(other)")
             }
-            // 같은 종족이라도 독수리는 생선과 닭고기를, 참새는 벌레와 열매를 먹는다. 종을 주지 않으면 종족이 먹는 것이다.
+            // 같은 종족이라도 독수리는 생선과 닭고기를, 갈매기는 새우 과자와 생선을, 참새는 벌레와 열매를 먹는다. 종을 주지 않으면 종족이 먹는 것이다.
             precondition(PetFood.menu(family: "bird", species: "eagle").map(\.id) == ["fish", "chicken", "water"], "독수리 음식")
+            precondition(PetFood.menu(family: "bird", species: "seagull").map(\.id) == ["shrimpcracker", "fish", "water"], "갈매기 음식")
             precondition(PetFood.menu(family: "bird", species: "sparrow").map(\.id) == ["cricket", "fruit", "water"] && PetFood.menu(family: "bird").map(\.id) == ["cricket", "fruit", "water"], "참새 음식")
             for family in PetContent.allFamilies {
                 for species in family.species {
@@ -1207,9 +1285,203 @@ struct PetStateChecks {
                     if let favorite = family.diet?.favorites?[species.id] { precondition(menu.contains { $0.id == favorite }, "좋아하는 음식은 먹는 음식: \(species.id)") }
                 }
             }
+            // 음식마다 그릴 모델이 있고, 갈매기가 가장 좋아하는 것은 새우 과자다.
+            precondition(PetContent.family("bird")?.diet?.favorites?["seagull"] == "shrimpcracker", "갈매기가 가장 좋아하는 간식")
+            precondition(PetFood.all.allSatisfy { food in FoodModel.all.contains { $0.id == food.model } && Set(food.name.keys) == ["ko", "en", "ja", "zh-Hans"] }, "음식마다 모델과 이름")
+            // 물이 아닌 음식에는 모두 부리에 문 조각의 두 색이 있다. 보관함의 슈퍼푸드(과일 퓌레)처럼 메뉴에 없는 음식도 먹기 때문이다. 접시에 담긴 음식의 접시 높이는 접시 가장자리 칸의 윗면이다.
+            for food in PetFood.all {
+                guard let model = FoodModel.all.first(where: { $0.id == food.model }) else { continue }
+                precondition(model.piece?.count == (food.kind == .drink ? nil : 2), "부리에 문 조각의 색: \(model.id)")
+                precondition(model.dish == model.cells.filter { $0.c == "D9D1C4" }.map { $0.p[1] + $0.s[1] / 2 }.max(), "접시의 높이: \(model.id)")
+            }
+            let store = PetStore(defaults: box, startTimer: false)
+            var gull = PetRecord(species: "seagull", family: "bird")
+            gull.hatched = true
+            gull.activeSeconds = PetStage.grown.start
+            store.habitat.current = gull
+            precondition(store.foods(.snack).map(\.id) == ["shrimpcracker", "fish"] && store.foods(.drink).map(\.id) == ["water"], "갈매기의 먹이 주기 메뉴")
+            // 갈매기의 색은 가장 널리 알려진 흰 몸에 회색 날개 하나다(사용자 결정, 2026-12-25). 알을 여러 번 받아도 그 색이다.
+            precondition(PetContent.colors(species: "seagull").map(\.id) == ["white"] && (0..<20).allSatisfy { _ in PetContent.randomColor(species: "seagull") == "white" }, "갈매기 색은 하나")
+            // 봉지에서 튀어 올라 공중에서 받아먹는 음식은 새우 과자뿐이다.
+            precondition(FoodModel.all.filter { $0.toss != nil }.map(\.id) == ["food-shrimp-cracker"] && FoodModel.all.allSatisfy { ($0.toss?.count ?? 3) == 3 }, "튀어 오르는 음식")
+            // 새 종족은 아직 숨겨 두었다. 알, 도감, 상점에 나오지 않는다.
+            precondition(birds.allSatisfy { bird in !PetContent.families.contains { $0.contains(bird.species) } }, "새는 아직 공개하지 않음")
             box.removePersistentDomain(forName: suite)
         }
-        print("Passed: bird flight, stomping and voice")
+        print("Passed: bird flight, stomping, voice and food")
+        // 갈매기의 몸가짐(PetGull). 어느 단계에서 무엇을 하든 발과 부리가 바닥을 뚫지 않고, 한 프레임에 튀지 않고, 다 하면 선 자세로 돌아온다.
+        for age in ["baby", "little", "grown"] {
+            let id = "bird-\(age)-seagull"
+            guard let shape = GullShape(id) else { preconditionFailure("갈매기 뼈대: \(id)") }
+            precondition([id + "-walk", id + "-sleep"].allSatisfy { PetSceneController.model($0).flatMap(PetGull.Rig.init) == shape.rig }, "자세마다 뼈대가 같음: \(id)")
+            precondition(PetSceneController.flight(id) == .gull && !PetSceneController.hops(id), "갈매기의 움직임: \(id)")
+            // 부리 끝이 바닥에 닿는다. 벌린 아랫부리가 뚫지 않을 만큼은 떠 있다.
+            var eating = PetGull(shape.rig)
+            precondition((0.2...1.3).contains(PetGull.bill(eating.pecking, on: shape.rig).y) && eating.biteReach > 3, "부리가 바닥에 닿음: \(id)")
+            // 물은 같은 자리에서 그릇에 담긴 물까지만 숙인다. 물그릇(food-water)은 물 높이가 1.13칸, 바닥 두께가 0.6칸이고 키에 맞춰 0.84배에서 1.35배로 그린다.
+            let tall = shape.points(PetGull.Pose()).values.joined().map(\.y).max() ?? 0, bowl = 1.35 * min(1, max(0.55, tall / 20))
+            let drinking = shape.rig.bowed(to: shape.rig.water), tip = PetGull.bill(drinking, on: shape.rig), under = (shape.points(drinking)["jaw"]?.map(\.y).min() ?? 0) / bowl
+            precondition((0.5...1.05).contains(under) && abs(tip.z - eating.biteReach) < 0.2, "부리가 물에 잠기고 물그릇을 뚫지 않음: \(id) \(under)")
+            // 간식은 바닥이나 접시까지만 숙인다. 접시에 담긴 음식은 한 입 먹으면 접시째 0.6배로 줄어든다. 부리에 문 조각은 바닥과 접시 위로 들린 다음에만 보인다.
+            for dish in [0, bowl] {
+                var gull = PetGull(shape.rig), seen = 0
+                let one = Float(PetGull.lengths["munch"]! / 2), grab = Float(PetGull.grab)
+                for frame in 0..<Int(one * 120) {
+                    var cue = PetGull.Cue()
+                    let act = PetGull.Act(name: "munch", start: 1, clock: Float(frame) / 60, dish: dish), size = PetGull.morsel(act)
+                    cue.act = act
+                    let pose = gull.step(cue, dt: 1 / 60), plate = act.clock < grab ? dish : act.clock < one + grab ? dish * 0.6 : 0
+                    let low = shape.points(pose)["jaw"]?.map(\.y).min() ?? -1
+                    precondition(low > plate, "부리가 바닥과 접시를 뚫지 않음: \(id) \(dish) \(act.clock)초 \(low)칸")
+                    guard size >= 0.02 else { continue }
+                    seen += 1
+                    precondition(shape.morsel(pose, size) > plate - 0.05, "문 조각이 바닥과 접시를 뚫지 않음: \(id) \(dish) \(act.clock)초 \(shape.morsel(pose, size))칸")
+                }
+                precondition(seen > 40, "두 입마다 문 조각이 보임: \(id) \(seen)")
+            }
+            // 새우 과자는 뛰어올라 공중에서 받아먹는다. 과자가 부리에 닿는 순간(snap)이 뛰어오른 꼭대기이고, 그때 두 발이 떠 있다. 넘기고 나면(gone) 조각이 없다. 두 번 되풀이한다.
+            do {
+                var gull = PetGull(shape.rig), leaps: [Float] = []
+                let one = Float(PetGull.lengths["snatch"]! / 2)
+                for frame in 0..<Int(one * 2 * 60) {
+                    var cue = PetGull.Cue()
+                    let clock = Float(frame) / 60, act = PetGull.Act(name: "snatch", start: 1, clock: clock), t = clock.truncatingRemainder(dividingBy: one)
+                    cue.act = act
+                    let pose = gull.step(cue, dt: 1 / 60), points = shape.points(pose), flown = PetGull.tossed(act)
+                    precondition((PetGull.morsel(act) > 0.02) == (t > PetGull.pop + 0.01 && t < PetGull.gone - 0.02) || abs(t - PetGull.pop) < 0.05 || abs(t - PetGull.gone) < 0.05, "튀어 오른 과자가 보이는 때: \(id) \(clock)")
+                    precondition((flown < 1) == (t < PetGull.snap - 0.0001) || abs(t - PetGull.snap) < 0.02, "부리에 닿는 때: \(id) \(clock) \(flown)")
+                    guard abs(t - PetGull.snap) < 0.009 else { continue }
+                    leaps.append(pose.leap)
+                    precondition(["footL", "footR"].allSatisfy { (points[$0]?.map(\.y).min() ?? 0) > shape.rig.leap * 0.4 }, "공중에서 받아먹음: \(id) \(clock)")
+                }
+                precondition(leaps.count >= 2 && leaps.allSatisfy { $0 > shape.rig.leap * 0.95 } && shape.rig.leap > 0.8, "꼭대기에서 받아먹음: \(id) \(leaps)")
+            }
+            // 장면은 몸을 앞으로 기울인 다음 음식 쪽으로 돌린다. 그렇게 그린 부리도 음식을 놓은 자리에 닿고, 그 바닥 아래로 내려가지 않는다. 걸어가서 먹을 때와 무대에서 돌아앉아 먹을 때의 각도다.
+            for yaw in [PetSceneController.model(id + "-walk")?.yaw ?? 0, (PetSceneController.model(id)?.yaw ?? 0) + 0.45] {
+                let spot = PetSceneController.mealSpot(bite: CGFloat(eating.biteReach), angle: CGFloat(yaw)), stance = SCNNode()
+                stance.eulerAngles = SCNVector3(0.22, CGFloat(yaw), 0)
+                for name in ["munch", "sip"] {
+                    var gull = PetGull(shape.rig), low = Float.infinity, miss = Float.infinity
+                    for frame in 0..<Int(PetGull.lengths[name]! * 60) {
+                        var cue = PetGull.Cue()
+                        cue.act = PetGull.Act(name: name, start: 1, clock: Float(frame) / 60, floor: spot.floor)
+                        let pose = gull.step(cue, dt: 1 / 60), tip = stance.simdConvertPosition(PetGull.bill(pose, on: shape.rig), to: nil)
+                        low = min(low, (shape.points(pose)["jaw"]?.map { stance.simdConvertPosition($0, to: nil).y }.min() ?? -99) - Float(spot.point.y))
+                        miss = min(miss, simd_distance(tip, SIMD3(spot.point)))
+                    }
+                    precondition((0...(name == "sip" ? 1.5 : 0.6)).contains(low) && miss < 1.7, "기울여 돌린 부리가 음식 자리에 닿음: \(id) \(name) 각도 \(yaw) 아래 \(low)칸 거리 \(miss)칸")
+                }
+            }
+            // 고개를 젖혀 외칠 때 빨간 부리 끝이 눈을 가리지 않는다. 몸이 옆으로 돌아서 있으면 그만큼 고개를 이쪽으로 돌린다(aside). 쉴 때 돌아선 각도는 0에서 0.5다.
+            let face = PetSceneController.model(id)!, joint = face.pivots["head"]!, front = face.cells.filter { $0.part == "head" }
+            let eyes = front.filter { $0.slot == "eye" }, end = front.filter { ["nose", "snout", "rim"].contains($0.slot) }.max { $0.p[2] < $1.p[2] }!
+            func seen(_ cell: VoxelModel.Cell, _ turn: simd_quatf) -> (lo: SIMD2<Float>, hi: SIMD2<Float>) {
+                let corners = (0..<8).map { k in turn.act(SIMD3((0..<3).map { cell.p[$0] - joint[$0] + (k >> $0 & 1 == 0 ? -1 : 1) * cell.s[$0] / 2 })) }
+                return (SIMD2(corners.map(\.x).min()!, corners.map(\.y).min()!), SIMD2(corners.map(\.x).max()!, corners.map(\.y).max()!))
+            }
+            precondition(eyes.count == 2, "눈 둘: \(id)")
+            for name in ["longcall", "toss", "plead"] {
+                for aside in [0, 0.125, 0.25, 0.375, 0.5] as [Float] {
+                    var gull = PetGull(shape.rig), back = 0
+                    for frame in 0..<Int(PetGull.lengths[name]! * 60) {
+                        var cue = PetGull.Cue()
+                        cue.act = PetGull.Act(name: name, start: 1, clock: Float(frame) / 60, aside: aside)
+                        let head = gull.step(cue, dt: 1 / 60).head
+                        guard head.x < -0.2 else { continue }
+                        back += 1
+                        let turn = PetGull.spin(0.22, PetGull.Axis.x) * PetGull.spin(aside, PetGull.Axis.y) * PetGull.turn(head), bill = seen(end, turn)
+                        for eye in eyes.map({ seen($0, turn) }) {
+                            let both = simd_max(min(bill.hi, eye.hi) - max(bill.lo, eye.lo), .zero), whole = eye.hi - eye.lo
+                            precondition(both.x * both.y < 0.05 * whole.x * whole.y, "부리 끝이 눈을 가리지 않음: \(id) \(name) \(aside) \(frame)프레임")
+                        }
+                    }
+                    precondition(back > 10, "고개를 젖힘: \(id) \(name)")
+                }
+            }
+            let desk = SIMD2<Float>(1, shape.rig.desk(1))
+            var scenes: [(name: String, long: Float, cue: (Float) -> PetGull.Cue)] = PetGull.lengths.map { name, long in
+                (name, Float(long), { t in var cue = PetGull.Cue(); cue.act = PetGull.Act(name: name, start: 1, clock: t); return cue })
+            }
+            func add(_ name: String, _ long: Float = 3, _ set: @escaping (inout PetGull.Cue, Float) -> Void) { scenes.append((name, long, { t in var cue = PetGull.Cue(); set(&cue, t); return cue })) }
+            add("walk") { cue, _ in cue.walking = true; cue.speed = 6 }
+            add("turn", 0.6) { cue, _ in cue.turning = 4 }
+            add("sulky") { cue, _ in cue.sulky = true }
+            add("cold") { cue, _ in cue.cold = true }
+            add("hot") { cue, _ in cue.hot = true }
+            add("doze", 8) { cue, _ in cue.dozing = true }
+            add("sleep") { cue, _ in cue.asleep = true }
+            add("pet") { cue, _ in cue.petted = true }
+            add("typing", 5) { cue, _ in cue.work = .typing; cue.desk = desk }
+            add("fast") { cue, _ in cue.work = .fast; cue.desk = desk }
+            add("thinking", 5) { cue, _ in cue.work = .thinking; cue.desk = desk }
+            add("stretch", 1.3) { cue, t in cue.stretch = PetGull.window(t, 1.3, rise: 0.4, fall: 0.4) }
+            add("plate", 2.8) { cue, t in cue.act = PetGull.Act(name: "munch", start: 1, clock: t, dish: bowl) }
+            func gap(_ a: [SIMD3<Float>]?, _ b: [SIMD3<Float>]) -> Float { a.map { zip($0, b).map { simd_distance($0, $1) }.max() ?? 0 } ?? 0 }
+            for scene in scenes {
+                // 같은 일을 하다가 도중에 거울상을 바꾸는 갈매기(turned)도 나란히 본다. 몸이 정면을 지나 돌아서면 거울상이 바뀐다. 바꾼 뒤에는 좌우를 바꿔야 보이는 모습이다.
+                var gull = PetGull(shape.rig), turned = gull, flipped = false
+                var last: [String: [SIMD3<Float>]] = [:], lastTurned = last, t: Float = 0
+                // 하기 전 0.2초와 다 한 뒤 2초는 가만히 선다.
+                while t < scene.long + 2.2 {
+                    let on = t >= 0.2 && t < scene.long + 0.2, cue = on ? scene.cue(t - 0.2) : PetGull.Cue(), flips = !flipped && t >= 0.2 + scene.long * 0.45
+                    if flips {
+                        turned.flip()
+                        flipped = true
+                    }
+                    let now = shape.points(gull.step(cue, dt: 1 / 60)), pose = turned.step(cue, dt: 1 / 60), nowTurned = shape.points(flipped ? PetGull.mirrored(pose) : pose)
+                    for (part, points) in now {
+                        // 바꾼 프레임에 보이는 모습은 바꾸지 않은 것과 같다. 갸웃하거나 기댄 쪽이 그 순간 반대로 꺾이지 않는다.
+                        if flips { precondition(gap(nowTurned[part], points) < 0.2, "거울상이 바뀌어도 튀지 않음: \(id) \(scene.name) \(part) \(gap(nowTurned[part], points))칸") }
+                        for (points, before) in [(points, last[part]), (nowTurned[part] ?? [], lastTurned[part])] {
+                            let low = points.map(\.y).min() ?? 0, far = gap(before, points)
+                            precondition(low.isFinite && low > -0.25, "바닥을 뚫지 않음: \(id) \(scene.name) \(part) \(t)초 \(low)칸")
+                            // 털기는 빨라서 꼬리 끝이 한 프레임에 2.3칸까지 간다. 긴 날개는 뛰어올라 받아먹으며 힘껏 내려칠 때 끝이 한 프레임에 5칸 넘게 간다. 부위가 순간 이동하면 이보다 훨씬 멀리 간다.
+                            precondition(far < (part.hasPrefix("tip") || part.hasPrefix("wing") ? 6.5 : 3), "한 프레임에 튀지 않음: \(id) \(scene.name) \(part) \(t)초 \(far)칸")
+                        }
+                    }
+                    (last, lastTurned) = (now, nowTurned)
+                    t += 1 / 60
+                }
+                let rest = shape.points(PetGull.Pose())
+                precondition(rest.allSatisfy { part, points in last[part] != nil && gap(last[part], points) < 0.05 && gap(lastTurned[part], points) < 0.05 }, "다 하면 선 자세로 돌아옴: \(id) \(scene.name)")
+            }
+            // 걷는 동안 디딘 발은 몸이 나아가는 빠르기 그대로 뒤로 간다. 다르면 발이 바닥에서 미끄러져 보인다. 막 떼는 발이 섞이므로 5%까지는 봐준다.
+            var walker = PetGull(shape.rig), cue = PetGull.Cue(), slips: [Float] = []
+            cue.walking = true
+            cue.speed = 6
+            for _ in 0..<60 { _ = walker.step(cue, dt: 1 / 60) }
+            var before = walker.pose
+            for _ in 0..<240 {
+                let pose = walker.step(cue, dt: 1 / 60)
+                for (a, b) in [(before.footL, pose.footL), (before.footR, pose.footR)] where a.y < 0.001 && b.y < 0.001 { slips.append((b.z - a.z) * 60 + cue.speed / 0.913) }
+                before = pose
+            }
+            precondition(slips.count > 100 && slips.allSatisfy { abs($0) < cue.speed * 0.05 }, "디딘 발이 미끄러지지 않음: \(id) \(slips.map(abs).max() ?? 99)")
+            // 거울상을 바꾸는 순간 보이는 모습은 그대로다.
+            let seen = walker.pose
+            walker.flip()
+            precondition(PetGull.mirrored(walker.pose) == seen, "거울상이 바뀌어도 같은 모습: \(id)")
+            // 맥북 앞에서는 부리가 자판에 닿는다.
+            eating = PetGull(shape.rig)
+            var typing = PetGull.Cue(), lowest: Float = 99
+            typing.work = .typing
+            typing.desk = desk
+            for _ in 0..<300 { lowest = min(lowest, PetGull.bill(eating.step(typing, dt: 1 / 60), on: shape.rig).y) }
+            precondition(lowest > desk.x + 0.5 && lowest < desk.x + 3, "부리로 자판을 쫌: \(id) \(lowest)")
+            // 앱을 석 달 넘게 켜 둔 뒤에도 막 켰을 때와 똑같이 졸고 자판을 쫀다. 흐른 시간을 Float로 셌을 때는 사흘쯤 지나면 한 프레임을 더해도 값이 그대로라 그 자세로 굳었다.
+            // 8,400,000초는 조는 박자(5.6초)와 자판을 쪼는 박자(2.1초)가 모두 처음으로 돌아오는 때다.
+            for work in [nil, PetGull.Work.typing] {
+                var young = PetGull(shape.rig), old = PetGull(shape.rig, clock: 8_400_000), cue = PetGull.Cue()
+                cue.dozing = work == nil
+                cue.work = work
+                cue.desk = desk
+                for frame in 0..<720 {
+                    let gap = simd_distance(PetGull.bill(young.step(cue, dt: 1 / 120), on: shape.rig), PetGull.bill(old.step(cue, dt: 1 / 120), on: shape.rig))
+                    precondition(gap < 0.01, "오래 켜 두어도 같은 박자로 움직임: \(id) \(frame) \(gap)칸")
+                }
+            }
+        }
+        print("Passed: gull body")
         // EOLLA-45: 자리가 꽉 차면 새 알은 오지 않고 나중에 다시 주지도 않는다. 꼬마가 되어도 오지 않고, 어른이 되면 자리가 비어 온다.
         do {
             let suite = "eolla.checks.full-slots"

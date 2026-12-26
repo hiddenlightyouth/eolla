@@ -233,12 +233,14 @@ final class PetEffects {
     }
 
     // 새가 짹짹거릴 때 부리 앞에서 떠오르는 음표. 톡 커지며 나와 까딱이면서 바라보는 쪽(side) 위로 올라가 쏙 작아진다.
-    func note(at point: SCNVector3, side: CGFloat, size: CGFloat = 1) {
+    // 잇달아 외치면 음표가 한 줄로 겹쳐 보여, 한 번은 위로(fan -1) 한 번은 옆으로(fan 1) 갈라 띄운다. 옆으로는 room까지만 간다.
+    func note(at point: SCNVector3, side: CGFloat, size: CGFloat = 1, fan: CGFloat = 0, room: CGFloat = .infinity) {
         let node = own(Self.noteTemplate)
         node.position = point
         node.scale = SCNVector3(0.01, 0.01, 0.01)
         root.addChildNode(node)
-        let drift = SCNAction.moveBy(x: side * .random(in: 2.2...4) * size, y: .random(in: 3.8...5.4) * size, z: 0, duration: 1.05)
+        let out: CGFloat = .random(in: 2.2...4) + 1.9 * fan, up: CGFloat = .random(in: 3.8...5.4) - 1.3 * fan
+        let drift = SCNAction.moveBy(x: side * min(room, out * size), y: up * size, z: 0, duration: 1.05)
         drift.timingMode = .easeOut
         let grow = SCNAction.scale(to: size * 1.15, duration: 0.12)
         grow.timingMode = .easeOut
