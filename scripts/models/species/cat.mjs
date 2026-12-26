@@ -28,8 +28,8 @@ export const CAT_BREEDS = [
   // 유료: 페르시안. 동그란 얼굴에 코가 눈 가까이 붙은 납작한 얼굴, 털에 묻힌 작은 귀, 얼굴을 감싸는 밝은 털 목도리, 굵은 꼬리.
   // 머리를 옆으로 넓히지 않는다(방석처럼 보였다).
   { id: 'persian', name: '페르시안', paid: true,
-    // 걷는 꼬리: 짧고 가운데가 부푼 털 깃, 윗면과 끝이 밝다.
-    walkTail: { reach: 0.85, rise: 3.6, curl: 1.5, r: [[0, 1.9], [0.5, 2.6], [1, 1.9]], paint: (t, up) => (t > 0.6 || (t > 0.3 && up > 0.8) ? 'belly' : 'body') }, quirk: 'puff',
+    // 걷는 꼬리: 짧고 가운데가 부푼 털 깃. 윗면과 끝을 밝게 칠하니 걸을 때만 꼬리 색이 달라 보여 다른 자세처럼 몸색으로 둔다(EOLLA-384).
+    walkTail: { reach: 0.85, rise: 3.6, curl: 1.5, r: [[0, 1.9], [0.5, 2.6], [1, 1.9]], paint: () => 'body' }, quirk: 'puff',
     shape: { ear: 'small', face: 'flat', fur: 'long', tail: 'bushy', cloud: { grow: 2.4, growY: 2.2, lift: -1.2, slot: 'belly', tip: 'belly' } },
     coat: { nose: 'E59A98' } },
   // 유료: 메인쿤. 가장 큰 덩치, 귀 끝 긴 털, 사자 같은 갈기, 굵은 줄무늬 꼬리.
@@ -64,7 +64,6 @@ function features(size, breed) {
     headPaint: (x, y, z, top) => {
       if (z === H.z1 && Math.abs(x) <= 1 && y <= E.y - 1) return 'belly' // 얼굴 가운데 아래의 밝은 주둥이 자리
       if (breed.striped && top && z >= 0 && (x === 0 || Math.abs(x) === 2)) return 'stripe' // 이마 줄 셋
-      if (shape.points && top && z < 0) return 'mark' // 랙돌: 머리 뒤쪽이 살짝 진해진다
       return undefined
     },
     // 걷는 몸통: 옆구리와 등에 세로 줄무늬(앉은 몸통과 같은 줄무늬 품종만). 마지막 칸은 비워 엉덩이 쪽이 단정하다.
@@ -83,7 +82,9 @@ function features(size, breed) {
             for (let y = b.headTop(x, z) + 1; y <= top; y++) b.put(s * x, y, z, z === 1 && x > x0 && x < H.x && y > H.y1 && y < top ? 'earIn' : point, 'head', true)
           }
         if (t >= 1 && ear !== 'small') b.half(s * (H.x - 0.25), H.y1 + rows + 0.75, 0.5, [0.5, 0.5, 2], point, 'head')
-        if (ear === 'tuft') b.half(s * (H.x - 0.1), H.y1 + rows + 1.6, 0.5, [0.45, t >= 1 ? 2.2 : 1.4, 0.45], 'stripe', 'head') // 귀 끝 긴 털
+        // 귀 끝 긴 털. 아기와 꼬마는 뾰족한 귀 끝 칸이 없어 털을 아래로 더 늘여 귀에 붙인다. 짧으면 귀에서 떠 보였다(EOLLA-354).
+        // 털 위 끝을 낮추면 머리 높이가 달라져 걷는 몸 크기까지 바뀌므로 위 끝은 그대로 둔다.
+        if (ear === 'tuft') b.half(s * (H.x - 0.1), H.y1 + rows + (t >= 1 ? 1.6 : 1.25), 0.5, [0.45, t >= 1 ? 2.2 : 2.1, 0.45], 'stripe', 'head')
       }
       // 볼털: 어른의 표시. 긴 털 품종은 꼬마 때부터 풍성하다. 털 구름이 있는 품종은 구름이 대신한다.
       if (!shape.cloud && (t >= 1 || (shape.fur === 'long' && t >= 0.75))) for (const s of [-1, 1]) for (const [dx, dy, dz] of [[0.6, 0.5, 0], [0.9, 1.3, -0.5], [0.5, 2.1, -1]]) b.half(s * (H.x + dx), H.y0 + dy, H.z1 - 1.5 + dz, [1.1, 0.8, 1.4], 'body', 'head')

@@ -175,8 +175,12 @@ final class DesktopPetController {
         if store.walking != 0 { store.walking = 0 }
     }
 
+    // 걷는 속도(초당 pt, 크기 배율을 곱하기 전). 배고프거나 목마르면(시무룩) 느릿느릿 걷는다. 장면이 이 속도로 발 박자와 다리 각도를 정한다(PetSceneController.footing).
+    static func pace(runs: Bool, sulky: Bool) -> CGFloat { runs ? 110 : sulky ? 26 : 45 }
+
     // PetSceneController의 display link에서 부른다. 별도 30 Hz 타이머를 두지 않는다.
-    func advanceWandering() {
+    // surge는 한 걸음 안에서 빨라졌다 느려지는 비율이다(물범, PetSceneController.crawlSurge). 발 박자(stridePace)는 이 값을 곱하기 전 속도에 맞춘다.
+    func advanceWandering(surge: CGFloat = 1) {
         guard wandering else { return }
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = CGFloat(min(now - lastWander, 0.1))
@@ -205,13 +209,13 @@ final class DesktopPetController {
             // 걷기는 초당 45pt, 달리기는 110pt(크기 배율 곱)다. 0.15초쯤에 걸쳐 그 속도에 붙고(걸음이 커지는 박자와 같다),
             // 남은 거리가 걸음 몇 개(12pt) 안쪽이면 절반 가까이까지 줄인다.
             let distance = target - wanderOffset
-            // 배고프거나 목마르면(시무룩) 느릿느릿 걷는다.
-            let top = (wanderRuns ? 110 : store.craving.isEmpty ? 45 : 26) * scale
+            let top = Self.pace(runs: wanderRuns, sulky: !store.craving.isEmpty) * scale
             wanderSpeed += (top - wanderSpeed) * min(1, elapsed * 7)
             let brake = max(0.45, min(1, abs(distance) / (12 * scale)))
-            let step = max(wanderSpeed * brake, 8 * scale) * elapsed
+            let pace = max(wanderSpeed * brake, 8 * scale)
+            let step = pace * surge * elapsed
             // 발 박자를 실제 속도에 맞춘다. 출발과 도착에서 몸은 느린데 발만 바빠 미끄러져 보였다.
-            stridePace = max(0.35, min(1, step / elapsed / top))
+            stridePace = max(0.35, min(1, pace / top))
             if abs(distance) <= step, let back = wanderReturn {
                 // 가운데 반대쪽으로 나갔으면 쉬지 않고 돌아서서 되돌아온다. 걸음을 가운데 쪽에서 끝내야 앉은 뒤에 다시 돌아서지 않는다.
                 wanderOffset = target

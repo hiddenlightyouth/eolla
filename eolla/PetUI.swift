@@ -212,6 +212,72 @@ struct PetWindowVisibility: NSViewRepresentable {
     }
 }
 
+// 관리 창이 Dock 뒤로 들어가지 않게 창의 가장 작은 높이와 자리를 화면에 맞춘다(EOLLA-371).
+// 1280x800 화면에 Dock을 늘 보이면 메뉴 막대와 Dock을 뺀 자리가 700보다 낮아 오른쪽 아래 링크가 Dock에 가렸고, 창을 줄일 수도 없었다.
+// 자리는 창을 처음 열 때와 화면 구성(해상도, Dock 크기와 위치)이 바뀔 때만 옮긴다. 사용자가 끌어다 둔 자리는 그 밖의 때에 건드리지 않는다.
+struct PetWindowFit: NSViewRepresentable {
+    @Binding var minHeight: CGFloat
+
+    func makeNSView(context: Context) -> FitView {
+        let view = FitView()
+        view.onChange = { minHeight = $0 }
+        return view
+    }
+
+    func updateNSView(_ view: FitView, context: Context) {
+        view.onChange = { minHeight = $0 }
+    }
+
+    final class FitView: NSView {
+        var onChange: ((CGFloat) -> Void)?
+        private var observers: [NSObjectProtocol] = []
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            forget()
+            guard let window else { return }
+            // 다른 화면으로 끌고 가는 도중에는 가장 작은 높이만 바꾸고 자리는 옮기지 않는다.
+            observers.append(NotificationCenter.default.addObserver(forName: NSWindow.didChangeScreenNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.fit(moving: false) }
+            })
+            observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.fit(moving: true) }
+            })
+            // 화면을 그리는 도중에 상태를 바꾸지 않도록 다음 차례에 한다.
+            DispatchQueue.main.async { [weak self] in self?.fit(moving: true) }
+        }
+
+        private func fit(moving: Bool) {
+            // 테두리 없는 창(그림 도구 screens.swift)과 전체 화면은 건드리지 않는다.
+            guard let window, let screen = window.screen ?? NSScreen.main, window.styleMask.contains(.titled), !window.styleMask.contains(.fullScreen) else { return }
+            // 창 높이에서 내용이 쓰지 못하는 몫(제목 막대, macOS 26에서 32).
+            let extra = max(0, window.frame.height - window.contentLayoutRect.height)
+            let lowest = HabitatStyle.minHeight(in: screen.visibleFrame.height - extra)
+            onChange?(lowest)
+            // SwiftUI가 창의 가장 작은 크기를 바꾼 다음에 옮긴다. 먼저 줄이면 창이 다시 커진다.
+            if moving { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.place(lowest: lowest + extra) } }
+        }
+
+        // 아래가 Dock 뒤로 들어간 창만 줄이고 올린다.
+        private func place(lowest: CGFloat) {
+            guard let window, let room = (window.screen ?? NSScreen.main)?.visibleFrame, !window.styleMask.contains(.fullScreen),
+                  window.frame.minY < room.minY else { return }
+            var frame = window.frame
+            frame.size.height = max(lowest, min(frame.height, room.height))
+            // 그래도 자리보다 높으면 위를 맞춘다. 제목 막대가 메뉴 막대 뒤로 들어가면 창을 옮길 수 없다.
+            frame.origin.y = min(room.minY, room.maxY - frame.height)
+            window.setFrame(frame, display: true)
+        }
+
+        private func forget() {
+            observers.forEach { NotificationCenter.default.removeObserver($0) }
+            observers = []
+        }
+
+        isolated deinit { forget() }
+    }
+}
+
 // 도감과 상점 칸의 오른쪽 위 표시("사용 중", "구입함"). 10pt로는 답답해 12pt로 키웠다(사용자 의견, 2026-11-17).
 struct PetCardBadge: View {
     let title: LocalizedStringKey
@@ -268,6 +334,9 @@ struct PetCareRow: View {
                     }
                 } label: {
                     Label("간식", systemImage: "carrot").labelStyle(CareLabelStyle(opensMenu: true)).frame(height: height)
+                        // 이름 하나로 묶는다. 두면 macOS 27에서 VoiceOver가 기호까지 "당근", "간식", "아래로 이동" 세 버튼으로 읽는다(27.3에서 확인).
+                        // 기호만 accessibilityHidden(true)로 숨겨도 아래 accessibilityHidden(eating)이 false이면 다시 드러난다.
+                        .accessibilityElement(children: .ignore).accessibilityLabel("간식")
                 }
                 .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain).petPointer()
                 .petGlass(in: Capsule())
