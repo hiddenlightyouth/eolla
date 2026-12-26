@@ -240,11 +240,11 @@ nonisolated struct PetTread: Sendable {
         roll = weight * build.mix(0.06, 0.1)
         pitch = -0.035 * up + 0.05 * jolt.x
         bob = build.mix(0.25, 0.375) * up - jolt.x
-        // 목을 축으로 돌려 고개는 그대로 두고 엉덩이만 흔든다.
+        // 목을 축으로 돌려 고개는 그대로 두고 엉덩이만 흔든다. 장면의 노드가 도는 순서대로 x(앞뒤)를 먼저, z(옆)를 나중에 돌린다(EOLLA-372).
         let (sr, cr, sp, cp) = (sin(roll), cos(roll), sin(pitch), cos(pitch))
         func turned(_ x: CGFloat, _ y: CGFloat, _ z: CGFloat) -> (x: CGFloat, y: CGFloat, z: CGFloat) {
-            let side = x * sr + y * cr
-            return (x * cr - y * sr, side * cp - z * sp, side * sp + z * cp)
+            let above = y * cp - z * sp
+            return (x * cr - above * sr, x * sr + above * cr, y * sp + z * cp)
         }
         let neck = turned(0, build.neck, 0)
         let move = (x: -neck.x, y: build.neck - neck.y + bob - squat.x + tall * build.mix(0, 1), z: -neck.z)

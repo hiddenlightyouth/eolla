@@ -4839,7 +4839,7 @@ final class PetSceneController {
     // 이번 프레임에 하는 일을 모아 자세를 만들고 부위에 넣는다. 깃털을 부풀린 정도를 돌려준다(stepRest).
     // 먹이 연출 중(busy)에는 연출의 동작이 몸을 돌리므로, wantYaw는 고개가 먼저 돌아볼 쪽을 정하는 데만 쓴다.
     private func stepGull(_ now: CFTimeInterval, t: CGFloat, dt: CGFloat, busy: Bool, wantYaw: inout CGFloat) -> CGFloat {
-        guard let rig = gull?.rig else { return 1 }
+        guard gull != nil else { return 1 }
         let held = liveMood == .held, eating = mealID != nil, strolling = keyIsWalk && !busy && !aloft && !held && landingUpdate == nil
         var cue = PetGull.Cue()
         cue.asleep = !eating && (keyIsSleep || liveMood == .asleep)
