@@ -69,6 +69,37 @@ struct PetHitChecks {
         precondition(shows("crack") && shows("crack2") && !shows("peek"), "깰 준비가 된 알은 금만 보임")
         controller.update(modelID: "egg", color: "grove", mood: .idle, reduced: true, egg: .hatching)
         precondition(!shows("crack") && !shows("crack2") && shows("peek"), "열린 알은 금 없이 속만 보임")
+        // 들어 올리거나 다음 단계로 자라는 순간 머리가 보이던 자리에 그대로 있다(EOLLA-392).
+        // 전에는 방금 만든 머리를 화면에 그린 값으로 측정해 아기와 꼬마의 몸이 위로 최대 11칸 튀었고, 떠서 헤엄치던 바다거북은 3칸 툭 떨어졌다.
+        let drawer = SCNRenderer(device: nil, options: nil)
+        // 걷던 펫을 누르고 바로 끌면 걷기를 멈추는 갱신과 들리는 갱신이 한 프레임에 이어서 온다(stops).
+        let swaps: [(id: String, next: String?, walking: Int, stops: Bool)] = [
+            ("cat-little-ragdoll", nil, 0, false), ("dog-little-poodle", nil, 0, false), ("little", nil, 0, false),
+            ("cat-baby-cheese", "cat-little-cheese", 0, false), ("little", "grown-gecko", 0, false),
+            ("turtle-grown-coral", nil, 1, false), ("cat-grown-russianblue", nil, 1, true)
+        ]
+        for (id, next, walking, stops) in swaps {
+            let pet = PetSceneController()
+            pet.roams = walking != 0
+            pet.update(modelID: id, color: "grove", mood: .idle, reduced: false, walking: walking)
+            drawer.scene = pet.scene
+            drawer.pointOfView = pet.camera
+            for _ in 0..<(walking == 0 ? 20 : 60) {
+                RunLoop.main.run(until: Date().addingTimeInterval(1.0 / 60))
+                _ = drawer.snapshot(atTime: CACurrentMediaTime(), with: CGSize(width: 8, height: 8), antialiasingMode: .none)
+            }
+            func head() -> SCNVector3 {
+                let node = pet.scene.rootNode.childNode(withName: "head", recursively: true)!
+                let (lo, hi) = node.geometry!.boundingBox
+                return node.convertPosition(SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2), to: nil)
+            }
+            let before = head()
+            if stops { pet.update(modelID: id, color: "grove", mood: .idle, reduced: false) }
+            pet.update(modelID: next ?? id, color: "grove", mood: next == nil ? .held : .idle, reduced: false)
+            let after = head()
+            precondition(hypot(after.x - before.x, after.y - before.y) < 0.5, "들어 올리거나 자라는 순간 머리 자리 유지: \(id)")
+            pet.stopRendering()
+        }
         // 관리 화면은 기분만 바뀔 때 카메라 측정을 반복하지 않는다.
         let display = PetSceneController()
         display.displayOnly = true

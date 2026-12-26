@@ -2,7 +2,12 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-26. 개발 중인 새 종족을 `feat/bird` 한 가지에 모았다(1.3.0에 넣을 것, 사용자 결정). 1.2.1에서 고친 것 위에 참새, 독수리, 갈매기를 차례로 합쳤다. 돌아설 때 좌우 바꾸기와 눈꺼풀과 고개 동작은 1.2.1의 방식 하나로, 자세가 바뀔 때 이어 주기는 참새의 방식(`carryPose`) 하나로, 나는 방식은 `PetFlight.Style` 하나로 맞췄다. 온몸의 자세를 한 번에 만드는 갈매기만 `PetGull`이 스스로 잇는다. 독수리와 갈매기가 함께 쓰던 걸음 이름 `strut`은 갈매기를 `swagger`로 바꿔 나눴고, 독수리만의 인사말은 `voice`에서 `lines`로 옮겨 `voice`는 소리만 뜻한다. 종족 파일이 `hidden`이라 사용자에게는 보이지 않는다. 새가 아닌 동물은 `develop`과 176만 프레임을 견줬고, 참새를 다듬으며 일부러 고친 여섯 가지만 다르다. 맞춘 방법과 확인한 것은 [pet-development.md](pet-development.md)의 "2026-12-26 새 합치기"에 있다. 저장 형식은 바뀌지 않았다.
+> 마지막 갱신 2026-12-27. 펫을 들어 올리거나 다음 단계로 자라는 순간 몸이 튀던 것을 고쳤다(EOLLA-392). 저장 형식, 리소스와 종, 품종, 색, 모습 id는 바뀌지 않았다. 까닭과 측정값은 [pet-development.md](pet-development.md)의 "2026-12-27 들어 올릴 때 튀던 몸"에 있다.
+> 1. 모델이 바뀌는 순간 새 머리를 노드 값으로 측정해 앞 머리 자리에 맞춘다(`PetSceneController.headPoint(drawn:)`, `keepHead`). 전에는 아직 그리지 않은 머리를 `presentation`으로 측정해 아기와 꼬마의 몸이 위로 최대 11칸 튀었다.
+> 2. 앞 머리 자리는 프레임마다 처음 온 갱신이 몸을 바꾸기 전에 적어 둔다(`seenHead`). 한 프레임에 갱신이 두 번 와도 같은 자리를 쓴다. 먹으러 가던 펫을 들어 올릴 때 창에 넘긴 거리를 두 번 옮기지 않는다(`headTarget`).
+> 3. 들림 자세가 없는 거북과 물범은 걷던 모델 그대로 들리므로, 모델이 바뀌지 않아도 들리는 순간 머리를 맞춘다.
+
+> 이전 갱신 2026-12-26. 개발 중인 새 종족을 `feat/bird` 한 가지에 모았다(1.3.0에 넣을 것, 사용자 결정). 1.2.1에서 고친 것 위에 참새, 독수리, 갈매기를 차례로 합쳤다. 돌아설 때 좌우 바꾸기와 눈꺼풀과 고개 동작은 1.2.1의 방식 하나로, 자세가 바뀔 때 이어 주기는 참새의 방식(`carryPose`) 하나로, 나는 방식은 `PetFlight.Style` 하나로 맞췄다. 온몸의 자세를 한 번에 만드는 갈매기만 `PetGull`이 스스로 잇는다. 독수리와 갈매기가 함께 쓰던 걸음 이름 `strut`은 갈매기를 `swagger`로 바꿔 나눴고, 독수리만의 인사말은 `voice`에서 `lines`로 옮겨 `voice`는 소리만 뜻한다. 종족 파일이 `hidden`이라 사용자에게는 보이지 않는다. 새가 아닌 동물은 `develop`과 176만 프레임을 견줬고, 참새를 다듬으며 일부러 고친 여섯 가지만 다르다. 맞춘 방법과 확인한 것은 [pet-development.md](pet-development.md)의 "2026-12-26 새 합치기"에 있다. 저장 형식은 바뀌지 않았다.
 
 > 같은 날 2026-12-26. 알이 깰 때 속에 떠 있던 눈을 빼고, 배고프거나 목마를 때 뜨는 생각 풍선을 줄였다(EOLLA-390, EOLLA-391). 저장 형식과 종, 품종, 색, 모습 id는 바뀌지 않았다. 확인한 것은 [pet-development.md](pet-development.md)의 "2026-12-26 알 속 눈 빼기와 생각 풍선 줄이기"에 있다.
 > 1. 알 모델의 속(`peek`)에서 눈 두 개를 뺐다(`pet-models.json`에서 알 하나만 바뀜). 뚜껑이 열리면 어두운 속만 보인다. 뚜껑이 뜨는 순간 금(`crack`, `crack2`)도 지운다(`PetSceneController.hatch`). 전에는 금이 허공에 떠 있었다.
@@ -254,7 +259,7 @@
 | `scripts/models/species/seagull.mjs` | 새 종족의 갈매기(개발 중), 털색 하나(흰색). 단계별 숫자 표 하나로 몸, 세 마디 목(`neckA`에서 `neckC`), 고개와 열리는 아랫부리(`jaw`), 접은 날개와 편 날개, 물갈퀴 발(`footL`, `footR`)을 만든다. 아기의 솜털색(`DOWN`)과 꼬마의 얼룩덜룩한 색(`YOUNG`)도 여기 있다. 서기, 걷기, 잠 모델은 칸과 관절이 같고 각도만 다르다. 앱은 `gait: swagger`(`PetGull`)과 길게 외치는 버릇(`longcall`)을 쓴다. 종족 파일의 갈매기 항목에 음식(`eats`)과 소리(`voice`)가 따로 있다 |
 | `scripts/food-models.mjs` | 음식 블록 모델 생성기 |
 | `scripts/render/christmas-tree.py` | 이벤트 겨울 테마의 크리스마스 나무 그림(`Assets.xcassets/ChristmasTree.imageset`)을 만든다 |
-| `scripts/check-pet-hit-testing.swift` | 모든 모델(`PetSceneController.modelIDs`, 지금 287개)의 표면 판정, 투명 여백, 숨긴 모델, 효과와 먹이의 클릭 제외 검증 |
+| `scripts/check-pet-hit-testing.swift` | 모든 모델(`PetSceneController.modelIDs`, 지금 287개)의 표면 판정, 투명 여백, 숨긴 모델, 효과와 먹이의 클릭 제외, 알의 부위, 들어 올리거나 자라는 순간의 머리 자리 검증 |
 | `scripts/fixtures/test-turtle.family.json` | 데이터만으로 새 종족이 들어오는지 확인하는 시험용 종족(앱에는 넣지 않음) |
 | `scripts/check-pet-state.swift` | 별도 임시 저장소를 쓰는 성장, 저장, 먹이, 날씨 분류, 지운 장소 기록 정리 검증 프로그램. 새가 나는 길(`PetFlight`)과 독수리가 자판을 밟는 박자(`PetTread`)도 본다 |
 | `LICENSE` | 저장소 라이선스. 보기만 허용하고 모든 권리를 보유한다(사용자 결정, 2026-12-21, EOLLA-352). Pretendard는 원래 라이선스(OFL)를 따른다 |
