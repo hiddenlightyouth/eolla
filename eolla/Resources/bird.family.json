@@ -21,7 +21,8 @@
       "water"
     ],
     "favorites": {
-      "sparrow": "cricket"
+      "sparrow": "cricket",
+      "seagull": "shrimpcracker"
     }
   },
   "voice": [
@@ -116,6 +117,64 @@
             "stripe": "F6EFE2",
             "nose": "E8B25A",
             "toe": "D3A78C"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seagull",
+      "name": {
+        "ko": "갈매기",
+        "en": "Seagull",
+        "ja": "カモメ",
+        "zh-Hans": "海鸥"
+      },
+      "weight": 1,
+      "eats": [
+        "shrimpcracker",
+        "fish",
+        "water"
+      ],
+      "voice": [
+        {
+          "ko": "끼룩!",
+          "en": "Squawk!",
+          "ja": "クァー！",
+          "zh-Hans": "欧！"
+        },
+        {
+          "ko": "끼룩끼룩!",
+          "en": "Squawk squawk!",
+          "ja": "クァークァー！",
+          "zh-Hans": "欧欧！"
+        },
+        {
+          "ko": "끼룩끼룩끼룩!",
+          "en": "Squawk squawk squawk!",
+          "ja": "クァクァクァー！",
+          "zh-Hans": "欧欧欧！"
+        }
+      ],
+      "colors": [
+        {
+          "id": "white",
+          "name": {
+            "ko": "흰색",
+            "en": "White",
+            "ja": "ホワイト",
+            "zh-Hans": "白色"
+          },
+          "coat": {
+            "body": "8D99A6",
+            "belly": "F1ECE2",
+            "back": "F1ECE2",
+            "mark": "2F3338",
+            "stripe": "F7F3EA",
+            "streak": "6F7A86",
+            "nose": "F0B93C",
+            "rim": "D9482F",
+            "snout": "2F3338",
+            "toe": "EDB23E"
           }
         }
       ]

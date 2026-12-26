@@ -55,6 +55,9 @@ struct PetFamily: Decodable {
         let colors: [Color]?
         // 유료 품종의 App Store 상품 id. 있으면 유료 품종이다. 산 사람은 상점에서 골라 받고(BreedShop), 무료 알에서는 3% 확률로만 나온다.
         let product: String?
+        // 같은 종족의 다른 종과 먹는 것이나 소리가 다르면 여기에 적는다(갈매기의 새우 과자와 "끼룩끼룩!"). 없으면 종족의 것을 쓴다.
+        let eats: [String]?
+        let voice: [[String: String]]?
 
         var paid: Bool { product != nil }
     }
@@ -89,6 +92,10 @@ struct PetFamily: Decodable {
     }
 
     func contains(_ species: String) -> Bool { self.species.contains { $0.id == species } }
+
+    // 이 종이 먹는 음식(foods.json의 id)과 이 종의 소리. 종에 따로 적은 것이 있으면 그것을, 없으면 종족의 것을 쓴다.
+    func eats(_ species: String?) -> [String] { self.species.first { $0.id == species }?.eats ?? diet?.eats ?? [] }
+    func voice(_ species: String?) -> [[String: String]] { self.species.first { $0.id == species }?.voice ?? voice ?? [] }
 
     func speciesName(_ id: String) -> String? {
         species.first { $0.id == id }.map { PetContent.localized($0.name) }
@@ -138,9 +145,9 @@ struct PetFood: Decodable, Identifiable {
     private static let index = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     static func find(_ id: String) -> PetFood? { index[id] }
 
-    // 종족이 먹는 음식을 종족 파일에 적힌 순서대로 돌려준다.
-    static func menu(family: String?, kind: Kind? = nil) -> [PetFood] {
-        (PetContent.family(family)?.diet?.eats ?? []).compactMap(find).filter { kind == nil || $0.kind == kind }
+    // 종족이 먹는 음식을 종족 파일에 적힌 순서대로 돌려준다. 종을 주면 그 종만 다르게 먹는 것(갈매기의 새우 과자)을 따른다.
+    static func menu(family: String?, species: String? = nil, kind: Kind? = nil) -> [PetFood] {
+        (PetContent.family(family)?.eats(species) ?? []).compactMap(find).filter { kind == nil || $0.kind == kind }
     }
 }
 

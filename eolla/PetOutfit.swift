@@ -330,6 +330,12 @@ enum PetOutfits {
 
     private static var templates: [String: (node: SCNNode, joints: [PetSwayJoint])?] = [:]
 
+    // 치장이 펫의 머리 끝보다 더 솟는 높이(칸). 모자를 쓴 새가 창 위로 잘리지 않을 높이를 정하는 데 쓴다(PetSceneController.ceiling).
+    static func rise(_ outfit: PetOutfit, base: VoxelModel, size: PetOutfitSize) -> CGFloat {
+        guard let shape = layout(outfit, base: base, scale: size.scale)?.0, let top = shape.blocks.map({ $0.center.y + $0.size.y / 2 }).max() else { return 0 }
+        return CGFloat(max(0, top - (base.cells.filter { $0.part == "head" }.map { $0.p[1] + $0.s[1] / 2 }.max() ?? 0)))
+    }
+
     // 아이템 그림(PetItemArtwork)에 쓰는 블록 노드. 흔들리는 마디도 쉴 때 자리에 같이 놓는다.
     static func blocksNode(_ outfit: PetOutfit, base: VoxelModel, scale: Float) -> SCNNode? {
         layout(outfit, base: base, scale: scale).map { assemble($0.0, origin: $0.1, flatten: false) }
@@ -401,7 +407,9 @@ enum PetOutfits {
         case "santa-hat": santaHat(head: head, main: main, accent: accent, scale: scale)
         case "knit-hat": knitHat(head: head, main: main, accent: accent)
         // 새는 부리가 두 렌즈 사이로 나오므로 부리를 빼고 얼굴 앞면을 잰다. 부리 끝에 맞추면 옆에서 볼 때 안경이 얼굴에서 한 칸 떠 있었다.
-        case "sunglasses": sunglasses(head: base.gait == "hop" ? head.filter { $0.slot != "nose" } : head, main: main, accent: accent)
+        case "sunglasses":
+            // 갈매기의 부리는 바탕(nose), 띠(snout), 끝(rim)의 세 색이다. 참새의 snout은 흰 얼굴이라 빼지 않는다.
+            sunglasses(head: base.gait == "strut" ? head.filter { !["nose", "snout", "rim"].contains($0.slot) } : base.gait == "hop" ? head.filter { $0.slot != "nose" } : head, main: main, accent: accent)
         case "collar": base.pivots["head"].map { collar(neck: SIMD3($0[0], $0[1], $0[2]), head: head, body: body, main: main, accent: accent, scale: scale) } ?? Shape()
         default: Shape()
         }

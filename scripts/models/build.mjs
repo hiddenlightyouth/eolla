@@ -12,8 +12,9 @@ import { dog } from './species/dog.mjs'
 import { turtle } from './species/turtle.mjs'
 import { seal } from './species/seal.mjs'
 import { bird } from './species/bird.mjs'
+import { seagull } from './species/seagull.mjs'
 
-const SPECIES = [...egg, ...lizard, ...cat, ...dog, ...turtle, ...seal, ...bird]
+const SPECIES = [...egg, ...lizard, ...cat, ...dog, ...turtle, ...seal, ...bird, ...seagull]
 
 // 모델에 담는 단계(stage)와 품종 털색(coat). 앱은 단계로 카메라 거리를, 털색으로 칠할 색을 정한다.
 const extraOf = (sp) => ({ ...(sp.stage ? { stage: sp.stage } : {}), ...(sp.coat ? { coat: sp.coat } : {}), ...(sp.quirk ? { quirk: sp.quirk } : {}), ...(sp.gait ? { gait: sp.gait } : {}), ...(sp.sheds ? { sheds: true } : {}) })
