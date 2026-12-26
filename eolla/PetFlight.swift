@@ -1,0 +1,165 @@
+import CoreGraphics
+import Foundation
+
+// 참새가 나는 길 하나와 그때그때의 몸가짐(docs/eolla-rules.md 7-4절).
+// 바탕화면 창을 옆으로 옮기는 쪽(DesktopPetController)과 몸을 그리는 쪽(PetSceneController)이 같은 길과 같은 시각을 써서 창과 날갯짓이 어긋나지 않는다.
+// 순서는 웅크렸다 차고 오르기(lead), 날기(air), 내려앉아 날개 접기(settle)다. 거리는 크기 1일 때의 pt, 높이는 장면 단위(칸), 각도는 라디안이다.
+nonisolated struct PetFlight: Equatable, Sendable {
+    let distance: CGFloat
+    let height: CGFloat
+    let lead: Double
+    let air: Double
+    // 아기는 아직 날지 못해 이만큼 나눠 파닥이며 뛴다. 1이면 한 번에 날아간다.
+    let hops: Int
+    // 날갯짓의 빠르기(초당 횟수에 곱한다). 작을수록 바쁘게 파닥인다.
+    let hurry: CGFloat
+    static let settle = 0.28
+    var length: Double { lead + air + Self.settle }
+
+    // 한 번에 옮겨 가는 거리(크기 1일 때 pt). 단계가 오를수록 멀리 난다.
+    static func reach(_ stage: String?) -> ClosedRange<CGFloat> {
+        switch stage {
+        case "baby": 30...60
+        case "little": 60...150
+        default: 100...280
+        }
+    }
+
+    // 놓아 둔 자리에서 양옆으로 돌아다니는 거리(크기 1일 때 pt). 걷는 친구와 아직 날지 못하는 아기는 110이고, 나는 새는 더 멀리까지 다녀온다.
+    static func roam(_ stage: String?) -> CGFloat { stage == "baby" ? 110 : 170 }
+
+    // 옮겨 날기. 아기는 낮게 파닥이며 뛰고, 꼬마는 낮고 짧게, 어른은 높고 멀리 난다. 돌아서서 날 때(turning)는 조금 더 웅크린 채 몸을 돌린다.
+    static func trip(_ stage: String?, distance: CGFloat, turning: Bool = false) -> PetFlight {
+        let lead = turning ? 0.38 : 0.24
+        switch stage {
+        case "baby":
+            let hops = max(2, Int((distance / 15).rounded()))
+            return PetFlight(distance: distance, height: 2, lead: lead, air: Double(hops) * 0.36, hops: hops, hurry: 1.3)
+        case "little":
+            return PetFlight(distance: distance, height: min(8, 4.5 + distance / 40), lead: lead, air: max(0.95, Double(distance) / 100), hops: 1, hurry: 1.15)
+        default:
+            return PetFlight(distance: distance, height: min(13, 7.5 + distance / 30), lead: lead, air: max(1.15, Double(distance) / 135), hops: 1, hurry: 1)
+        }
+    }
+
+    // 반가워 제자리에서 퍼덕이기. 바탕화면에서는 머리 바로 위에 말풍선이 떠 있어 높이 뜨지 않는다. small이면 눈 오는 날 가볍게 한 번 뛴다.
+    static func flutter(_ stage: String?, small: Bool = false) -> PetFlight {
+        switch (stage, small) {
+        case ("baby", false): PetFlight(distance: 0, height: 1.5, lead: 0.14, air: 0.84, hops: 2, hurry: 1.3)
+        case ("little", false): PetFlight(distance: 0, height: 2.8, lead: 0.14, air: 0.92, hops: 1, hurry: 1.12)
+        case (_, false): PetFlight(distance: 0, height: 3.8, lead: 0.14, air: 1, hops: 1, hurry: 1)
+        case (_, true): PetFlight(distance: 0, height: 1.4, lead: 0.1, air: 0.42, hops: 1, hurry: 1.2)
+        }
+    }
+
+    // 이보다 높이 떠 있으면 말풍선에 얼굴이 가린다. 반가워 퍼덕이는 높이(3.8)보다 조금 높다.
+    static let bubbleLimit: CGFloat = 4
+
+    // 지금까지 간 거리. 차고 오르며 붙고 내려앉으며 줄어든다.
+    func travelled(at time: Double) -> CGFloat {
+        let u = CGFloat(min(1, max(0, (time - lead) / air)))
+        return distance * (hops > 1 ? u : u * u * (3 - 2 * u))
+    }
+
+    // 발의 높이. 처음 36% 동안 훌쩍 뛰어오르고, 가운데는 살짝 출렁이며, 62%부터 천천히 내려온다.
+    func altitude(at time: Double) -> CGFloat {
+        let u = CGFloat((time - lead) / air)
+        guard u > 0, u < 1 else { return 0 }
+        if hops > 1 {
+            let x = (u * CGFloat(hops)).truncatingRemainder(dividingBy: 1)
+            return height * 4 * x * (1 - x)
+        }
+        switch u {
+        case ..<0.36: return height * sin(u / 0.36 * .pi / 2)
+        case ..<0.62: return height * (1 - 0.1 * sin((u - 0.36) / 0.26 * .pi))
+        default: return height * (1 + cos((u - 0.62) / 0.38 * .pi)) / 2
+        }
+    }
+
+    // 몸가짐. 각도는 라디안이고, 펴고 접고 웅크리는 정도는 0에서 1이다.
+    struct Pose: Equatable, Sendable {
+        // 몸의 앞 숙임(음수면 앞을 든다)과 바닥에 대한 다리 각도(양수면 뒤로).
+        var pitch: CGFloat = 0
+        var legs: CGFloat = 0
+        // 꼬리를 드는 각도와 부채처럼 펼친 정도.
+        var tail: CGFloat = 0
+        var fan: CGFloat = 0
+        // 날개를 편 정도, 저을 때의 가운데 각도(양수면 위), 젓는 크기, 앞을 드는 각도, 초당 젓는 횟수.
+        var open: CGFloat = 0
+        var flap: CGFloat = 0
+        var reach: CGFloat = 0
+        var twist: CGFloat = 0
+        var rate: CGFloat = 7.5
+        // 다리를 굽혀 몸을 낮춘 정도.
+        var crouch: CGFloat = 0
+
+        // 목표로 다가간다. 날개가 먼저 펴지고 몸과 다리가 조금 늦게 따라온다. 토막이 바뀌거나 도중에 들리고 놓여도 자세가 툭 끊기지 않는다.
+        mutating func follow(_ goal: Pose, dt: CGFloat) {
+            func move(_ value: inout CGFloat, _ target: CGFloat, _ tau: CGFloat) { value += (target - value) * (1 - exp(-dt / tau)) }
+            move(&open, goal.open, 0.035)
+            move(&flap, goal.flap, 0.045)
+            move(&reach, goal.reach, 0.045)
+            move(&twist, goal.twist, 0.06)
+            move(&pitch, goal.pitch, 0.06)
+            move(&legs, goal.legs, 0.06)
+            move(&tail, goal.tail, 0.05)
+            move(&fan, goal.fan, 0.05)
+            move(&crouch, goal.crouch, 0.045)
+            rate = goal.rate
+        }
+
+        // 날개를 접고 바로 선 자세에 거의 닿았는지. 이때 접은 날개로 바꾸어도 몸이 툭 끊기지 않는다.
+        var settled: Bool { max(abs(pitch), abs(legs), abs(tail), fan, open, reach, crouch) < 0.05 }
+
+        // 박차고 오르기: 앞을 번쩍 들고 다리로 밀며 크게 젓는다.
+        static let launch = Pose(pitch: -0.75, legs: 0.6, tail: -0.2, fan: 0.8, open: 1, flap: 0.15, reach: 1.05, twist: 0.45, rate: 9.5)
+        static let climb = Pose(pitch: -0.4, legs: 1.15, tail: -0.05, fan: 0.3, open: 1, flap: 0.18, reach: 0.95, twist: 0.25, rate: 8.8)
+        // 앞으로 날기: 몸을 눕히고 다리를 배에 붙인다.
+        static let cruise = Pose(pitch: -0.06, legs: 1.35, open: 1, flap: 0.2, reach: 0.85, twist: 0.1, rate: 7.5)
+        // 참새는 날다가 잠깐 날개를 접고 미끄러진다.
+        static let glide = Pose(pitch: 0.08, legs: 1.35, open: 0.42, flap: 0.05, rate: 7.5)
+        static let descend = Pose(pitch: -0.25, legs: 0.9, fan: 0.4, open: 1, flap: 0.22, reach: 0.8, twist: 0.3, rate: 8)
+        // 내려앉기: 꼬리를 펼쳐 막고 몸을 세운 채 발을 앞으로 뻗는다.
+        static let flare = Pose(pitch: -0.75, legs: -0.4, tail: -0.3, fan: 1, open: 1, flap: 0.3, reach: 1, twist: 0.7, rate: 9.5)
+        // 제자리에 떠 있기. 들렸을 때와 반가울 때 쓴다. 날개 앞을 들어 앞에서도 넓은 면이 보인다.
+        static let hover = Pose(pitch: -0.5, legs: 0.12, tail: -0.2, fan: 0.9, open: 1, flap: 0.25, reach: 0.9, twist: 0.75, rate: 8.5)
+        // 화면 쪽으로 날아오기(보물상자).
+        static let toward = Pose(pitch: -0.3, legs: 0.9, fan: 0.4, open: 1, flap: 0.2, reach: 0.95, twist: 0.6, rate: 8)
+        // 아기의 파닥이며 뛰기.
+        static let skip = Pose(pitch: -0.2, legs: 0.5, tail: -0.1, fan: 0.6, open: 1, flap: 0.3, reach: 0.95, twist: 0.4, rate: 9)
+    }
+
+    // 발이 닿은 지 since초 뒤의 몸가짐. 날개를 치켜든 채 다리를 굽혀 받고, 날개를 접으며 꼬리를 까딱 든다.
+    static func landed(_ since: Double) -> Pose {
+        switch since {
+        case ..<0.07: Pose(pitch: 0.08, fan: 0.5, open: 1, flap: 0.95, twist: 0.2, crouch: 1)
+        case ..<0.15: Pose(pitch: 0.06, tail: 0.4, crouch: 0.4)
+        default: Pose()
+        }
+    }
+
+    func pose(at time: Double) -> Pose {
+        if time < lead {
+            // 웅크렸다가 날개를 치켜들며 일어선다.
+            return time < lead * 0.45 ? Pose(pitch: 0.14, tail: 0.1, crouch: 1) : Pose(pitch: 0.05, fan: 0.3, open: 1, flap: 1.1, twist: 0.2, crouch: 0.75)
+        }
+        let u = (time - lead) / air
+        guard u < 1 else { return Self.landed(time - lead - air) }
+        var pose: Pose
+        if hops > 1 {
+            pose = distance > 0 ? .skip : .hover
+        } else if distance == 0 {
+            pose = u < 0.16 ? .launch : u < 0.72 ? .hover : .flare
+        } else {
+            pose = switch u {
+            case ..<0.14: .launch
+            case ..<0.36: .climb
+            case ..<0.62: air >= 1 && (0.44..<0.54).contains(u) ? .glide : .cruise
+            case ..<0.8: .descend
+            default: .flare
+            }
+        }
+        pose.rate *= hurry
+        return pose
+    }
+}

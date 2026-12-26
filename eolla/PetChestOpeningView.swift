@@ -462,12 +462,15 @@ struct PetChestOpeningView: View {
     // 등장. 다 자란 펫이 상자 속 빛에서 나와 화면 가운데로 곧게 달려오며 커지고, 앞에서 멈춰 앉는다. 앉은 자리 아래에 품종 이름이 나온다.
     // 펫은 다 자란 모습(PetRecord.modelID(for: .grown))이고, 금빛이면 금빛 무늬다.
     // 달리는 동안은 장면의 달리기 자세(walking 2, 다리를 번갈아 차고 몸이 통통 튐)를 화면 쪽(heading 0)으로 돌려 쓴다.
+    // 새는 달리는 대신 퍼덕이며 날아온다. 멈추는 순간(landAt)에 발이 닿도록 0.5초 먼저 내려앉기 시작한다.
     // 카메라는 바탕화면처럼 모델마다 정해진 크기(viewScale)를 쓴다. 무대 맞춤(fit)은 달리기와 앉기 모델을 따로 재어 멈춰 앉을 때 크기가 툭 바뀌었다.
     private func walkout(_ pet: PetRecord, t: Double, center: CGPoint) -> some View {
         var scale = 1.0
         var squash = 1.0
         var appear = 1.0
         let running = !calm && t < landAt
+        let model = pet.modelID(for: .grown)
+        let moving = running && (t < landAt - 0.5 || !PetSceneController.hops(model))
         if calm {
             appear = min(1, (t - walkAt) / 0.3)
         } else if running {
@@ -485,9 +488,9 @@ struct PetChestOpeningView: View {
         let since = t - landAt
         let reveal = calm ? min(1, max(0, since) / 0.2) : min(1, max(0, since - 0.05) / 0.35)
         return ZStack {
-            LivingPetView(modelID: pet.modelID(for: .grown), color: PetRecord.paintName(species: pet.species, color: pet.color), rare: pet.isRare,
+            LivingPetView(modelID: model, color: PetRecord.paintName(species: pet.species, color: pet.color), rare: pet.isRare,
                           calm: calm, interactive: false, crisp: true,
-                          walking: running ? 2 : 0, heading: 0)
+                          walking: moving ? 2 : 0, heading: 0)
                 .frame(width: Self.petFrame.width, height: Self.petFrame.height)
                 .scaleEffect(x: scale * (2 - squash), y: scale * squash, anchor: UnitPoint(x: 0.5, y: Self.feetAt))
                 // 빛 속에서 나올 때는 빛에 물들어 밝다가 다가오며 제 색이 된다.

@@ -424,7 +424,7 @@ struct DebugPanelView: View {
     // 관리자 탭: 원하는 종(유료와 숨긴 종족 포함)과 색을 바로 고르고, 문 앞 알, 특별 무늬, 유료 품종 잠금, 성장 멈춤, 경계 보기를 바꾼다.
     private var adminTab: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // 숨긴 개발자 전용 종족(바다거북)도 여기서는 고를 수 있다.
+            // 숨긴 개발자 전용 종족(지금은 새)도 여기서는 고를 수 있다.
             ForEach(PetContent.allFamilies, id: \.id) { family in
                 group(PetContent.localized(family.name)) {
                     ForEach(family.species, id: \.id) { item in

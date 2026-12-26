@@ -232,6 +232,22 @@ final class PetEffects {
         }
     }
 
+    // 새가 짹짹거릴 때 부리 앞에서 떠오르는 음표. 톡 커지며 나와 까딱이면서 바라보는 쪽(side) 위로 올라가 쏙 작아진다.
+    func note(at point: SCNVector3, side: CGFloat, size: CGFloat = 1) {
+        let node = own(Self.noteTemplate)
+        node.position = point
+        node.scale = SCNVector3(0.01, 0.01, 0.01)
+        root.addChildNode(node)
+        let drift = SCNAction.moveBy(x: side * .random(in: 2.2...4) * size, y: .random(in: 3.8...5.4) * size, z: 0, duration: 1.05)
+        drift.timingMode = .easeOut
+        let grow = SCNAction.scale(to: size * 1.15, duration: 0.12)
+        grow.timingMode = .easeOut
+        let sway = SCNAction.sequence([.rotateTo(x: 0, y: 0, z: -0.2 * side, duration: 0.22), .rotateTo(x: 0, y: 0, z: 0.2 * side, duration: 0.3), .rotateTo(x: 0, y: 0, z: -0.1 * side, duration: 0.3)])
+        let shrink = SCNAction.scale(to: 0.01, duration: 0.22)
+        shrink.timingMode = .easeIn
+        node.runThenRemove(.group([drift, sway, .sequence([grow, .scale(to: size, duration: 0.08), .wait(duration: 0.63), shrink])]))
+    }
+
     var hasThought: Bool { root.childNode(withName: "thought", recursively: false) != nil }
 
     // 배고프거나 목마를 때 머리 위에 뜨는 생각 풍선. 안에 픽셀 그림(item, thoughtIcon)을 담는다.
@@ -348,6 +364,23 @@ final class PetEffects {
                     "...KKKKKK..."]
         let node = pixels(rows, colors: ["K": 0x245C9E, "B": 0x4FA8F0, "L": 0xCDEBFF, "S": 0x2F86D6], cell: 0.5)
         node.renderingOrder = 97
+        return node
+    }()
+
+    // 8분음표: K 테두리, N 부리와 같은 노랑, H 윤기. 밝은 바탕과 어두운 바탕 모두에서 보이도록 진한 갈색 테두리를 두른다.
+    private static let noteTemplate: SCNNode = {
+        let rows = ["...KKK...",
+                    "...KNNK..",
+                    "...KNNNK.",
+                    "...KNKNNK",
+                    "...KNK.KK",
+                    ".KKKNK...",
+                    "KNNNNK...",
+                    "KNHNNK...",
+                    "KNNNNK...",
+                    ".KKKK...."]
+        let node = pixels(rows, colors: ["K": 0x5A2A1C, "N": 0xF6B73C, "H": 0xFFE9A8], cell: 0.34)
+        node.renderingOrder = 96
         return node
     }()
 

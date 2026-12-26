@@ -27,7 +27,8 @@ struct PetHitChecks {
                 precondition(turn.scale.y > 0 && turn.scale.z > 0, "물 마시기 시작 시 상하 반전")
                 precondition(drinking.scene.rootNode.childNode(withName: "head", recursively: true) === head, "그릇을 놓을 때 펫 재생성")
                 let bowl = drinking.scene.rootNode.childNodes.first { $0.childNodes.first?.categoryBitMask == PetEffects.foodMask }
-                precondition((bowl?.position.x ?? 0) * CGFloat(side) > 0, "물그릇 방향")
+                // 한곳에 앉아 사는 펫은 남은 자리와 상관없이 보고 있는 쪽(기본 오른쪽)에 그릇을 받는다(EOLLA-308).
+                precondition((bowl?.position.x ?? 0) * CGFloat(roaming ? side : 1) > 0, "물그릇 방향")
                 drinking.update(modelID: "cat-grown-mainecoon", color: "grove", mood: .idle, reduced: false)
                 drinking.stopRendering()
             }
