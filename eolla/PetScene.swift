@@ -2511,7 +2511,7 @@ final class PetSceneController {
     }
 
     // 머리에 붙은 아이템을 모두 떼고 지금 아이템들을 앉은 모델 기준으로 만들어 붙인다. 도감 그림자와 알은 입지 않는다.
-    // 아이템마다 정한 부위(PetOutfit.part, 기본 머리)에 붙인다. 목줄은 걷기 자세에서 걷기 모델로 맞춘다(PetOutfits.fitsPose).
+    // 아이템마다 정한 부위(PetOutfit.part, 기본 머리)에 붙인다. 목줄은 걷기 자세에서, 모자와 안경은 잠 자세에서 그 자세의 모델로 맞춘다(PetOutfits.fitsPose).
     // 흔들리는 마디(모자 끝, 방울)는 흔들림 목록(swayBobs)에 올린다. 자세를 바꿀 때마다 새로 입히므로 흔들리던 만큼을 넘겨받는다.
     private func dressHead(_ id: String? = nil) {
         releaseSway()
@@ -2522,9 +2522,10 @@ final class PetSceneController {
         fitted = nil
         let id = id ?? key
         guard !silhouette, !id.isEmpty, id != "egg", let base = Self.model(Self.baseID(id)) else { return }
+        let pose = Self.model(id) ?? base
         for worn in outfits {
             guard let outfit = PetOutfits.find(worn.item), !PetOutfits.hidden(outfit, pose: id), let parent = parts[outfit.part] else { continue }
-            let model = PetOutfits.fitsPose(outfit, pose: id) ? Self.model(id) ?? base : base
+            let model = PetOutfits.fitsPose(outfit, pose: pose) ? pose : base
             guard let made = PetOutfits.node(outfit, base: model, size: worn.size) else { continue }
             parent.addChildNode(made.node)
             for joint in made.joints {

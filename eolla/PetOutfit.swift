@@ -312,8 +312,8 @@ enum PetOutfits {
 
     // 블록 모양은 종족 파일에 두지 않고 모델의 머리와 몸 크기에서 측정한다. 그래서 새 종족과 품종도 Swift를 고치지 않고 입는다.
     // 모양은 머리 노드 안 좌표로 만들어 머리를 부모로 붙인다. 고개를 숙이거나 걷기, 잠, 들림 자세로 바뀌어도 머리를 따라간다.
-    // 자세 모델은 머리 블록을 앉은 모델에서 그대로 옮기므로(scripts/models/poses.mjs) 대개 앉은 모델 하나로 측정하면 모든 자세에 맞는다.
-    // 목 자리가 자세마다 다른 목줄만 걷기 자세에서 걷기 모델로 따로 맞춘다(fitsPose).
+    // 걷기와 들림 모델은 머리 블록과 머리 축을 같이 옮기므로(scripts/models/poses.mjs) 앉은 모델 하나로 측정해도 맞는다.
+    // 목 자리가 다른 걷기 자세의 목줄과, 머리 축이 다른 잠 자세의 모자와 안경은 그 자세의 모델로 따로 맞춘다(fitsPose).
     // 흔들리는 마디(모자 끝, 방울)는 따로 합친 노드(sway-0부터)로 매달고, 장면이 joints를 보고 찾아 흔든다(EOLLA-302).
     static func node(_ outfit: PetOutfit, base: VoxelModel, size: PetOutfitSize = .medium) -> (node: SCNNode, joints: [PetSwayJoint])? {
         let key = "\(outfit.id)/\(base.id)/\(size.rawValue)"
@@ -343,8 +343,11 @@ enum PetOutfits {
     // 자세 모델로 따로 맞추는 모양인지. 걷기 자세는 머리가 몸 앞 위에 얹혀 턱 밑이 비어 있어서,
     // 앉은 모델로 맞춘 목줄이 턱 밑 허공에 막대처럼 떴다(2026-12-09 사용자 의견). 목줄은 걷기 모델로 맞춰 가슴 앞에 붙인다.
     // 들림 자세는 몸을 세워 앉은 자세처럼 머리 밑에 몸이 오므로 앉은 모델로 맞춘다.
-    static func fitsPose(_ outfit: PetOutfit, pose id: String) -> Bool {
-        outfit.shape == "collar" && id.hasSuffix("-walk")
+    // 잠 자세는 머리를 옆으로 눕히려고 머리 축이 볼 쪽 바닥에 있어서, 앉은 모델로 맞춘 모자와 안경이 머리 옆 허공에 떴다(EOLLA-378).
+    // 잘 때 머리를 등딱지에 넣는 거북은 잠 모델에 얼굴이 없다. 앉은 모델로 맞춰 머리가 들어간 자리에 그대로 걸쳐 둔다.
+    static func fitsPose(_ outfit: PetOutfit, pose: VoxelModel) -> Bool {
+        if outfit.shape == "collar" { return pose.id.hasSuffix("-walk") }
+        return pose.id.hasSuffix("-sleep") && pose.cells.contains { $0.part == "head" && $0.slot == "eye" }
     }
 
     private struct Block {
