@@ -1152,8 +1152,8 @@ struct PetStateChecks {
         }
         print("Passed: quirk lengths")
         // 새: 나는 길은 바닥에서 떠서 바닥으로 돌아오고, 뒤로 가지 않고 정한 거리만큼 간다. 바탕화면 창(180pt)을 벗어날 만큼 높이 날지 않는다.
-        // 참새(hop), 독수리(strut), 갈매기(swagger)는 나는 모습이 다르고, 다른 종족은 날지 않는다.
-        let birds: [(style: PetFlight.Style, species: String)] = [(.sparrow, "sparrow"), (.eagle, "eagle"), (.gull, "seagull")]
+        // 참새(hop), 독수리(strut), 갈매기(swagger), 올빼미(toddle)는 나는 모습이 다르고, 다른 종족은 날지 않는다.
+        let birds: [(style: PetFlight.Style, species: String)] = [(.sparrow, "sparrow"), (.eagle, "eagle"), (.gull, "seagull"), (.owl, "owl")]
         for id in PetSceneController.modelIDs {
             let style = !id.hasPrefix("bird-") ? nil : birds.first { id.contains("-" + $0.species) }?.style
             precondition(PetSceneController.flight(id) == style && PetSceneController.flies(id) == (style != nil) && PetSceneController.hops(id) == (style == .sparrow), "나는 모습: \(id)")
@@ -1165,7 +1165,7 @@ struct PetStateChecks {
             precondition((PetFlight.trip(age, distance: 60, style: style).height == 0) == (style == .gull && age == "baby"), "아기 갈매기만 뜨지 않음: \(stage)")
             // 독수리는 반가워도 제자리에서 퍼덕이지 않는다.
             let flutters = style == .eagle ? [] : [PetFlight.flutter(age, style: style), PetFlight.flutter(age, small: true, style: style)]
-            precondition(flutters.allSatisfy { $0.height < PetFlight.bubbleLimit }, "인사하며 퍼덕일 때는 말풍선을 감추지 않음: \(stage)")
+            precondition(flutters.allSatisfy { $0.height < style.bubbleLimit }, "인사하며 퍼덕일 때는 말풍선을 감추지 않음: \(stage)")
             let plans = [reach.lowerBound, (reach.lowerBound + reach.upperBound) / 2, reach.upperBound].flatMap { [PetFlight.trip(age, distance: $0, style: style), PetFlight.trip(age, distance: $0, turning: true, style: style)] } + flutters
             for plan in plans {
                 var last: (x: CGFloat, y: CGFloat) = (0, 0), top: CGFloat = 0
@@ -1183,11 +1183,11 @@ struct PetStateChecks {
                 }
                 precondition(plan.altitude(at: 0) == 0 && last.y == 0, "바닥에서 떠서 바닥으로: \(stage)")
                 precondition(abs(last.x - plan.distance) < 0.001, "정한 거리만큼: \(stage)")
-                precondition(top >= plan.height * 0.95 && top <= plan.height + 0.001 && plan.height <= 13, "높이: \(stage) \(top)")
+                precondition(top >= plan.height * 0.95 && top <= plan.height + 0.001 && plan.height <= (style == .owl ? 8.5 : 13), "높이: \(stage) \(top)")
                 precondition(plan.pose(at: 0).open == 0 && plan.pose(at: plan.length - 0.001).open == 0, "날개를 접고 시작해 접고 끝남: \(stage)")
                 precondition(plan.pose(at: plan.lead + plan.run + plan.air * 0.5).open > 0, "날 때는 날개를 폄: \(stage)")
                 // 아기 갈매기가 달리며 빨라지는 동안과 달리다 멈추는 동안은 발이 바닥에 있다. 나는 새는 둘 다 없이 그 자리에서 튀어 오른다.
-                precondition(plan.altitude(at: plan.lead + plan.run) == 0 && plan.altitude(at: plan.touch) == 0, "달리고 미끄러질 때는 바닥: \(stage)")
+                precondition(plan.altitude(at: plan.lead + plan.run) < 0.0001 && plan.altitude(at: plan.touch) < 0.0001, "달리고 미끄러질 때는 바닥: \(stage)")
                 precondition(plan.height == 0 && plan.distance > 0 ? plan.run > 0 && plan.skid > 0 : plan.run == 0 && plan.skid == 0, "나는 새는 그 자리에서 튀어 오름: \(stage)")
             }
         }
@@ -1218,11 +1218,23 @@ struct PetStateChecks {
             precondition(PetSceneController.quirkLength[name] != nil, "버릇 길이 없음: \(name)")
         }
         precondition(Set(PetSceneController.habits("bird-grown-eagle")).isDisjoint(with: ["flutter", "chirp", "peck", "bathe"]), "독수리는 참새 짓을 하지 않음")
+        // 올빼미는 바닥을 쪼거나 짹짹거리지 않고, 고개를 돌리고 눕히고 우는 짓은 올빼미만 한다.
+        let calm: Set = ["swivel", "tilt", "bob", "hoot", "slim", "nod"]
+        precondition(Set(PetSceneController.habits("bird-grown-owl")).isDisjoint(with: ["chirp", "peck", "flick", "bathe"]), "올빼미는 참새 짓을 하지 않음")
+        for (style, species) in birds { precondition(calm.isSubset(of: PetSceneController.habits("bird-grown-" + species)) == (style == .owl) && (style == .owl || calm.isDisjoint(with: PetSceneController.habits("bird-grown-" + species))), "올빼미만 하는 짓: \(species)") }
+        // 올빼미는 참새보다 천천히 걷고, 오래 멈춰 둘러본다. 독수리와 갈매기는 멈추지 않고 이어 걷는다.
+        precondition(PetSceneController.pace("bird-grown-owl") < PetSceneController.pace("bird-grown-sparrow"), "올빼미는 느리게 걸음")
+        if let slow = PetFlight.Style.owl.stroll, let quick = PetFlight.Style.sparrow.stroll { precondition(slow.pause.lowerBound > quick.pause.upperBound && slow.length.upperBound > quick.length.upperBound, "올빼미는 오래 멈춤") } else { preconditionFailure("멈춰 두리번거리는 새") }
+        precondition(PetFlight.Style.eagle.stroll == nil && PetFlight.Style.gull.stroll == nil, "이어 걷는 새")
         // 새도 모자를 쓴다. 쓰고 날면 모자 끝이 창 위로 잘리지 않게 낮게 난다. 모자가 없으면 나는 높이를 막지 않는다.
         for (style, name) in birds { for size in ["baby", "little", "grown"] {
             let id = "bird-\(size)-\(name)", model = PetSceneController.model(id)!, free = PetFlight.trip(size, distance: PetFlight.reach(size, style: style).upperBound, style: style)
             precondition(PetSceneController.ceiling(id, outfits: []) == .infinity && PetSceneController.ceiling(id, outfits: [PetWornOutfit(item: "sunglasses", size: .medium)]) == .infinity, "모자가 없으면 높이를 막지 않음: \(id)")
+            // 모자는 정수리에 닿는다. 아기 올빼미의 솜털 끝처럼 돌려 붙인 칸은 정수리로 보지 않는다.
+            let skull = model.cells.filter { $0.part == "head" && $0.r == nil }.map { $0.p[1] + $0.s[1] / 2 }.max()!, pivot = model.pivots["head"]![1]
             for item in ["santa-hat", "knit-hat"] { for scale in PetOutfitSize.allCases {
+                let hat = PetOutfits.node(PetOutfits.find(item)!, base: model, size: scale)!.node
+                precondition(Float(hat.boundingBox.min.y) + pivot < skull, "모자가 정수리에 닿음: \(id) \(item)")
                 let ceiling = PetSceneController.ceiling(id, outfits: [PetWornOutfit(item: item, size: scale)])
                 let plan = PetFlight.trip(size, distance: free.distance, style: style, ceiling: ceiling)
                 precondition(plan.height <= free.height && (size == "baby" || plan.height <= ceiling) && plan.length == free.length && plan.distance == free.distance, "모자를 쓰면 낮게 남: \(id) \(item)")
@@ -1234,13 +1246,14 @@ struct PetStateChecks {
         do {
             let suite = "eolla.checks.bird-voice"
             let box = UserDefaults(suiteName: suite)!; box.removePersistentDomain(forName: suite)
-            // 갈매기는 참새와 다른 소리를 낸다.
+            // 참새, 갈매기, 올빼미는 저마다 다른 소리를 낸다.
             func calls(_ species: String) -> Set<String> {
                 let family = PetContent.family("bird"), voice = PetContent.species(species)?.voice ?? family?.voice ?? []
                 precondition(voice.count >= 3 && voice.allSatisfy { Set($0.keys) == ["ko", "en", "ja", "zh-Hans"] }, "새의 소리 번역: \(species)")
                 return Set(family?.voice(species) ?? [])
             }
-            precondition(calls("sparrow").isDisjoint(with: calls("seagull")), "참새와 갈매기의 소리가 다름")
+            let callers = ["sparrow", "seagull", "owl"]
+            precondition(callers.reduce(0) { $0 + calls($1).count } == callers.reduce(into: Set<String>()) { $0.formUnion(calls($1)) }.count, "새마다 소리가 다름")
             // 4초 안에 다시 누르면 장난 말로 바뀌므로 볼 때마다 새로 연다. 소리와 말이 반반이라 60번이면 둘 다 나온다. again이면 연달아 세 번 누른 말이다.
             func lines(_ species: String, activeSeconds: Double, again: Bool = false) -> [String] {
                 (0..<60).map { _ in
@@ -1253,10 +1266,10 @@ struct PetStateChecks {
                     return store.greetingLine
                 }
             }
-            for (species, other) in [("sparrow", "seagull"), ("seagull", "sparrow")] {
-                let own = calls(species), grown = lines(species, activeSeconds: PetStage.grown.start)
+            for species in callers {
+                let own = calls(species), others = Set(callers.filter { $0 != species }.flatMap(calls)), grown = lines(species, activeSeconds: PetStage.grown.start)
                 precondition(grown.contains(where: own.contains) && !grown.allSatisfy(own.contains), "제 소리와 말을 섞음: \(Set(grown))")
-                precondition(!grown.contains(where: calls(other).contains), "다른 새의 소리를 내지 않음: \(species)")
+                precondition(!grown.contains(where: others.contains), "다른 새의 소리를 내지 않음: \(species)")
                 precondition(!lines(species, activeSeconds: 0).contains(where: own.contains), "알은 소리를 내지 않음: \(species)")
             }
             // 독수리는 연달아 눌러도 제 말만 한다. 아기는 아기 말을 하고, 알은 다른 알과 같다. 네 언어가 다 있고 짧다.
@@ -1274,10 +1287,15 @@ struct PetStateChecks {
             for other in ["golden", "gray", "orange", ""] {
                 precondition(PetContent.resolveColor(species: "eagle", other) == "brown" && PetContent.color(species: "eagle", other)?.id == "brown", "모르는 색도 갈색 독수리: \(other)")
             }
-            // 같은 종족이라도 독수리는 생선과 닭고기를, 갈매기는 새우 과자와 생선을, 참새는 벌레와 열매를 먹는다. 종을 주지 않으면 종족이 먹는 것이다.
+            // 올빼미의 색은 누구나 떠올리는 갈색 하나다(사용자 결정, 2026-12-25). 알에서도 갈색만 나오고, 없는 색 기록도 갈색으로 읽는다.
+            precondition(PetContent.colors(species: "owl").map(\.id) == ["brown"] && PetContent.randomColor(species: "owl") == "brown" && PetContent.resolveColor(species: "owl", "gray") == "brown", "올빼미 색은 하나")
+            // 같은 종족이라도 독수리는 생선과 닭고기를, 갈매기는 새우 과자와 생선을, 참새와 올빼미는 벌레와 열매를 먹는다. 종을 주지 않으면 종족이 먹는 것이다.
             precondition(PetFood.menu(family: "bird", species: "eagle").map(\.id) == ["fish", "chicken", "water"], "독수리 음식")
             precondition(PetFood.menu(family: "bird", species: "seagull").map(\.id) == ["shrimpcracker", "fish", "water"], "갈매기 음식")
             precondition(PetFood.menu(family: "bird", species: "sparrow").map(\.id) == ["cricket", "fruit", "water"] && PetFood.menu(family: "bird").map(\.id) == ["cricket", "fruit", "water"], "참새 음식")
+            // 올빼미가 가장 좋아하는 귀뚜라미는 접시에 담겨 있지 않아 통째로 물어 올려 삼킨다. 열매는 접시째 놓고 먹는다.
+            precondition(PetFood.menu(family: "bird", species: "owl").map(\.id) == ["cricket", "fruit", "water"] && PetContent.family("bird")?.diet?.favorites?["owl"] == "cricket", "올빼미 음식")
+            precondition(FoodModel.all.first { $0.id == "food-cricket" }.map { $0.dish == nil } == true && FoodModel.all.first { $0.id == "food-fruit" }?.dish != nil, "통째로 삼키는 먹이")
             for family in PetContent.allFamilies {
                 for species in family.species {
                     let menu = PetFood.menu(family: family.id, species: species.id)

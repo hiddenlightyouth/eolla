@@ -430,9 +430,11 @@ enum PetOutfits {
         let fallback = defaultColors[outfit.shape] ?? ("D9373B", "F7F4EE")
         let main = outfit.colors?["main"] ?? fallback.main
         let accent = outfit.colors?["accent"] ?? fallback.accent
+        // 아기 올빼미의 정수리에 비스듬히 선 솜털은 모자 속에 눌리므로 빼고 정수리에 맞춘다. 솜털 끝에 맞추면 모자가 머리 위에 떠 있었다.
+        let crown = base.gait == "toddle" ? head.filter { $0.r == nil } : head
         let shape: Shape = switch outfit.shape {
-        case "santa-hat": santaHat(head: head, main: main, accent: accent, scale: scale)
-        case "knit-hat": knitHat(head: head, main: main, accent: accent)
+        case "santa-hat": santaHat(head: crown, main: main, accent: accent, scale: scale)
+        case "knit-hat": knitHat(head: crown, main: main, accent: accent)
         case "sunglasses": sunglasses(head: head.filter { !beak(base.gait).contains($0.slot) }, main: main, accent: accent)
         case "collar": base.pivots["head"].map { collar(neck: SIMD3($0[0], $0[1], $0[2]), head: head, body: body, main: main, accent: accent, scale: scale) } ?? Shape()
         default: Shape()
@@ -445,7 +447,7 @@ enum PetOutfits {
     // 갈매기의 부리는 바탕(nose), 띠(snout), 끝(rim)의 세 색이다. 참새의 snout은 흰 얼굴이라 빼지 않는다. 새가 아니면 비어 있다.
     private static func beak(_ gait: String?) -> Set<String> {
         switch gait {
-        case "hop", "strut": ["nose"]
+        case "hop", "strut", "toddle": ["nose"]
         case "swagger": ["nose", "snout", "rim"]
         default: []
         }

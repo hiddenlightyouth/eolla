@@ -54,7 +54,7 @@ final class DesktopPetController {
     private var flightSide: CGFloat = 1
     // 날던 중에 다른 일(먹이, 잠)이 생겼을 때 내려앉으며 조금 더 미끄러져 가는 빠르기(초당 pt)와 넘지 않을 자리. 창이 그 자리에 뚝 멈추지 않게 한다.
     private var coast: (speed: CGFloat, limit: CGFloat)?
-    // 참새는 서너 번 콩콩 뛰고 잠깐 멈춰 두리번거린다. 이번에 이어 뛸 거리와, 멈춰 있을 시각이다. 독수리와 갈매기는 멈추지 않고 이어 걷는다.
+    // 참새는 서너 번 콩콩 뛰고, 올빼미는 한참 뒤뚱뒤뚱 걷고 나서 잠깐 멈춰 두리번거린다(PetFlight.Style.stroll). 이번에 이어 갈 거리와, 멈춰 있을 시각이다. 독수리와 갈매기는 멈추지 않고 이어 걷는다.
     private var hopLeft: CGFloat = 0
     private var hopPause: TimeInterval = 0
     private var lastWander = ProcessInfo.processInfo.systemUptime
@@ -249,7 +249,7 @@ final class DesktopPetController {
             guard time >= trip.plan.length else { flight = (trip.plan, time); return }
             flight = nil
             if let back = wanderReturn {
-                // 가운데 반대쪽으로 날았으면 돌아서서 몇 번 콩콩 뛰어(독수리와 갈매기는 걸어서) 돌아온다.
+                // 가운데 반대쪽으로 날았으면 돌아서서 몇 번 콩콩 뛰어(참새가 아니면 걸어서) 돌아온다.
                 wanderReturn = nil
                 wanderTarget = back
                 wanderSpeed = 0
@@ -263,14 +263,14 @@ final class DesktopPetController {
         } else if let target = wanderTarget {
             // 되돌아서는 동안은 제자리에서 몸만 돌린다. 발은 천천히 디딘다. 갈매기는 앞으로 내딛지 않고 발을 동동 구르며 돌아선다(PetGull).
             guard now >= turnUntil else { stridePace = walkable.flight == .gull ? 0 : 0.35; return }
-            // 걷기는 초당 45pt(독수리와 갈매기는 더 느리다, PetSceneController.pace), 달리기는 110pt(크기 배율 곱)다. 0.15초쯤에 걸쳐 그 속도에 붙고(걸음이 커지는 박자와 같다),
+            // 걷기는 초당 45pt(참새가 아닌 새는 더 느리다, PetSceneController.pace), 달리기는 110pt(크기 배율 곱)다. 0.15초쯤에 걸쳐 그 속도에 붙고(걸음이 커지는 박자와 같다),
             // 남은 거리가 걸음 몇 개(12pt) 안쪽이면 절반 가까이까지 줄인다.
             let distance = target - wanderOffset
-            if walkable.flight == .sparrow {
+            if let stroll = walkable.flight?.stroll {
                 if now < hopPause { stridePace = 0; return }
                 if hopLeft <= 0, abs(distance) > 18 * scale {
-                    hopPause = now + .random(in: 0.4...0.9)
-                    hopLeft = .random(in: 26...54) * scale
+                    hopPause = now + .random(in: stroll.pause)
+                    hopLeft = .random(in: stroll.length) * scale
                     wanderSpeed = 0
                     stridePace = 0
                     return
@@ -278,7 +278,9 @@ final class DesktopPetController {
             }
             let top = Self.pace(runs: wanderRuns, sulky: !store.craving.isEmpty, walk: walkable.pace) * scale
             wanderSpeed += (top - wanderSpeed) * min(1, elapsed * 7)
-            let brake = max(0.45, min(1, abs(distance) / (12 * scale)))
+            // 참새는 뛰다가 콕 멈추고, 올빼미는 멈춰 둘러볼 때도 걸음을 늦춘다.
+            let left = walkable.flight == .owl && abs(distance) - hopLeft > 18 * scale ? max(0, hopLeft) : abs(distance)
+            let brake = max(0.45, min(1, left / (12 * scale)))
             let pace = max(wanderSpeed * brake, 8 * scale)
             let step = pace * surge * elapsed
             // 발 박자를 실제 속도에 맞춘다. 출발과 도착에서 몸은 느린데 발만 바빠 미끄러져 보였다.
@@ -331,7 +333,7 @@ final class DesktopPetController {
                 walkAnchor = anchor(size: panel.frame.size)
                 // 새는 달리는 대신 난다(takeOff).
                 wanderRuns = walkable.flight == nil && store.craving.isEmpty && Double.random(in: 0..<1) < (store.feelsLively ? 1.0 / 3 : 0.1)
-                hopLeft = .random(in: 26...54) * scale
+                if let stroll = walkable.flight?.stroll { hopLeft = .random(in: stroll.length) * scale }
                 wanderTarget = plan.target
                 wanderReturn = plan.back
                 // 앉아 있을 때는 화면 가운데 쪽을 본다. 그 반대로 출발하면 먼저 제자리에서 돌아선다. 바로 걸으면 0.3초쯤 뒷걸음질했다.
@@ -356,14 +358,14 @@ final class DesktopPetController {
 
     // 새가 날아서 자리를 옮긴다. 참새는 옮길 때 다섯 번에 세 번, 기분 좋을 때(PetStore.feelsLively)는 열 번에 아홉 번 난다. 나머지는 콩콩 뛴다. 배고프거나 목마르면 날지 않고 천천히 뛴다.
     // 독수리는 도도하게 걷는 모습도 보여 주려고 절반(기분 좋을 때는 넷에 셋)만 난다. 아직 날지 못하는 아기 독수리는 대개 걷고 가끔 파닥이며 뛴다.
-    // 갈매기는 걸어 다니기도 좋아한다. 두 번에 한 번, 기분 좋을 때는 다섯 번에 네 번 난다.
+    // 갈매기와 올빼미는 걸어 다니기도 좋아한다. 두 번에 한 번, 기분 좋을 때는 다섯 번에 네 번 난다.
     // 가운데 반대쪽을 보고 내려앉게 되면 다시 돌아서서 몇 번 뛰어 돌아온다(걷기와 같은 까닭). 날 만큼 넓은 쪽이 없으면 날지 않고 false를 돌려준다.
     private func takeOff(_ style: PetFlight.Style, low: CGFloat, high: CGFloat, scale: CGFloat, panel: NSPanel) -> Bool {
         let stage = PetSceneController.stage(walkable.model), reach = PetFlight.reach(stage, style: style)
         let often = switch style {
         case .sparrow: store.feelsLively ? 0.9 : 0.6
         case .eagle: stage == "baby" ? 0.3 : store.feelsLively ? 0.75 : 0.5
-        case .gull: store.feelsLively ? 0.8 : 0.5
+        case .gull, .owl: store.feelsLively ? 0.8 : 0.5
         }
         guard store.craving.isEmpty, Double.random(in: 0..<1) < often else { return false }
         let first: CGFloat = Bool.random() ? 1 : -1

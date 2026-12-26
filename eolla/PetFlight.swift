@@ -1,21 +1,40 @@
 import CoreGraphics
 import Foundation
 
-// 새가 나는 길 하나와 그때그때의 몸가짐(docs/eolla-rules.md 7-4절의 참새, 7-5절의 독수리, 7-7절의 갈매기). 종마다 나는 모습(Style)이 다르다.
+// 새가 나는 길 하나와 그때그때의 몸가짐(docs/eolla-rules.md 7-4절의 참새, 7-5절의 독수리, 7-6절의 올빼미, 7-7절의 갈매기). 종마다 나는 모습(Style)이 다르다.
 // 바탕화면 창을 옆으로 옮기는 쪽(DesktopPetController)과 몸을 그리는 쪽(PetSceneController)이 같은 길과 같은 시각을 써서 창과 날갯짓이 어긋나지 않는다.
 // 순서는 웅크렸다 차고 오르기(lead), 날기(air), 내려앉아 날개 접기(settle)다. 아직 날지 못하는 아기 갈매기는 날개를 파닥이며 바닥을 달리므로 달리기(run)와 멈추기(skid)가 더 있다.
 // 거리는 크기 1일 때의 pt, 높이는 장면 단위(칸), 각도는 라디안이다.
 nonisolated struct PetFlight: Equatable, Sendable {
     // 나는 모습. 참새는 바쁜 날갯짓으로 포르르 날고, 독수리는 크게 몇 번 저어 오른 뒤 날개를 편 채 미끄러진다. 날개가 긴 갈매기는 몇 번 크게 젓고 나서 날개를 활처럼 휘어 바람을 탄다.
+    // 올빼미는 큰 날개를 천천히 저으며 소리 없이 미끄러진다.
     enum Style: Sendable {
-        case sparrow, eagle, gull
+        case sparrow, eagle, gull, owl
         // 몸가짐이 바뀌는 데 걸리는 시간에 곱한다. 날개가 크고 몸이 무거우면 천천히 움직인다.
-        var inertia: CGFloat { self == .eagle ? 2.4 : self == .gull ? 1.6 : 1 }
+        var inertia: CGFloat {
+            switch self {
+            case .sparrow: 1
+            case .eagle: 2.4
+            case .gull: 1.6
+            case .owl: 1.8
+            }
+        }
         // 나는 까닭이 없어져 그 높이에서 스스로 내려앉는 데 걸리는 시간. 높을수록 오래 걸린다. 독수리는 천천히, 갈매기는 편 날개로 바람을 안고 조금 더 천천히 내려온다.
         func fall(from height: CGFloat) -> CGFloat { ((self == .gull ? 0.5 : 0.3) + 0.04 * height) * (self == .eagle ? 1.8 : 1) }
         // 발이 닿은 뒤 내려앉는 몸가짐(landed)을 지키는 시간과, 날개를 다 접고 일을 마치기까지의 시간.
         var perch: Double { self == .eagle ? 0.55 : 0.24 }
-        var settle: Double { self == .eagle ? 0.8 : 0.28 }
+        var settle: Double { self == .eagle ? 0.8 : self == .owl ? 0.46 : 0.28 }
+        // 바탕화면에서 조금 가다가 멈춰 두리번거리는 새가 이어 가는 거리(크기 1일 때 pt)와 멈춰 있는 시간(초). 올빼미는 참새보다 오래 걷고 오래 멈춰 둘러본다.
+        // 독수리와 갈매기는 멈추지 않고 이어 걷는다(nil).
+        var stroll: (length: ClosedRange<CGFloat>, pause: ClosedRange<Double>)? {
+            switch self {
+            case .sparrow: (26...54, 0.4...0.9)
+            case .owl: (44...96, 1.1...2)
+            case .eagle, .gull: nil
+            }
+        }
+        // 이보다 높이 떠 있으면 말풍선에 얼굴이 가린다(칸). 반가워 퍼덕이는 높이보다 조금 높다. 올빼미는 키가 커서 더 낮게 잡는다.
+        var bubbleLimit: CGFloat { self == .owl ? 3 : 4 }
     }
     let style: Style
     let distance: CGFloat
@@ -33,12 +52,15 @@ nonisolated struct PetFlight: Equatable, Sendable {
     var touch: Double { lead + run + air }
     var length: Double { touch + skid + style.settle }
 
-    // 한 번에 옮겨 가는 거리(크기 1일 때 pt). 단계가 오를수록 멀리 난다. 독수리와 갈매기는 미끄러질 자리가 있어야 해서 조금 더 멀리 간다.
+    // 한 번에 옮겨 가는 거리(크기 1일 때 pt). 단계가 오를수록 멀리 난다. 독수리와 갈매기는 미끄러질 자리가 있어야 해서 조금 더 멀리 간다. 올빼미는 느리게 날아 조금 덜 간다.
     static func reach(_ stage: String?, style: Style) -> ClosedRange<CGFloat> {
         switch (style, stage) {
         case (.gull, "baby"): 30...70
         case (.gull, "little"): 80...190
         case (.gull, _): 160...340
+        case (.owl, "baby"): 30...55
+        case (.owl, "little"): 70...140
+        case (.owl, _): 100...240
         case (_, "baby"): 30...60
         case (.eagle, "little"): 80...170
         case (.eagle, _): 140...300
@@ -55,6 +77,7 @@ nonisolated struct PetFlight: Equatable, Sendable {
     // ceiling은 넘지 않을 높이다. 모자를 쓴 새가 높이 날면 모자 끝이 바탕화면 창 위로 잘린다(PetSceneController.ceiling). 아기는 거의 뜨지 않아 쓰지 않는다.
     static func trip(_ stage: String?, distance: CGFloat, turning: Bool = false, style: Style, ceiling: CGFloat = .infinity) -> PetFlight {
         if style == .gull { return gullTrip(stage, distance: distance, turning: turning, ceiling: ceiling) }
+        if style == .owl { return owlTrip(stage, distance: distance, turning: turning, ceiling: ceiling) }
         if style == .eagle {
             let lead = turning ? 0.66 : 0.5
             switch stage {
@@ -92,6 +115,20 @@ nonisolated struct PetFlight: Equatable, Sendable {
         }
     }
 
+    // 올빼미의 옮겨 날기. 몸이 무거워 더 깊이 웅크렸다가 큰 날개로 두어 번 저어 오르고, 높이 뜨지 않고 길게 미끄러진다.
+    private static func owlTrip(_ stage: String?, distance: CGFloat, turning: Bool, ceiling: CGFloat) -> PetFlight {
+        let lead = turning ? 0.52 : 0.36
+        switch stage {
+        case "baby":
+            let hops = max(2, Int((distance / 17).rounded()))
+            return PetFlight(style: .owl, distance: distance, height: 1.7, lead: lead, air: Double(hops) * 0.48, hops: hops, hurry: 1.5)
+        case "little":
+            return PetFlight(style: .owl, distance: distance, height: min(ceiling, 6.5, 3.8 + distance / 50), lead: lead, air: max(1.25, Double(distance) / 80), hops: 1, hurry: 1.2)
+        default:
+            return PetFlight(style: .owl, distance: distance, height: min(ceiling, 8.5, 5.4 + distance / 70), lead: lead, air: max(1.5, Double(distance) / 100), hops: 1, hurry: 1)
+        }
+    }
+
     // 반가워 제자리에서 퍼덕이기. 바탕화면에서는 머리 바로 위에 말풍선이 떠 있어 높이 뜨지 않는다. small이면 눈 오는 날 가볍게 한 번 뛴다.
     // 독수리는 반가워도 뛰지 않는다(PetSceneController.greeted와 animate). 갈매기는 몇 번 저어 떠오른 뒤 날개를 활처럼 휘어 바람을 타고 제자리에 머문다. 아기는 아직 뜨지 못해 바닥에서 짧은 날개만 파닥인다.
     static func flutter(_ stage: String?, small: Bool = false, style: Style = .sparrow) -> PetFlight {
@@ -102,6 +139,14 @@ nonisolated struct PetFlight: Equatable, Sendable {
             default: PetFlight(style: style, distance: 0, height: small ? 1.4 : 3.5, lead: 0.2, air: small ? 0.75 : 2, hops: 1, hurry: 1)
             }
         }
+        if style == .owl {
+            return switch (stage, small) {
+            case ("baby", false): PetFlight(style: style, distance: 0, height: 1.2, lead: 0.2, air: 1.04, hops: 2, hurry: 1.5)
+            case ("little", false): PetFlight(style: style, distance: 0, height: 1.9, lead: 0.2, air: 1.15, hops: 1, hurry: 1.2)
+            case (_, false): PetFlight(style: style, distance: 0, height: 2.4, lead: 0.2, air: 1.3, hops: 1, hurry: 1)
+            case (_, true): PetFlight(style: style, distance: 0, height: 1, lead: 0.14, air: 0.56, hops: 1, hurry: 1.4)
+            }
+        }
         return switch (stage, small) {
         case ("baby", false): PetFlight(style: .sparrow, distance: 0, height: 1.5, lead: 0.14, air: 0.84, hops: 2, hurry: 1.3)
         case ("little", false): PetFlight(style: .sparrow, distance: 0, height: 2.8, lead: 0.14, air: 0.92, hops: 1, hurry: 1.12)
@@ -109,9 +154,6 @@ nonisolated struct PetFlight: Equatable, Sendable {
         case (_, true): PetFlight(style: .sparrow, distance: 0, height: 1.4, lead: 0.1, air: 0.42, hops: 1, hurry: 1.2)
         }
     }
-
-    // 이보다 높이 떠 있으면 말풍선에 얼굴이 가린다. 반가워 퍼덕이는 높이(3.8)보다 조금 높다.
-    static let bubbleLimit: CGFloat = 4
 
     // 지금까지 간 거리. 차고 오르며 붙고 내려앉으며 줄어든다.
     func travelled(at time: Double) -> CGFloat {
@@ -126,7 +168,7 @@ nonisolated struct PetFlight: Equatable, Sendable {
     }
 
     // 발의 높이. 처음 36% 동안 훌쩍 뛰어오르고, 가운데는 살짝 출렁이며, 62%부터 천천히 내려온다.
-    // 독수리는 32% 동안 저어 오른 뒤 42%부터 길게 미끄러져 내려온다.
+    // 독수리는 32% 동안 저어 오른 뒤 42%부터 길게 미끄러져 내려온다. 올빼미는 출렁이지 않고, 가장 높은 곳(38%)에서부터 길고 고르게 미끄러져 내려온다.
     func altitude(at time: Double) -> CGFloat {
         let u = CGFloat((time - lead - run) / air)
         guard u > 0, u < 1 else { return 0 }
@@ -149,6 +191,10 @@ nonisolated struct PetFlight: Equatable, Sendable {
             case ..<0.42: return height
             default: return height * (1 + cos((u - 0.42) / 0.58 * .pi)) / 2
             }
+        }
+        if style == .owl {
+            let top: CGFloat = 0.38
+            return u < top ? height * sin(u / top * .pi / 2) : height * (1 + cos((u - top) / (1 - top) * .pi)) / 2
         }
         switch u {
         case ..<0.36: return height * sin(u / 0.36 * .pi / 2)
@@ -256,15 +302,56 @@ nonisolated struct PetFlight: Equatable, Sendable {
         static let visiting = Pose(pitch: -0.2, legs: 0.9, fan: 0.4, open: 1, flap: 0.15, reach: 0.8, twist: 0.4, rate: 4, neck: 0.12)
     }
 
+    // 올빼미의 몸가짐. 선 몸이 곧아 앞으로 날 때는 몸을 크게 눕힌다(pitch가 양수). 날개는 몸이 누운 만큼 되돌려 늘 바닥과 나란하다(PetSceneController.poseWing의 level).
+    private enum Owl {
+        static let launch = Pose(pitch: 0.3, legs: 0.5, tail: -0.2, fan: 0.7, open: 1, flap: 0.25, reach: 1.05, twist: 0.35, rate: 3.6)
+        static let climb = Pose(pitch: 0.8, legs: 1.15, fan: 0.3, open: 1, flap: 0.2, reach: 0.9, twist: 0.15, rate: 3.1)
+        // 젓지 않고 두 날개를 살짝 치켜든 채 미끄러진다. 올빼미 날기의 거의 절반이다.
+        static let glide = Pose(pitch: 1, legs: 1.45, fan: 0.2, open: 1, flap: 0.16, rate: 3.1)
+        static let descend = Pose(pitch: 0.7, legs: 0.9, fan: 0.5, open: 1, flap: 0.3, reach: 0.25, twist: 0.2, rate: 2.8)
+        static let flare = Pose(pitch: -0.12, legs: -0.4, tail: -0.3, fan: 1, open: 1, flap: 0.35, reach: 0.85, twist: 0.6, rate: 3.8)
+        static let hover = Pose(pitch: -0.08, legs: 0.15, tail: -0.15, fan: 0.8, open: 1, flap: 0.2, reach: 0.8, twist: 0.75, rate: 3.2)
+        static let toward = Pose(pitch: 0.45, legs: 0.9, fan: 0.5, open: 1, flap: 0.2, reach: 0.85, twist: 0.4, rate: 3.2)
+        static let skip = Pose(pitch: 0.12, legs: 0.35, tail: -0.1, fan: 0.6, open: 1, flap: 0.3, reach: 0.9, twist: 0.45, rate: 3.4)
+    }
+
     // 까닭마다 쓰는 몸가짐. 들려서 떠 있기, 화면 쪽으로 날아오기(보물상자), 까닭이 없어져 스스로 내려오기, 발을 뻗어 막기다.
     // 갈매기는 스스로 내려올 때 날개를 편 채 바람을 탄다. 손에 들린 채 바람을 탈 때도 같은 몸가짐이다.
-    static func hover(_ style: Style) -> Pose { style == .eagle ? Eagle.hover : style == .gull ? Gull.carried : .hover }
-    static func toward(_ style: Style) -> Pose { style == .eagle ? Eagle.toward : style == .gull ? Gull.visiting : .toward }
-    static func descend(_ style: Style) -> Pose { style == .eagle ? Eagle.descend : style == .gull ? Gull.drifting : .descend }
-    static func flare(_ style: Style) -> Pose { style == .eagle ? Eagle.flare : style == .gull ? Gull.brakes : .flare }
+    static func hover(_ style: Style) -> Pose {
+        switch style {
+        case .sparrow: .hover
+        case .eagle: Eagle.hover
+        case .gull: Gull.carried
+        case .owl: Owl.hover
+        }
+    }
+    static func toward(_ style: Style) -> Pose {
+        switch style {
+        case .sparrow: .toward
+        case .eagle: Eagle.toward
+        case .gull: Gull.visiting
+        case .owl: Owl.toward
+        }
+    }
+    static func descend(_ style: Style) -> Pose {
+        switch style {
+        case .sparrow: .descend
+        case .eagle: Eagle.descend
+        case .gull: Gull.drifting
+        case .owl: Owl.descend
+        }
+    }
+    static func flare(_ style: Style) -> Pose {
+        switch style {
+        case .sparrow: .flare
+        case .eagle: Eagle.flare
+        case .gull: Gull.brakes
+        case .owl: Owl.flare
+        }
+    }
 
     // 발이 닿은 지(아기 갈매기는 달리다 멈춘 지) since초 뒤의 몸가짐. 날개를 치켜든 채 다리를 굽혀 받고, 날개를 접으며 꼬리를 까딱 든다.
-    // 독수리는 편 날개를 잠깐 뽐내듯 치켜든 채 버틴 뒤 천천히 접는다.
+    // 독수리는 편 날개를 잠깐 뽐내듯 치켜든 채 버틴 뒤 천천히 접는다. 올빼미는 큰 날개를 위로 모았다가 천천히 접는다.
     static func landed(_ since: Double, style: Style) -> Pose {
         if style == .gull { return since < 0.1 ? Pose(fan: 0.5, open: 0.6, flap: 0.6, crouch: 0.6) : Pose() }
         if style == .eagle {
@@ -272,6 +359,13 @@ nonisolated struct PetFlight: Equatable, Sendable {
             case ..<0.26: return Pose(pitch: 0.06, fan: 0.6, open: 1, flap: 0.7, twist: 0.9, crouch: 0.7)
             case ..<style.perch: return Pose(fan: 0.2, open: 0.3, twist: 0.25)
             default: return Pose()
+            }
+        }
+        if style == .owl {
+            return switch since {
+            case ..<0.1: Pose(pitch: 0.12, fan: 0.6, open: 1, flap: 0.8, twist: 0.2, crouch: 1)
+            case ..<0.24: Pose(pitch: 0.08, tail: 0.15, open: 0.35, flap: 0.5, crouch: 0.7)
+            default: Pose()
             }
         }
         return switch since {
@@ -288,6 +382,7 @@ nonisolated struct PetFlight: Equatable, Sendable {
             return pose
         }
         if style == .eagle { return eaglePose(at: time) }
+        if style == .owl { return owlPose(at: time) }
         if time < lead {
             // 웅크렸다가 날개를 치켜들며 일어선다.
             return time < lead * 0.45 ? Pose(pitch: 0.14, tail: 0.1, crouch: 1) : Pose(pitch: 0.05, fan: 0.3, open: 1, flap: 1.1, twist: 0.2, crouch: 0.75)
@@ -326,6 +421,31 @@ nonisolated struct PetFlight: Equatable, Sendable {
             case ..<0.34: Eagle.climb
             case ..<0.8: Eagle.soar
             default: Eagle.flare
+            }
+        }
+        pose.rate *= hurry
+        return pose
+    }
+
+    // 올빼미: 깊이 웅크렸다가 큰 날개로 두어 번 저어 오르고, 젓지 않고 길게 미끄러지다가 몸을 세워 막으며 내려선다.
+    private func owlPose(at time: Double) -> Pose {
+        if time < lead {
+            return time < lead * 0.5 ? Pose(pitch: 0.2, tail: 0.1, crouch: 1) : Pose(pitch: 0.12, fan: 0.4, open: 1, flap: 0.95, twist: 0.2, crouch: 0.9)
+        }
+        let u = (time - lead) / air
+        guard u < 1 else { return Self.landed(time - lead - air, style: style) }
+        var pose: Pose
+        if hops > 1 {
+            pose = distance > 0 ? Owl.skip : Owl.hover
+        } else if distance == 0 {
+            pose = u < 0.75 ? Owl.hover : Owl.flare
+        } else {
+            pose = switch u {
+            case ..<0.12: Owl.launch
+            case ..<0.38: Owl.climb
+            case ..<0.68: Owl.glide
+            case ..<0.84: Owl.descend
+            default: Owl.flare
             }
         }
         pose.rate *= hurry
