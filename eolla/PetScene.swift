@@ -2029,7 +2029,9 @@ final class PetSceneController {
     private func showThought(_ id: String, animated: Bool) -> Bool {
         guard let item = thoughtItem(id) else { return false }
         let bounds = worldBounds()
-        thoughtSize = min(1, max(0.7, (bounds.maxY - bounds.minY) / 20))
+        // 펫 크기 100%에서 폭이 30pt쯤으로, 알의 느낌표 말풍선과 비슷하다. 51pt였을 때는 머리만큼 커서 펫보다 먼저 보였다(EOLLA-391).
+        // 아기도 그림을 알아볼 수 있게 0.5보다 작게는 줄이지 않는다.
+        thoughtSize = min(0.6, max(0.5, (bounds.maxY - bounds.minY) / 33))
         guard let spot = thoughtSpot(size: thoughtSize) else { return false }
         effects.thought(item, at: spot.point, size: thoughtSize, mirrored: spot.mirrored, animated: animated)
         thoughtX = spot.point.x
@@ -2045,6 +2047,7 @@ final class PetSceneController {
     }
 
     // 풍선 맨 아래 가운데가 놓일 자리. 얼굴을 가리지 않게 꼬리 쪽(비어 있는 쪽) 몸 끝에서 머리 위로 뜬다.
+    // 옆 0.5, 아래 4.3은 풍선의 작은 점이 머리 모서리에 닿는 자리다. 풍선 크기를 바꾸면 이 둘도 같이 맞춘다.
     // 화면 밖으로 나가지 않게 안쪽으로 당긴다. 풍선이 몸 왼쪽에 뜨면 mirrored다.
     private func thoughtSpot(size: CGFloat) -> (point: SCNVector3, mirrored: Bool)? {
         guard let lens = camera.camera else { return nil }
@@ -2054,8 +2057,8 @@ final class PetSceneController {
         let side: CGFloat = max(right, left) > 0.5 ? (right >= left ? 1 : -1) : -seenSide
         let aspect = view.map { $0.bounds.width / max(1, $0.bounds.height) } ?? 1.2
         let half = lens.orthographicScale * aspect - (PetEffects.thoughtHalf + 0.3) * size
-        let x = min(camera.position.x + half, max(camera.position.x - half, (side > 0 ? bounds.maxX : bounds.minX) + side * 1.5 * size))
-        let y = min(bounds.maxY - 3 * size, camera.position.y + lens.orthographicScale - (PetEffects.thoughtHeight + 0.8) * size)
+        let x = min(camera.position.x + half, max(camera.position.x - half, (side > 0 ? bounds.maxX : bounds.minX) - side * 0.5 * size))
+        let y = min(bounds.maxY - 4.3 * size, camera.position.y + lens.orthographicScale - (PetEffects.thoughtHeight + 0.8) * size)
         return (SCNVector3(x, y, whole.maxZ + 5), side < 0)
     }
 
