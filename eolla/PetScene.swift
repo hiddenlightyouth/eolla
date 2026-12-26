@@ -1026,6 +1026,7 @@ final class PetSceneController {
     func pause(_ paused: Bool) {
         guard scene.isPaused != paused else { return }
         if paused { finishMorph(); settleTransitions(); settleSwap() }
+        seenHead = nil
         scene.isPaused = paused
         link?.isPaused = paused
         driver?.fireDate = paused ? .distantFuture : Date()
@@ -1097,6 +1098,7 @@ final class PetSceneController {
             resetSway()
             sway.position = SCNVector3Zero
             swapOffset = SCNVector3Zero
+            seenHead = nil
             sway.scale = SCNVector3(1, 1, 1)
             // 움직임 줄이기에서는 숨쉬기와 폴짝이 없다. 졸 때 웅크림은 animate가 몸에 바로 준다.
             plop = nil
@@ -1462,6 +1464,7 @@ final class PetSceneController {
 
     private func tick(at frameTime: CFTimeInterval? = nil) {
         guard !scene.isPaused else { return }
+        defer { seenHead = nil }
         // 화면 갱신 신호가 오면 그 프레임이 화면에 나올 시각으로 센다. 앞 프레임보다 앞설 수는 없게 막는다.
         // 신호의 시각이 실제 시각과 1초 넘게 어긋나면(크게 앞서거나 멈춤) 실제 시각을 쓴다. 한 번이라도 크게 앞선 값을 받으면
         // 그 뒤로 dt가 0이 되어 자세가 굳은 채, 다른 시계로 걷는 창만 미끄러지듯 움직였다(EOLLA-333, EOLLA-332).
@@ -2422,6 +2425,7 @@ final class PetSceneController {
         if self.craving.isEmpty, !craving.isEmpty { nextThought = CACurrentMediaTime() + (briskThoughts ? 0.3 : 2) }
         self.craving = craving
         defer { if !driving { stillThought() } }
+        noteHead()
         if petting != livePetting {
             livePetting = petting
             // 앉은 몸은 쓰다듬는 자세를 sitPose가 세기로 옮기므로 하던 버릇만 거둔다. 알, 먹이 연출, 움직임 줄이기에서는 전처럼 기분 동작을 다시 건다.
@@ -2489,7 +2493,8 @@ final class PetSceneController {
             applyPaint()
             return
         }
-        if key != shown {
+        let swapped = key != shown
+        if swapped {
             arriving = key == "egg" && previousEgg == .hatching
             // 단계가 올라 모델이 바뀔 때는 카메라 크기도 천천히 옮긴다(아기와 꼬마 18, 어른 19.5). 한 프레임에 바뀌면 펫이 툭 작아졌다.
             let base = Self.baseID
@@ -2535,6 +2540,9 @@ final class PetSceneController {
         previousReduced = reduced
         previousEgg = eggPhase
         animate(mood, reduced: reduced)
+        // 들림 자세(-hold)가 없는 거북과 물범은 걷던 모델 그대로 들리므로 여기서 머리를 맞춘다. 전에는 자세만 한 프레임에 되돌려,
+        // 떠서 헤엄치던 바다거북이 들리는 순간 바닥 높이로 3칸 툭 떨어졌다(EOLLA-392).
+        if mood == .held, !swapped, driving, !scene.isPaused, let before = headTarget() { keepHead(at: before) }
         if let eggPhase { animateEgg(eggPhase, mood: mood, reduced: reduced) }
         // 장면이 멈춰 있으면 나오기 연출을 걸지 않는다. 멈춘 채 0.6배나 0.01배로 줄여 두면 그 모습이 그대로 화면에 남는다(EOLLA-30).
         if arriving { if !scene.isPaused { arrive(reduced: reduced) }; arriving = false }
@@ -2984,12 +2992,40 @@ final class PetSceneController {
         sway.position = SCNVector3(walkNudge, raise + lift, 0)
     }
 
-    private func headPoint() -> SCNVector3? {
-        guard let head = parts["head"] else { return nil }
-        let (lo, hi) = head.presentation.boundingBox
-        guard lo.x <= hi.x else { return nil }
+    // 화면에 보이는 머리(drawn)는 presentation으로 측정한다. 방금 만든 머리는 아직 그린 적이 없어 presentation이 비어 있을 때가 있으므로 노드 값으로 측정한다.
+    // 전에는 둘 다 presentation으로 측정해, 아기와 꼬마를 들어 올리거나 다음 단계로 자라는 프레임에 몸이 위로 최대 11칸 튀었다 내려왔다(EOLLA-392).
+    private func headPoint(drawn: Bool) -> SCNVector3? {
+        guard let head = parts["head"], let (lo, hi) = head.geometry?.boundingBox else { return nil }
         let mid = SCNVector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2)
-        return head.presentation.convertPosition(mid, to: sway.parent ?? scene.rootNode)
+        return (drawn ? head.presentation : head).convertPosition(mid, to: sway.parent ?? scene.rootNode)
+    }
+
+    // 앞 프레임에 보이던 머리 자리와, 그때 먹으러 걸어가느라 창 안에서 옮겨져 있던 거리(turn). 프레임마다 처음 온 갱신(update, endMeal)이 몸을 바꾸기 전에 적고 tick이 지운다.
+    // 한 프레임에 갱신이 두 번 오면(걷기를 멈추자마자 들림) 앞 갱신이 만든 머리는 아직 그린 적이 없어 측정할 수 없다.
+    // SceneKit은 갱신이 끝나기 전에 새 값을 presentation으로 옮길 때도 있어, 자세를 되돌린 뒤에 측정하면 가끔 보이던 자리가 아니었다.
+    private var seenHead: (point: SCNVector3, walked: CGFloat)?
+    private func noteHead() {
+        guard seenHead == nil, driving, !scene.isPaused else { return }
+        seenHead = headPoint(drawn: true).map { ($0, turn.presentation.position.x) }
+    }
+
+    // 새 몸의 머리를 맞출 자리. 먹으러 걸어간 거리를 방금 창에 넘겼으면(endMeal) 그만큼은 창이 옮기므로 뺀다.
+    // 전에는 먹으러 가던 펫을 들어 올리면 창과 몸이 둘 다 옮겨져 옆으로 최대 3칸 튀었다 돌아왔다(EOLLA-392).
+    private func headTarget() -> SCNVector3? {
+        noteHead()
+        guard let seen = seenHead else { return nil }
+        return SCNVector3(seen.point.x + turn.position.x - seen.walked, seen.point.y, seen.point.z)
+    }
+
+    // 지금 몸의 머리를 앞 프레임에 보이던 자리(before)에 맞춘다. 맞추느라 옮긴 만큼(swapOffset)은 프레임 구동이 0.2초쯤에 걸쳐 없앤다.
+    private func keepHead(at before: SCNVector3) {
+        guard let after = headPoint(drawn: false) else { return }
+        let dx = before.x - after.x, dy = before.y - after.y
+        // 너무 멀면(알에서 깨기 등) 맞추지 않는다.
+        guard hypot(dx + swapOffset.x, dy + swapOffset.y) < 14 else { return }
+        swapOffset.x += dx
+        swapOffset.y += dy
+        sway.position = SCNVector3(swapOffset.x + walkNudge, raise + lift + swapOffset.y, 0)
     }
 
     // 다른 펫으로 바꿀 때(펫 바꾸기): 지금 펫이 반짝이며 줄어 사라지고 새 펫이 같은 자리에 톡 튀어나온다(docs/feature-friends.md 5절).
@@ -3481,7 +3517,7 @@ final class PetSceneController {
         let sit = source != nil
         fitted = nil
         // 멈춘 장면은 presentation이 갱신되지 않아 머리 자리가 마지막으로 그린 때의 값이다. 그 값으로 맞추면 높이가 틀어지므로(EOLLA-261) 이어 주지 않는다.
-        let headBefore = !sit && driving && !scene.isPaused && !arriving && !switching && id != key ? headPoint() : nil
+        let headBefore = !sit && driving && !scene.isPaused && !arriving && !switching && id != key ? headTarget() : nil
         effects.clear(preservingWeather: true)
         shownThought = nil
         // 장면이 멈춰 있으면(관리 창이 뒤에 있거나 가려짐) 오므라드는 동작이 진행되지 않아 앞 모델이 새 모델과 겹친 채 남는다(EOLLA-30). 그때는 바로 지운다.
@@ -3576,15 +3612,7 @@ final class PetSceneController {
         // key는 rebuild가 끝난 뒤에 바뀌므로 새 모델 이름으로 입힌다.
         dressHead(id)
         if let source, captured == nil { beginMorph(from: source, id: id) }
-        if let before = headBefore, let after = headPoint() {
-            let dx = before.x - after.x, dy = before.y - after.y
-            // 너무 멀면(알에서 깨기 등) 맞추지 않는다.
-            if hypot(dx + swapOffset.x, dy + swapOffset.y) < 14 {
-                swapOffset.x += dx
-                swapOffset.y += dy
-                sway.position = SCNVector3(swapOffset.x + walkNudge, raise + lift + swapOffset.y, 0)
-            }
-        }
+        if let before = headBefore { keepHead(at: before) }
     }
 
     // 자세 모델의 부위 도형을 한 프레임에 하나씩 만들어 그래픽 메모리에 올린다. 그 사이 다른 펫으로 바뀌면 멈춘다.
@@ -5123,6 +5151,7 @@ final class PetSceneController {
         mealCrouch = false
         mealShut = false
         guard let id = mealID else { return }
+        noteHead()
         mealID = nil
         if sitting && driving && !scene.isPaused { boost(0.9) } else { refreshFrameRate() }
         // 창 높이에 대한 비율로 넘긴다. 카메라 크기는 단계와 품종마다 달라서(어른 19.5 등) 장면 단위 그대로 넘기면 창이 덜 옮겨져 툭 튀었다.
