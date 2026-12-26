@@ -390,7 +390,7 @@ final class FrameLink: NSObject {
 
 @MainActor
 final class PetSceneController {
-    // 모델 파일(pet-models.json, 206개, 약 2.2MB의 압축 형식)은 한 번에 풀지 않는다(앱 최적화, 2026-11-17).
+    // 모델 파일(pet-models.json, 260개, 약 3.1MB의 압축 형식)은 한 번에 풀지 않는다(앱 최적화, 2026-11-17).
     // 전에는 처음 쓸 때 모두 풀어서 메인 스레드가 0.4초쯤 멈추고 쓰지 않는 모델까지 메모리에 올렸다.
     // 이제 파일을 메모리에 비추기만(mapped) 하고, 한 번 훑어 모델마다 바이트 범위와 이름만 적어 둔다. 모델은 처음 찾을 때 그것만 풀어 기억한다.
     private static let source: (order: [String], ranges: [String: Data]) = {
@@ -813,6 +813,8 @@ final class PetSceneController {
     // 꼬리가 떨어진 사이에 다른 종족 친구로 바꾸면 그 친구의 꼬리는 그대로 보인다.
     private static var tailGoneAt: CFTimeInterval?
     private static let tailRegrow: CFTimeInterval = 60
+    // 이 장면의 꼬리가 자란 크기(1이면 다 자랐다). 다시 자라는 중이면 작다(applyTail).
+    private var tailSize: CGFloat = 1
     private var shakes: [CFTimeInterval] = []
     private var shedsTail: Bool { keySheds }
     // 디버그 패널에서 꼬리를 떨어뜨리거나 바로 다시 자라게 한다.
@@ -1178,10 +1180,16 @@ final class PetSceneController {
     }
 
     // 떨어진 꼬리는 숨기고, 다시 자랄 때는 작게 시작해 커진다.
+    // 먼저 다 자란 화면이 tailGoneAt을 지우므로, 그때 숨었거나 자라던 다른 화면의 꼬리도 제 크기로 되돌린다.
+    // 전에는 숨은 꼬리만 되돌려서 자라던 꼬리가 작은 채로 남았다(EOLLA-386).
     private func applyTail(_ now: CFTimeInterval) {
         guard let tail = parts["tail"] else { return }
         guard shedsTail, let gone = Self.tailGoneAt else {
-            if tail.isHidden { tail.isHidden = false; tail.scale = SCNVector3(1, 1, 1) }
+            if tail.isHidden || tailSize != 1 {
+                tail.isHidden = false
+                tail.scale = SCNVector3(1, 1, 1)
+                tailSize = 1
+            }
             return
         }
         let grown = CGFloat(now - gone - Self.tailRegrow)
@@ -1189,8 +1197,11 @@ final class PetSceneController {
             tail.isHidden = true
         } else {
             let k = min(1, grown / 1.5)
+            // 프레임 구동이 없는 화면(움직임 줄이기, 그림)은 자라는 중간 크기로 멈추므로 다 자란 크기로 보인다.
+            let size = driving ? 0.05 + 0.95 * k : 1
             tail.isHidden = false
-            tail.scale = SCNVector3(0.05 + 0.95 * k, 0.05 + 0.95 * k, 0.05 + 0.95 * k)
+            tail.scale = SCNVector3(size, size, size)
+            tailSize = size
             if k >= 1 { Self.tailGoneAt = nil }
         }
     }
@@ -1334,11 +1345,18 @@ final class PetSceneController {
     // 다 넘겼을 때 꼬리를 돌리는 각도. 꼬리 가운데가 몸 바로 뒤에 오게 모델마다 정한다(rebuild).
     // 전에는 모든 모델이 90도였는데, 앞까지 감싼 고양이 꼬리는 덜 넘어가 거울상을 바꾸는 순간 꼬리 끝이 옆으로 튀었다.
     private var tuckSpan: CGFloat = .pi / 2
+    // 다 넘겼을 때 꼬리를 옆으로 옮기는 거리. 들린 고양이와 도마뱀은 꼬리를 옆구리로 늘어뜨려서(FB-16), 돌리지 않고 몸 가운데로 옮겨 넘긴다(Shape.hang).
+    // 전에는 들린 채 화면 가운데를 지날 때 바로 바꿔, 꼬리가 한 프레임에 반대쪽 옆구리로 8칸까지 튀었다(EOLLA-388).
+    private var tuckShift: CGFloat = 0
+    // 앉은 꼬리를 다 넘겼을 때 줄이는 정도. 제 크기로는 옆으로 휜 고양이 꼬리와 푸들 꼬리가 몸 뒤에서 몸 옆으로 조금 나와,
+    // 거울상을 바꾸는 한 프레임에 나온 자리가 반대쪽으로 바뀌었다(EOLLA-383). 70%로 그리면 몸에 가려진다.
+    private static let tuckShrink: CGFloat = 0.3
     // 자세를 잇는 동안 꼬리가 옆과 뒤 사이를 도는 중이면 걷기와 잠 모델도 꼬리를 넘긴 뒤에 바꾼다(beginMorph).
     // 앉았다 일어나 반대쪽으로 걸을 때 아직 옆으로 뻗은 꼬리가 거울상과 함께 반대쪽으로 80px 넘게 튀었다.
     // 몸 가운데 줄에 있는 꼬리(넘길 각도 0)는 넘기지 않고 바로 바꾼다. 기다리면 정면에서 괜히 멈칫한다.
     private var tucksTail: Bool {
         guard !key.isEmpty, key != "egg" else { return false }
+        if tuckShift != 0 { return true }
         if !keyIsWalk, !keyIsSleep, tuckSpan != 0 { return true }
         return morphTracks.contains { ($0.sweep ?? 0) != 0 }
     }
@@ -1387,6 +1405,18 @@ final class PetSceneController {
         }
     }
 
+    // 걷거나 들린 자세의 좌우를 바꾼다. 거울상을 바꾸며 옮긴 걸음 박자(mirrorForYaw)나 바뀐 쪽(mirrorSide)으로 다시 맞춘 자세와 같다.
+    // 고개의 기울기(z)는 mirrorForYaw가 바꿨다.
+    private func strideOver() {
+        body.eulerAngles = Self.mirrored(body.eulerAngles)
+        if let head = parts["head"] { head.eulerAngles.y = -head.eulerAngles.y }
+        if let tail = parts["tail"] { tail.eulerAngles = Self.mirrored(tail.eulerAngles) }
+        for (left, right) in [("legFL", "legFR"), ("legBL", "legBR")] {
+            guard let left = parts[left], let right = parts[right] else { continue }
+            (left.eulerAngles, right.eulerAngles) = (Self.mirrored(right.eulerAngles), Self.mirrored(left.eulerAngles))
+        }
+    }
+
     // 넘긴 꼬리를 자세 계산 앞에서 되돌리고(untuck) 끝에서 다시 얹는다. 자세 계산은 넘기지 않은 각도를 기준으로 한다.
     private func untuckTail() {
         if tuckApplied != 0 { parts["tail"]?.eulerAngles.y -= tuckApplied }
@@ -1394,7 +1424,14 @@ final class PetSceneController {
     }
 
     private func tuckTail() {
-        guard tuck > 0, let tail = parts["tail"] else { return }
+        guard let tail = parts["tail"] else { return }
+        if tuckShift != 0, let base = basePositions["tail"] {
+            tail.position.x = base.x + tuck * tuckShift
+        } else if tuckSpan != 0 {
+            let size = tailSize * (1 - Self.tuckShrink * tuck)
+            Self.resize(tail, to: SCNVector3(size, size, size))
+        }
+        guard tuck > 0 else { return }
         tuckApplied = tuck * tuckSpan
         tail.eulerAngles.y += tuckApplied
     }
@@ -1611,28 +1648,33 @@ final class PetSceneController {
             let kick = fuss * pose
             flail += dt * (0.55 + 0.45 * kick)
             wantYaw = facing * (0.15 + sin(t * 2.5) * 0.04 * kick)
-            body.eulerAngles = SCNVector3(stand * rise, 0, sin(flail * 9) * 0.05 * kick)
-            parts["head"]?.eulerAngles = SCNVector3(Self.headTurn * rise, 0, sin(flail * 9 + 1) * 0.05 * kick)
+            // 좌우로 흔드는 각도에는 거울상의 쪽(mirrorSide)을 곱한다. 화면 가운데를 지나 거울상이 바뀌어도 기울던 몸, 젓던 다리와 꼬리가
+            // 화면에서 하던 쪽으로 이어진다. 전에는 한 프레임에 모두 반대쪽으로 바뀌었다(EOLLA-388).
+            let side = mirrorSide
+            body.eulerAngles = SCNVector3(stand * rise, 0, sin(flail * 9) * 0.05 * kick * side)
+            parts["head"]?.eulerAngles = SCNVector3(Self.headTurn * rise, 0, sin(flail * 9 + 1) * 0.05 * kick * side)
             // 들림 전용 자세(-hold)는 앞발을 가슴 앞으로 살짝 내밀고 작게 허우적인다. 위로 세우고 바깥으로 벌리면
             // 좁힌 몸통에서 어깨가 떨어져 앞다리가 끊긴 토막처럼 보였다(2026-11-22, 사용자 점검).
             let hold = key.hasSuffix("-hold")
             for (index, name) in legs.enumerated() {
                 let front = index < 2
                 let phase: CGFloat = index % 2 == 1 ? .pi : 0
-                let lift = hold ? (-0.55 - (1 - fuss) * 0.2) * pose + sin(flail * 16 + phase) * 0.3 * kick : stand * pose + sin(flail * 16 + phase) * 0.55 * kick
-                parts[name]?.eulerAngles = SCNVector3(front ? lift : -stand * pose + sin(flail * 13 + phase) * 0.6 * kick, 0, outward(index) * (front ? (hold ? 0.12 : 0.5) : 0.25) * pose)
+                let lift = hold ? (-0.55 - (1 - fuss) * 0.2) * pose + sin(flail * 16 + phase) * 0.3 * kick * side : stand * pose + sin(flail * 16 + phase) * 0.55 * kick * side
+                parts[name]?.eulerAngles = SCNVector3(front ? lift : -stand * pose + sin(flail * 13 + phase) * 0.6 * kick * side, 0, outward(index) * (front ? (hold ? 0.12 : 0.5) : 0.25) * pose)
             }
-            parts["tail"]?.eulerAngles.y = sin(flail * 7) * 0.35 * kick
+            parts["tail"]?.eulerAngles.y = sin(flail * 7) * 0.35 * kick * side
             // 눈은 뜬 채 평소처럼 깜빡인다. 1.6초마다 질끈 감던 것은 눈 뜬 얼굴이 더 귀엽다는 의견으로 뺐다(2026-11-22, 사용자 결정).
         } else if held && swimmer && walkModel {
-            // 바다거북을 들면 물속처럼 지느러미를 빠르게 저으며 버둥거린다. 몸은 수평 그대로 살짝 흔들린다.
+            // 바다거북과 물범을 들면 물속처럼 지느러미를 빠르게 저으며 버둥거린다. 몸은 수평 그대로 살짝 흔들린다.
             wantYaw = restYaw(key) * 0.4 + sin(t * 2.5) * 0.1
-            body.eulerAngles = SCNVector3(-0.08, 0, sin(t * 6) * 0.06)
+            // 물범은 화면 가운데를 지나면 거울상으로 바뀐다. 위와 같이 흔들던 쪽을 잇는다(거북은 뒤집지 않아 늘 1이다).
+            let side = mirrorSide
+            body.eulerAngles = SCNVector3(-0.08, 0, sin(t * 6) * 0.06 * side)
             for (index, name) in legs.enumerated() {
                 let front = index < 2, phase: CGFloat = index % 2 == 1 ? .pi : 0
-                parts[name]?.eulerAngles = SCNVector3(0, sin(t * (front ? 11 : 9) + phase) * (front ? 0.35 : 0.25), outward(index) * (front ? 0.25 + sin(t * 11 + phase) * 0.45 : 0.1))
+                parts[name]?.eulerAngles = SCNVector3(0, sin(t * (front ? 11 : 9) + phase) * (front ? 0.35 : 0.25), outward(index) * (front ? 0.25 + sin(t * 11 + phase) * 0.45 * side : 0.1))
             }
-            parts["head"]?.eulerAngles = SCNVector3(-0.1, 0, sin(t * 6 + 1) * 0.05)
+            parts["head"]?.eulerAngles = SCNVector3(-0.1, 0, sin(t * 6 + 1) * 0.05 * side)
         } else if held && shelled && walkModel {
             // 육지거북을 들면 몸은 수평 그대로 두고 네 다리를 앞뒤로 허우적거린다(바다거북과 같은 박자, 다리는 걷듯이 젓는다).
             wantYaw = restYaw(key) * 0.4 + sin(t * 2.5) * 0.1
@@ -1725,7 +1767,9 @@ final class PetSceneController {
                 body.eulerAngles.x = 0
                 body.eulerAngles.y = sin(stride) * walkTwist * gait
                 body.position.y = (dog ? abs(sin(stride)) * 0.5 : (1 - cos(stride * 2)) / 2 * (cat ? 0.12 : 0.4)) * gait
-                parts["tail"]?.eulerAngles.y = (dog && !sulky ? sin(t * 18) * 0.35 : -sin(stride) * (cat ? 0.08 : 0.35)) * gait
+                // 강아지 꼬리는 걸음이 아니라 시간으로 흔들어 걸음 박자(mirrorForYaw)로 이어지지 않는다. 거울상의 쪽을 곱해야 돌아서며 정면을 지날 때
+                // 흔들던 꼬리가 반대쪽으로 튀지 않는다(EOLLA-389).
+                parts["tail"]?.eulerAngles.y = (dog && !sulky ? sin(t * 18) * 0.35 * mirrorSide : -sin(stride) * (cat ? 0.08 : 0.35)) * gait
                 // 고개를 숙이면 뒤통수가 들려 목이 몸통에서 떨어져 보인다. 걸음에 맞춰 아주 조금만 끄덕인다.
                 parts["head"]?.eulerAngles = SCNVector3(sin(stride * 2) * 0.02 * gait, 0, 0)
             }
@@ -1787,7 +1831,11 @@ final class PetSceneController {
                 if abs(turn.eulerAngles.x - tilt) > 0.001 { turn.eulerAngles.x += (tilt - turn.eulerAngles.x) * min(1, dt * 6) }
             }
         }
+        let mirrored = turn.scale.x
         if !spinActive { mirrorForYaw(dt: dt, want: wantYaw) }
+        // 이 프레임의 걷거나 들린 자세는 벌써 바꾸기 전 쪽으로 맞췄다. 여기서 같이 바꾸지 않으면 비튼 몸과 꼬리가 한 프레임 반대로 보이고,
+        // 도마뱀이 쓴 산타 모자의 끝이 그 바람에 튀었다(EOLLA-385).
+        if turn.scale.x != mirrored, walkModel { strideOver() }
         // 꼬리를 넘기는 정도(tuck)가 정해진 뒤에 자세 이어 주기를 옮긴다. 꼬리 이어 주기가 그 각도를 같이 쓴다.
         stepMorph(now)
         tuckTail()
@@ -2511,8 +2559,9 @@ final class PetSceneController {
     }
 
     // 머리에 붙은 아이템을 모두 떼고 지금 아이템들을 앉은 모델 기준으로 만들어 붙인다. 도감 그림자와 알은 입지 않는다.
-    // 아이템마다 정한 부위(PetOutfit.part, 기본 머리)에 붙인다. 목줄은 걷기 자세에서 걷기 모델로 맞춘다(PetOutfits.fitsPose).
+    // 아이템마다 정한 부위(PetOutfit.part, 기본 머리)에 붙인다. 목줄은 걷기 자세에서, 모자와 안경은 잠 자세에서 그 자세의 모델로 맞춘다(PetOutfits.fitsPose).
     // 흔들리는 마디(모자 끝, 방울)는 흔들림 목록(swayBobs)에 올린다. 자세를 바꿀 때마다 새로 입히므로 흔들리던 만큼을 넘겨받는다.
+    // 옆으로 기운 조각(산타 모자 끝)은 flopParts에 올리고, 넘어가던 중이면 그 자리에서 이어 간다.
     private func dressHead(_ id: String? = nil) {
         releaseSway()
         for part in PetOutfits.attachParts {
@@ -2522,16 +2571,22 @@ final class PetSceneController {
         fitted = nil
         let id = id ?? key
         guard !silhouette, !id.isEmpty, id != "egg", let base = Self.model(Self.baseID(id)) else { return }
+        let pose = Self.model(id) ?? base
         for worn in outfits {
             guard let outfit = PetOutfits.find(worn.item), !PetOutfits.hidden(outfit, pose: id), let parent = parts[outfit.part] else { continue }
-            let model = PetOutfits.fitsPose(outfit, pose: id) ? Self.model(id) ?? base : base
+            let model = PetOutfits.fitsPose(outfit, pose: pose) ? pose : base
             guard let made = PetOutfits.node(outfit, base: model, size: worn.size) else { continue }
             parent.addChildNode(made.node)
             for joint in made.joints {
                 guard let node = made.node.childNode(withName: joint.name, recursively: true) else { continue }
-                swayBobs.append(SwayBob(key: "\(outfit.id)/\(joint.name)", node: node, tip: joint.tip, sway: joint.sway))
+                swayBobs.append(SwayBob(key: "\(outfit.id)/\(joint.name)", node: node, tip: joint.tip, sway: joint.sway, flop: joint.flop))
+            }
+            for part in made.flops {
+                guard let node = made.node.childNode(withName: part.name, recursively: true) else { continue }
+                flopParts.append((node, part))
             }
         }
+        if flop != 1 { placeFlop() }
     }
 
     // MARK: 치장 흔들림(EOLLA-302)
@@ -2545,6 +2600,8 @@ final class PetSceneController {
         weak var node: SCNNode?
         let tip: SIMD3<Float>
         let sway: PetSway
+        // tip의 x 가운데 옆으로 기운 만큼(PetSwayJoint.flop).
+        let flop: Float
         // 끝의 자리와 빠르기. 장면 좌표에 바탕화면 창이 화면에서 옮겨진 만큼을 더한 좌표다.
         var point = SIMD3<Float>.zero
         var velocity = SIMD3<Float>.zero
@@ -2565,12 +2622,44 @@ final class PetSceneController {
     private var swayCarry: [String: (offset: SIMD3<Float>, relative: SIMD3<Float>, wind: SIMD3<Float>)] = [:]
     private var swayMirror: CGFloat = 1
 
+    // 옆으로 기운 치장이 돌아설 때 넘어가는 정도(EOLLA-385). 1이면 만든 모양, -1이면 거울에 비친 모양, 0이면 똑바로 선 모양이다.
+    // 거울상이 바뀌는 프레임에 부호를 뒤집으면 보이는 자리가 그대로 이어지고, 거기서 0.4초쯤에 걸쳐 1로 돌아온다.
+    private var flop: Float = 1
+    private var flopSpeed: Float = 0
+    private var flopParts: [(node: SCNNode, part: PetFlopPart)] = []
+    private static let flopRate: Float = 14
+
+    private func placeFlop() {
+        for (node, part) in flopParts { node.simdPosition = part.position(flop: flop) }
+    }
+
+    private func stepFlop(flipped: Bool, steps: Int, step: Float) {
+        // 앞 프레임에 치장이 보였을 때만 이어 간다. 멈춘 장면에서 돌아섰거나 막 입었으면 이어 갈 자리가 없다.
+        if flipped, !swayCarry.isEmpty || swayBobs.contains(where: { $0.rest != nil }) {
+            flop = -flop
+            flopSpeed = -flopSpeed
+        }
+        guard flop != 1 else { return }
+        for _ in 0..<steps {
+            flopSpeed += (Self.flopRate * Self.flopRate * (1 - flop) - 2 * Self.flopRate * flopSpeed) * step
+            flop += flopSpeed * step
+        }
+        if abs(1 - flop) < 1e-3, abs(flopSpeed) < 1e-2 {
+            flop = 1
+            flopSpeed = 0
+        }
+        placeFlop()
+        // 마디의 쉴 때 방향이 바뀌었으므로 끝 방향이 거의 같아도 노드를 다시 쓴다.
+        for index in swayBobs.indices where swayBobs[index].flop != 0 { swayBobs[index].shown = nil }
+    }
+
     private func releaseSway() {
         swayCarry = [:]
         for bob in swayBobs {
             if let rest = bob.rest { swayCarry[bob.key] = (bob.point - rest, bob.velocity - bob.drift, bob.wind) }
         }
         swayBobs = []
+        flopParts = []
     }
 
     // 흔들림을 멈추고 마디를 모두 쉴 때 방향으로 되돌린다. 프레임 구동을 끌 때(동작 줄이기, 그리기 멈춤) 부른다.
@@ -2582,11 +2671,15 @@ final class PetSceneController {
             swayBobs[index].wind = .zero
         }
         swayCarry = [:]
+        flop = 1
+        flopSpeed = 0
+        placeFlop()
     }
 
     // 프레임 구동(tick) 끝에서 부른다. 자세, 고개, 방향을 모두 정한 뒤라 마디의 부모 자리가 이번 프레임의 자리다.
     // 바탕화면 펫은 창을 옮겨 걷고 들려 다니므로 창이 옮겨진 만큼을 더한다. 그래야 걸을 때 끝이 뒤로 처지고 멈추면 앞으로 출렁인다.
     // 거울상이 바뀌거나(정면을 지나 돌아설 때) 창이 한 번에 멀리 옮겨지면 쉴 때 자리가 한 번에 옮겨진다. 그때는 벗어나 있던 만큼만 이어 가고 빠르기를 더하지 않는다.
+    // 옆으로 기운 마디(산타 모자)는 기울기(flop)가 쉴 때 자리를 이어 주므로 거울상이 바뀌어도 하던 대로 흔들린다.
     private func stepSway(dt: CGFloat) {
         guard !swayBobs.isEmpty, dt > 0 else { return }
         let h = Float(dt)
@@ -2600,20 +2693,22 @@ final class PetSceneController {
         // 화면을 적게 그려도(바탕화면 30장) 같은 움직임이 되도록 240분의 1초 이하로 나눠 셈한다.
         let steps = max(1, Int((h * 240).rounded(.up)))
         let step = h / Float(steps)
+        stepFlop(flipped: flipped, steps: steps, step: step)
         for index in swayBobs.indices {
             var bob = swayBobs[index]
             guard let node = bob.node, let parent = node.parent else { continue }
+            let tip = SIMD3(bob.tip.x + bob.flop * (flop - 1), bob.tip.y, bob.tip.z)
             let world = parent.simdWorldTransform
             let linear = simd_float3x3(SIMD3(world.columns.0.x, world.columns.0.y, world.columns.0.z),
                                        SIMD3(world.columns.1.x, world.columns.1.y, world.columns.1.z),
                                        SIMD3(world.columns.2.x, world.columns.2.y, world.columns.2.z))
             let origin = SIMD3(world.columns.3.x, world.columns.3.y, world.columns.3.z) + shift
             let pivot = origin + linear * node.simdPosition
-            let rest = origin + linear * (node.simdPosition + bob.tip)
+            let rest = origin + linear * (node.simdPosition + tip)
             let length = simd_length(rest - pivot)
             guard length > 0.01 else { continue }
             var restVelocity = SIMD3<Float>.zero
-            if let before = bob.rest, !flipped, simd_length(rest - before) < max(12, 900 * h) {
+            if let before = bob.rest, !flipped || bob.flop != 0, simd_length(rest - before) < max(12, 900 * h) {
                 restVelocity = (rest - before) / h
                 if let resume = bob.resume {
                     bob.velocity = restVelocity + resume
@@ -2677,7 +2772,7 @@ final class PetSceneController {
             bob.pivot = pivot
             let shown = simd_normalize(linear.inverse * direction)
             if bob.shown.map({ simd_distance($0, shown) > 2e-4 }) ?? true {
-                node.simdOrientation = simd_quatf(from: simd_normalize(bob.tip), to: shown)
+                node.simdOrientation = simd_quatf(from: simd_normalize(tip), to: shown)
                 bob.shown = shown
             }
             swayBobs[index] = bob
@@ -2722,6 +2817,8 @@ final class PetSceneController {
         var feet: [(length: CGFloat, x: CGFloat)] = []
         // 엉덩이: 꼬리를 뺀 몸의 뒤 끝까지 거리와 몸통 반너비. 달릴 때 날리는 블록이 나오는 자리다(trail).
         var rump: (back: CGFloat, half: CGFloat) = (6, 4)
+        // 들림 자세(-hold)에서 옆구리로 늘어뜨린 꼬리를 몸 가운데로 넘길 때 돌릴 각도와 옮길 거리(tuckTail). 가운데 줄에 있는 꼬리는 없다.
+        var hang: (turn: CGFloat, shift: CGFloat)?
     }
     private static var shapes: [String: Shape] = [:]
     private static func shape(of model: VoxelModel) -> Shape {
@@ -2770,8 +2867,22 @@ final class PetSceneController {
             let xs = leg.map(\.p[0])
             shape.feet.append((CGFloat(pivot[1] - sole), CGFloat((xs.min() ?? 0) + (xs.max() ?? 0)) / 2))
         }
+        if model.id.hasSuffix("-hold"), let pivot = model.pivots["tail"] { shape.hang = hang(model.cells.filter { $0.part == "tail" }, pivot: pivot) }
         shapes[model.id] = shape
         return shape
+    }
+
+    // 옆구리로 늘어뜨린 꼬리를 뿌리를 축으로 돌리고 옮겨, 꼬리 칸을 지나는 직선(가로를 앞뒤 자리로 맞춘 최소 제곱 직선)이 몸 가운데 줄(x = 0)에 오게 하는 값.
+    // 그 자리에서는 좌우가 거의 같아 거울상을 바꿔도 튀지 않는다.
+    private static func hang(_ tail: [VoxelModel.Cell], pivot: [Float]) -> (turn: CGFloat, shift: CGFloat)? {
+        guard !tail.isEmpty else { return nil }
+        let count = Float(tail.count)
+        let x = tail.reduce(0) { $0 + $1.p[0] } / count, z = tail.reduce(0) { $0 + $1.p[2] } / count
+        guard !centered(SIMD3(x, 0, z)) else { return nil }
+        let across = tail.reduce(0) { $0 + ($1.p[0] - x) * ($1.p[2] - z) }, along = tail.reduce(0) { $0 + ($1.p[2] - z) * ($1.p[2] - z) }
+        let angle = -atan2(across, max(along, 0.001))
+        let line = pivot[0] + (x - pivot[0]) * cos(angle) + (z - pivot[2]) * sin(angle)
+        return (CGFloat(angle), CGFloat(-line))
     }
 
     // 블록이 빈틈없이 채운 가장 큰 상자(피벗 기준 좌표). 1칸 크기의 반듯한 블록만 센다.
@@ -3344,12 +3455,13 @@ final class PetSceneController {
         abs(v.x) < 0.75
     }
 
-    // 꼬리 가운데를 몸 바로 뒤(-z)로 보내는 옆 방향 회전. 뒤쪽으로 돌아가며, 몸을 뚫지 않게 2.4라디안까지만 돈다.
+    // 꼬리 가운데를 몸 바로 뒤(-z)로 보내는 옆 방향 회전. 뒤쪽으로 돌아간다.
     // 가운데 줄에 있는 꼬리는 돌리지 않는다. 등에 말아 올린 꼬리(비숑, 포메라니안)는 가운데가 앞쪽이라 전에는 반 바퀴 가까이 돌았다.
+    // 전에는 2.4라디안까지만 돌려서, 발 앞까지 감은 러시안블루 꼬리가 몸 바로 뒤에 못 미친 채 거울상이 바뀌어 반대쪽으로 튀었다(EOLLA-383).
     private static func tuckAngle(_ center: SIMD3<Float>) -> Float {
         guard !centered(center) else { return 0 }
         let side = sideYaw(center)
-        return side >= 0 ? min(2.4, .pi - side) : max(-2.4, -.pi - side)
+        return side >= 0 ? .pi - side : -.pi - side
     }
 
     private static func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {
@@ -3433,7 +3545,11 @@ final class PetSceneController {
         buddyPlan = model.buddy
         moveBuddy(0)
         // 앉은 꼬리를 넘길 각도: 꼬리 가운데(피벗 기준)가 몸 바로 뒤(-z)에 오도록 돌린다. 몸 가운데 줄에 있는 꼬리는 돌리지 않는다.
-        if let (lo, hi) = parts["tail"]?.geometry?.boundingBox {
+        // 들려서 옆구리로 늘어뜨린 꼬리는 몸 가운데로 옮기며 곧게 세운다.
+        tuckShift = shape.hang?.shift ?? 0
+        if let hang = shape.hang {
+            tuckSpan = hang.turn
+        } else if let (lo, hi) = parts["tail"]?.geometry?.boundingBox {
             tuckSpan = CGFloat(Self.tuckAngle((SIMD3<Float>(lo) + SIMD3<Float>(hi)) / 2))
         } else {
             tuckSpan = 0

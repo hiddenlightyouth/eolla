@@ -63,11 +63,17 @@ function features(size, breed) {
       const m0 = H.y0 + (t < 0.75 ? 1 : 0), m1 = m0 + (shape.muzzle === 'tiny' ? 0 : rows - 1)
       // 기본 주둥이는 꼬마부터 두 칸 내민다. 한 칸이면 코가 눈 바로 밑에 붙어 햄스터처럼 보였다(2026-11-22, 디자인 점검).
       const len = shape.muzzle === 'fox' ? 2 : shape.muzzle === 'tiny' ? 0 : !shape.muzzle && t >= 0.75 ? 2 : 1
+      // 상자 주둥이의 코. 상자는 끝 칸이 반 칸이라 앞면(front)이 칸 끝보다 반 칸 안쪽이고, 코 뒤의 앞 위 모서리는 깎여 있다.
+      // 칸 끝에 맞춰 두니 옆에서 코가 주둥이와 떨어져 떠 보였다. 앞면에 붙이고 깎인 자리를 코 폭만큼 메운다(EOLLA-380).
+      const boxNose = (top, front, y, [w, h]) => {
+        b.half(0, top + 0.25, front - 0.25, [w - 0.1, 0.5, 0.5], 'belly', 'head')
+        b.half(0, y, front + 0.06, [w, h, 0.14], 'nose', 'head')
+      }
       if (shape.muzzle === 'broad') {
         // 차우차우: 넓적하고 짧게 튀어나온 밝은 주둥이에 큰 까만 코.
         const w = t >= 1 ? 2 : 1, top = H.y0 + (t >= 0.75 ? 1 : 0) + (t < 0.75 ? 1 : 0)
         b.box([-w, w], [H.y0 + (t < 0.75 ? 1 : 0), top], [H.z1 - 1, H.z1 + 1], () => 'belly', 'head', { solid: true })
-        b.half(0, top + 0.25, H.z1 + 1.56, [t >= 0.75 ? 1.8 : 1.3, 0.9, 0.14], 'nose', 'head')
+        boxNose(top, H.z1 + 1, top + 0.25, [t >= 0.75 ? 1.8 : 1.3, 0.9])
       } else if (shape.muzzle === 'none') {
         // 비숑: 털에 묻힌 동그란 주둥이가 눈 아래로 살짝 볼록 나오고 그 위에 까만 코. 코만 붙이면 하얀 판에 눈코만 떠 두부처럼 보였다(EOLLA-343).
         // 아기와 꼬마는 눈이 커서 주둥이를 내밀면 코가 눈에 붙었다. 어른만 주둥이를 두고 아기와 꼬마는 코만 둔다.
@@ -90,7 +96,7 @@ function features(size, breed) {
       }
       else {
       b.box([-half, half], [m0, m1], [H.z1 - 1, H.z1 + len], () => 'belly', 'head', { solid: true })
-      b.half(0, m1 + 0.2, H.z1 + len + 0.56, [shape.muzzle === 'tiny' ? 0.8 : 1.1, 0.7, 0.14], 'nose', 'head')
+      boxNose(m1, H.z1 + len, m1 + 0.2, [1.1, 0.7])
       }
       const ear = shape.ear ?? 'droop'
       for (const s of ear === 'none' ? [] : [-1, 1]) {

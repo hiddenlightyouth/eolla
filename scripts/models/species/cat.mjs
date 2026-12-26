@@ -28,8 +28,8 @@ export const CAT_BREEDS = [
   // 유료: 페르시안. 동그란 얼굴에 코가 눈 가까이 붙은 납작한 얼굴, 털에 묻힌 작은 귀, 얼굴을 감싸는 밝은 털 목도리, 굵은 꼬리.
   // 머리를 옆으로 넓히지 않는다(방석처럼 보였다).
   { id: 'persian', name: '페르시안', paid: true,
-    // 걷는 꼬리: 짧고 가운데가 부푼 털 깃, 윗면과 끝이 밝다.
-    walkTail: { reach: 0.85, rise: 3.6, curl: 1.5, r: [[0, 1.9], [0.5, 2.6], [1, 1.9]], paint: (t, up) => (t > 0.6 || (t > 0.3 && up > 0.8) ? 'belly' : 'body') }, quirk: 'puff',
+    // 걷는 꼬리: 짧고 가운데가 부푼 털 깃. 윗면과 끝을 밝게 칠하니 걸을 때만 꼬리 색이 달라 보여 다른 자세처럼 몸색으로 둔다(EOLLA-384).
+    walkTail: { reach: 0.85, rise: 3.6, curl: 1.5, r: [[0, 1.9], [0.5, 2.6], [1, 1.9]], paint: () => 'body' }, quirk: 'puff',
     shape: { ear: 'small', face: 'flat', fur: 'long', tail: 'bushy', cloud: { grow: 2.4, growY: 2.2, lift: -1.2, slot: 'belly', tip: 'belly' } },
     coat: { nose: 'E59A98' } },
   // 유료: 메인쿤. 가장 큰 덩치, 귀 끝 긴 털, 사자 같은 갈기, 굵은 줄무늬 꼬리.

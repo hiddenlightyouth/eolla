@@ -228,7 +228,9 @@ export function walkPose(sp, sit, hold = false) {
         : mammal
         ? [[0, y0 + 1, z0], [0, y0 + 1.5, z0 - back * 0.45], [0, (y0 + top) / 2, z0 - back * 0.8], [0, top, z0 - back * 0.85], [0, top + 0.6, z0 - back * 0.6]]
         : [[0, y0 + 1, z0], [0, y0 + 0.8, z0 - back * 0.4], [0, y0 + 1.2, z0 - back * 0.75], [0, y0 + 2, z0 - back]]
-      tailLine(b, path, o.tailKind === 'bushy' ? 3 : w[0], o.tailKind === 'bushy' ? 2 : w[1], o.tailLinePaint)
+      // 짧게 늘어뜨린 들림 꼬리는 끝 칸이 먼저 놓인 칸에 가려 치즈 고양이의 밝은 끝이 사라졌다. 마지막 한 칸 길이는 끝 색으로 칠한다(EOLLA-384).
+      const tip = hold && o.tailTipPaint?.(1)
+      tailLine(b, path, o.tailKind === 'bushy' ? 3 : w[0], o.tailKind === 'bushy' ? 2 : w[1], tip ? (t, top) => (t > 1 - 1 / hang ? tip : o.tailLinePaint(t, top)) : o.tailLinePaint)
     }
   }
 
@@ -344,7 +346,7 @@ const SLEEP_BREEDS = {
   bichon: { size: 1.06, tall: 1.1, ball: 'mark' },
   chowchow: { size: 1.2, tall: 1.05, round: [1.8, 0.4] },
   corgi: { size: 1.2, tall: 0.88, long: 1.08, butt: true, foot: 1.3, cheeks: true },
-  poodle: { size: 1.02, tall: 1.08, ball: 'belly', tail: [2, 1, 0.5] },
+  poodle: { size: 1.02, tall: 1.08, ball: 'mark', tail: [2, 1, 0.5] },
   pomeranian: { size: 1.1, tall: 1.12, round: [1.8, 0.4], light: 0.5 },
   spotty: { patch: true },
 }

@@ -241,6 +241,23 @@ nonisolated struct PetSwayJoint: Sendable {
     // 쉴 때 마디 끝(매달린 블록들의 부피 가운데) 자리. 마디 노드 좌표이고 마디 축이 원점이다.
     let tip: SIMD3<Float>
     let sway: PetSway
+    // tip의 x 가운데 옆으로 기운 만큼. 기울기(PetFlopPart)를 따라 반대쪽으로 옮겨 간다.
+    var flop: Float = 0
+}
+
+// 한쪽으로 기운 치장(산타 모자)에서 옆으로 옮겨 가는 조각 하나(EOLLA-385). 장면이 치장 노드 안에서 이름(flop-0, sway-0부터)으로 찾는다.
+// 펫이 정면을 지나 돌아서면 몸이 거울에 비친 모양으로 바뀐다. 좌우가 같은 머리는 티가 나지 않지만 한쪽으로 처진 모자 끝은 한 프레임에
+// 반대쪽으로 튀었다. 그래서 기울기를 -1(거울에 비친 모양, 돌아서기 전에 보이던 자리)에서 1(만든 모양)까지 이어서 옮긴다.
+nonisolated struct PetFlopPart: Sendable {
+    let name: String
+    // 만든 모양일 때 부모 노드 안의 자리.
+    let rest: SIMD3<Float>
+    // 그 x 가운데 모자 가운데 줄에서 옆으로 벗어난 만큼.
+    let offset: Float
+    // 가운데 줄을 지날 때 위로 올라가는 만큼. 방울이 모자 끝을 뚫지 않고 위로 넘어간다.
+    let lift: Float
+
+    func position(flop: Float) -> SIMD3<Float> { rest + [offset * (flop - 1), lift * (1 - flop * flop), 0] }
 }
 
 enum PetOutfits {
@@ -312,23 +329,25 @@ enum PetOutfits {
 
     // 블록 모양은 종족 파일에 두지 않고 모델의 머리와 몸 크기에서 측정한다. 그래서 새 종족과 품종도 Swift를 고치지 않고 입는다.
     // 모양은 머리 노드 안 좌표로 만들어 머리를 부모로 붙인다. 고개를 숙이거나 걷기, 잠, 들림 자세로 바뀌어도 머리를 따라간다.
-    // 자세 모델은 머리 블록을 앉은 모델에서 그대로 옮기므로(scripts/models/poses.mjs) 대개 앉은 모델 하나로 측정하면 모든 자세에 맞는다.
-    // 목 자리가 자세마다 다른 목줄만 걷기 자세에서 걷기 모델로 따로 맞춘다(fitsPose).
+    // 걷기와 들림 모델은 머리 블록과 머리 축을 같이 옮기므로(scripts/models/poses.mjs) 앉은 모델 하나로 측정해도 맞는다.
+    // 목 자리가 다른 걷기 자세의 목줄과, 머리 축이 다른 잠 자세의 모자와 안경은 그 자세의 모델로 따로 맞춘다(fitsPose).
     // 흔들리는 마디(모자 끝, 방울)는 따로 합친 노드(sway-0부터)로 매달고, 장면이 joints를 보고 찾아 흔든다(EOLLA-302).
-    static func node(_ outfit: PetOutfit, base: VoxelModel, size: PetOutfitSize = .medium) -> (node: SCNNode, joints: [PetSwayJoint])? {
+    // 옆으로 기운 조각은 flops를 보고 찾아, 돌아설 때 반대쪽으로 이어서 옮긴다(EOLLA-385).
+    static func node(_ outfit: PetOutfit, base: VoxelModel, size: PetOutfitSize = .medium) -> Made? {
         let key = "\(outfit.id)/\(base.id)/\(size.rawValue)"
-        if let ready = templates[key] { return ready.map { ($0.node.sceneCopy(), $0.joints) } }
-        let made: (node: SCNNode, joints: [PetSwayJoint])? = layout(outfit, base: base, scale: size.scale).map { shape, origin in
+        if let ready = templates[key] { return ready.map { ($0.node.sceneCopy(), $0.joints, $0.flops) } }
+        let made: Made? = layout(outfit, base: base, scale: size.scale).map { shape, origin in
             let node = assemble(shape, origin: origin, flatten: true)
             node.name = "outfit"
             node.enumerateHierarchy { child, _ in child.categoryBitMask = PetEffects.foodMask }
-            return (node, swayJoints(shape))
+            return (node, swayJoints(shape), flopParts(shape, origin: origin))
         }
         templates[key] = .some(made)
-        return made.map { ($0.node.sceneCopy(), $0.joints) }
+        return made.map { ($0.node.sceneCopy(), $0.joints, $0.flops) }
     }
 
-    private static var templates: [String: (node: SCNNode, joints: [PetSwayJoint])?] = [:]
+    typealias Made = (node: SCNNode, joints: [PetSwayJoint], flops: [PetFlopPart])
+    private static var templates: [String: Made?] = [:]
 
     // 아이템 그림(PetItemArtwork)에 쓰는 블록 노드. 흔들리는 마디도 쉴 때 자리에 같이 놓는다.
     static func blocksNode(_ outfit: PetOutfit, base: VoxelModel, scale: Float) -> SCNNode? {
@@ -343,8 +362,11 @@ enum PetOutfits {
     // 자세 모델로 따로 맞추는 모양인지. 걷기 자세는 머리가 몸 앞 위에 얹혀 턱 밑이 비어 있어서,
     // 앉은 모델로 맞춘 목줄이 턱 밑 허공에 막대처럼 떴다(2026-12-09 사용자 의견). 목줄은 걷기 모델로 맞춰 가슴 앞에 붙인다.
     // 들림 자세는 몸을 세워 앉은 자세처럼 머리 밑에 몸이 오므로 앉은 모델로 맞춘다.
-    static func fitsPose(_ outfit: PetOutfit, pose id: String) -> Bool {
-        outfit.shape == "collar" && id.hasSuffix("-walk")
+    // 잠 자세는 머리를 옆으로 눕히려고 머리 축이 볼 쪽 바닥에 있어서, 앉은 모델로 맞춘 모자와 안경이 머리 옆 허공에 떴다(EOLLA-378).
+    // 잘 때 머리를 등딱지에 넣는 거북은 잠 모델에 얼굴이 없다. 앉은 모델로 맞춰 머리가 들어간 자리에 그대로 걸쳐 둔다.
+    static func fitsPose(_ outfit: PetOutfit, pose: VoxelModel) -> Bool {
+        if outfit.shape == "collar" { return pose.id.hasSuffix("-walk") }
+        return pose.id.hasSuffix("-sleep") && pose.cells.contains { $0.part == "head" && $0.slot == "eye" }
     }
 
     private struct Block {
@@ -353,6 +375,8 @@ enum PetOutfits {
         var color: String
         // 붙은 마디. 0은 몸에 고정된 부분이고, 1부터는 Shape.joints의 그 번째 마디다.
         var joint = 0
+        // 치장 가운데 줄에서 옆으로 기운 만큼(EOLLA-385). 0이면 돌아서도 옮기지 않는다.
+        var flop: Float = 0
     }
 
     // 흔들리는 마디. pivot(모델 좌표)을 축으로 돈다. parent가 0이면 고정된 부분에, 아니면 그 번째 마디에 매달린다.
@@ -360,6 +384,9 @@ enum PetOutfits {
         var pivot: SIMD3<Float>
         var parent = 0
         let sway: PetSway
+        // 축이 치장 가운데 줄에서 옆으로 기운 만큼과, 반대쪽으로 넘어갈 때 가운데에서 올라가는 만큼.
+        var flop: Float = 0
+        var lift: Float = 0
     }
 
     private struct Shape {
@@ -368,8 +395,8 @@ enum PetOutfits {
 
         // anchor를 기준으로 키우고 줄인다. 머리에 얹힌 자리는 그대로다.
         func scaled(around anchor: SIMD3<Float>, by scale: Float) -> Shape {
-            Shape(blocks: blocks.map { Block(center: anchor + ($0.center - anchor) * scale, size: $0.size * scale, color: $0.color, joint: $0.joint) },
-                  joints: joints.map { Joint(pivot: anchor + ($0.pivot - anchor) * scale, parent: $0.parent, sway: $0.sway) })
+            Shape(blocks: blocks.map { Block(center: anchor + ($0.center - anchor) * scale, size: $0.size * scale, color: $0.color, joint: $0.joint, flop: $0.flop * scale) },
+                  joints: joints.map { Joint(pivot: anchor + ($0.pivot - anchor) * scale, parent: $0.parent, sway: $0.sway, flop: $0.flop * scale, lift: $0.lift * scale) })
         }
     }
 
@@ -410,6 +437,7 @@ enum PetOutfits {
 
     // 블록을 상자로 만든다. 같은 색은 재질 하나를 같이 쓰고, 조명은 받되 클릭 판정에서는 빠진다(맥북과 같은 foodMask).
     // 고정된 블록은 바탕 노드에, 마디의 블록은 마디 축에 놓은 노드(sway-0부터)에 단다. flatten이면 층마다 하나로 합쳐 그리기를 줄인다.
+    // 층의 축과 다르게 기운 블록은 합치지 않고, 가운데 줄에서 벗어난 만큼을 자리로 갖는 노드(flop-블록 번호)에 둔다(flopParts).
     private static func assemble(_ shape: Shape, origin: SIMD3<Float>, flatten: Bool) -> SCNNode {
         var materials: [String: SCNMaterial] = [:]
         func material(_ hex: String) -> SCNMaterial {
@@ -424,10 +452,9 @@ enum PetOutfits {
             materials[hex] = material
             return material
         }
-        func level(_ index: Int) -> SCNNode {
-            let anchor = index == 0 ? origin : shape.joints[index - 1].pivot
-            var group = SCNNode()
-            for block in shape.blocks where block.joint == index {
+        func merged(_ blocks: [Block], around anchor: SIMD3<Float>) -> SCNNode {
+            let group = SCNNode()
+            for block in blocks {
                 let box = SCNBox(width: CGFloat(block.size.x), height: CGFloat(block.size.y), length: CGFloat(block.size.z), chamferRadius: 0)
                 box.materials = [material(block.color)]
                 let node = SCNNode(geometry: box)
@@ -435,7 +462,19 @@ enum PetOutfits {
                 node.position = SCNVector3(local.x, local.y, local.z)
                 group.addChildNode(node)
             }
-            if flatten { group = group.flattenedClone() }
+            return flatten ? group.flattenedClone() : group
+        }
+        func level(_ index: Int) -> SCNNode {
+            let anchor = index == 0 ? origin : shape.joints[index - 1].pivot
+            let group = merged(shape.blocks.filter { $0.joint == index && slide($0, in: shape) == 0 }, around: anchor)
+            for (number, block) in shape.blocks.enumerated() where block.joint == index {
+                let offset = slide(block, in: shape)
+                guard offset != 0 else { continue }
+                let node = merged([block], around: anchor + [offset, 0, 0])
+                node.position.x = CGFloat(offset)
+                node.name = "flop-\(number)"
+                group.addChildNode(node)
+            }
             for (offset, joint) in shape.joints.enumerated() where joint.parent == index {
                 let child = level(offset + 1)
                 let at = joint.pivot - anchor
@@ -446,6 +485,25 @@ enum PetOutfits {
             return group
         }
         return level(0)
+    }
+
+    // 블록이 붙은 층의 축보다 옆으로 더 기운 만큼.
+    private static func slide(_ block: Block, in shape: Shape) -> Float {
+        block.flop - (block.joint == 0 ? 0 : shape.joints[block.joint - 1].flop)
+    }
+
+    // 돌아설 때 옆으로 옮겨 가는 조각들: 축보다 더 기운 블록(flop-)과, 부모보다 더 기운 마디(sway-). 이름과 자리는 assemble과 같다.
+    private static func flopParts(_ shape: Shape, origin: SIMD3<Float>) -> [PetFlopPart] {
+        let blocks = shape.blocks.enumerated().compactMap { number, block -> PetFlopPart? in
+            let offset = slide(block, in: shape)
+            return offset == 0 ? nil : PetFlopPart(name: "flop-\(number)", rest: [offset, 0, 0], offset: offset, lift: 0)
+        }
+        let joints = shape.joints.enumerated().compactMap { number, joint -> PetFlopPart? in
+            let parent = joint.parent == 0 ? nil : shape.joints[joint.parent - 1]
+            let offset = joint.flop - (parent?.flop ?? 0)
+            return offset == 0 ? nil : PetFlopPart(name: "sway-\(number)", rest: joint.pivot - (parent?.pivot ?? origin), offset: offset, lift: joint.lift)
+        }
+        return blocks + joints
     }
 
     // 마디마다 쉴 때 끝 자리를 마디 축 기준으로 측정한다. 그 마디와 그 아래 매달린 마디의 블록 부피 가운데다.
@@ -460,13 +518,15 @@ enum PetOutfits {
                     grew = true
                 }
             }
-            var sum = SIMD3<Float>.zero, mass: Float = 0
+            var sum = SIMD3<Float>.zero, flop: Float = 0, mass: Float = 0
             for block in shape.blocks where members.contains(block.joint) {
                 let volume = block.size.x * block.size.y * block.size.z
                 sum += block.center * volume
+                flop += block.flop * volume
                 mass += volume
             }
-            return PetSwayJoint(name: "sway-\(offset)", tip: mass > 0 ? sum / mass - joint.pivot : [0, 1, 0], sway: joint.sway)
+            guard mass > 0 else { return PetSwayJoint(name: "sway-\(offset)", tip: [0, 1, 0], sway: joint.sway) }
+            return PetSwayJoint(name: "sway-\(offset)", tip: sum / mass - joint.pivot, sway: joint.sway, flop: flop / mass - joint.flop)
         }
     }
 
@@ -506,6 +566,7 @@ enum PetOutfits {
     // 테두리 폭은 정수리(가운데 기둥) 높이와 한 칸 안팎으로 같은 기둥까지만 덮는다. 고양이 귀처럼 솟은 기둥은 모자 옆으로 나온다.
     // 그래도 머리 폭의 30%에서 38% 사이로 둔다. 너무 좁으면 볏이 있는 도마뱀에서 모자가 바늘처럼 보였다.
     // 첫 층 위를 축으로 위쪽 몸통이 흔들리고, 방울은 몸통 끝에 매달려 한 번 더 출렁인다(EOLLA-302).
+    // 층마다 옆으로 기운 만큼(flop)을 적어 두어, 펫이 돌아설 때 모자가 똑바로 섰다가 반대쪽으로 이어서 넘어간다(EOLLA-385).
     private static func santaHat(head: [VoxelModel.Cell], main: String, accent: String, scale: Float) -> Shape {
         let tops = columnTops(head)
         let minX = head.map { $0.p[0] - $0.s[0] / 2 }.min() ?? 0
@@ -541,7 +602,7 @@ enum PetOutfits {
             (0.84, 0.0, 0.0, 0.0, 1.0), (0.62, 1.0, 0.1, 0.12, 0.9), (0.42, 1.85, 0.28, 0.3, 0.8), (0.3, 2.35, 0.62, 0.5, 0.6),
         ]
         let unit = max(1.0, half * 0.55)
-        var tip = SIMD3<Float>(middle, brimTop, centerZ)
+        var tip = SIMD3<Float>(middle, brimTop, centerZ), peak = brimTop
         for (index, layer) in layers.enumerated() {
             let last = index == layers.count - 1
             let w = max(1, half * 2 * layer.width)
@@ -550,21 +611,24 @@ enum PetOutfits {
             let y = brimTop + unit * layer.rise + h / 2
             let x = middle - half * layer.side
             let z = centerZ - half * layer.back
-            var block = Block(center: [x, y, z], size: [w, h, d], color: last ? darker(main) : main, joint: index == 0 ? 0 : 1)
+            var block = Block(center: [x, y, z], size: [w, h, d], color: last ? darker(main) : main, joint: index == 0 ? 0 : 1, flop: x - middle)
             if index == 1 {
                 // 둘째 층 밑이 흔들리는 축이다. 기울어도 첫 층과 틈이 벌어지지 않게 아래로 늘려 첫 층 속에 묻는다(쉴 때는 보이지 않는다).
                 // 돌아설 때처럼 한계 각도까지 기울면 층 모서리가 0.6칸쯤 들리므로 4분의 1단만큼 묻는다.
-                shape.joints.append(Joint(pivot: [x, brimTop + unit * layer.rise, z], sway: santaBody))
+                shape.joints.append(Joint(pivot: [x, brimTop + unit * layer.rise, z], sway: santaBody, flop: x - middle))
                 block.center.y -= unit * 0.25
                 block.size.y += unit * 0.5
             }
             shape.blocks.append(block)
             tip = [x - w / 2, y, z]
+            peak = y + h / 2
         }
         // 방울은 꺾인 끝의 바깥에 매달려 아래로 처진다.
         let ball = max(1.1, half * 0.42)
-        shape.joints.append(Joint(pivot: tip, parent: 1, sway: santaBall))
-        shape.blocks.append(Block(center: [tip.x - ball * 0.2, tip.y - ball * 0.55, tip.z], size: [ball, ball, ball], color: accent, joint: 2))
+        let hang = SIMD3<Float>(tip.x - ball * 0.2, tip.y - ball * 0.55, tip.z)
+        // 넘어가는 가운데에서는 방울이 모자 꼭대기 위에 얹힌 높이까지 올라간다.
+        shape.joints.append(Joint(pivot: tip, parent: 1, sway: santaBall, flop: tip.x - middle, lift: peak + ball / 2 - hang.y))
+        shape.blocks.append(Block(center: hang, size: [ball, ball, ball], color: accent, joint: 2, flop: hang.x - middle))
         // 크기: 테두리 아래 가운데를 기준으로 키우고 줄인다. 머리에 얹힌 자리는 그대로다.
         return shape.scaled(around: [middle, brimBottom, centerZ], by: scale)
     }
