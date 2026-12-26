@@ -1133,6 +1133,19 @@ struct PetStateChecks {
                 precondition(plan.pose(at: plan.lead + plan.air * 0.5).open > 0, "날 때는 날개를 폄: \(stage)")
             }
         }
+        // 독수리가 맥북에 올라서서 자판을 밟는 박자(PetTread). 초당 그리는 장 수가 달라도 같고, 내려서면 아무것도 남지 않는다(Windows TreadTests와 같은 값).
+        for rate in [60, 30, 20] as [CGFloat] {
+            var tread = PetTread()
+            tread.takeOut(PetTread.Build(leg: 5, x: 2.7, z: 0.4, neck: 16), far: 8, near: 2, top: 0.96)
+            func strikes(_ seconds: CGFloat, _ pace: PetTread.Pace?) -> Int { (0..<Int(seconds * rate)).reduce(0) { count, _ in count + tread.advance(1 / rate, pace: pace) } }
+            precondition(strikes(2, nil) == 3 && tread.standing && tread.height == 0.96 && tread.place == 2, "뛰어올라 맥북 위에 섬: \(rate)")
+            let steady = Double(strikes(120, .steady)) / 120, fast = Double(strikes(120, .fast)) / 120
+            precondition((1.4...1.75).contains(steady) && (3.9...4.4).contains(fast), "밟는 박자: \(rate) \(steady) \(fast)")
+            _ = strikes(1, nil)
+            precondition(strikes(5, nil) == 0 && tread.pitch == 0 && tread.roll == 0 && tread.weight == 0, "치지 않으면 두 발을 딛고 섬: \(rate)")
+            tread.putAway()
+            precondition(strikes(2, nil) == 0 && !tread.active && tread.height == 0 && tread.shift == .zero && tread.feet.left == .zero, "맥북에서 내려섬: \(rate)")
+        }
         // 새가 쉬는 동안 하는 짓은 모두 길이가 있다. 독수리는 참새처럼 퍼덕이거나 짹짹거리거나 바닥을 쪼지 않는다.
         for name in PetSceneController.habits("bird-grown-sparrow") + PetSceneController.habits("bird-grown-eagle") where !["flutter", "stretch"].contains(name) {
             precondition(PetSceneController.quirkLength[name] != nil, "버릇 길이 없음: \(name)")
@@ -1187,7 +1200,7 @@ struct PetStateChecks {
             }
             box.removePersistentDomain(forName: suite)
         }
-        print("Passed: bird flight and voice")
+        print("Passed: bird flight, stomping and voice")
         // EOLLA-45: 자리가 꽉 차면 새 알은 오지 않고 나중에 다시 주지도 않는다. 꼬마가 되어도 오지 않고, 어른이 되면 자리가 비어 온다.
         do {
             let suite = "eolla.checks.full-slots"
