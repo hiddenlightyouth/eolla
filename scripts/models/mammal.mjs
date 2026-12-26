@@ -112,7 +112,8 @@ export function cloud(b, H, t, o = {}) {
     b.half(Math.cos(a) * (ex + 0.25), y, cz + 0.5, [1.2, 1.2, 2.4], low ? chest : tip, 'head')
     b.extras[b.extras.length - 1].fluff = true
     const fx = Math.cos(a) * (H.x + 0.9), fy = (H.y0 + H.y1) / 2 + Math.sin(a) * ((H.y1 - H.y0) / 2 + 0.9)
-    if (fy < Math.min(yTop, H.y1 + 3) - 0.5 && !o.top) { b.half(fx, fy, H.z1 + 0.3, [1.1, 1.1, 0.6], low ? chest : tip, 'head'); b.extras[b.extras.length - 1].fluff = true }
+    // 턱 밑 털끝은 밝은 가슴 털 앞에 놓이므로 늘 배 색이다. 갈기 색(chest)을 따르던 차우차우는 턱 밑에 갈색 네모 둘이 보였다(EOLLA-382).
+    if (fy < Math.min(yTop, H.y1 + 3) - 0.5 && !o.top) { b.half(fx, fy, H.z1 + 0.3, [1.1, 1.1, 0.6], fy < H.y0 ? 'belly' : low ? chest : tip, 'head'); b.extras[b.extras.length - 1].fluff = true }
   }
 }
 
