@@ -2,7 +2,12 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-26. 알이 깰 때 속에 떠 있던 눈을 빼고, 배고프거나 목마를 때 뜨는 생각 풍선을 줄였다(EOLLA-390, EOLLA-391). 저장 형식과 종, 품종, 색, 모습 id는 바뀌지 않았다. 확인한 것은 [pet-development.md](pet-development.md)의 "2026-12-26 알 속 눈 빼기와 생각 풍선 줄이기"에 있다.
+> 마지막 갱신 2026-12-27. 펫을 들어 올리거나 다음 단계로 자라는 순간 몸이 튀던 것을 고쳤다(EOLLA-392). 저장 형식, 리소스와 종, 품종, 색, 모습 id는 바뀌지 않았다. 까닭과 측정값은 [pet-development.md](pet-development.md)의 "2026-12-27 들어 올릴 때 튀던 몸"에 있다.
+> 1. 모델이 바뀌는 순간 새 머리를 노드 값으로 측정해 앞 머리 자리에 맞춘다(`PetSceneController.headPoint(drawn:)`, `keepHead`). 전에는 아직 그리지 않은 머리를 `presentation`으로 측정해 아기와 꼬마의 몸이 위로 최대 11칸 튀었다.
+> 2. 앞 머리 자리는 프레임마다 처음 온 갱신이 몸을 바꾸기 전에 적어 둔다(`seenHead`). 한 프레임에 갱신이 두 번 와도 같은 자리를 쓴다. 먹으러 가던 펫을 들어 올릴 때 창에 넘긴 거리를 두 번 옮기지 않는다(`headTarget`).
+> 3. 들림 자세가 없는 거북과 물범은 걷던 모델 그대로 들리므로, 모델이 바뀌지 않아도 들리는 순간 머리를 맞춘다.
+
+> 이전 갱신 2026-12-26. 알이 깰 때 속에 떠 있던 눈을 빼고, 배고프거나 목마를 때 뜨는 생각 풍선을 줄였다(EOLLA-390, EOLLA-391). 저장 형식과 종, 품종, 색, 모습 id는 바뀌지 않았다. 확인한 것은 [pet-development.md](pet-development.md)의 "2026-12-26 알 속 눈 빼기와 생각 풍선 줄이기"에 있다.
 > 1. 알 모델의 속(`peek`)에서 눈 두 개를 뺐다(`pet-models.json`에서 알 하나만 바뀜). 뚜껑이 열리면 어두운 속만 보인다. 뚜껑이 뜨는 순간 금(`crack`, `crack2`)도 지운다(`PetSceneController.hatch`). 전에는 금이 허공에 떠 있었다.
 > 2. 생각 풍선 폭이 펫 크기 100%에서 약 51pt에서 30pt로, 아기는 약 38pt에서 27pt로 작아졌다(`showThought`, `thoughtSpot`).
 
@@ -235,7 +240,7 @@
 | `scripts/models/seaTurtle.mjs`, `scripts/models/species/turtle.mjs`, `eolla/Resources/turtle.family.json` | 거북 종족(1.2.0 공개). 무료 대모거북과 육지거북, 유료 숲 정원 거북(`dev.hidly.eolla.breed.forest`)과 산호 정원 거북(`dev.hidly.eolla.breed.coral`). 공용 몸(`seaTurtle.mjs`)이 머리, 목, 얼굴, 구멍과 쉬기, 헤엄, 잠 자세를 만들고 종 파일은 등딱지, 지느러미만 정한다 앱은 헤엄 걸음(`gait: swim`)과 거품 버릇을 쓴다 |
 | `scripts/food-models.mjs` | 음식 블록 모델 생성기 |
 | `scripts/render/christmas-tree.py` | 이벤트 겨울 테마의 크리스마스 나무 그림(`Assets.xcassets/ChristmasTree.imageset`)을 만든다 |
-| `scripts/check-pet-hit-testing.swift` | 모든 모델(`PetSceneController.modelIDs`, 지금 260개)의 표면 판정, 투명 여백, 숨긴 모델, 효과와 먹이의 클릭 제외 검증 |
+| `scripts/check-pet-hit-testing.swift` | 모든 모델(`PetSceneController.modelIDs`, 지금 260개)의 표면 판정, 투명 여백, 숨긴 모델, 효과와 먹이의 클릭 제외, 알의 부위, 들어 올리거나 자라는 순간의 머리 자리 검증 |
 | `scripts/fixtures/test-turtle.family.json` | 데이터만으로 새 종족이 들어오는지 확인하는 시험용 종족(앱에는 넣지 않음) |
 | `scripts/check-pet-state.swift` | 별도 임시 저장소를 쓰는 성장, 저장, 먹이, 날씨 분류, 지운 장소 기록 정리 검증 프로그램 |
 | `LICENSE` | 저장소 라이선스. 보기만 허용하고 모든 권리를 보유한다(사용자 결정, 2026-12-21, EOLLA-352). Pretendard는 원래 라이선스(OFL)를 따른다 |
