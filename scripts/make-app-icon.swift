@@ -19,7 +19,7 @@ struct AppIconMaker {
         guard let cap = controller.scene.rootNode.childNode(withName: "cap", recursively: true), let egg = cap.parent else {
             fatalError("알 모델에 cap 부위가 필요합니다")
         }
-        // 부화 연출의 눈 대신 아기 머리를 넣는다. 알 속은 어두운 판으로 가린다.
+        // 부화 연출의 속과 금을 숨기고 아기 머리를 넣는다. 알 속은 어두운 판으로 가린다.
         for name in ["peek", "crack", "crack2"] { egg.childNode(withName: name, recursively: false)?.isHidden = true }
         let tint = PetTint(color, coat: PetSceneController.model(modelID)?.coat)
         let inside = SCNNode(geometry: SCNBox(width: 9, height: 0.1, length: 9, chamferRadius: 0))

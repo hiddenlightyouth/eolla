@@ -61,6 +61,13 @@ struct PetHitChecks {
         precondition(controller.effects.hasThought && drooping(), "깨어나면 다시 생각 풍선과 시무룩한 눈")
         controller.update(modelID: "baby", color: "grove", mood: .idle, reduced: true)
         precondition(!controller.effects.hasThought && !drooping(), "돌본 뒤 생각 풍선과 시무룩한 눈 없음")
+        // 알이 깨면 뚜껑이 열려 어두운 속만 보인다. 속에 눈을 두면 알에 눈이 붙은 것처럼 보이고, 금을 남기면 허공에 뜬다(EOLLA-390).
+        precondition(PetSceneController.model("egg")?.cells.contains { $0.slot == "eye" } == false, "알에 눈 없음")
+        func shows(_ part: String) -> Bool { controller.scene.rootNode.childNode(withName: part, recursively: true)?.isHidden == false }
+        controller.update(modelID: "egg", color: "grove", mood: .idle, reduced: true, egg: .ready)
+        precondition(shows("crack") && shows("crack2") && !shows("peek"), "깰 준비가 된 알은 금만 보임")
+        controller.update(modelID: "egg", color: "grove", mood: .idle, reduced: true, egg: .hatching)
+        precondition(!shows("crack") && !shows("crack2") && shows("peek"), "열린 알은 금 없이 속만 보임")
         // 관리 화면은 기분만 바뀔 때 카메라 측정을 반복하지 않는다.
         let display = PetSceneController()
         display.displayOnly = true
