@@ -1345,6 +1345,9 @@ final class PetSceneController {
     // 다 넘겼을 때 꼬리를 돌리는 각도. 꼬리 가운데가 몸 바로 뒤에 오게 모델마다 정한다(rebuild).
     // 전에는 모든 모델이 90도였는데, 앞까지 감싼 고양이 꼬리는 덜 넘어가 거울상을 바꾸는 순간 꼬리 끝이 옆으로 튀었다.
     private var tuckSpan: CGFloat = .pi / 2
+    // 앉은 꼬리를 다 넘겼을 때 줄이는 정도. 제 크기로는 옆으로 휜 고양이 꼬리와 푸들 꼬리가 몸 뒤에서 몸 옆으로 조금 나와,
+    // 거울상을 바꾸는 한 프레임에 나온 자리가 반대쪽으로 바뀌었다(EOLLA-383). 70%로 그리면 몸에 가려진다.
+    private static let tuckShrink: CGFloat = 0.3
     // 자세를 잇는 동안 꼬리가 옆과 뒤 사이를 도는 중이면 걷기와 잠 모델도 꼬리를 넘긴 뒤에 바꾼다(beginMorph).
     // 앉았다 일어나 반대쪽으로 걸을 때 아직 옆으로 뻗은 꼬리가 거울상과 함께 반대쪽으로 80px 넘게 튀었다.
     // 몸 가운데 줄에 있는 꼬리(넘길 각도 0)는 넘기지 않고 바로 바꾼다. 기다리면 정면에서 괜히 멈칫한다.
@@ -1405,7 +1408,12 @@ final class PetSceneController {
     }
 
     private func tuckTail() {
-        guard tuck > 0, let tail = parts["tail"] else { return }
+        guard let tail = parts["tail"] else { return }
+        if tuckSpan != 0 {
+            let size = tailSize * (1 - Self.tuckShrink * tuck)
+            Self.resize(tail, to: SCNVector3(size, size, size))
+        }
+        guard tuck > 0 else { return }
         tuckApplied = tuck * tuckSpan
         tail.eulerAngles.y += tuckApplied
     }
@@ -3356,12 +3364,13 @@ final class PetSceneController {
         abs(v.x) < 0.75
     }
 
-    // 꼬리 가운데를 몸 바로 뒤(-z)로 보내는 옆 방향 회전. 뒤쪽으로 돌아가며, 몸을 뚫지 않게 2.4라디안까지만 돈다.
+    // 꼬리 가운데를 몸 바로 뒤(-z)로 보내는 옆 방향 회전. 뒤쪽으로 돌아간다.
     // 가운데 줄에 있는 꼬리는 돌리지 않는다. 등에 말아 올린 꼬리(비숑, 포메라니안)는 가운데가 앞쪽이라 전에는 반 바퀴 가까이 돌았다.
+    // 전에는 2.4라디안까지만 돌려서, 발 앞까지 감은 러시안블루 꼬리가 몸 바로 뒤에 못 미친 채 거울상이 바뀌어 반대쪽으로 튀었다(EOLLA-383).
     private static func tuckAngle(_ center: SIMD3<Float>) -> Float {
         guard !centered(center) else { return 0 }
         let side = sideYaw(center)
-        return side >= 0 ? min(2.4, .pi - side) : max(-2.4, -.pi - side)
+        return side >= 0 ? .pi - side : -.pi - side
     }
 
     private static func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {
