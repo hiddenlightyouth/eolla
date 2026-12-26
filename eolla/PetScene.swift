@@ -813,6 +813,8 @@ final class PetSceneController {
     // 꼬리가 떨어진 사이에 다른 종족 친구로 바꾸면 그 친구의 꼬리는 그대로 보인다.
     private static var tailGoneAt: CFTimeInterval?
     private static let tailRegrow: CFTimeInterval = 60
+    // 이 장면의 꼬리가 자란 크기(1이면 다 자랐다). 다시 자라는 중이면 작다(applyTail).
+    private var tailSize: CGFloat = 1
     private var shakes: [CFTimeInterval] = []
     private var shedsTail: Bool { keySheds }
     // 디버그 패널에서 꼬리를 떨어뜨리거나 바로 다시 자라게 한다.
@@ -1178,10 +1180,16 @@ final class PetSceneController {
     }
 
     // 떨어진 꼬리는 숨기고, 다시 자랄 때는 작게 시작해 커진다.
+    // 먼저 다 자란 화면이 tailGoneAt을 지우므로, 그때 숨었거나 자라던 다른 화면의 꼬리도 제 크기로 되돌린다.
+    // 전에는 숨은 꼬리만 되돌려서 자라던 꼬리가 작은 채로 남았다(EOLLA-386).
     private func applyTail(_ now: CFTimeInterval) {
         guard let tail = parts["tail"] else { return }
         guard shedsTail, let gone = Self.tailGoneAt else {
-            if tail.isHidden { tail.isHidden = false; tail.scale = SCNVector3(1, 1, 1) }
+            if tail.isHidden || tailSize != 1 {
+                tail.isHidden = false
+                tail.scale = SCNVector3(1, 1, 1)
+                tailSize = 1
+            }
             return
         }
         let grown = CGFloat(now - gone - Self.tailRegrow)
@@ -1189,8 +1197,11 @@ final class PetSceneController {
             tail.isHidden = true
         } else {
             let k = min(1, grown / 1.5)
+            // 프레임 구동이 없는 화면(움직임 줄이기, 그림)은 자라는 중간 크기로 멈추므로 다 자란 크기로 보인다.
+            let size = driving ? 0.05 + 0.95 * k : 1
             tail.isHidden = false
-            tail.scale = SCNVector3(0.05 + 0.95 * k, 0.05 + 0.95 * k, 0.05 + 0.95 * k)
+            tail.scale = SCNVector3(size, size, size)
+            tailSize = size
             if k >= 1 { Self.tailGoneAt = nil }
         }
     }
