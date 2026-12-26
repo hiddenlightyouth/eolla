@@ -101,11 +101,11 @@ for (const m of models.filter(m => m.id.endsWith('-hold'))) {
   const span = (k) => Math.max(...body.map(c => c.p[k] + c.s[k] / 2)) - Math.min(...body.map(c => c.p[k] - c.s[k] / 2))
   if (span(2) <= span(0)) throw new Error(`${m.id}: 들림 몸통 세로(${span(2)})가 가로(${span(0)})보다 길지 않다`)
 }
-// 검사: 고양이, 강아지, 도마뱀의 앉은 머리에서 귀와 귀 끝 털이 떨어져 있지 않아야 한다. 푸들 귀와 아기 메인쿤 귀 끝 털이 떠 있던 적이 있다(EOLLA-354).
-// 코는 주둥이 앞에 얇게 띄워 붙이고, 턱 아래 털끝은 앉은 몸통에 묻히므로 뺀다.
+// 검사: 고양이, 강아지, 도마뱀의 앉은 머리에서 귀, 귀 끝 털, 코가 떨어져 있지 않아야 한다. 푸들 귀와 아기 메인쿤 귀 끝 털이 떠 있던 적이 있다(EOLLA-354).
+// 코를 빼고 검사하던 때는 강아지 다섯 품종의 코가 주둥이에서 반 칸 떨어진 것을 놓쳤다(EOLLA-380). 턱 아래 털끝은 앉은 몸통에 묻히므로 뺀다.
 for (const m of models.filter(m => !/^(egg|turtle|seal)/.test(m.id) && !/-(walk|sleep|hold)$/.test(m.id))) {
   const chin = SPECIES.find(s => s.id === m.id).o.head.y0
-  const head = m.cells.filter(c => c.part === 'head' && !['eye', 'nose'].includes(c.slot) && c.p[1] >= chin)
+  const head = m.cells.filter(c => c.part === 'head' && c.slot !== 'eye' && c.p[1] >= chin)
   const joined = new Set([head[0]]), todo = [head[0]]
   while (todo.length) {
     const a = todo.pop()
