@@ -705,6 +705,36 @@ struct PetSpring {
     }
 }
 
+// 0에서 1 사이를 정한 시간에 오가는 세기. 멈춰 있다 출발하면 처음과 끝이 부드럽다(smoothstep).
+// 가던 중에 되돌리면 그때 값과 빠르기에서 이어 돌아선다. 빠르기를 버리면 한 프레임에 얼어붙거나 뒤로 꺾여 튄다(EOLLA-355).
+struct PetBlend {
+    private(set) var value: CGFloat = 0
+    private var speed: CGFloat = 0
+    private var goal: CGFloat = 0
+    // 방향을 바꾼 때의 값과 빠르기
+    private(set) var from: (value: CGFloat, speed: CGFloat) = (0, 0)
+    private var x: CGFloat = 1
+
+    mutating func step(to goal: CGFloat, seconds: CGFloat, dt: CGFloat) {
+        if goal != self.goal {
+            self.goal = goal
+            from = (value, speed)
+            x = 0
+        }
+        guard x < 1, dt > 0 else { return }
+        let before = value
+        x = min(1, x + dt / seconds)
+        value = min(1, max(0, Self.curve(from.value, to: goal, speed: from.speed * seconds, x)))
+        speed = x < 1 ? (value - before) / dt : 0
+    }
+
+    // from에서 goal까지 가는 길. x는 지난 시간의 비율(0에서 1), speed는 출발할 때의 빠르기(걸릴 시간 동안 갈 거리)다.
+    static func curve(_ from: CGFloat, to goal: CGFloat, speed: CGFloat, _ x: CGFloat) -> CGFloat {
+        let u = min(1, max(0, x))
+        return from + (goal - from) * u * u * (3 - 2 * u) + speed * u * (1 - u) * (1 - u)
+    }
+}
+
 // 아직 손으로 보여 주지 않은 키 수. 몰아 치면 잠깐 밀렸다가 따라잡는다.
 // 셋까지만 쌓아 손이 자판보다 0.2초 넘게 늦지 않게 한다.
 struct PetDeskKeys {

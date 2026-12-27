@@ -640,13 +640,15 @@ final class PetSceneController {
     private var deskMotion: PetDeskMotion?
     private var deskAt: CFTimeInterval = 0
     // 펴 둔 책상과 의자 높이. 접는 동안에는 desk가 먼저 비어 따로 들고 있는다(stepSeat).
-    private var seat: (node: SCNNode, height: CGFloat)?
-    // 책상과 의자의 크기(0에서 1), 접기 시작하는 때와 걸리는 시간과 그때의 크기, 의자가 없어진 뒤 떠 있는 높이와 떨어지는 속도.
+    private var seat: (desk: PetDesk, height: CGFloat)?
+    // 책상과 의자의 크기(0에서 1)와 빠르기, 줄이기 시작하는 때와 걸리는 시간과 그때의 크기와 빠르기(아직이면 nil), 의자가 없어진 뒤 떠 있는 높이와 떨어지는 속도.
     private var seatGrow = PetSpring()
-    private var seatFold: (at: CFTimeInterval, seconds: CGFloat, from: CGFloat)?
+    private var seatFold: (at: CFTimeInterval, seconds: CGFloat, from: PetSpring?)?
     private var seatRest: (height: CGFloat, speed: CGFloat) = (0, 0)
-    // 책상 자세의 세기(0에서 1). 책상을 펴고 접을 때 고개와 팔을 이만큼 섞어 옮긴다. 마지막 팔 길이는 접을 때 이어서 되돌린다.
-    private var deskRamp: CGFloat = 0
+    // 책상 자세의 세기(0에서 1). 책상을 펴고 접을 때 고개와 팔을 이만큼 섞어 옮긴다. 마지막 팔 각도와 길이는 접을 때 이어서 되돌린다.
+    // 펴다가 접거나 접다가 다시 펴면 그때 세기(deskHold.from)와 자세에서 이어 간다. 전에는 다시 펴면 0에서 시작해 거북의 든 머리가 2칸, 앞발이 6칸 튀었고,
+    // 펴다가 접으면 앞발이 자판 쪽으로 1칸 나갔다 돌아왔다(2026-12-27 측정).
+    private var deskHold = PetBlend()
     private var deskFrom: (head: SCNVector3, armL: simd_quatf, armR: simd_quatf) = (SCNVector3Zero, simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), simd_quatf(ix: 0, iy: 0, iz: 0, r: 1))
     private var deskScale: (left: SIMD3<Float>, right: SIMD3<Float>) = (SIMD3(repeating: 1), SIMD3(repeating: 1))
     private var deskTurn = (left: simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), right: simd_quatf(ix: 0, iy: 0, iz: 0, r: 1))
@@ -1364,10 +1366,11 @@ final class PetSceneController {
     // 화면에서 보고 있는 쪽(오른쪽 1, 왼쪽 -1).
     private var seenSide: CGFloat { mirrors ? mirrorSide : turn.eulerAngles.y < 0 ? -1 : 1 }
     private var mirrorSide: CGFloat = 1
-    // 꼬리를 넘긴 정도(0에서 1). tuckRamp가 일정한 빠르기로 오가고 tuck은 그 처음과 끝을 부드럽게 한 값이다.
+    // 꼬리를 넘긴 정도(0에서 1). 넘기다가 되돌리거나 내밀다가 다시 넘기면 그때 빠르기에서 이어 돌아선다(PetBlend).
+    // 전에는 한 프레임에 방향이 뒤집혀 꼬리 끝이 1칸 넘게 나갔다 돌아왔다(2026-12-27 측정).
     // 전에는 목표로 지수처럼 다가가 첫 프레임에 40도 가까이 돌았고, 85%만 넘긴 채 거울상을 바꿔 꼬리 끝이 40px쯤 튀었다(2026-12-09 측정).
-    private var tuck: CGFloat = 0
-    private var tuckRamp: CGFloat = 0
+    private var tucking = PetBlend()
+    private var tuck: CGFloat { tucking.value }
     private var tuckApplied: CGFloat = 0
     // 꼬리를 넘기는 시간과 다시 내미는 시간(초).
     static let tuckIn: CGFloat = 0.25
@@ -1403,7 +1406,7 @@ final class PetSceneController {
             // 몸 바로 뒤로 간 꼬리는 거울상을 바꿔도 같은 자리이고, 정면을 보는 몸에 가려 거의 보이지 않는다.
             let turning = (want < -0.10 && mirrorSide > 0) || (want > 0.10 && mirrorSide < 0)
             if side != mirrorSide {
-                if tuckRamp >= 1 {
+                if tuck >= 1 {
                     mirrorSide = side
                 } else if holds {
                     let limit: CGFloat = mirrorSide > 0 ? -0.10 : 0.10
@@ -1413,13 +1416,10 @@ final class PetSceneController {
                 }
             }
             let target: CGFloat = turning || side != mirrorSide ? 1 : 0
-            if tuckRamp < target { tuckRamp = min(target, tuckRamp + dt / Self.tuckIn) }
-            if tuckRamp > target { tuckRamp = max(target, tuckRamp - dt / Self.tuckOut) }
-            tuck = tuckRamp * tuckRamp * (3 - 2 * tuckRamp)
+            tucking.step(to: target, seconds: target > 0 ? Self.tuckIn : Self.tuckOut, dt: dt)
         } else {
             mirrorSide = side
-            tuckRamp = 0
-            tuck = 0
+            tucking = PetBlend()
         }
         if turn.scale.x != mirrorSide {
             // 걷는 중에 거울상을 바꾸면 왼발과 오른발이 서로 바뀌어 디디던 발과 비튼 몸이 한 프레임에 반대로 튀었다.
@@ -1846,19 +1846,19 @@ final class PetSceneController {
             puff = sitPose(now, t: t, dt: dt, dozing: asleep, resume: resume, wantYaw: &wantYaw)
         }
         // 책상을 접은 뒤 늘이거나 줄인 팔과 든 머리를 되돌린다. 앉은 자세(sitPose)가 아닌 몸도 되돌리도록 여기서 한다.
-        if desk == nil, deskRamp > 0 {
-            deskRamp = max(0, deskRamp - dt / 0.25)
-            let w = Float(Self.smoothstep(deskRamp)), one = SIMD3<Float>(repeating: 1)
+        if desk == nil, deskHold.value > 0 {
+            deskHold.step(to: 0, seconds: 0.25, dt: dt)
+            let w = Float(deskHold.value), one = SIMD3<Float>(repeating: 1), left = w / Float(deskHold.from.value)
             parts["armL"]?.simdScale = simd_mix(one, deskScale.left, SIMD3(repeating: w))
             parts["armR"]?.simdScale = simd_mix(one, deskScale.right, SIMD3(repeating: w))
             // 치던 팔을 천천히 떼기 시작한다. 바탕 자세로 바로 옮기면 첫 프레임이 가장 빨라 든 발이 3칸 넘게 튀었다.
             if sitPosing {
                 for (name, turn) in [("armL", deskTurn.left), ("armR", deskTurn.right)] {
-                    if let node = parts[name], !node.hasActions { node.simdOrientation = simd_slerp(node.simdOrientation, turn, w) }
+                    if let node = parts[name], !node.hasActions { node.simdOrientation = simd_slerp(node.simdOrientation, turn, left) }
                 }
             }
-            raiseHead(Self.smoothstep(deskRamp))
-            if deskRamp > 0 { placePaws(w) } else { joinPaws() }
+            raiseHead(deskHold.value)
+            if w > 0 { placePaws(w) } else { joinPaws() }
         }
         // 걷거나 들리거나 잠 모델로 바뀌면 버릇을 바로 끝낸다. 그때는 다른 자세나 새 모델이 몸을 맡는다.
         // 쓰다듬기, 책상, 졸기로 끊길 때는 sitPose가 0.25초에 걸쳐 거둔다.
@@ -3657,7 +3657,7 @@ final class PetSceneController {
         let base = Self.baseID(id)
         if built.keys.contains(where: { !Self.samePet($0, base) }) { built = built.filter { Self.samePet($0.key, base) } }
         parts = assemble(model, on: body)
-        deskRamp = 0
+        deskHold = PetBlend()
         joinPaws()
         deskRaise = 0
         deskShift = (.zero, .zero)
@@ -3990,17 +3990,17 @@ final class PetSceneController {
             if fresh || !workPosing {
                 // 책상을 막 폈으면 지금 고개와 팔에서 자판으로 옮긴다.
                 deskFrom = (head?.eulerAngles ?? SCNVector3Zero, armL?.simdOrientation ?? deskFrom.armL, armR?.simdOrientation ?? deskFrom.armR)
-                deskRamp = 0
             }
             workPosing = true
             readKeys(now)
             watchKeys()
-            if now - deskAt > 0.05 { deskRamp = min(1, deskRamp + dt / 0.3) }
+            // 처음 0.05초는 기다린다. 접던 중이었으면 멈추지 않고 바로 이어 간다.
+            deskHold.step(to: 1, seconds: 0.3, dt: deskHold.value > 0 || now - deskAt > 0.05 ? dt : 0)
             if let pose = deskMotion?.step(now, dt: dt, dozing: working == .dozing, calm: livePetting) {
                 var shown = pose
                 let lean = SCNVector3(-0.06, 0, (0.2 + sin(t * 3.2) * 0.06) * poseSide)
                 shown.head = Self.mix(pose.head, lean, pet)
-                applyDesk(shown, weight: Self.smoothstep(deskRamp))
+                applyDesk(shown, weight: deskHold.value)
                 workLift = pose.lift
                 workLean = SCNVector3(pose.lean.x * (1 - pet), 0, pose.lean.z * (1 - pet))
                 workTail = pose.tail * (1 - pet)
@@ -4008,7 +4008,7 @@ final class PetSceneController {
                 if pose.blink, now > shutUntil + 0.8 { shutUntil = now + 0.12; blinkAt = max(blinkAt, now + 2) }
             }
             desk?.stepLid(dt: dt)
-            deskActive = deskRamp < 1 || deskMotion?.isActive(at: now) == true
+            deskActive = deskHold.value < 1 || deskMotion?.isActive(at: now) == true
             deskGazing = deskMotion?.isGazing(at: now) == true
             headRest = head?.eulerAngles ?? headRest
             headExtra = SCNVector3Zero
@@ -4269,12 +4269,12 @@ final class PetSceneController {
             node.removeAllAnimations()
             if !soft { node.eulerAngles = SCNVector3Zero }
             // 책상 앞에서 맞춘 팔 길이는 sitPose가 정한다. 여기서 되돌리면 기분이 바뀔 때마다 팔이 한 프레임 길어졌다 줄었다.
-            if soft, deskRamp > 0, name == "armL" || name == "armR" { continue }
+            if soft, deskHold.value > 0, name == "armL" || name == "armR" { continue }
             // 꼬리의 크기도 tuckTail이 프레임마다 정한다. 여기서 되돌리면 돌아앉는 중에 책상을 켜거나 기분이 바뀔 때 줄여 넘기던 꼬리가 한 프레임 커졌다 줄었다.
             if soft, name == "tail" { continue }
             node.scale = SCNVector3(1, 1, 1)
             // 책상 앞에서 든 머리도 sitPose나 restPose가 내린다.
-            if soft, deskRamp > 0, deskRaise > 0, name == "head" { continue }
+            if soft, deskHold.value > 0, deskRaise > 0, name == "head" { continue }
             if let base = basePositions[name] { node.position = base }
         }
         glow.light?.removeAllAnimations()
@@ -4317,7 +4317,7 @@ final class PetSceneController {
         let angles = names.reduce(into: [String: SCNVector3]()) { $0[$1] = parts[$1]?.eulerAngles }
         let lifted = body.position.y, tilted = body.eulerAngles
         // 책상 앞에서 옮긴 어깨, 든 머리, 늘인 팔도 지금 값에서 내린다. resetPose가 되돌린 뒤에 읽으면 먹이를 받는 프레임에 앞발이 6칸까지 튀었다.
-        let desked = deskRamp > 0 ? ["armL", "armR", "head"].compactMap { name in parts[name].map { (name, $0, $0.position, $0.simdScale) } } : []
+        let desked = deskHold.value > 0 ? ["armL", "armR", "head"].compactMap { name in parts[name].map { (name, $0, $0.position, $0.simdScale) } } : []
         // 돌아앉느라 꼬리를 넘기던 중이면 넘긴 만큼은 빼고 내린 뒤 다시 얹는다. 전에는 넘긴 각도에 한 번 더 더해져
         // 돌아앉다가 먹이를 받으면 꼬리가 한 프레임에 2라디안까지 튀었다(EOLLA-367).
         resetPose()
@@ -4326,7 +4326,7 @@ final class PetSceneController {
             return action
         }
         if !desked.isEmpty {
-            deskRamp = 0
+            deskHold = PetBlend()
             joinPaws()
             for (name, node, place, size) in desked {
                 node.position = place
@@ -5019,11 +5019,17 @@ final class PetSceneController {
         // 모델은 가운데를 맞추려고 옆으로 옮겨 두므로(assemble) 책상도 같이 옮긴다.
         item.node.position.x += body.position.x
         turn.addChildNode(item.node)
-        // 접던 책상이 남아 있으면 그 크기와 높이에서 이어 편다.
-        seat?.node.removeFromParentNode()
-        seat = (item.node, CGFloat(plan.chair))
+        // 접던 책상이 남아 있으면 그 크기와 높이, 뚜껑과 불빛에서 이어 편다. 전에는 열려 있던 뚜껑이 한 프레임에 완전히 닫혔다(2026-12-27 측정).
+        let left = seat?.desk, hold = left == nil ? 0.2 : 0
+        if let left {
+            item.lid.eulerAngles.x = left.lid.presentation.eulerAngles.x
+            item.light.light?.intensity = left.light.light?.intensity ?? 0
+            left.node.removeFromParentNode()
+        }
+        seat = (item, CGFloat(plan.chair))
         seatFold = nil
-        splitPaws(plan)
+        // 접다가 다시 펴면 아직 떼어 둔 앞발을 그대로 쓴다.
+        if deskHold.value == 0 || paws.isEmpty { splitPaws(plan) }
         guard !reduced, !instant else {
             settleSeat()
             item.lid.eulerAngles.x = PetDesk.open
@@ -5034,8 +5040,8 @@ final class PetSceneController {
         placeSeat()
         let lift = SCNAction.rotateTo(x: PetDesk.open, y: 0, z: 0, duration: 0.45)
         lift.timingFunction = PetSpring.curve(response: 0.34, bounce: 0.2, seconds: 0.45)
-        item.lid.runAction(.sequence([.wait(duration: wait + 0.2), lift]))
-        if liveWork != .dozing { item.shine(true, seconds: 0.3, after: wait + 0.35) }
+        item.lid.runAction(.sequence([.wait(duration: wait + hold), lift]))
+        if liveWork != .dozing { item.shine(true, seconds: 0.3, after: wait + hold + 0.15) }
     }
 
     // 책상과 의자가 바닥에서 커지고 줄어드는 만큼 펫도 같은 프레임에 같은 값으로 오르내린다. 따로 움직이면 몸이 의자에서 뜨거나 파묻힌다.
@@ -5043,9 +5049,13 @@ final class PetSceneController {
     private func stepSeat(_ now: CFTimeInterval, dt: CGFloat) {
         // 책상을 만드는 프레임은 오래 걸릴 때가 있어 한 장에 1/30초까지만 나아간다.
         let step = min(dt, 1.0 / 30)
-        if let fold = seatFold {
-            let x = CGFloat(now - fold.at) / fold.seconds
-            seatGrow.value = fold.from * (1 - Self.smoothstep(x))
+        // 커지던 중에 접으면 손을 떼고 뚜껑을 닫는 동안 마저 커지고, 줄이기 시작할 때의 크기와 빠르기에서 이어 줄인다.
+        // 전에는 접는 순간 크기를 얼려, 막 나타난 책상 조각이 한 프레임에 1.3칸 튀어나와 멈춰 있었다(2026-12-27 측정).
+        if let fold = seatFold, fold.from != nil || now >= fold.at {
+            let from = fold.from ?? seatGrow, before = seatGrow.value, x = CGFloat(now - fold.at) / fold.seconds
+            seatFold?.from = from
+            seatGrow.value = max(0, PetBlend.curve(from.value, to: 0, speed: from.velocity * fold.seconds, x))
+            if step > 0 { seatGrow.velocity = (seatGrow.value - before) / step }
             if x >= 1 { clearSeat() }
         } else if seat != nil, now >= deskAt, seatGrow.value != 1 {
             // 한 번에 이어진 스프링으로 편다. 커졌다 줄이는 두 동작을 이으면 그 사이에 한 번 멈칫한다.
@@ -5064,8 +5074,8 @@ final class PetSceneController {
         if let seat {
             // 펴기 전에는 숨긴다. 점처럼 작은 책상이 놓아 떨어지는 펫을 따라 내려왔다.
             let size = max(0.01, seatGrow.value), hidden = seatGrow.value <= 0
-            if seat.node.isHidden != hidden { seat.node.isHidden = hidden }
-            Self.resize(seat.node, to: SCNVector3(size, size, size))
+            if seat.desk.node.isHidden != hidden { seat.desk.node.isHidden = hidden }
+            Self.resize(seat.desk.node, to: SCNVector3(size, size, size))
         }
         let height = seatRest.height + (seat?.height ?? 0) * seatGrow.value
         guard turn.position.y != height else { return }
@@ -5081,7 +5091,7 @@ final class PetSceneController {
     }
 
     private func clearSeat() {
-        seat?.node.removeFromParentNode()
+        seat?.desk.node.removeFromParentNode()
         seat = nil
         seatGrow = PetSpring()
         seatFold = nil
@@ -5146,8 +5156,9 @@ final class PetSceneController {
 
     // 책상 앞 자세를 부위에 넣는다. weight가 1보다 작으면 책상을 펴기 전 자세(deskFrom)와 섞는다.
     private func applyDesk(_ pose: PetDeskMotion.Pose, weight: CGFloat = 1) {
-        let w = Float(weight), one = SIMD3<Float>(repeating: 1)
-        if let head = parts["head"], !head.hasActions { Self.orient(head, to: Self.mix(deskFrom.head, pose.head, weight)) }
+        // 접다가 다시 펴면 길이와 자리는 남은 세기에서, 각도는 그때 자세(deskFrom)에서 이어 간다.
+        let w = Float(weight), one = SIMD3<Float>(repeating: 1), turned = weight < 1 ? (weight - deskHold.from.value) / (1 - deskHold.from.value) : 1
+        if let head = parts["head"], !head.hasActions { Self.orient(head, to: Self.mix(deskFrom.head, pose.head, turned)) }
         // 상이 턱 밑으로 들어오는 몸(거북, 엎드린 물범)은 머리를 조금 든다.
         if let plan = desk?.plan {
             deskRaise = plan.raise
@@ -5155,13 +5166,13 @@ final class PetSceneController {
         }
         raiseHead(weight)
         deskScale = (pose.left.scale, pose.right.scale)
-        deskTurn = (pose.left.turn, pose.right.turn)
         for (name, arm, from) in [("armL", pose.left, deskFrom.armL), ("armR", pose.right, deskFrom.armR)] {
             guard let node = parts[name], !node.hasActions else { continue }
-            node.simdOrientation = weight < 1 ? simd_slerp(from, arm.turn, w) : arm.turn
+            node.simdOrientation = turned < 1 ? simd_slerp(from, arm.turn, Float(turned)) : arm.turn
             node.simdScale = weight < 1 ? simd_mix(one, arm.scale, SIMD3(repeating: w)) : arm.scale
             if let index = paws.firstIndex(where: { $0.arm === node }) { paws[index].pose = arm }
         }
+        deskTurn = (parts["armL"]?.simdOrientation ?? deskTurn.left, parts["armR"]?.simdOrientation ?? deskTurn.right)
         placePaws(w)
     }
 
@@ -5271,7 +5282,8 @@ final class PetSceneController {
         close.timingMode = .easeIn
         item.lid.runAction(.sequence([.wait(duration: quick ? 0 : 0.08), close]))
         let start = CACurrentMediaTime() + (quick ? 0.06 : 0.28), seconds = quick ? 0.16 : 0.24
-        seatFold = (start, seconds, seatGrow.value)
+        // 아직 나타나지 않은 책상은 커지지 않고 그대로 없어진다.
+        seatFold = (start, seconds, seatGrow.value > 0 ? nil : seatGrow)
         deskLeaves = start + seconds
     }
 
@@ -5279,7 +5291,7 @@ final class PetSceneController {
         // 프레임 구동으로 앉은 몸은 sitPose가 치던 손과 고개를 바탕 자세로 옮긴다. 먹이를 받을 때는 restPose가 내린다.
         // 전에는 여기서 0으로 되돌려 책상을 접는 순간 손과 고개가 한 프레임에 툭 내려왔다(EOLLA-304).
         guard !driving || key == "egg" || keyIsWalk || keyIsSleep else { return }
-        deskRamp = 0
+        deskHold = PetBlend()
         joinPaws()
         for name in ["armL", "armR", "head"] {
             parts[name]?.eulerAngles = SCNVector3Zero
