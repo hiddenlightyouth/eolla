@@ -5937,15 +5937,17 @@ final class PetContextMenu: NSObject {
 
     func make(snacks: [PetFood], drink: PetFood?, items: [PetMenuFood], canFeed: Bool, working: Bool? = nil) -> NSMenu {
         let menu = NSMenu()
-        // 키보드에 반응하기(EOLLA-355). 켜져 있으면 체크 표시를 단다. 알과 튜토리얼 카드에는 없다. 맨 위에 따로 둔다.
+        // 키보드에 반응하기(EOLLA-355). 켜져 있으면 체크 표시를 단다. 알과 튜토리얼 카드에는 없다. 메뉴 막대처럼 맨 위에 따로 둔다.
         if let working, work != nil {
             let item = menu.addItem(withTitle: String(localized: "키보드에 반응하기"), action: #selector(toggleWork(_:)), keyEquivalent: "")
+            mark(item, "keyboard")
             item.target = self
             item.state = working ? .on : .off
             menu.addItem(.separator())
         }
         if !snacks.isEmpty {
             let item = menu.addItem(withTitle: String(localized: "간식 주기"), action: nil, keyEquivalent: "")
+            mark(item, "fork.knife")
             let submenu = NSMenu()
             for food in snacks {
                 let entry = submenu.addItem(withTitle: food.localizedName, action: #selector(feedPet(_:)), keyEquivalent: "")
@@ -5958,6 +5960,7 @@ final class PetContextMenu: NSObject {
         }
         if let drink {
             let item = menu.addItem(withTitle: String(localized: "물 주기"), action: #selector(feedPet(_:)), keyEquivalent: "")
+            mark(item, "drop")
             item.target = self
             item.representedObject = drink.id
             item.isEnabled = canFeed
@@ -5965,6 +5968,7 @@ final class PetContextMenu: NSObject {
         // 가진 음식 아이템(슈퍼푸드 등)을 이름과 남은 개수로 펼친다. 하나도 없으면 줄을 두지 않는다.
         if !items.isEmpty {
             let item = menu.addItem(withTitle: String(localized: "아이템"), action: nil, keyEquivalent: "")
+            mark(item, "bag")
             let submenu = NSMenu()
             submenu.autoenablesItems = false
             for food in items {
@@ -5980,9 +5984,17 @@ final class PetContextMenu: NSObject {
         if menu.items.last?.isSeparatorItem == false { menu.addItem(.separator()) }
         // 숨기기는 알도 할 수 있다. 다시 보이기는 메뉴 막대와 관리 창에서 한다.
         let hideItem = menu.addItem(withTitle: String(localized: "잠시 숨기기"), action: #selector(hidePet), keyEquivalent: "")
+        mark(hideItem, "eye.slash")
         hideItem.target = self
         menu.autoenablesItems = false
         return menu
+    }
+
+    // 메뉴 막대 메뉴와 같은 기호를 쓴다. 이름이 옆에 있으므로 VoiceOver에는 읽히지 않게 한다.
+    private func mark(_ item: NSMenuItem, _ symbol: String) {
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        // macOS 27부터는 메뉴 기호를 숨기는 것이 기본이다.
+        if #available(macOS 27, *) { item.preferredImageVisibility = .visible }
     }
 
     @objc private func hidePet() { hide() }
