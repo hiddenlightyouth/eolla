@@ -4,6 +4,10 @@
 
 > 마지막 갱신 2026-12-27. "함께 일하기"를 "키보드에 반응하기"로 이름을 바꾸고 직접 켜고 끄게 했다(EOLLA-355). 켜 두는 동안 책상을 펴고 누른 키에 맞춰 친다. 메뉴 막대, 펫 우클릭 메뉴, 설정에서 켜고 새 설정(`workDesk`)은 꺼짐으로 시작한다. `PetLaptop.swift`를 지우고 `PetDesk.swift`를 만들었다. 치고 나서 8초 동안 손을 자판 위에 띄워 두어 누른 순간 내려치고, 꼬마와 어른은 고개를 수평으로 둔 채 몸통만 천천히 옮긴다. 이어서 칠 때는 두 손이 자리를 바꾸고, 노트북은 머리보다 조금 넓고, 책상에는 매트와 서랍과 장식품 자리가 있다. 책상 높이는 단계마다 같고 앉은 몸이 낮은 종은 의자에 올라앉는다. 켜 둔 동안 바탕화면 펫은 배고픈 티를 내지 않는다(`PetStore.shownCraving`). 자세한 것은 [feature-work-together.md](feature-work-together.md)에 있다.
 
+> 이전 갱신 2026-12-27. 잘 때만 머리가 커 보이던 것을 고쳤다(EOLLA-262). 고양이, 강아지, 도마뱀의 잠든 머리를 앉은 머리의 0.92배쯤으로 줄이고, 고양이와 강아지의 등을 엉덩이까지 낮아지기만 하게 다듬었다. `pet-models.json`의 잠 모델 49개만 바뀌었고 앱 코드와 저장 형식은 그대로다. 까닭과 측정값은 [pet-development.md](pet-development.md)의 "2026-12-27 잘 때 커 보이던 머리 줄이기"에 있다.
+
+> 이전 갱신 2026-12-27. 자세를 바꾸느라 화면이 막히면 이어 주는 움직임이 한꺼번에 건너뛰어 튀던 것을 고쳤다(`PetScene.swift`의 `morphFresh`). 저장 형식과 리소스는 그대로다. 까닭과 측정값은 [pet-development.md](pet-development.md)의 "2026-12-27 자세를 바꾼 직후 화면이 막히면 튀던 몸"에 적었다.
+
 > 이전 갱신 2026-12-27. 펫을 들어 올리거나 다음 단계로 자라는 순간 몸이 튀던 것을 고쳤다(EOLLA-392). 저장 형식, 리소스와 종, 품종, 색, 모습 id는 바뀌지 않았다. 까닭과 측정값은 [pet-development.md](pet-development.md)의 "2026-12-27 들어 올릴 때 튀던 몸"에 있다.
 > 1. 모델이 바뀌는 순간 새 머리를 노드 값으로 측정해 앞 머리 자리에 맞춘다(`PetSceneController.headPoint(drawn:)`, `keepHead`). 전에는 아직 그리지 않은 머리를 `presentation`으로 측정해 아기와 꼬마의 몸이 위로 최대 11칸 튀었다.
 > 2. 앞 머리 자리는 프레임마다 처음 온 갱신이 몸을 바꾸기 전에 적어 둔다(`seenHead`). 한 프레임에 갱신이 두 번 와도 같은 자리를 쓴다. 먹으러 가던 펫을 들어 올릴 때 창에 넘긴 거리를 두 번 옮기지 않는다(`headTarget`).
@@ -232,7 +236,7 @@
 | `scripts/models/build.mjs` | 펫 모델 생성 입구. 종족 파일의 앉은 모델에 걷기, 잠, 들림 자세, 감은 눈, 혀를 더해 `pet-models.json`을 쓴다 (`node scripts/models/build.mjs`) |
 | `scripts/models/face.mjs` | 얼굴 공식(점 눈, 진한 볼, 감은 눈). 값 하나를 고치면 모든 종족에 반영된다. 눈꺼풀은 바로 뒤 얼굴 색을 따른다 |
 | `scripts/models/voxel.mjs`, `shapes.mjs` | 블록 쌓기 도구와 여러 종족이 같이 쓰는 부품(꼬리 선, 둥근 꼬리, 발, 기울기) |
-| `scripts/models/poses.mjs` | 앉은 모델에서 걷기와 웅크린 잠 자세를 만든다(머리는 그대로 옮기고 몸통, 다리, 꼬리를 새로 쌓음). 고양이와 강아지의 종별 잠 체형은 `SLEEP_BREEDS`에 있다. 걷는 고양이와 강아지의 품종 꼬리(`DOG_TAILS`, `breedTail`)도 여기 있다 |
+| `scripts/models/poses.mjs` | 앉은 모델에서 걷기와 웅크린 잠 자세를 만든다(머리는 옮기고 몸통, 다리, 꼬리를 새로 쌓음. 잘 때 머리는 `SLEEP_HEAD`만큼 줄인다). 고양이와 강아지의 종별 잠 체형과 머리 크기는 `SLEEP_BREEDS`에 있다. 걷는 고양이와 강아지의 품종 꼬리(`DOG_TAILS`, `breedTail`)도 여기 있다 |
 | `scripts/models/species/*.mjs` | 종족 파일(`egg`, `lizard`, `cat`, `dog`, `turtle`, `seal`). 새 종족은 여기에 파일을 더하고 `build.mjs`의 목록에 넣는다 |
 | `scripts/models/mammal.mjs` | 네 발로 앉는 포유류 공용 몸(둥근 머리, 몸통, 앞다리 armL/armR, 뒷다리, 둥근 발). 고양이와 강아지가 같이 쓴다 |
 | `eolla/Resources/cat.family.json`, `dog.family.json` | 고양이, 강아지 종족 데이터(품종, 모델 이름 규칙, 먹이) |
