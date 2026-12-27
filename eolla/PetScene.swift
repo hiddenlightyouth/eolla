@@ -1992,7 +1992,9 @@ final class PetSceneController {
         let bounds = worldBounds()
         let size = min(1.8, max(1.0, (bounds.maxY - bounds.minY) / 11))
         let x = (bounds.minX + bounds.maxX) / 2 + CGFloat.random(in: -2...2)
-        effects.heart(at: SCNVector3(x, bounds.maxY + 0.5, bounds.maxZ + 1), size: size)
+        // 바탕화면 창에서는 떠오르는 길이(3.6배)와 하트 반쪽이 창 안에 들어오게 낮춰 띄운다. 목도리도마뱀은 하트가 창 위에서 잘렸다.
+        let top = roams ? camera.position.y + (camera.camera?.orthographicScale ?? 18) - 4.4 * size : .infinity
+        effects.heart(at: SCNVector3(x, min(bounds.maxY + 0.5, top), bounds.maxZ + 1), size: size)
     }
 
     // MARK: 생각 풍선
