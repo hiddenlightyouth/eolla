@@ -202,7 +202,7 @@ struct DebugPanelView: View {
         }
     }
 
-    // 동작 탭: 바로 재생해 보는 동작, 기분, 맥북.
+    // 동작 탭: 바로 재생해 보는 동작, 기분, 책상.
     private var playTab: some View {
         VStack(alignment: .leading, spacing: 14) {
             group("동작") {
@@ -226,13 +226,13 @@ struct DebugPanelView: View {
                     .buttonStyle(.plain)
                 }
             }
-            // 맥북: 타이핑 없이 바로 꺼내 모습마다 본다. "규칙대로"를 누르면 실제 타이핑 규칙으로 돌아간다.
-            group("맥북") {
+            // 책상: 켜지 않고 바로 펴 모습마다 본다. "설정대로"를 누르면 키보드에 반응하기 설정으로 돌아간다.
+            group("책상") {
                 ForEach(PetWork.allCases, id: \.self) { work in
-                    pill(["typing": "맥북 치기", "fast": "빨리", "thinking": "생각"][work.rawValue] ?? work.rawValue,
+                    pill(["desk": "키보드에 반응하기", "dozing": "졸기"][work.rawValue] ?? work.rawValue,
                          tint: store.debugWork == work ? DebugStyle.accent : HabitatStyle.ink) { store.debugWork = work }
                 }
-                pill("규칙대로", disabled: store.debugWork == nil) { store.debugWork = nil }
+                pill("설정대로", disabled: store.debugWork == nil) { store.debugWork = nil }
             }
             // 꼬리: 세게 흔들지 않아도 떨어뜨리고, 1분을 기다리지 않고 바로 다시 자라게 한다. 도마뱀만 꼬리가 떨어진다.
             group("꼬리", note: PetSceneController.tailIsGone ? "꼬리 없음" : nil) {
@@ -514,7 +514,7 @@ struct DebugPanelView: View {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 let idle = store.sleepSimulation?.idleSeconds ?? Int(store.lastMoodIdle)
                 let night = store.sleepIsNight
-                let limits = store.sleepSimulation?.limits ?? (night ? PetStore.SleepLimits.night : .day)
+                let limits = store.sleepLimits
                 let power = store.sleepBattery.map { "\($0.level)% " + ($0.onPower ? "전원 연결" : "전원 미연결") } ?? "배터리 없음"
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: "최근 판정: \(store.sleepReason)")
@@ -583,11 +583,9 @@ struct DebugPanelView: View {
                     }
                 }
             }
-            // 타이핑: 최근 1분 키 수(맥북 규칙을 맞출 때 본다)와 지금 맥북 모습. 3분 키 수가 90을 넘으면 꺼낸다.
+            // 키보드에 반응하기 책상이 나와 있는지.
             GridRow {
-                let typing = store.debugTyping
-                tile("키 1분") { value("\(typing.minute)타 (3분 \(typing.three))") }
-                tile("맥북") { value(store.work.map { ["typing": "치는 중", "fast": "빨리", "thinking": "생각"][$0.rawValue] ?? $0.rawValue } ?? (typing.three >= TypingMeter.startKeys ? "곧" : "없음")) }
+                tile("책상") { value(store.work.map { ["desk": "폄", "dozing": "졸기"][$0.rawValue] ?? $0.rawValue } ?? "없음") }
             }
             GridRow {
                 tile("색") { HStack(spacing: 6) { Circle().fill(Color(nsColor: PetTint(store.sceneColor).body)).frame(width: 10, height: 10); value(store.color) } }

@@ -12910,6 +12910,34 @@
         }
       }
     },
+    "켜면 펫이 책상을 펴고, 키를 누를 때마다 함께 타이핑합니다." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When this is on, your pet sets up a desk and types along with every key you press."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンにすると、ペットが机を出して、キーを押すたびに一緒にタイピングします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "켜면 펫이 책상을 펴고, 키를 누를 때마다 함께 타이핑합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启后，宠物会摆好书桌，你每按一次键，它也跟着一起打字。"
+          }
+        }
+      }
+    },
     "켜 둔 시간, 쓰는 기능, 오류를 익명으로 개발팀에 보내요.\n설정에서 언제든 바꿀 수 있어요." : {
       "localizations" : {
         "en" : {
@@ -13162,6 +13190,34 @@
         }
       }
     },
+    "키보드에 반응하기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "React to typing"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キー入力に反応する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키보드에 반응하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对键盘输入做出反应"
+          }
+        }
+      }
+    },
     "키우는 펫" : {
       "localizations" : {
         "en" : {
@@ -13186,34 +13242,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在养育"
-          }
-        }
-      }
-    },
-    "타이핑하는 동안 펫도 노트북을 꺼내 같이 일합니다." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "While you type, your pet takes out a laptop and works with you."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入力している間、ペットもノートパソコンを出して一緒に働きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "타이핑하는 동안 펫도 노트북을 꺼내 같이 일합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你打字时，宠物也会拿出笔记本电脑和你一起工作。"
           }
         }
       }
@@ -14240,34 +14268,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "反馈已发送"
-          }
-        }
-      }
-    },
-    "함께 일하기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Work together"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一緒に働く"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "함께 일하기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一起工作"
           }
         }
       }

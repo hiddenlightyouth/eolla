@@ -918,8 +918,8 @@ struct PetSettingsView: View {
                 }
                 line
                 // 키 입력 횟수를 센다는 것을 켜기 전에 알 수 있게 설명과 "개인 정보 보호에 관하여"를 둔다(App Store 심사 지침 2.5.14, EOLLA-38).
-                row("함께 일하기", detail: "타이핑하는 동안 펫도 노트북을 꺼내 같이 일합니다.", privacy: "키를 누른 횟수만 세며, 어떤 키를 눌렀는지는 읽지도 보내지도 않습니다.") {
-                    toggle("함께 일하기", Binding(get: { store.habitat.preferences.workAlong != false }, set: { value in store.updatePreferences { $0.workAlong = value } }))
+                row("키보드에 반응하기", detail: "켜면 펫이 책상을 펴고, 키를 누를 때마다 함께 타이핑합니다.", privacy: "키를 누른 횟수만 세며, 어떤 키를 눌렀는지는 읽지도 보내지도 않습니다.") {
+                    toggle("키보드에 반응하기", Binding(get: { store.habitat.preferences.workDesk == true }, set: { store.setWorkDesk($0, from: "settings") }))
                 }
                 line
                 languageRow

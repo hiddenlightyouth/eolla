@@ -1,58 +1,16 @@
 import Foundation
 import CoreGraphics
 
-// 맥북 보기(피드백 차순위 2번). 사용자가 타이핑을 이어 가면 펫도 작은 맥북을 꺼내 같이 일한다.
-// 모든 종족이 같이 쓴다. 장면은 부위 이름(몸, 머리, 팔, 눈꺼풀)만 쓰고, 팔이 없는 종족은 고개만 까딱인다.
+// 키보드에 반응하기(EOLLA-355). 사용자가 켜면 펫이 자기 책상을 펴고, 키를 누를 때마다 같이 친다. 끌 때까지 책상을 둔다.
+// 전에는 3분 동안 90타를 넘으면 맥북이 저절로 나오고 정해진 박자로 쳤다. 짧게 치고 오래 기다리는 사람에게는
+// 나왔다 들어갔다 해서 어수선했고, 내 키와 박자가 달라 같이 치는 느낌이 약했다.
 enum PetWork: String, CaseIterable {
-    // 따라 치기, 빨리 치기(분당 160타 넘게), 화면 보며 생각(20초 멈춤)
-    // 같이 기지개(25분 연속)는 어색해 보여 뺐다(FB-21, 2026-12-03 사용자 결정).
-    case typing, fast, thinking
+    // 책상에 앉아 있음(치기와 멈춤은 장면이 키를 보고 정한다), 책상 앞에서 졺(3분 동안 입력 없음)
+    case desk, dozing
 }
 
-// 키보드를 누른 횟수만 센다. 어떤 키인지는 모르고, 권한도 필요 없다(CGEventSource의 누적 횟수).
-// 1초마다 누적 횟수를 받아 3분치를 기억하고, 최근 몇 초 동안 몇 번 눌렀는지 돌려준다.
-struct TypingMeter {
-    private var samples: [(at: Double, count: UInt32)] = []
-    private var lastKeyAt: Double?
-    static let window: Double = 180
-
+// 키보드를 누른 횟수만 읽는다. 어떤 키인지는 모르고, 권한도 필요 없다(CGEventSource의 누적 횟수).
+// 책상이 나와 있는 동안에만 장면이 프레임마다 읽는다. 키보드에 반응하기가 꺼져 있으면 한 번도 읽지 않는다(App Store 심사 지침 2.5.14).
+enum TypingCounter {
     static var keyCount: UInt32 { CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown) }
-    // 마지막으로 키를 누른 뒤 지난 초. 누적 횟수가 늘어난 때로 잰다.
-    // 시험용 앱에서 키 수는 넘었는데 맥북이 나오지 않았다. 원인 후보인 CGEventSource.secondsSinceLastEventType(.keyDown) 대신 이미 믿을 수 있는 누적 횟수 하나로 잰다.
-    func quietSeconds(at now: Double) -> Double {
-        lastKeyAt.map { now - $0 } ?? .infinity
-    }
-
-    // 모아 둔 기록을 버린다. 펫이 알이거나 숨어 있어 세지 않는 동안 부른다(EOLLA-249).
-    mutating func reset() {
-        samples.removeAll()
-        lastKeyAt = nil
-    }
-
-    mutating func sample(_ count: UInt32, at now: Double) {
-        if let previous = samples.last?.count, count != previous { lastKeyAt = now }
-        samples.append((now, count))
-        samples.removeAll { now - $0.at > Self.window + 1 }
-    }
-
-    // 최근 seconds초 동안 누른 횟수. 기록이 모자라면 있는 만큼만 센다.
-    func keys(in seconds: Double) -> Int {
-        guard let last = samples.last, let first = samples.first(where: { last.at - $0.at <= seconds }) else { return 0 }
-        return Int(last.count &- first.count)
-    }
-
-    // 맥북 규칙(PetStore.updateWork). 숫자는 디버그 패널의 키 수를 보며 맞춘다.
-    // 1. 꺼내기: 최근 3분 동안 키 90번(평균 분당 30타)
-    // 2. 생각: 20초 멈춤
-    // 3. 덮기: 3분 멈춤. 다시 꺼내기까지 1분 쉰다
-    // 4. 빨리 치기: 최근 30초 동안 키 80번(분당 160타)
-    // 5. 잠깐 쉬기: 사용자가 계속 쳐도 5에서 8분마다 3에서 5초 동안 손을 멈추고 화면 보며 갸웃을 한다.
-    //    같은 동작을 끝없이 되풀이하면 화면 구석에서 기계처럼 보였다(2026-11-19 사용자 결정).
-    static let startKeys = 90
-    static let thinkAfter: Double = 20
-    static let closeAfter: Double = 180
-    static let restAfterClose: Double = 60
-    static let fastKeys = 80
-    static let breakEvery: ClosedRange<Double> = 300...480
-    static let breakFor: ClosedRange<Double> = 3...5
 }
