@@ -1502,6 +1502,15 @@ final class PetSceneController {
         let now = max(lastTick, target)
         let dt = CGFloat(min(0.05, now - lastTick))
         lastTick = now
+        // 자세를 바꾸느라 화면이 막힌 시간은 이어 주는 시간으로 세지 않는다. 세면 자다 깨는 첫머리에 머리와 몸이 그만큼 한꺼번에 건너뛰어 튀었다.
+        if morphFresh {
+            morphFresh = false
+            let late = now - morphAt - 1.0 / 60
+            if late > 0 {
+                morphAt += late
+                plop?.at += late
+            }
+        }
         // 산호 정원 거북 버릇(fish) 동안은 등 위 물고기가 세 배 빠르게 헤엄친다.
         moveBuddy(quirk == "fish" && quirkCut == nil ? dt * 3 : dt)
         // 창 이동도 발 동작과 같은 화면 박자에서 갱신한다.
@@ -3204,6 +3213,8 @@ final class PetSceneController {
 
     private var morphTracks: [MorphTrack] = []
     private var morphAt: CFTimeInterval = 0
+    // 자세를 바꾸고 아직 한 프레임도 움직이지 않았는지. 첫 프레임(tick)에서 시작한 때(morphAt)를 다시 맞춘다.
+    private var morphFresh = false
     private var morphDuration: Float = 0
     // 자세를 바꾸며 몸 전체(sway)가 눌렸다 펴지는 것. 앉기(sit)와 눕기(lie)는 눌렸다가 살짝 튀어 오르고,
     // 일어서기(stand)와 깨어 앉기(rise)는 늘어났다가 살짝 내려앉는다. 줄어드는 사인 곡선이라 0에서 시작해 0으로 잦아든다.
@@ -3308,6 +3319,7 @@ final class PetSceneController {
         case .rise: shell ? 0.26 : 0.32
         }
         morphAt = CACurrentMediaTime()
+        morphFresh = true
         // 놓아 내려앉을 때(drop)는 바닥에 닿아 눌리는 것(touchdown)이 이미 있으므로 더 누르지 않는다.
         plop = drop == nil ? (morphAt, kind) : nil
         // bounce 좌표를 새 몸(body) 좌표로 옮긴다. 막 만든 새 몸은 가운데 맞춤(x)만 옮겨져 있다.
