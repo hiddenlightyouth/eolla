@@ -30,13 +30,17 @@ export function sitMammal(o) {
   roundHead(b, H, (x, y, z, top) => o.headPaint?.(x, y, z, top) ?? (y === H.y0 && z > H.z0 + 1 ? 'belly' : 'body'))
   drawFace(b, { eye: o.eye, front: H.z1 + 0.5 })
 
+  // 어깨선: 앞다리 바깥 위쪽의 밝은 가슴 칸은 몸 색으로 둬 다리가 어깨에서 내려오게 한다. 다리 양옆이 밝으면 가슴에 붙인 막대로 보였다(사용자 의견, 2026-12-24).
+  // 아래쪽 밝은 틈은 남겨야 다리 선이 또렷하다. 다리에 곱슬 털이 부푼 비숑과 푸들은 얼룩져 보여 뺀다(puffy).
+  const legX = o.leg.x === 1 ? 1 : o.leg.x - 1
+  const shoulder = (x, y) => !o.puffy && Math.abs(x) > legX + 1 && y >= o.leg.top - (o.trait >= 1 ? 3 : 1) && y <= o.leg.top + 1
   for (const [y0, y1, hw, z0, z1, bh] of o.torso)
     for (let y = y0; y <= y1; y++)
       for (let x = -hw; x <= hw; x++)
         for (let z = z0; z <= z1; z++) {
           if (Number(Math.abs(x) === hw) + Number(z === z0 || z === z1) >= 2 && y === y0 && y0 > 1) continue
           const base = z === z1 && Math.abs(x) <= bh ? 'belly' : 'body'
-          b.put(x, y, z, base === 'body' ? o.torsoPaint?.(x, y, z, hw, z0, y1) ?? base : base)
+          b.put(x, y, z, base === 'body' ? o.torsoPaint?.(x, y, z, hw, z0, y1) ?? base : shoulder(x, y) ? 'body' : base)
         }
 
   // 옆으로 내민 뒷다리와 둥근 발
@@ -57,9 +61,12 @@ export function sitMammal(o) {
   const fz = o.torso[0][4] + 1
   for (const s of [-1, 1]) {
     const part = s < 0 ? 'armL' : 'armR'
-    const x0 = o.leg.x === 1 ? 1 : o.leg.x - 1
-    for (let y = 1; y <= o.leg.top; y++) for (let dx = 0; dx < 2; dx++) b.put(s * (x0 + dx), y, fz, 'body', part)
-    paw(b, s * (x0 + 0.5), fz + 0.1, s, false, part)
+    for (let y = 1; y <= o.leg.top; y++) for (let dx = 0; dx < 2; dx++) {
+      // 가슴 털이 없는 아기와 꼬마는 안쪽 윗칸을 비워 가슴이 V로 좁아진다. 다리 윗면이 가로로 잘리면 네모판을 붙인 것 같았다.
+      if (dx === 0 && y === o.leg.top && o.trait < 1 && !o.puffy) continue
+      b.put(s * (legX + dx), y, fz, 'body', part)
+    }
+    paw(b, s * (legX + 0.5), fz + 0.1, s, false, part)
   }
 
   // 어른의 가슴 털(턱받이): 턱 아래 가슴 앞에 밝은 털이 들쭉날쭉 덮인다. 꼬마와 어른이 크기만 다르지 않게 하는 어른 표시다.
@@ -124,7 +131,7 @@ export function mammalEntry(kind, stage, breed, extra) {
   return {
     id: `${kind}-${stage}-${breed.id}`, name: breed.name, stage, coat: breed.coat, quirk: breed.quirk ?? (kind === 'cat' ? 'knead' : 'wag'),
     make: sitMammal,
-    o: { ...size, arm: { x: size.leg.x === 1 ? 1 : size.leg.x - 1, w: 2, z: fz, top: size.leg.top }, paws: true, ...extra(size, breed) },
+    o: { ...size, puffy: ['pom', 'teddy'].includes(breed.shape?.fur) || breed.shape?.paws === 'pom', arm: { x: size.leg.x === 1 ? 1 : size.leg.x - 1, w: 2, z: fz, top: size.leg.top }, paws: true, ...extra(size, breed) },
   }
 }
 
