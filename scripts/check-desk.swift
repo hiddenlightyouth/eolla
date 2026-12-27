@@ -3,7 +3,7 @@ import SceneKit
 
 // 키보드에 반응하기 책상 검사(EOLLA-355). 실행 방법은 docs/pet-development.md "그림 도구" 절의 검사와 같다. 창을 띄우지 않는다.
 // 1. 앉은 몸 모두: 책상 자리와 높이, 눈 가림, 손이 닿는 거리, 든 손의 모양, 장식품 자리. 2. 치는 움직임. 3. 들기, 먹이, 성장, 잠, 끄기 도중에 책상과 팔이 남지 않는지.
-// 4. 의자: 책상을 접으면 바닥으로 내려오는지, 모자와 하트가 창 위로 잘리지 않는지, 비가 바닥까지 내리는지.
+// 4. 의자: 책상을 접으면 바닥으로 내려오는지, 모자와 하트가 창 위로 잘리지 않는지, 비가 바닥까지 내리는지. 5. 돌아앉는 중에 책상을 켜거나 접거나 기분이 바뀌어도 꼬리가 그대로인지.
 @main
 struct DeskCheck {
     static func main() {
@@ -15,6 +15,7 @@ struct DeskCheck {
         doze()
         seats()
         hats()
+        tails()
         print("Passed: desk plans, typing motion, desk scenes")
     }
 
@@ -487,6 +488,30 @@ struct DeskCheck {
                 precondition(high < top(model), "\(model) \(hat) 위 끝 \(high)")
             }
         }
+    }
+
+    // 돌아앉을 때는 꼬리를 줄여 몸 뒤로 넘긴다. 그 도중에 책상을 켜거나 접거나 기분이 바뀌면 꼬리가 한 프레임 제 크기로 커졌다 줄었다(2026-12-27).
+    static func tails() {
+        let turns: [(name: String, first: PetWork?, mood: PetMood, then: PetWork?)] = [("책상 켜기", nil, .idle, .desk), ("책상 접기", .desk, .idle, nil), ("기분 바뀜", nil, .rainy, nil)]
+        var pets = ["grown-gecko", "cat-grown-cheese", "dog-grown-nureong"].flatMap { model in turns.map { (model: model, turn: $0, c: PetSceneController()) } }
+        PetSceneController.debugFacing = 1
+        defer { PetSceneController.debugFacing = nil }
+        for pet in pets { pet.c.update(modelID: pet.model, color: color(pet.model), mood: .idle, reduced: false) }
+        run(0.8, [])
+        PetSceneController.debugFacing = -1
+        for pet in pets { pet.c.update(modelID: pet.model, color: color(pet.model), mood: .idle, reduced: false, work: pet.turn.first) }
+        let end = Date().addingTimeInterval(3)
+        while !pets.isEmpty, Date() < end {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+            pets.removeAll { pet in
+                guard let tail = find("tail", in: pet.c.scene.rootNode), tail.scale.x < 0.9 else { return false }
+                let size = tail.scale.x
+                pet.c.update(modelID: pet.model, color: color(pet.model), mood: pet.turn.mood, reduced: false, work: pet.turn.then)
+                precondition(abs(tail.scale.x - size) < 0.001, "\(pet.model) 돌아앉다 \(pet.turn.name) 꼬리 크기 \(size)에서 \(tail.scale.x)")
+                return true
+            }
+        }
+        precondition(pets.isEmpty, "돌아앉으며 꼬리를 줄이지 않음 \(pets.map(\.model))")
     }
 
     static func color(_ model: String) -> String {

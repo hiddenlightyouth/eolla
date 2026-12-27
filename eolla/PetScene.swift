@@ -1807,6 +1807,9 @@ final class PetSceneController {
             }
             height += body.position.y
         } else if keyIsSleep {
+            // 자는 동안에는 돌아서지 않고 깨어 앉은 뒤에 돌아선다. 웅크린 몸은 정면에서도 좌우가 달라, 먹이나 책상 때문에 반대쪽을 보다 잠들면
+            // 거울상을 바꾸는 한 프레임에 얼굴이 9칸 넘게 튀었다(2026-12-27 측정).
+            if mirrors, wantYaw * mirrorSide < 0 { wantYaw = -wantYaw }
             // 자는 동안은 대부분 그대로 두고, 20에서 60초마다 꼬리 끝을 까딱이거나 몸을 살짝 뒤척인다(2026-11-22 사용자 결정).
             // 쓰다듬으면 자면서도 하트가 떠오른다.
             if livePetting { floatHeart(now) }
@@ -4255,6 +4258,8 @@ final class PetSceneController {
             if !soft { node.eulerAngles = SCNVector3Zero }
             // 책상 앞에서 맞춘 팔 길이는 sitPose가 정한다. 여기서 되돌리면 기분이 바뀔 때마다 팔이 한 프레임 길어졌다 줄었다.
             if soft, deskRamp > 0, name == "armL" || name == "armR" { continue }
+            // 꼬리의 크기도 tuckTail이 프레임마다 정한다. 여기서 되돌리면 돌아앉는 중에 책상을 켜거나 기분이 바뀔 때 줄여 넘기던 꼬리가 한 프레임 커졌다 줄었다.
+            if soft, name == "tail" { continue }
             node.scale = SCNVector3(1, 1, 1)
             // 책상 앞에서 든 머리도 sitPose나 restPose가 내린다.
             if soft, deskRamp > 0, deskRaise > 0, name == "head" { continue }
