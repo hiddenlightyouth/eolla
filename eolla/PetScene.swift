@@ -5059,7 +5059,8 @@ final class PetSceneController {
             if x >= 1 { clearSeat() }
         } else if seat != nil, now >= deskAt, seatGrow.value != 1 {
             // 한 번에 이어진 스프링으로 편다. 커졌다 줄이는 두 동작을 이으면 그 사이에 한 번 멈칫한다.
-            seatGrow.step(to: 1, response: 0.3, bounce: 0.3, dt: step)
+            // 돌려 놓지 않는 넓은 상(거북, 꼬마 물범)은 튀지 않게 편다. 창에 꽉 차는 어른 거북은 돌아앉으며 펴다가 제 크기보다 커지는 동안 오른쪽 끝이 6pt까지 잘렸다(2026-12-27 측정).
+            seatGrow.step(to: 1, response: 0.3, bounce: seat?.desk.plan.twist == 0 ? 0 : 0.3, dt: step)
             if abs(seatGrow.value - 1) < 0.001, abs(seatGrow.velocity) < 0.01 { seatGrow = PetSpring(value: 1) }
         }
         // 의자가 한꺼번에 없어졌으면(들기, 펫 바꾸기) 있던 높이에서 떨어진다. 들린 동안에는 잡은 자리에 둔다.

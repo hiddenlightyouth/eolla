@@ -250,7 +250,7 @@
 | `scripts/render/christmas-tree.py` | 이벤트 겨울 테마의 크리스마스 나무 그림(`Assets.xcassets/ChristmasTree.imageset`)을 만든다 |
 | `scripts/check-pet-hit-testing.swift` | 모든 모델(`PetSceneController.modelIDs`, 지금 260개)의 표면 판정, 투명 여백, 숨긴 모델, 효과와 먹이의 클릭 제외, 알의 부위, 들어 올리거나 자라는 순간의 머리 자리 검증 |
 | `scripts/fixtures/test-turtle.family.json` | 데이터만으로 새 종족이 들어오는지 확인하는 시험용 종족(앱에는 넣지 않음) |
-| `scripts/check-desk.swift` | 키보드에 반응하기 책상 검증 프로그램(앉은 몸 모두의 자리와 눈 가림, 치는 움직임, 도중에 바뀔 때 남는 것, 의자에서 내려오는지와 창 위로 잘리지 않는지, 돌아앉는 중의 꼬리) |
+| `scripts/check-desk.swift` | 키보드에 반응하기 책상 검증 프로그램(앉은 몸 모두의 자리와 눈 가림, 치는 움직임, 도중에 바뀔 때 남는 것, 의자에서 내려오는지와 창 위로 잘리지 않는지, 돌아앉는 중의 꼬리, 펴는 동안 창 안에 있는지) |
 | `scripts/check-desk-motion.swift` | 책상을 펴고, 치고, 쓰다듬고, 졸고, 접고, 먹고, 자는 상황을 이어 돌리며 부위와 책상이 한 프레임에 튀는지 재는 검증 프로그램(EOLLA-355) |
 | `scripts/check-pet-state.swift` | 별도 임시 저장소를 쓰는 성장, 저장, 먹이, 날씨 분류, 지운 장소 기록 정리 검증 프로그램 |
 | `LICENSE` | 저장소 라이선스. 보기만 허용하고 모든 권리를 보유한다(사용자 결정, 2026-12-21, EOLLA-352). Pretendard는 원래 라이선스(OFL)를 따른다 |

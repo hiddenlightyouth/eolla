@@ -3,7 +3,7 @@ import SceneKit
 
 // 키보드에 반응하기 책상 검사(EOLLA-355). 실행 방법은 docs/pet-development.md "그림 도구" 절의 검사와 같다. 창을 띄우지 않는다.
 // 1. 앉은 몸 모두: 책상 자리와 높이, 눈 가림, 손이 닿는 거리, 든 손의 모양, 장식품 자리. 2. 치는 움직임. 3. 들기, 먹이, 성장, 잠, 끄기 도중에 책상과 팔이 남지 않는지.
-// 4. 의자: 책상을 접으면 바닥으로 내려오는지, 모자와 하트가 창 위로 잘리지 않는지, 비가 바닥까지 내리는지. 5. 돌아앉는 중에 책상을 켜거나 접거나 기분이 바뀌어도 꼬리가 그대로인지.
+// 4. 의자: 책상을 접으면 바닥으로 내려오는지, 모자와 하트가 창 위로 잘리지 않는지, 비가 바닥까지 내리는지. 5. 돌아앉는 중에 책상을 켜거나 접거나 기분이 바뀌어도 꼬리가 그대로인지. 6. 책상을 펴는 동안에도 창 안에 있는지.
 @main
 struct DeskCheck {
     static func main() {
@@ -16,6 +16,7 @@ struct DeskCheck {
         seats()
         hats()
         tails()
+        opening()
         print("Passed: desk plans, typing motion, desk scenes")
     }
 
@@ -420,6 +421,8 @@ struct DeskCheck {
             (["turtle-grown-coral", "cat-grown-cheese", "cat-little-cheese"] + (item.name == "놓기" ? ["turtle-grown-tortoise"] : [])).map { model -> (at: Int, model: String, c: PetSceneController, r: SCNRenderer) in
                 let c = PetSceneController(), r = SCNRenderer(device: nil, options: nil)
                 c.roams = item.roams
+                // 실제 키보드 횟수를 읽으면, 도는 동안 누가 타자를 칠 때 펫이 따라 치며 몸을 기울여 높이가 달라진다.
+                c.keyCounter = { 0 }
                 c.frame(scale: PetSceneController.viewScale(model), height: PetSceneController.viewHeight(model))
                 r.scene = c.scene
                 r.pointOfView = c.camera
@@ -512,6 +515,41 @@ struct DeskCheck {
             }
         }
         precondition(pets.isEmpty, "돌아앉으며 꼬리를 줄이지 않음 \(pets.map(\.model))")
+    }
+
+    // 다 편 책상은 plans()가 보고, 여기서는 펴는 동안을 본다. 어른 거북의 넓은 상은 돌아앉으며 펴질 때 오른쪽 끝이 6pt까지 잘렸다(2026-12-27).
+    static func opening() {
+        let pets = ["turtle-grown-hawksbill", "turtle-grown-tortoise"].flatMap { model in ["들었다 놓고", "걷다가"].map { (model: model, name: $0, c: PetSceneController()) } }
+        func show(_ mood: PetMood, _ work: PetWork? = nil, walks: Bool = false) {
+            for pet in pets {
+                pet.c.frame(scale: PetSceneController.viewScale(pet.model), height: PetSceneController.viewHeight(pet.model))
+                pet.c.update(modelID: pet.model, color: color(pet.model), mood: pet.name == "걷다가" ? .idle : mood, reduced: false, walking: walks && pet.name == "걷다가" ? 1 : 0, work: work)
+            }
+        }
+        for pet in pets { pet.c.roams = true; pet.c.keyCounter = { 0 } }
+        show(.idle)
+        run(0.5, [])
+        show(.held, walks: true)
+        run(2, [])
+        show(.idle)
+        run(0.02, [])
+        show(.idle, .desk)
+        var most = pets.map { _ in -Float.infinity }
+        let end = Date().addingTimeInterval(2)
+        while Date() < end {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+            for (i, pet) in pets.enumerated() {
+                guard let desk = find(PetDesk.nodeName, in: pet.c.scene.rootNode), !desk.isHidden else { continue }
+                desk.enumerateHierarchy { node, _ in
+                    guard let (a, b) = node.geometry?.boundingBox else { return }
+                    for x in [a.x, b.x] { for y in [a.y, b.y] { for z in [a.z, b.z] { most[i] = max(most[i], Float(node.convertPosition(SCNVector3(x, y, z), to: nil).x)) } } }
+                }
+            }
+        }
+        for (i, pet) in pets.enumerated() {
+            let half = Float(PetSceneController.viewScale(pet.model)) * 220 / 180
+            precondition(most[i] > 0 && most[i] < half, "\(pet.model) \(pet.name) 책상을 펴는 동안 창 밖 \(most[i] - half)")
+        }
     }
 
     static func color(_ model: String) -> String {
