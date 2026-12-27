@@ -801,6 +801,7 @@ final class PetSceneController {
     private var headTilt: CGFloat = 0
     // 꼬리 끝을 톡 치는 때. 쉴 때는 꼬리를 가만히 두고 가끔만 친다.
     private var tailFlickAt: CFTimeInterval = 0
+    private var tailFlicking = false
     // 자는 동안 뒤척이는 때.
     private var twitchAt: CFTimeInterval = 0
     private var lastTick = CACurrentMediaTime()
@@ -3953,12 +3954,17 @@ final class PetSceneController {
         }
         // 꼬리: 쉴 때는 가만히 두고 5에서 12초마다 끝만 톡 친다. 꼬리가 옆으로 길어서 크게 흔들면 몸과 겹쳐 보인다.
         // 몸, 고개, 꼬리가 같은 박자로 계속 흔들리면 메트로놈처럼 보였다(2026-11-22 사용자 결정).
-        var flick: CGFloat = 0
-        if roaming {
-            if now >= tailFlickAt + 0.5 { tailFlickAt = now + .random(in: 5...12) * (sulky ? 2 : 1) }
-            let x = CGFloat(now - tailFlickAt)
-            flick = x > 0 && x < 0.5 ? sin(x / 0.5 * .pi * 2) * 0.12 * poseSide : 0
+        // 시작한 것은 졸기 시작해도 끝까지 친다. 졸거나 먹거나 걷는 동안 지나간 차례는 미룬다.
+        // 전에는 시계만 봐서, 다 먹고 앉거나 졸다 깨면 도중부터 시작하고 졸기 시작하면 끊겨 꼬리가 1칸 튀었다(2026-12-26 측정).
+        if fresh { tailFlicking = false }
+        if tailFlicking ? now >= tailFlickAt + 0.5 : now >= tailFlickAt && (fresh || !roaming) {
+            tailFlicking = false
+            tailFlickAt = now + .random(in: 5...12) * (sulky ? 2 : 1)
+        } else if !tailFlicking, now >= tailFlickAt {
+            tailFlicking = true
+            tailFlickAt = now
         }
+        let flick = tailFlicking ? sin(CGFloat(now - tailFlickAt) / 0.5 * .pi * 2) * 0.12 * poseSide : 0
         if let tail, !tail.hasActions {
             let own = workTail + flick + habit.tail
             let wag = sin(t * 10) * 0.22 * poseSide
