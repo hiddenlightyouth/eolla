@@ -70,6 +70,8 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 
 | 날짜 | 변경 | 이유 | 해야 할 일 |
 | --- | --- | --- | --- |
+| 2026-12-27 | 꼬리 톡 치기가 도중에 끊겨 튀던 것과, 쓰다듬을 때 뜨는 하트가 창 위에서 잘리던 것을 고침(EOLLA-394, EOLLA-395. EOLLA-355를 만들며 찾음) | 이슈 라벨이 macOS뿐이다 | `PetScene.Rest.cs`의 `tailFlickAt`과 `PetScene.Motion.cs`의 `FloatHeart`를 같은 방식으로 고친다 |
+| 2026-12-23 | EOLLA-355: 키보드에 반응하기를 직접 켜고 끄는 기능으로 바꿈. 새 설정 `workDesk`(기본 꺼짐), 종마다 몸을 재서 맞춘 책상과 의자(책상 높이는 단계마다 같다), 켜 둔 동안 배고픈 티 감추기, 단계별로 다른 치는 법, 누른 키마다 손 움직임, 켜면 자리로 뛰어오기, 트레이 메뉴와 우클릭 메뉴 항목, 어깨에서 이어지는 앉은 앞다리(고양이와 강아지, `pet-models.json`) | 이슈 라벨이 macOS뿐이다. 방향이 정해진 뒤 옮긴다 | `PetWork.swift`, `PetDesk.swift`와 `PetScene`, `PetStore`, `DesktopPetController`의 책상 부분을 옮기고 설정 문구를 네 언어로 바꾼다 |
 | 2026-12-22 | EOLLA-354: 웰시코기 잠 흰 볼, 푸들 귀, 메인쿤 귀 끝 털, 들린 강아지 꼬리, 도마뱀 잠 턱 밑, 랙돌 귀 사이 띠, 걷는 갈기 끝 털, 비숑 걷기 꼬리, 목도리도마뱀 목도리(`pet-models.json`의 모델 73개). 앱 코드는 그대로 | 이슈 라벨이 macOS뿐이다 | EOLLA-262를 반영할 때 동기화 스크립트로 `pet-models.json` 복사본을 함께 맞춘다 |
 | 2026-12-22 | EOLLA-262: 고양이와 강아지가 푹 잘 때 볼을 바닥에 대고 옆으로 웅크림(`pet-models.json`의 잠 모델 45개). 고개 각도를 앞으로 0.13, 옆으로 0.28로 바꿈(`curlTilt`). 다른 종족은 그대로 | 이슈 라벨이 macOS뿐이다 | 동기화 스크립트로 `pet-models.json` 복사본을 맞추고, 고양이와 강아지의 잠 고개 각도를 같이 바꾼다. 모델만 옮기면 볼이 바닥에서 뜬다 |
 | 2026-12-21 | EOLLA-351: 쉬는 동작에서 혀 날름을 빼고 하품과 기지개만 남김. 차우차우 파란 혀(`coat.tongue`)를 지우고 버릇을 `blep`에서 `puff`(갈기 부풀리기)로 바꿈 | 혀를 깔짝대는 것처럼 보이고 파란 혀가 어색하다는 의견 | `PetScene.Motion.cs`의 혀 날름과 `blep`을 빼고 `pet-models.json`을 다시 받는다 |
@@ -161,7 +163,7 @@ macOS에 먼저 들어가고 Windows에 못 넣은 변경은 여기에 쌓는다
 | 화면 공유에서 숨기기(`sharingType`) | `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`(Windows 10 2004 이상) |
 | Firebase 사용 통계 | Windows 설치판은 소개 사이트 Worker를 통해 GA4 웹 스트림에 사용 시간을 비롯한 이벤트를 보낸다. 설정의 개인정보에서 끌 수 있다. macOS는 Firebase SDK를 쓴다 |
 | 상점(StoreKit) | 없음(결정한 것 2번). 무료 알에서 3%로 나오는 유료 품종은 macOS와 같이 나온다 |
-| 노트북 화면 빛(`PetLaptop`의 방향광, 펫만 비춤) | 없음. Windows 렌더러는 macOS와 같은 고정 조명 셋만 쓴다. 대신 화면 면을 조명 없이 밝은 색으로 그려 켜진 화면으로 보이게 했다 |
+| 노트북 화면 빛(`PetDesk`의 방향광, 펫만 비춤) | 없음. Windows 렌더러는 macOS와 같은 고정 조명 셋만 쓴다. 대신 화면 면을 조명 없이 밝은 색으로 그려 켜진 화면으로 보이게 했다 |
 
 macOS에서 끌 때 펫 화면을 두 번째 창으로 옮기는 처리(EOLLA-162, 창 정렬 앱이 펫을 창으로 보던 문제)는 Windows에 넣지 않는다. Windows판은 `SetCapture`와 `SetWindowPos`로 직접 옮겨 Aero Snap과 FancyZones가 보는 시스템 이동 루프를 타지 않기 때문이다.
 

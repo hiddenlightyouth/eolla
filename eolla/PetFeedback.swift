@@ -132,7 +132,7 @@ enum PetFeedback {
             ("size", "크기", .number((preferences.size * 100).rounded())),
             ("reducedMotion", "움직임 줄이기", .flag(preferences.reducedMotion)),
             ("weather", "날씨에 반응하기", .flag(preferences.weather != false)),
-            ("workAlong", "함께 일하기", .flag(preferences.workAlong != false)),
+            ("workAlong", "키보드에 반응하기", .flag(preferences.workDesk == true)),
             ("cloudSync", "iCloud와 동기화하기", .flag(preferences.cloudSync == true)),
             ("careReminders", "돌봄 알림", .flag(preferences.careReminders != false)),
             ("launchAtLogin", "로그인 시 자동 실행", .flag(LaunchAtLogin.shared.isOn)),

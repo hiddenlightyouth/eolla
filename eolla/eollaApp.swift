@@ -361,6 +361,13 @@ struct PetMenuView: View {
             menuAction("water")
             if let water = store.foods(.drink).first { store.feed(water.id) }
         }.disabled(store.foods(.drink).isEmpty || !store.canFeed)
+        // 키보드에 반응하기(EOLLA-355). 켜면 펫이 책상을 펴고 같이 친다. 설정과 펫 우클릭 메뉴의 같은 이름 항목과 같은 값을 쓴다. 알일 때는 꺼 둔다.
+        // EOLLA-252에서 뺀 항목이다. 그때는 저절로 나오는 기능이라 필요 없었고, 지금은 직접 켜고 끈다.
+        Toggle("키보드에 반응하기", isOn: Binding(get: { store.habitat.preferences.workDesk == true }, set: { on in
+            menuAction(on ? "work_together_on" : "work_together_off")
+            store.setWorkDesk(on, from: "menu_bar")
+        }))
+        .disabled(store.current.map { $0.stage != .egg } != true)
         // 날씨 반응을 설정 화면을 열지 않고 바로 켜고 끈다(EOLLA-290). 메뉴 막대 메뉴에서 Toggle은 체크 표시 줄로 보인다.
         // 설정의 "날씨에 반응하기"와 같은 값을 쓴다. 펫이 없는 첫 실행에는 꺼 둔다.
         Toggle("날씨에 반응하기", isOn: Binding(get: { store.habitat.preferences.weather != false }, set: { on in

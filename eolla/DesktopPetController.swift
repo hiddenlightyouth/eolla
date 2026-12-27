@@ -175,6 +175,24 @@ final class DesktopPetController {
         if store.walking != 0 { store.walking = 0 }
     }
 
+    // 키보드에 반응하기를 켰을 때 놓아 둔 자리에 와 있는지(EOLLA-355). 돌아다니다 벗어나 있으면 자리로 뛰어오게 하고 false를 돌려준다.
+    // 다 뛰어오면 advanceWandering이 store.updateWork를 불러 책상을 편다. 걸을 수 없는 때(움직임 줄이기, 조는 중)는 그 자리에서 편다.
+    func settleForDesk() -> Bool {
+        guard wandering, let panel, panel.isVisible, store.mood.roams, !store.reducedMotion, walkable.ok,
+              abs(wanderOffset) >= 12 * store.habitat.preferences.size || store.walking != 0 else { return true }
+        guard !(wanderTarget == 0 && wanderRuns && wanderReturn == nil) else { return false }
+        let now = ProcessInfo.processInfo.systemUptime
+        let side: CGFloat = wanderOffset < 0 ? 1 : -1
+        if wanderTarget == nil { walkAnchor = anchor(size: panel.frame.size) }
+        // 앉아 있었거나 반대로 걷던 중이면 먼저 돌아선다.
+        if store.walking == 0 || (store.walking > 0) != (side > 0) { turnUntil = now + 0.35; wanderSpeed = 0 }
+        wanderRuns = true
+        wanderReturn = nil
+        wanderTarget = 0
+        store.walking = Int(side) * 2
+        return false
+    }
+
     // 걷는 속도(초당 pt, 크기 배율을 곱하기 전). 배고프거나 목마르면(시무룩) 느릿느릿 걷는다. 장면이 이 속도로 발 박자와 다리 각도를 정한다(PetSceneController.footing).
     static func pace(runs: Bool, sulky: Bool) -> CGFloat { runs ? 110 : sulky ? 26 : 45 }
 
@@ -209,7 +227,7 @@ final class DesktopPetController {
             // 걷기는 초당 45pt, 달리기는 110pt(크기 배율 곱)다. 0.15초쯤에 걸쳐 그 속도에 붙고(걸음이 커지는 박자와 같다),
             // 남은 거리가 걸음 몇 개(12pt) 안쪽이면 절반 가까이까지 줄인다.
             let distance = target - wanderOffset
-            let top = Self.pace(runs: wanderRuns, sulky: !store.craving.isEmpty) * scale
+            let top = Self.pace(runs: wanderRuns, sulky: !store.shownCraving.isEmpty) * scale
             wanderSpeed += (top - wanderSpeed) * min(1, elapsed * 7)
             let brake = max(0.45, min(1, abs(distance) / (12 * scale)))
             let pace = max(wanderSpeed * brake, 8 * scale)
@@ -231,13 +249,15 @@ final class DesktopPetController {
                 wanderSpeed = 0
                 store.walking = 0
                 restUntil = Date().addingTimeInterval(.random(in: 6...15))
+                // 함께 일하려고 자리로 뛰어왔으면 다음 틱(1초)을 기다리지 않고 바로 책상을 편다.
+                if store.deskWanted { store.updateWork() }
             } else {
                 wanderOffset += distance > 0 ? step : -step
                 let direction = (distance > 0 ? 1 : -1) * (wanderRuns ? 2 : 1)
                 if store.walking != direction { store.walking = direction }
             }
             if let walkAnchor { moveWhileWalking(panel, to: NSPoint(x: walkAnchor.x + wanderOffset, y: walkAnchor.y)) }
-        } else if Date() >= restUntil {
+        } else if Date() >= restUntil, !store.deskWanted {
             // 화면 가장자리와 앵커 둘레 안에서 갈 수 있는 쪽으로 걷는다. 갈 곳이 좁으면 이번에는 쉰다. 열 번에 한 번 달리고, 기분 좋을 때(PetStore.feelsLively)는 세 번에 한 번 달린다.
             let (low, high) = wanderLimits(size: panel.frame.size)
             let length = CGFloat.random(in: 40...110) * scale
@@ -442,6 +462,10 @@ final class DesktopPetController {
         store.finishMeal(id)
     }
     func hide() { store.updatePreferences { $0.visible = false } }
+    // 펫 우클릭 메뉴의 키보드에 반응하기. 알이면 nil이라 줄을 두지 않는다.
+    var workDesk: Bool? { store.current.map { $0.stage != .egg } == true ? store.habitat.preferences.workDesk == true : nil }
+    func setWorkDesk(_ on: Bool) { store.setWorkDesk(on, from: "pet_menu") }
+    func typedWhileDozing() { store.wakeForTyping() }
 
     init(store: PetStore) {
         self.store = store
@@ -683,7 +707,7 @@ struct DesktopPetView: View {
     }
 
     var body: some View {
-        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, petKey: store.current?.sceneKey, meal: store.meal, work: store.work, petting: store.petting, paused: store.renderRest, weather: store.weather, craving: store.craving, heartbeats: store.welcomeBeats, greets: store.greets, greetLevel: store.greetLevel, power: store.power, upcoming: store.current?.nextModelID, outfits: store.sceneOutfits)
+        PetSceneView(modelID: store.modelID, color: store.sceneColor, mood: store.mood, reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false, interaction: controller, egg: store.eggPhase, celebration: store.celebration, showBounds: showBounds, walking: motion.walking, petKey: store.current?.sceneKey, meal: store.meal, work: store.work, petting: store.petting, paused: store.renderRest, weather: store.weather, craving: store.shownCraving, heartbeats: store.welcomeBeats, greets: store.greets, greetLevel: store.greetLevel, power: store.power, upcoming: store.current?.nextModelID, outfits: store.sceneOutfits)
             // 디버그: 투명 창의 테두리. 이 사각형 안이라도 펫 표면이 아니면 클릭은 뒤 앱으로 지나간다.
             .overlay { if showBounds { Rectangle().stroke(.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])).allowsHitTesting(false) } }
             .overlay {
@@ -698,7 +722,7 @@ struct DesktopPetView: View {
                         SpeechBubble(text: store.greetingLine)
                             .id(store.greetingLine)
                             .frame(maxWidth: .infinity)
-                            .offset(y: max(0, geometry.size.height * PetSceneController.headroom(modelID: store.modelID) - 42))
+                            .offset(y: max(0, geometry.size.height * PetSceneController.headroom(modelID: store.modelID, seated: store.work != nil) - 42))
                             .transition(.scale(scale: 0.7, anchor: .bottom).combined(with: .opacity))
                     }
                 }
@@ -709,8 +733,8 @@ struct DesktopPetView: View {
             }
             .accessibilityElement()
             .accessibilityLabel(store.isEggWaiting ? Text("알이 깨어나려고 해요") : Text(verbatim: store.name))
-            // 생각 풍선은 그림이라 VoiceOver에는 같은 뜻의 말로 전한다. craving이 바뀔 때 화면이 다시 그려져 값도 바뀐다.
-            .accessibilityValue(Text(verbatim: store.craving.isEmpty ? "" : store.needLine ?? ""))
+            // 생각 풍선은 그림이라 VoiceOver에는 같은 뜻의 말로 전한다. shownCraving이 바뀔 때 화면이 다시 그려져 값도 바뀐다.
+            .accessibilityValue(Text(verbatim: store.shownCraving.isEmpty ? "" : store.needLine ?? ""))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { store.greet() }
             .accessibilityAction(named: store.isEggWaiting ? Text("깨우기") : Text("인사")) { store.greet() }

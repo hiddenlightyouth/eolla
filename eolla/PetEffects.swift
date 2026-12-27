@@ -55,6 +55,8 @@ final class PetEffects {
     }
     // 비와 눈을 처음 뿌린 가운데. 펫이 돌아서거나 자세가 바뀌면 recenterWeather가 이 기준에서 옮긴다.
     private var weatherCenter: CGFloat = 0
+    private var weatherFloor: CGFloat = 0
+    private var weatherFall: CGFloat = 1
 
     init() {
         root.categoryBitMask = Self.effectMask
@@ -137,6 +139,8 @@ final class PetEffects {
     func weather(_ kind: Weather, centerX: CGFloat, floor: CGFloat, top: CGFloat, halfWidth: CGFloat, z: CGFloat) {
         stopWeather()
         weatherCenter = centerX
+        weatherFloor = floor
+        weatherFall = top - floor
         let holder = SCNNode()
         holder.name = "weather"
         holder.categoryBitMask = Self.effectMask
@@ -192,6 +196,14 @@ final class PetEffects {
     // 펫이 돌아서거나 자세가 바뀌어 몸의 가운데가 옮겨 가면 비와 눈도 따라 옮긴다.
     func recenterWeather(_ centerX: CGFloat) {
         root.childNode(withName: "weather", recursively: false)?.position.x = centerX - weatherCenter
+    }
+
+    // 펫이 의자에 앉아 높아진 만큼 위로 늘인다. 비와 눈은 머리 위에서 내려 그대로 바닥에서 사라진다.
+    func raiseWeather(_ height: CGFloat) {
+        guard let weather = root.childNode(withName: "weather", recursively: false) else { return }
+        let stretch = 1 + height / weatherFall
+        weather.scale.y = stretch
+        weather.position.y = weatherFloor * (1 - stretch)
     }
 
     func stopWeather() {
