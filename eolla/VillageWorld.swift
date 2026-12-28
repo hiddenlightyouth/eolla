@@ -591,7 +591,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         // 세 번 베어 먹는다.
         let bites = floor(max(0, min(2.99, (t - 0.6) / 0.86))), size = VillageActor.ease(t / 0.22) * (1 - bites * 0.24) * (1 - VillageActor.ease((t - Self.dining + 0.3) / 0.3))
         meal.node.simdPosition = meal.at + V3(0, drop * 9, 0)
-        meal.node.simdScale = V3(repeating: max(0.01, size * 1.4))
+        meal.node.simdScale = V3(repeating: max(0.01, size * 1.4 * hero.scale))
         hero.bow = chew ? 0.72 + 0.28 * sin(t * 15) : 0
         if chew, Int(t / 0.3) > meal.crumbs, !calm {
             meal.crumbs = Int(t / 0.3)
@@ -718,10 +718,11 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         return VillageMind.Around(now: clock, dt: dt, night: night, look: look, hero: hero, center: V2(center.x, center.z), eye: eye, wide: tan(Self.fov / 2) * aspect, others: order.compactMap { $0 == current ? nil : residents[$0]?.actor },
                                   apart: paths.span / sqrt(Float(max(9, folks.count))), paths: paths) { [weak self] id, from, to, swims in
             guard let self else { return }
+            let room = residents[id]?.actor.girth ?? 0
             let whim = Int(from.x * 7 + from.y * 13 + to.x * 17 + to.y * 29)
             routes.async { [weak self] in
                 guard let self else { return }
-                post(.route(id, paths.route(from: from, to: to, swims: swims, whim: whim)))
+                post(.route(id, paths.route(from: from, to: to, swims: swims, whim: whim, room: room)))
             }
         }
     }
@@ -763,7 +764,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         let list = order.compactMap { residents[$0]?.actor }, hero = hero
         for i in list.indices {
             for k in (i + 1)..<list.count {
-                let a = list[i], b = list[k], gap = V2(b.at.x - a.at.x, b.at.z - a.at.z), keep = (a.reach + b.reach) * 0.62 + 1, far = simd_length(gap)
+                let a = list[i], b = list[k], gap = V2(b.at.x - a.at.x, b.at.z - a.at.z), keep = (a.bulk + b.bulk) * 0.62 + 1, far = simd_length(gap)
                 guard far < keep, abs(a.at.y - b.at.y) < 12 else { continue }
                 let push = (far > 0.01 ? gap / far : V2(1, 0)) * (keep - far) * min(1, dt * 7), share: Float = a === hero ? 0.12 : b === hero ? 0.88 : 0.5
                 a.nudge(-push * share, paths.grid)
@@ -1142,7 +1143,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         post(input, back: back, unit: unit, dt: dt)
         var taken: [CGRect] = [signed].filter { !$0.isNull }
         for resident in list.sorted(by: { rank($0) < rank($1) }) {
-            let actor = resident.actor, head = actor.at + V3(0, actor.crown + (actor === hero ? rise : 0) + 3.2, 0), marked = resident.folk.id == hovered, kept = marked || actor === hero
+            let actor = resident.actor, head = actor.at + V3(0, actor.crown + (actor === hero ? rise * actor.scale : 0) + 3.2, 0), marked = resident.folk.id == hovered, kept = marked || actor === hero
             let rect = resident.visible ? seat(back.act(head - eye), actor.tag.size(simd_length(head - eye), marked: marked), input) : .null
             // 그림의 둘레는 비어 있어 조금 겹쳐도 글자는 떨어져 있다. 한번 거둔 이름은 넉넉히 떨어진 뒤에 다시 띄워 깜빡이지 않게 한다.
             let room = rect.insetBy(dx: rect.width * (resident.crowded ? 0.04 : 0.2), dy: rect.height * (resident.crowded ? 0.04 : 0.3))

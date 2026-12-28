@@ -16,6 +16,8 @@ nonisolated final class VillageActor: @unchecked Sendable {
     let gait: VillageBody.Gait
     let pace: VillagePace
     let habit: Habit
+    // 몸의 크기(VillageSize). 아래의 길이는 모두 이만큼 키우거나 줄인 것이고, 몸(VillageBody)만 모델의 길이로 움직인다.
+    let scale: Float
     // 선 몸의 키와 앞뒤 길이의 반, 너비의 반, 가운데에서 코끝까지, 물에 잠기는 깊이.
     let height: Float
     let reach: Float
@@ -58,6 +60,8 @@ nonisolated final class VillageActor: @unchecked Sendable {
     // 막힌 것을 어느 쪽으로 돌아가고 있는지와 그 뒤로 지난 시간. 왔다 갔다 하지 않게 잠깐 기억한다. 0이면 막힌 것이 없다.
     private var veer: Float = 0
     private var veerAge: Float = 0
+    // 벽에서 옆으로 비켜서는 빠르기.
+    private var aside: Float = 0
     // 돌아갈 길도 찾지 못했다.
     private var boxed = false
     // 가려는 쪽에서 비켜 가고 있는 각도.
@@ -92,17 +96,20 @@ nonisolated final class VillageActor: @unchecked Sendable {
         // 다 같이 숨쉬지 않게 저마다 다른 때에서 시작한다.
         pulse = Double(folk.id.uuid.13 % 60)
         gait = body.gait
-        pace = VillagePace(body.gait, kind: folk.family, stage: folk.stage)
+        let scale = VillageSize.scale(folk)
+        self.scale = scale
+        pace = VillagePace(body.gait, kind: folk.family, stage: folk.stage, scale: scale)
         habit = body.gait == .crawl || body.gait == .paddle ? .sea : .land
-        height = cast.height
-        reach = cast.reach
-        girth = cast.girth
-        snout = cast.front - body.hub
-        draught = switch body.gait {
+        height = cast.height * scale
+        reach = cast.reach * scale
+        girth = cast.girth * scale
+        snout = (cast.front - body.hub) * scale
+        let sunk: Float = switch body.gait {
         case .crawl, .paddle: cast.back * 0.56
         case .hop, .strut, .gull, .toddle: max(1.4, (cast.pivots["legBL"]?[1] ?? 2) + cast.back * 0.12)
         default: cast.back * 0.66
         }
+        draught = sunk * scale
         self.blob = SCNNode(geometry: blob)
         self.blob.castsShadow = false
         self.blob.renderingOrder = 4
@@ -187,7 +194,9 @@ nonisolated final class VillageActor: @unchecked Sendable {
     // 비탈을 걷거나 돌 때 몸을 기울이지 않고 곧게 두는 몸. 두 발로 선 새와 알이다.
     private var level: Bool { gait.bird || gait == .egg }
     // 지금 자세의 머리 끝. 이름표와 하트가 뜨는 높이다.
-    var crown: Float { (bodies[stance]?.cast.height ?? height) * max(0.3, grown) }
+    var crown: Float { (bodies[stance].map { $0.cast.height * scale } ?? height) * max(0.3, grown) }
+    // 서로 닿지 않게 비워 둘 둘레. 물범과 바다거북은 길이보다 너비가 크다.
+    var bulk: Float { max(reach, girth) }
     // 얼굴이 있는 높이.
     var eyes: V3 { V3(at.x + sin(yaw) * snout * 0.6, at.y + height * (stance == .sleep ? 0.4 : 0.74), at.z + cos(yaw) * snout * 0.6) }
 
@@ -237,6 +246,7 @@ nonisolated final class VillageActor: @unchecked Sendable {
         if speed > 0 { slide(course * speed * dt, grid, dt) }
         escape(dt, grid)
         backOff(dt, grid)
+        if quick { shoulder(dt, grid) } else { aside = 0 }
         settle(dt, grid)
         // 네발은 달리며 돌면 안쪽으로 기운다. 물에서는 더 크게 기운다. 두 발로 선 새는 제 걸음대로만 기우뚱거린다.
         let turning = min(0.2, max(-0.2, -spun * speed / 560)) * (1 - wet) + min(0.34, max(-0.34, -spun * 0.13)) * wet
@@ -387,6 +397,22 @@ nonisolated final class VillageActor: @unchecked Sendable {
         nudge(-forward * 24 * dt, grid)
     }
 
+    // 덩치 큰 몸이 벽을 스치면 옆구리가 파묻히지 않게 반대쪽으로 비켜선다. 양쪽이 다 막힌 좁은 데서는 그대로 지나간다.
+    // 직접 움직이는 펫만 한다. 이웃은 길을 넓게 고르고(VillagePaths.route), 밀리면 가려던 마디에 닿지 못해 맴돈다.
+    private func shoulder(_ dt: Float, _ grid: VillageGrid) {
+        guard girth > 7, wet < 0.5 else { return }
+        let side = V2(forward.y, -forward.x), middle = V2(at.x, at.z) + forward * (snout - reach)
+        func touches(_ sign: Float) -> Bool {
+            [Float(-0.45), 0, 0.45].contains { along in
+                let p = middle + side * (girth * 0.8 * sign) + forward * (reach * along)
+                return blocked(p.x, p.y, grid)
+            }
+        }
+        let right = touches(1), left = touches(-1)
+        aside = Self.approach(aside, right == left ? 0 : right ? -22 : 22, dt, 0.12)
+        if abs(aside) > 0.5 { nudge(side * aside * dt, grid) }
+    }
+
     // 다른 펫과 겹치면 살짝 밀려난다.
     func nudge(_ shift: V2, _ grid: VillageGrid) {
         guard !diving, free(at.x + shift.x, at.z + shift.y, grid) else { return }
@@ -499,7 +525,7 @@ nonisolated final class VillageActor: @unchecked Sendable {
         let pop = grown < 1 ? 1 + 2.4 * pow(grown - 1, 3) + 1.4 * pow(grown - 1, 2) : 1
         node.simdPosition = at
         node.simdOrientation = simd_quatf(angle: yaw, axis: V3(0, 1, 0)) * simd_quatf(angle: -slope, axis: V3(1, 0, 0))
-        node.simdScale = V3(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5) * max(0.01, pop)
+        node.simdScale = V3(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5) * max(0.01, pop) * scale
         let ground = max(footing(at.x, at.z, grid), grid.water(at.x, at.z) ?? -32), up = max(0, at.y - ground)
         // 옅게 비치는 채로 두면 카메라 코앞에서 유리 덩어리처럼 보이므로 끝까지 비운다. 움직임을 줄였으면 바로 바꾼다.
         let clear = calm || dt == 0 ? (away ? 0 : 1) : min(1, max(0, veil + (away ? -dt : dt) / 0.18))
@@ -523,9 +549,10 @@ nonisolated final class VillageActor: @unchecked Sendable {
             body.shadowed(shadow)
             let (s, c) = (sin(yaw), cos(yaw)), pitch = slope
             // 몸 아래 한 점의 땅 높이. 몸에 붙은 좌표로 묻고, 비탈로 기운 몸에서 센 높이로 답한다.
-            body.step(cue(now, calm), now: pulse, dt: hushed ? 0 : dt) { [at] spot in
+            body.step(cue(now, calm), now: pulse, dt: hushed ? 0 : dt) { [at, scale] point in
+                let spot = point * scale
                 let low = grid.floor(at.x + c * spot.x + s * spot.y, at.z - s * spot.x + c * spot.y) - at.y - tan(pitch) * spot.y
-                return abs(low) < 5 ? low : 0
+                return abs(low) < 5 ? low / scale : 0
             }
         } else {
             if !body.root.isHidden { body.root.isHidden = true }
@@ -541,9 +568,10 @@ nonisolated final class VillageActor: @unchecked Sendable {
     private func cue(_ now: Double, _ calm: Bool) -> VillageCue {
         var cue = VillageCue()
         cue.calm = calm
-        cue.speed = speed
+        // 큰 몸은 같은 빠르기라도 발을 덜 놀린다.
+        cue.speed = speed / scale
         cue.turning = spun
-        cue.drift = V2(cos(yaw) * drift.x - sin(yaw) * drift.y, sin(yaw) * drift.x + cos(yaw) * drift.y)
+        cue.drift = V2(cos(yaw) * drift.x - sin(yaw) * drift.y, sin(yaw) * drift.x + cos(yaw) * drift.y) / scale
         cue.surge = surge
         cue.leap = fall != 0 && wet < 0.3 ? fall : nil
         cue.wet = wet

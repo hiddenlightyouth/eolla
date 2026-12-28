@@ -99,12 +99,21 @@ nonisolated struct VillagePaths: Sendable {
         return [V2(6, 0), V2(-6, 0), V2(0, 6), V2(0, -6)].allSatisfy { abs(grid.floor(at.x + $0.x, at.y + $0.y) - here) < 2.6 }
     }
 
-    // 두 자리 사이를 곧장 걸을 수 있는지.
-    func clear(_ a: V2, _ b: V2, swims: Bool) -> Bool {
+    // 둘레 room 안에 벽이나 나무나 높은 턱이 없는지. 덩치 큰 펫이 옆구리를 벽에 묻고 서지 않게 한다.
+    func roomy(_ at: V2, _ room: Float) -> Bool {
+        let floor = grid.floor(at.x, at.y)
+        return (0..<8).allSatisfy { step in
+            let angle = Float(step) * .pi / 4, p = at + V2(sin(angle), cos(angle)) * room
+            return !grid.solid(p.x, p.y) && grid.floor(p.x, p.y) - floor < Self.step
+        }
+    }
+
+    // 두 자리 사이를 곧장 걸을 수 있는지. room은 몸 너비의 반이다.
+    func clear(_ a: V2, _ b: V2, swims: Bool, room: Float = 0) -> Bool {
         let along = b - a, length = simd_length(along)
         guard length > 0.1 else { return true }
         // 한 블록 너비의 틈은 몸이 꼭 끼므로 곧장 지나는 길로 치지 않는다.
-        let way = along / length, side = V2(-way.y, way.x) * 4.1
+        let way = along / length, across = V2(-way.y, way.x), side = across * 4.1, wide = room > 6 ? [across * room, across * -room] : []
         var last = grid.floor(a.x, a.y), step: Float = 0
         while true {
             let p = a + way * step, floor = max(grid.floor(p.x, p.y), swims ? VillageTerrain.sea - 4 : -32)
@@ -114,6 +123,8 @@ nonisolated struct VillagePaths: Sendable {
                 if grid.solid(q.x, q.y) || grid.floor(q.x, q.y) - floor > 8.5 { return false }
                 if !swims, let water = grid.water(q.x, q.y), water - grid.floor(q.x, q.y) > 3 { return false }
             }
+            // 옆구리가 스칠 벽도 피한다. 떠나는 자리와 닿는 자리는 이미 좁을 수 있어 그 사이만 본다.
+            if step > room, step < length - room, wide.contains(where: { grid.solid(p.x + $0.x, p.y + $0.y) || grid.floor(p.x + $0.x, p.y + $0.y) - floor > 8.5 }) { return false }
             if step >= length { return true }
             last = floor
             step = min(length, step + 3)
@@ -122,15 +133,20 @@ nonisolated struct VillagePaths: Sendable {
 
     // 막힌 곳을 돌아가는 길. 못 가면 nil이다. 끝에는 가려던 자리 그대로를 넣는다.
     // whim은 길마다 다른 변덕이다. 어떤 데는 조금 꺼리고 돌아가, 다들 같은 길로 줄지어 다니지 않는다.
-    func route(from a: V2, to b: V2, swims: Bool, whim: Int = 0) -> [V2]? {
-        if clear(a, b, swims: swims) { return [b] }
+    // room은 몸 너비의 반이다. 덩치가 크면 옆구리가 닿을 데를 더 멀리 돌아가고, 다른 길이 없을 때만 지난다.
+    func route(from a: V2, to b: V2, swims: Bool, whim: Int = 0, room: Float = 0) -> [V2]? {
+        if clear(a, b, swims: swims, room: room) { return [b] }
         let size = Self.size, start = Self.index(a), goal = Self.index(b)
         func passable(_ at: Int) -> Bool { ground[at] == .land || (swims && ground[at] != .blocked) }
         // 벽과 나무에 바짝 붙어 다니지 않고, 둘 사이의 한 블록 틈은 다른 길이 없을 때만 지난다.
         func tight(_ at: Int) -> Float {
             func wall(_ next: Int) -> Bool { ground[next] == .blocked || level[next] - level[at] > Self.step }
             let west = wall(at - 1), east = wall(at + 1), north = wall(at - size), south = wall(at + size)
-            return west && east || north && south ? 4 : west || east || north || south ? 0.5 : 0
+            let near: Float = west && east || north && south ? 4 : west || east || north || south ? 0.5 + max(0, room - 6) * 0.3 : 0
+            guard room > 12, near < 4 else { return near }
+            let i = at % size, k = at / size
+            guard i > 1, k > 1, i < size - 2, k < size - 2 else { return near }
+            return max(near, [at - 2, at + 2, at - 2 * size, at + 2 * size, at - 1 - size, at + 1 - size, at - 1 + size, at + 1 + size].contains(where: wall) ? (room - 9) * 0.2 : 0)
         }
         guard passable(goal), start != goal else { return nil }
         var cost = [Float](repeating: .infinity, count: size * size), came = [Int32](repeating: -1, count: size * size), done = [Bool](repeating: false, count: size * size)
@@ -170,7 +186,7 @@ nonisolated struct VillagePaths: Sendable {
         var path: [V2] = [], from = a, index = 0
         while index < nodes.count {
             var reach = index
-            for ahead in stride(from: min(nodes.count - 1, index + 12), to: index, by: -1) where clear(from, nodes[ahead], swims: swims) {
+            for ahead in stride(from: min(nodes.count - 1, index + 12), to: index, by: -1) where clear(from, nodes[ahead], swims: swims, room: room) {
                 reach = ahead
                 break
             }

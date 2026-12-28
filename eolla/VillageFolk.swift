@@ -47,13 +47,29 @@ extension VillageFolk {
 }
 
 // 종마다 다른 빠르기(초당 칸). 걷기, 달리기, 헤엄, 빠른 헤엄이다. 새도 마을에서는 날지 않고 걷고 달린다.
+// 마을에서 서로 견준 몸의 크기(1이면 모델 그대로, 고양이가 기준이다). 모델은 어느 종이나 비슷한 키로 그려져 있어, 나란히 서면 참새와 바다코끼리가 같은 크기로 보인다.
+// 실제 비율 그대로면 참새는 보이지 않고 바다코끼리는 화면을 다 덮으므로, 크고 작은 차례를 지키며 차이를 줄였다. 자라는 비율이 달라지지 않게 단계마다 같은 값을 쓴다.
+nonisolated enum VillageSize {
+    private static let kinds: [String: Float] = [
+        "sparrow": 0.6, "owl": 0.85, "seagull": 0.8, "eagle": 1.1,
+        "gecko": 0.55, "frilled": 0.85,
+        "russianblue": 0.92, "ragdoll": 1.08,
+        "pomeranian": 0.8, "bichon": 0.95, "poodle": 1, "corgi": 1.1, "chowchow": 1.3, "nureong": 1.4, "baekgu": 1.4, "spotty": 1.35,
+        "tortoise": 1, "hawksbill": 1.15, "coral": 1.25, "forest": 1.35,
+        "spotted": 1.5, "harp": 1.55, "walrus": 1.85
+    ]
+    // 알은 무엇이 나올지 드러나지 않게 모두 같다. 표에 없는 새 종은 모델 그대로 선다.
+    static func scale(_ folk: VillageFolk) -> Float { folk.isEgg ? 1 : kinds[folk.species] ?? 1 }
+}
+
 nonisolated struct VillagePace: Sendable {
     var walk: Float = 18
     var run: Float = 44
     var swim: Float = 16
     var dash: Float = 24
 
-    init(_ gait: VillageBody.Gait, kind: String, stage: String) {
+    // scale은 몸의 크기(VillageSize)다. 큰 몸은 걸음이 넓어 조금 빠르고, 작은 몸은 조금 느린 대신 발을 재게 놀린다.
+    init(_ gait: VillageBody.Gait, kind: String, stage: String, scale: Float = 1) {
         switch gait {
         case .paws:
             switch kind {
@@ -70,7 +86,7 @@ nonisolated struct VillagePace: Sendable {
         case .toddle: (walk, run, swim, dash) = (11, 31, 10, 16)
         case .egg: (walk, run, swim, dash) = (12, 16, 8, 10)
         }
-        let size: Float = stage == "baby" ? 0.78 : stage == "little" ? 0.9 : 1
+        let size = (stage == "baby" ? 0.78 : stage == "little" ? 0.9 : 1) * pow(scale, 0.35)
         walk *= size
         run *= size
         swim *= size

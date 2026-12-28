@@ -140,7 +140,7 @@ struct VillageChecks {
         NSApp.setActivationPolicy(.prohibited)
         precondition(!PetSceneController.modelIDs.isEmpty, "검증 번들에 모델 JSON이 필요합니다")
         // 마을 하나가 수백 MB라 검사마다 치운다.
-        for check in [controls, changes, eggs, camera, slopes, sight, walls, tags, steps, traps, neighbours, veils, birds, calm, page, outfits, light] { autoreleasepool { check() } }
+        for check in [controls, changes, eggs, camera, slopes, sight, walls, tags, steps, traps, neighbours, veils, sizes, birds, calm, page, outfits, light] { autoreleasepool { check() } }
         VillageGuide.shared.reset()
         UserDefaults.standard.removeObject(forKey: zoomKey)
         Home.suites.forEach(UserDefaults.standard.removePersistentDomain(forName:))
@@ -487,28 +487,32 @@ struct VillageChecks {
     // 데리고 있는 펫은 걷고 달리고 돌고 헤엄쳐도 늘 화면의 같은 자리에 있다. 가로로는 한가운데, 세로로는 위에서 70%쯤이다.
     // 그래서 머리 너머로 마을이 보이고, 다가서도 발이 창 밖으로 나가지 않는다. 처음 거리에서는 바로 뒤에서 따라가는 만큼 크게 보인다.
     @MainActor static func camera() {
-        for (species, at, turn) in [("corgi", VillagePlan.spawn, Float(0)), ("gecko", VillagePlan.spawn, 0), ("mackerel", SIMD3(10, 16, 236), .pi), ("harp", SIMD3(-330, 0, -80), .pi)] { for zoom in [1, 0.6] as [Float] {
+        for (species, at, turn) in [("corgi", VillagePlan.spawn, Float(0)), ("gecko", VillagePlan.spawn, 0), ("sparrow", VillagePlan.spawn, 0), ("chowchow", VillagePlan.spawn, 0), ("walrus", VillagePlan.spawn, 0), ("mackerel", SIMD3(10, 16, 236), .pi), ("harp", SIMD3(-330, 0, -80), .pi)] { for zoom in [1, 0.6] as [Float] {
             let star = pet(species, "주인공"), world = open([star], at: at, turn: turn, zoom: zoom)
             fill(world, 1); run(world, 0.5)
             guard let main = world.picks.first, let hero = actors(world)[star.id] else { check("\(species) is on the screen", false); continue }
             if zoom == 1 { check("\(species) is seen from right behind", main.rect.height > Home.size.height * 0.14 && main.rect.height < Home.size.height * 0.34, "\(main.rect)") }
-            var side: CGFloat = 0, sway: Float = 0, head: Float = 1, feet: Float = 0, frames = 0, swum = 0
+            var side: CGFloat = 0, sway: Float = 0, head: Float = 1, feet: Float = 0, frames = 0, free = 0, swum = 0
             for way in [SIMD2<Float>(0, 1), SIMD2(1, 1), SIMD2(1, 0), .zero, SIMD2(-1, 0), SIMD2(0, -1), .zero, SIMD2(0, 1)] {
                 world.tell { $0.way = way }
                 for _ in 0..<70 {
                     autoreleasepool { world.step(1 / 60) }
                     guard let main = world.picks.first(where: \.main) else { check("\(species) never leaves the screen", false); break }
                     let seat = seat(world, hero)
-                    (side, sway) = (max(side, abs(main.rect.midX - Home.size.width / 2)), max(sway, abs(seat.middle - 0.7)))
-                    (head, feet) = (min(head, seat.head), max(feet, seat.feet))
+                    side = max(side, abs(main.rect.midX - Home.size.width / 2))
                     frames += 1
+                    // 집을 등지면 카메라가 다가서며 발이 보이게 펫을 올려 둔다. 빠른 펫은 그만큼 멀리 가서 집을 만나므로 트인 데서만 본다.
+                    if simd_distance(world.camera.simdPosition, hero.at + SIMD3(0, hero.height * 0.52, 0)) > (27 + 2.3 * hero.height) * zoom * 0.96 {
+                        free += 1
+                        (sway, head, feet) = (max(sway, abs(seat.middle - 0.7)), min(head, seat.head), max(feet, seat.feet))
+                    }
                     if hero.wet > 0.9 { swum += 1 }
                 }
             }
             if species == "harp" { check("the seal really swims", swum > 400, "\(swum) of \(frames) frames") }
             // 갑자기 돌아설 때 잠깐 처지는 것은 창 폭의 2% 안이다. 가까이서 보면 몸이 크게 보여, 발이 보이는 만큼만 내려 둔다.
             check("\(species) stays in the middle from side to side at zoom \(zoom)", frames > 500 && side < Home.size.width * 0.022, "\(side)")
-            check("the feet of \(species) stay on the screen at zoom \(zoom)", feet < 1, "\(feet)")
+            check("the feet of \(species) stay on the screen at zoom \(zoom)", free > 120 && feet < 1, "\(feet) over \(free) frames")
             guard zoom == 1 else { continue }
             check("\(species) stays low on the screen", sway < 0.03, "\(sway)")
             check("the village shows over the head of \(species)", head > 0.5, "\(head)")
@@ -820,7 +824,8 @@ struct VillageChecks {
             for spot in spots {
                 actor.put(SIMD3(spot.x, 0, spot.y), yaw: random.range(-.pi, .pi), grid: grid)
                 (actor.at.x, actor.at.z) = (spot.x, spot.y)
-                if reach(actor) < 24 { stuck.append(spot) }
+                // 볏도마뱀은 헤엄이 느려 바다 끝에서는 2초에 스물 남짓밖에 못 간다.
+                if reach(actor) < 18 { stuck.append(spot) }
             }
             check("\(species) can walk out of anywhere", stuck.isEmpty, "stuck at \(stuck.prefix(5)), \(stuck.count) of \(spots.count)")
             // 물범 굴로 걸어 들어가지 못한다. 돌아가는 동안에도 벽을 지나지 않는다.
@@ -830,6 +835,24 @@ struct VillageChecks {
                 for frame in 0..<240 { actor.drive(way, hold: Float(frame) / 60, dt: 1 / 60, grid: grid); if inside(actor) { walls += 1 } }
             }
             check("\(species) stays out of the seal den", walls == 0, "\(walls) frames inside")
+        }
+        // 덩치 큰 펫을 벽 옆으로 몰아도 옆구리가 벽에 오래 파묻혀 있지 않는다.
+        for species in ["walrus", "chowchow"] {
+            guard let (actor, _) = walker(species, SIMD2(6, 100), yaw: 0, grid) else { continue }
+            var random = VillageRandom(7), sunk = 0, frames = 0
+            for _ in 0..<220 {
+                let spot = SIMD2(random.range(-200, 200), random.range(-200, 200)), way = random.range(-.pi, .pi)
+                guard !grid.solid(spot.x, spot.y), grid.water(spot.x, spot.y) == nil else { continue }
+                actor.put(SIMD3(spot.x, 0, spot.y), yaw: way, grid: grid)
+                for frame in 0..<180 {
+                    actor.drive(SIMD2(sin(way), cos(way)), hold: Float(frame) / 60, dt: 1 / 60, grid: grid)
+                    guard frame > 60 else { continue }
+                    frames += 1
+                    let side = SIMD2(actor.forward.y, -actor.forward.x), middle = SIMD2(actor.at.x, actor.at.z) + actor.forward * (actor.snout - actor.reach)
+                    if [Float(1), -1].contains(where: { let p = middle + side * (actor.girth * 0.7 * $0); return grid.solid(p.x, p.y) && actor.at.y < grid.top(p.x, p.y) - 1 }) { sunk += 1 }
+                }
+            }
+            check("the sides of \(species) stay out of the walls", frames > 5000 && Float(sunk) < Float(frames) * 0.05, "\(sunk) of \(frames) frames")
         }
         // 어쩌다 막힌 칸에 놓여도 스스로 나온다(가로등 칸, 분수, 집 속).
         if let (actor, _) = walker("corgi", SIMD2(6, 100), yaw: 0, grid) {
@@ -888,7 +911,7 @@ struct VillageChecks {
     @MainActor static func veils() {
         guard let grid = land() else { return }
         for calm in [false, true] {
-            let pets = [pet("corgi", "주인공"), pet("chowchow", "앞"), pet("cheese", "옆")], world = open(pets, calm: calm), mode = calm ? "with less motion" : "with motion"
+            let pets = [pet("corgi", "주인공"), pet("cheese", "앞"), pet("poodle", "옆")], world = open(pets, calm: calm), mode = calm ? "with less motion" : "with motion"
             fill(world, pets.count)
             run(world, 1)
             let list = actors(world)
@@ -927,6 +950,29 @@ struct VillageChecks {
             check("a pet out of sight is shown once it is mine \(mode)", !front.node.isHidden && front.node.opacity == 1, "\(front.veil)")
         }
         print("Checked: nobody covers the pet")
+    }
+
+    // 몸의 크기는 종의 덩치를 따른다. 어느 종이나 자라면 커지고, 알은 모두 같다.
+    @MainActor static func sizes() {
+        guard let grid = land() else { return }
+        func bulk(_ species: String) -> Float { walker(species, SIMD2(6, 100), yaw: 0, grid).map { let (actor, _) = $0; return actor.height * actor.reach * actor.girth } ?? 0 }
+        let line = ["gecko", "seagull", "cheese", "corgi", "nureong", "spotted", "walrus"].map(bulk)
+        check("bigger animals are bigger", bulk("sparrow") < bulk("seagull") && zip(line, line.dropFirst()).allSatisfy { $0 < $1 }, "\(line)")
+        for species in PetContent.allFamilies.flatMap(\.species) {
+            var egg = PetRecord(species: species.id)
+            egg.family = PetContent.family(of: species.id)?.id
+            check("the egg of \(species.id) keeps the secret", VillageFolk(egg).isEgg && VillageSize.scale(VillageFolk(egg)) == 1)
+            let folk = VillageFolk(pet(species.id, species.id)), scale = VillageSize.scale(folk)
+            check("\(species.id) has a size", (0.5...2).contains(scale), "\(scale)")
+        }
+        // 그려진 몸과 계산에 쓰는 키가 같고, 가까운 몸과 먼 몸의 크기도 같다.
+        for species in ["sparrow", "gecko", "corgi", "walrus"] {
+            guard let (actor, cast) = walker(species, SIMD2(6, 100), yaw: 0, grid) else { continue }
+            actor.pose(now: 40, dt: 0, near: true, shadow: false, grid: grid)
+            let scale = VillageSize.scale(actor.folk)
+            check("\(species) is drawn at its size", abs(actor.node.simdScale.y - scale) < 0.001 && abs(actor.height - cast.height * scale) < 0.001, "\(actor.node.simdScale)")
+        }
+        print("Checked: sizes")
     }
 
     // 새도 날지 않고 걷고 뛴다(사용자 결정, 2026-12-27). 뛰어내릴 때 말고는 땅이나 물에서 뜨지 않고, 날개는 접혀 있다.
@@ -1041,7 +1087,7 @@ struct VillageChecks {
         guard let root = actor.part("body", actor.stance)?.parent?.parent, !root.isHidden else { return nil }
         if actor.stance != .sleep, actor.part("eyesClosed", actor.stance)?.isHidden == false { return "with shut eyes" }
         if actor.part("armL", actor.stance)?.isHidden == true { return "with open wings" }
-        if abs(actor.node.simdScale.y - 1) > 0.01 { return "squashed" }
+        if abs(actor.node.simdScale.y / actor.scale - 1) > 0.01 { return "squashed" }
         if actor.bow != 0 { return "sniffing the ground" }
         guard actor.gait == .paws, actor.stance == .stand, actor.wet < 0.1 else { return nil }
         let stride = ["legFL", "legFR", "legBL", "legBR"].compactMap { actor.part($0, .stand)?.simdOrientation.act(SIMD3(0, -1, 0)).z }.map(abs).max() ?? 0

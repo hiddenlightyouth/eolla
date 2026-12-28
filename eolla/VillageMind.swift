@@ -119,6 +119,7 @@ nonisolated final class VillageMind: @unchecked Sendable {
             guard let spot = pick(spots, near: here, low: low, high: high, tries: 5) else { continue }
             var score = min(room(spot, around), around.apart) + random.range(0, around.apart * 0.35)
             if lonely, ahead(spot, around), seen(spot, around) { score += around.apart * 0.45 }
+            if actor.girth > 6, !around.paths.roomy(spot, actor.bulk) { score -= around.apart * 0.6 }
             if score > best?.score ?? -.infinity { best = (spot, score) }
         }
         return best?.spot
@@ -144,6 +145,7 @@ nonisolated final class VillageMind: @unchecked Sendable {
             // 카메라와 주인공 사이는 비워 둔다.
             if along > -20, along < 150, aside < actor.reach + 16 { score -= 200 }
             // 앞에 보일 펫은 알아볼 수 있을 만큼 가까운 데가 좋다.
+            if actor.girth > 6, !paths.roomy(spot, actor.bulk) { score -= 60 }
             if front { score -= !ahead(spot, around) || !seen(spot, around) ? 100 : simd_length(gap) * 0.3 }
             if score > best?.score ?? -.infinity { best = (spot, score) }
         }
@@ -325,7 +327,7 @@ nonisolated final class VillageMind: @unchecked Sendable {
         guard far > 1 else { return nil }
         let way = line / far, side = V2(way.y, -way.x), gap = here - center, along = simd_dot(gap, way), off = simd_dot(gap, side)
         // 카메라에 가까울수록 옆으로 더 떨어져 있어도 화면에 크게 들어온다.
-        let room = actor.reach + hero.reach * 0.8 + max(0, 56 - (far - along)) * 0.45
+        let room = actor.bulk + hero.bulk * 0.8 + max(0, 56 - (far - along)) * 0.45
         return along > 0 && along < far + actor.reach && abs(off) < room ? (center, way, side, along, off, room) : nil
     }
 
@@ -413,7 +415,7 @@ nonisolated final class VillageMind: @unchecked Sendable {
             let turn = path[1] - next, length = simd_length(turn)
             if length > 1 {
                 let spot = next + turn / length * min(length, bend - far)
-                if around.paths.clear(here, spot, swims: swims), simd_length(spot - here) > 2 { way = simd_normalize(spot - here) }
+                if around.paths.clear(here, spot, swims: swims, room: actor.girth), simd_length(spot - here) > 2 { way = simd_normalize(spot - here) }
             }
         }
         // 늘 같은 빠르기로 걷지 않는다.
