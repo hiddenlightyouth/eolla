@@ -120,8 +120,9 @@ struct PetGuideView: View {
 
     var body: some View {
         ZStack {
-            // 관리 창이 어두워진다. 뒤의 화면은 누를 수 없다.
+            // 관리 창이 어두워진다. 뒤의 화면은 누를 수 없다. 마을이 제목 막대 밑까지 이어지므로 그 자리까지 덮는다.
             Color.black.opacity(0.62)
+                .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture {}
                 .accessibilityHidden(true)

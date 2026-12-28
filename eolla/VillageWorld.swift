@@ -1,0 +1,1212 @@
+import AppKit
+import os
+import SceneKit
+import simd
+
+// 마을 하나(docs/feature-village.md). 땅과 하늘과 펫과 카메라를 한 장면에 담고 매 프레임 움직인다.
+// 장면은 한 스레드만 고쳐야 한다. 그래서 메인 스레드는 상자(Inbox)에 넣어 두기만 하고, 그리는 스레드가 프레임마다 꺼내 쓴다.
+// 메인이 알아야 하는 것(누를 수 있는 펫의 자리)은 게시판(Board)에 적어 두고, 메인만 할 수 있는 일(털색 풀기)은 메인에 부탁한다.
+nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unchecked Sendable {
+    typealias V2 = SIMD2<Float>
+    typealias V3 = SIMD3<Float>
+    typealias Stance = VillageActor.Stance
+
+    // 걸친 것 하나. 자세마다 붙는 부위와 자리가 다르다.
+    struct Wear { let stance: Stance; let part: String; let node: SCNNode }
+
+    enum Order {
+        // 폴짝 뛰며 반긴다.
+        case greet(UUID)
+        // 주인공 앞에 놓을 음식. 배부르면 고개를 젓는다.
+        case eat(SCNNode)
+        case refuse
+        // 주인공이 걸칠 것과 그만큼 높아진 키. model은 이 옷을 맞춘 모델이다.
+        case wear([Wear], rise: Float, model: String)
+        case cast(UUID, key: String, Stance, VillageCast)
+        case route(UUID, [V2]?)
+        case paint(VillageScenery.Repaint)
+        // 새 알 위에 띄울 팻말의 그림과, 새 알이 있는 분수 쪽 바라보기.
+        case sign(VillageNest.Sign)
+        case look
+    }
+
+    // 메인 스레드가 넣어 두는 것.
+    struct Inbox {
+        // 가려는 쪽(x는 오른쪽, y는 앞)과 시선을 돌리는 쪽(1은 오른쪽), 그동안 끈 거리(pt), 확대한 만큼.
+        var way = V2.zero
+        var spin: Float = 0
+        var drag = V2.zero
+        var zoom: Float = 0
+        var size = V2(1100, 740)
+        // 네 모서리의 글과 버튼이 놓인 자리. Pick과 같이 보기의 왼쪽 위에서 센 pt다.
+        var covers: [CGRect] = []
+        var hover: UUID?
+        var folks: [VillageFolk]?
+        var current: UUID?
+        // 분수 위에서 받아 가기를 기다리는 새 알(VillageNest). 아직 마을 식구가 아니다.
+        var egg: VillageFolk?
+        var look = VillageLook.clear
+        // 정해 둔 시각(확인용). nil이면 이 Mac의 시각이다.
+        var hour: Float?
+        // 움직임 줄이기.
+        var calm = false
+        // 그림자 그림의 크기(0이면 그리지 않는다)와 가까이서 살아 움직일 펫의 수.
+        var shadow = 2048
+        var lively = 26
+        var orders: [Order] = []
+    }
+
+    // 화면에 보이는 펫 한 마리. rect는 몸, label은 이름표의 자리이고 보기의 왼쪽 위에서 센 pt다. 집이나 언덕 뒤에 숨은 펫은 이름표만 있다. fresh면 분수 위의 새 알이고 label이 팻말이다.
+    struct Pick: Sendable { let id: UUID; let name: String; let rect: CGRect; let label: CGRect; let far: Float; let main: Bool; let egg: Bool; var fresh = false }
+    // 분수 위의 새 알이 있는 자리. spot은 알과 팻말을 함께 두른 자리이고, 화면 밖이면 비어 있다. side는 화면 밖일 때 어느 쪽인지다(왼쪽 -1, 오른쪽 1).
+    struct Egg: Sendable { var spot = CGRect.null; var side = 0 }
+    // 창을 닫았다 열어도 이어질 자리.
+    struct Place: Sendable { let id: UUID; let at: SIMD3<Float>; let yaw: Float; let turn: Float; let tilt: Float; let zoom: Float }
+    private struct Board { var picks: [Pick] = []; var egg = Egg(); var place: Place?; var ready = false; var busy = true; var onReady: (() -> Void)? }
+
+    let scene = SCNScene()
+    let camera = SCNNode()
+    let caster = VillageCaster()
+    private let inbox: OSAllocatedUnfairLock<Inbox>
+    private let board = OSAllocatedUnfairLock(uncheckedState: Board())
+
+    private let plan: VillagePlan
+    private let paths: VillagePaths
+    private let scenery: VillageScenery
+    private let life: VillageLife
+    private let sky = VillageSky()
+    private let sun: VillageSun
+    private let studio = VillageStudio()
+    private let sparks = VillageSparks()
+    private let people = SCNNode()
+    private let nest: VillageNest
+    private let blob: SCNGeometry
+    private let font: CTFont
+    private let routes = DispatchQueue(label: "eolla.village.routes", qos: .utility)
+
+    // zoom은 이어질 자리가 없을 때 처음 볼 거리다.
+    init(look: VillageLook, hour: Float?, place: Place?, zoom start: Float = 1, font: CTFont, shadowSize: Int = 2048) {
+        var plan = VillagePlan()
+        paths = VillagePaths(plan)
+        scenery = VillageScenery(plan: plan, look: look)
+        life = VillageLife(plan: plan, shade: scenery.shade)
+        nest = VillageNest(shade: scenery.shade)
+        // 도형은 장면에 올렸으므로 여기에는 남기지 않는다.
+        plan.shed()
+        self.plan = plan
+        sun = VillageSun(size: shadowSize)
+        blob = Self.blobShape()
+        self.font = font
+        self.place = place
+        self.look = look
+        hourOverride = hour
+        var first = Inbox()
+        first.look = look
+        first.hour = hour
+        first.shadow = shadowSize
+        shadow = shadowSize
+        inbox = OSAllocatedUnfairLock(uncheckedState: first)
+        super.init()
+        let lens = SCNCamera()
+        lens.fieldOfView = CGFloat(Self.fov * 180 / .pi)
+        lens.projectionDirection = .vertical
+        lens.zNear = 2
+        lens.zFar = 6500
+        camera.camera = lens
+        for child in [camera, sky.node, sky.clouds, scenery.node, life.node, people, nest.node, nest.sign, sparks.node, sun.node, sun.around, studio.node] { scene.rootNode.addChildNode(child) }
+        scene.fogStartDistance = 420
+        scene.fogEndDistance = 2600
+        scene.fogDensityExponent = 1
+        life.splash = { [weak self] point, size in self?.sparks.splash(at: point, size: size) }
+        if let place { (turn, tilt) = (place.turn, place.tilt) }
+        zoomGoal = min(Self.zooms.upperBound, max(Self.zooms.lowerBound, place?.zoom ?? start))
+        zoom = zoomGoal
+        focus = (place?.at ?? VillagePlan.spawn) + V3(0, 12, 0)
+        glideFrom = focus
+        shine(0)
+        frame(0, Inbox())
+        scenery.step(clock, clearing)
+        sun.aim(focus)
+    }
+
+    // 발밑의 둥근 그늘.
+    private static func blobShape() -> SCNGeometry {
+        var positions = [V3(0, 0, 0)], colors = [SIMD4<Float>(0, 0, 0, 0.34)], indices: [UInt32] = []
+        let count = 20
+        for (ring, alpha) in [(Float(0.55), Float(0.2)), (1, 0)] {
+            for step in 0..<count {
+                let a = Float(step) / Float(count) * 2 * .pi
+                positions.append(V3(cos(a) * ring, 0, sin(a) * ring))
+                colors.append(SIMD4(0, 0, 0, alpha))
+            }
+        }
+        for step in 0..<UInt32(count) {
+            let next = (step + 1) % UInt32(count), n = UInt32(count)
+            indices += [0, 1 + next, 1 + step, 1 + step, 1 + next, 1 + n + step, 1 + next, 1 + n + next, 1 + n + step]
+        }
+        let geometry = SCNGeometry(sources: [VillageScenery.source(positions, .vertex, 3), VillageScenery.source(colors, .color, 4)], elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
+        let material = SCNMaterial()
+        material.lightingModel = .constant
+        material.isDoubleSided = true
+        material.writesToDepthBuffer = false
+        material.blendMode = .alpha
+        geometry.firstMaterial = material
+        return geometry
+    }
+
+    // MARK: 메인 스레드에서 부르는 것
+
+    func tell(_ change: (inout Inbox) -> Void) { inbox.withLockUnchecked { change(&$0) } }
+    func post(_ order: Order) {
+        inbox.withLockUnchecked { box in
+            // 쉬는 동안 여러 번 갈아입었으면 마지막 것만 입는다.
+            if case .wear = order { box.orders.removeAll { if case .wear = $0 { true } else { false } } }
+            box.orders.append(order)
+        }
+    }
+    var picks: [Pick] { board.withLockUnchecked { $0.picks } }
+    var egg: Egg { board.withLockUnchecked { $0.egg } }
+    var lastPlace: Place? { board.withLockUnchecked { $0.place } }
+    // 주인공이 마을에 들어와 몇 장이 그려졌는지. 이때부터 화면에 보인다. onReady는 그리는 스레드에서 한 번 부른다.
+    var ready: Bool { board.withLockUnchecked { $0.ready } }
+    var onReady: (() -> Void)? {
+        get { board.withLockUnchecked { $0.onReady } }
+        set { board.withLockUnchecked { $0.onReady = newValue } }
+    }
+    // 움직임을 줄였을 때, 아직 끝나지 않은 움직임이 있는지.
+    var busy: Bool { board.withLockUnchecked { $0.busy } }
+
+    // 화면의 한 점에 있는 펫. 겹치면 앞에 있는 펫이다. 네모의 귀퉁이에는 몸이 없으므로 둥근 안쪽에 든 펫을 먼저 고르고, 몸이 없으면 이름표로 고른다.
+    func pick(at point: CGPoint) -> Pick? {
+        let picks = picks, near = picks.filter { $0.rect.insetBy(dx: -5, dy: -5).contains(point) }
+        // 새 알의 팻말은 늘 맨 앞에 보인다.
+        if let egg = picks.first(where: { $0.fresh && $0.label.contains(point) }) { return egg }
+        let hit = near.filter { hypot((point.x - $0.rect.midX) / $0.rect.width, (point.y - $0.rect.midY) / $0.rect.height) < 0.46 }
+        return (hit.isEmpty ? near : hit).min { $0.far < $1.far } ?? picks.first { $0.label.contains(point) }
+    }
+
+    // MARK: 한 프레임
+
+    private var lastTime: Double?
+    // 마을의 시계. 멈춰 있던 동안은 흐르지 않는다.
+    private var clock: Double = 40
+    private var frames = 0
+
+    func renderer(_ renderer: any SCNSceneRenderer, updateAtTime time: TimeInterval) {
+        let gap = lastTime.map { time - $0 } ?? 0
+        lastTime = time
+        if gap > 0, gap < 0.5 { tally.withLock { $0.frames += 1; $0.seconds += gap } }
+        step(gap > 0 ? Float(min(gap, 0.05)) : 0)
+    }
+
+    // 마지막으로 물은 뒤 그린 장수와 걸린 시간. 그림이 밀리는 Mac에서 덜 그리게 하는 데 쓴다.
+    private let tally = OSAllocatedUnfairLock(initialState: (frames: 0, seconds: 0.0))
+    func rate() -> (frames: Int, seconds: Double) {
+        tally.withLock { tally in
+            let now = tally
+            tally = (0, 0)
+            return now
+        }
+    }
+
+    func step(_ dt: Float) {
+        let input = inbox.withLockUnchecked { box -> Inbox in
+            let now = box
+            box.drag = .zero
+            box.zoom = 0
+            box.folks = nil
+            box.orders = []
+            return now
+        }
+        clock += Double(dt)
+        frames += 1
+        take(input)
+        shine(dt)
+        play(dt, input)
+        if !calm { live(dt) } else { settle(dt) }
+        separate(dt)
+        dine(dt)
+        frame(dt, input)
+        show(dt, input)
+        nest.step(dt, clock: clock, calm: calm, away: blocking, sparks: sparks)
+        peek(dt)
+        scenery.step(calm ? 0 : clock, clearing)
+        life.step(clock, dt: dt, eye: eye, hero: hero?.at ?? V3(0, -999, 0))
+        if !calm { sky.step(dt) }
+        sparks.step(dt, facing: facing)
+        publish(input)
+    }
+
+    private var calm = false
+    private var hero: VillageActor? { current.flatMap { residents[$0]?.actor } }
+
+    // MARK: 받은 것 펼치기
+
+    private func take(_ input: Inbox) {
+        if input.calm != calm || frames == 1 {
+            calm = input.calm
+            scenery.shade.breeze(calm ? 0 : 1)
+            lightAge = 99
+        }
+        if input.hour != hourOverride { hourOverride = input.hour; lightAge = 99 }
+        if input.look != look { weather(input.look) }
+        if input.shadow != shadow { shadow = input.shadow; sun.resolution(shadow) }
+        if let folks = input.folks { gather(folks) }
+        if input.egg != nest.folk, !taken { nestle(input.egg) }
+        if input.current != current { crown(input.current) }
+        for order in input.orders {
+            switch order {
+            case .greet(let id): greet(id)
+            case .eat(let node): serve(node)
+            case .refuse: refuseUntil = clock + 1.2
+            case .wear(let wears, let rise, let model): dress(wears, rise, model)
+            case .cast(let id, let key, let stance, let cast): arrive(id, key, stance, cast)
+            case .route(let id, let route): residents[id]?.mind.receive(route, now: clock)
+            case .paint(let paint): if paint.look == look { scenery.swap(paint) }
+            case .sign(let sign): nest.wear(sign)
+            case .look: (looking, lookSpeed) = (true, 0)
+            }
+        }
+    }
+
+    // MARK: 시각과 날씨
+
+    private var look: VillageLook
+    private var shadow: Int
+    private var hourOverride: Float?
+    private var hour: Float = 12
+    private var light = VillageLight.at(hour: 12, look: .clear)
+    private var goal = VillageLight.at(hour: 12, look: .clear)
+    private var lightAge: Float = 99
+    private var lit = false
+    // 펫들이 자는 시간(PetStore.sleepIsNight와 같다).
+    private var night: Bool { hour >= 23 || hour < 6 }
+
+    private static func localHour() -> Float {
+        let now = Calendar.current.dateComponents([.hour, .minute, .second], from: Date())
+        return Float(now.hour ?? 12) + Float(now.minute ?? 0) / 60 + Float(now.second ?? 0) / 3600
+    }
+
+    private func shine(_ dt: Float) {
+        lightAge += dt
+        if lightAge > 2 {
+            lightAge = 0
+            hour = hourOverride ?? Self.localHour()
+            goal = VillageLight.at(hour: hour, look: look)
+            if light == goal, lit { life.set(hour: hour, look: look, calm: calm, light: light) }
+        }
+        guard !lit || light != goal else { return }
+        // 날씨가 바뀌면 몇 초에 걸쳐 빛이 옮겨 간다.
+        light = lit ? VillageLight.mix(light, goal, 1 - exp(-dt / 0.9)) : goal
+        if light.near(goal) { light = goal }
+        lit = true
+        let toward = VillageLight.direction(hour: hour)
+        sun.apply(light, toward: toward)
+        studio.apply(light)
+        scenery.apply(light, toward: toward)
+        sky.apply(light, hour: hour)
+        nest.shine(light.tint)
+        scene.fogColor = VillageLight.color(light.horizon)
+        life.set(hour: hour, look: look, calm: calm, light: light)
+    }
+
+    // 날씨가 바뀌면 땅과 나무를 뒤에서 새로 칠해 두었다가 한꺼번에 바꾼다.
+    private func weather(_ next: VillageLook) {
+        look = next
+        lightAge = 99
+        DispatchQueue.global(qos: .userInitiated).async { [weak self, scenery] in
+            let paint = scenery.repainted(next)
+            self?.post(.paint(paint))
+        }
+    }
+
+    // MARK: 마을 식구
+
+    private final class Resident {
+        var folk: VillageFolk
+        let actor: VillageActor
+        let mind: VillageMind
+        var near = false
+        var visible = true
+        var far: Float = 0
+        // 집이나 언덕에 가렸는지, 이름표가 다른 이름과 겹쳐 물러나 있는지, 이름표가 화면에 놓인 자리.
+        var hidden = false
+        var crowded = false
+        var label = CGRect.null
+        var breathAt: Double
+        var stepAt: Double = 0
+        var wasWet = false
+        // 물에서 나온 뒤 이때까지 몸을 털 틈을 본다.
+        var dripUntil: Double = 0
+
+        init(_ folk: VillageFolk, _ actor: VillageActor, _ mind: VillageMind, breathAt: Double) {
+            self.folk = folk
+            self.actor = actor
+            self.mind = mind
+            self.breathAt = breathAt
+        }
+    }
+    private var folks: [UUID: VillageFolk] = [:]
+    private var residents: [UUID: Resident] = [:]
+    // 늘 같은 순서로 돈다.
+    private var order: [UUID] = []
+    private var current: UUID?
+    private var place: Place?
+
+    // 부른 몸이 다 올 때까지는 움직임을 줄였어도 쉬지 않는다. 모르는 모델은 오지 않으므로 이때까지만 기다린다.
+    private var waitUntil: Double = 0
+    private var waiting: Bool { nest.waiting || clock < waitUntil && folks.values.contains { residents[$0.id]?.folk.looksLike($0) != true } }
+
+    private static func key(_ folk: VillageFolk) -> String { VillageCaster.key(folk.modelID, folk.color, folk.rare) }
+
+    // 있어야 할 식구를 맞춘다. 떠난 펫은 빼고, 새 펫과 모습이 바뀐 펫은 몸을 부른다. 몸이 다 구워지면 arrive로 들어온다.
+    private func gather(_ next: [VillageFolk]) {
+        let old = folks
+        folks = Dictionary(next.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+        for id in order where folks[id] == nil { leave(id) }
+        for folk in next {
+            if let resident = residents[folk.id], resident.folk.looksLike(folk) {
+                resident.folk = folk
+                resident.actor.folk = folk
+                resident.actor.tag.write(folk.name, main: folk.id == current)
+                resident.actor.crack(folk.cracks)
+            } else if old[folk.id].map({ $0.looksLike(folk) }) != true {
+                need(folk, .stand)
+                waitUntil = clock + 10
+            }
+        }
+        caster.trim(keeping: next + [nest.folk].compactMap { $0 })
+    }
+
+    private func leave(_ id: UUID) {
+        guard let resident = residents.removeValue(forKey: id) else { return }
+        // 걸친 것은 몸이 장면에 있는 동안 먼저 뗀다. 몸을 뗀 뒤에 새 몸으로 옮기면 SceneKit이 미뤄 둔 일과 순서가 뒤바뀐다(EOLLA-325).
+        if id == current { for wear in wardrobe.wears { wear.node.removeFromParentNode() } }
+        order.removeAll { $0 == id }
+        for node in [resident.actor.node, resident.actor.blob, resident.actor.tag.node] { node.removeFromParentNode() }
+    }
+
+    // 몸을 구워 달라고 한다. 털색을 푸는 일이 메인 스레드의 것이라 메인을 거친다.
+    private func need(_ folk: VillageFolk, _ stance: Stance) {
+        let id = folk.id, key = Self.key(folk)
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let pose = folk.isEgg || stance == .sit ? "" : stance == .sleep ? "-sleep" : "-walk"
+                guard folk.isEgg ? stance == .stand : true else { return }
+                let model = PetSceneController.hasModel(folk.modelID + pose) ? folk.modelID + pose : stance == .stand ? folk.modelID : ""
+                guard !model.isEmpty else { return }
+                self.caster.load(model, color: folk.color, rare: folk.rare) { [weak self] cast in self?.post(.cast(id, key: key, stance, cast)) }
+            }
+        }
+    }
+
+    // 구운 몸이 왔다. 선 몸이면 마을에 들어오고, 앉거나 자는 몸이면 갈아 끼울 수 있게 건넨다.
+    private func arrive(_ id: UUID, _ key: String, _ stance: Stance, _ cast: VillageCast) {
+        if folks[id] == nil, let egg = nest.folk, egg.id == id, Self.key(egg) == key {
+            // 분수 위의 새 알이다. 보고 있는 동안 왔으면 별이 퍼지며 나타난다.
+            nest.sit(cast, fresh: settled && !calm)
+            if settled, !calm { sparks.burst(at: nest.middle) }
+            return
+        }
+        guard let folk = folks[id], Self.key(folk) == key else { return }
+        if let resident = residents[id], resident.folk.looksLike(folk) {
+            resident.actor.give(cast, for: stance)
+            if id == current { attach() }
+            return
+        }
+        guard stance == .stand else { return }
+        let before = residents[id]?.actor, mine = id == current
+        leave(id)
+        let actor = VillageActor(folk, cast: cast, blob: blob, tag: VillageTag(folk.name, main: mine, font: font))
+        actor.wants = { [weak self, weak actor] stance in
+            guard let self, let folk = actor?.folk else { return }
+            self.need(folk, stance)
+        }
+        actor.crack(folk.cracks)
+        let mind = VillageMind(actor)
+        residents[id] = Resident(folk, actor, mind, breathAt: clock + Double(id.uuid.7 % 24) / 10)
+        order.append(id)
+        for node in [actor.node, actor.blob, actor.tag.node] { people.addChildNode(node) }
+        if let before {
+            // 깨어났거나 자랐다. 있던 자리에서 별이 퍼지며 새 모습이 나타난다.
+            actor.put(before.at, yaw: before.yaw, grid: paths.grid)
+            mind.resume(clock)
+            if !calm {
+                actor.appear()
+                sparks.burst(at: before.at + V3(0, actor.height * 0.5, 0))
+            }
+            actor.happyUntil = clock + 1.6
+        } else if mine, nest.holds(id) {
+            hop(actor)
+        } else if mine {
+            // 처음에는 카메라와 같은 쪽을 보고 선다.
+            actor.put(place?.at ?? VillagePlan.spawn, yaw: place.flatMap { $0.id == id ? $0.yaw : nil } ?? turn + .pi - 0.5, grid: paths.grid)
+            place = nil
+            (glideAge, cut) = (9, true)
+        } else {
+            // 처음에 다 같이 들어오는 식구는 이미 살고 있던 것처럼 보이고, 나중에 온 식구는 주인공 앞에 폴짝 나타난다.
+            mind.settle(around(0), late: settled, few: folks.count < 5)
+            if settled, !calm { actor.appear() }
+        }
+        if mine { attach() }
+    }
+
+    // 주인공이 바뀌었다. 몸은 그대로 두고 조종만 옮겨 간다. 카메라가 새 주인공에게 미끄러져 간다.
+    private func crown(_ id: UUID?) {
+        let before = current
+        current = id
+        dish?.node.removeFromParentNode()
+        dish = nil
+        undress()
+        if let before, let resident = residents[before] {
+            resident.actor.tag.write(resident.folk.name, main: false)
+            resident.actor.bow = 0
+            resident.actor.shake = 0
+            resident.mind.resume(clock)
+        }
+        guard let id, let resident = residents[id] else { return }
+        resident.actor.tag.write(resident.folk.name, main: true)
+        resident.actor.happyUntil = clock + 1.4
+        resident.actor.gaze = nil
+        resident.actor.glance = .zero
+        resident.actor.bow = 0
+        if resident.actor.stance != .stand { resident.actor.turn(to: .stand) }
+        if !calm { resident.actor.bounce(0.8) }
+        hold = 0
+        idle = 0
+        // 멀리 있는 펫에게는 조금 더 천천히 간다.
+        (spotBefore, wantBefore) = (nil, nil)
+        if before != nil { (glideFrom, glideAge, glideTime, cut) = (focus, calm ? 9 : 0, 0.95 + min(0.8, simd_length(aim(resident.actor) - focus) / 320), calm) }
+    }
+
+    // MARK: 분수 위의 새 알
+
+    // 받아 간 알은 몸이 마을에 들어올 때까지 분수 위에 그대로 둔다. 거기서 뛰어내리게 한다(hop).
+    private var taken: Bool { nest.folk.map { folks[$0.id] != nil } ?? false }
+    private var offered: Bool { nest.ready && !taken }
+    // 새 알이 주인공 앞을 가리는지와, 화면 밖이면 어느 쪽인지, 그 이름표가 놓인 자리.
+    private var blocking = false
+    private var side = 0
+    private var signed = CGRect.null
+
+    // 알이 왔거나 지나갔다.
+    private func nestle(_ next: VillageFolk?) {
+        nest.expect(next)
+        if let next { need(next, .stand) }
+    }
+
+    // 받은 알이 분수에서 뛰어내려 지금 펫이 된다. 카메라가 건너오는 동안 잠깐 기다렸다가 뛴다.
+    private func hop(_ actor: VillageActor) {
+        let middle = V2(VillagePlan.fountain.x, VillagePlan.fountain.z), out = V2(focus.x, focus.z) - middle, toward = simd_length(out) > 1 ? atan2(out.x, out.y) : 0
+        // 카메라가 있던 쪽으로 내려서되, 다른 펫과 겹치거나 카메라 앞에 다른 펫이 서는 자리는 피한다.
+        let back = V2(sin(turn), cos(turn)) * 60, others = order.compactMap { residents[$0]?.actor }.filter { $0 !== actor }
+        func room(_ spot: V2) -> Float {
+            others.map { other in
+                let gap = V2(other.at.x, other.at.z) - spot, along = min(1, max(0, simd_dot(gap, back) / simd_dot(back, back)))
+                return simd_length(gap - back * along) - other.reach
+            }.min() ?? 99
+        }
+        let spots = ([0, 0.5, -0.5, 0.9, -0.9, 1.3, -1.3, 1.8, -1.8] as [Float]).map { middle + V2(sin(toward + $0), cos(toward + $0)) * 40 }
+        let spot = spots.first { room($0) > 14 } ?? spots.max { room($0) < room($1) } ?? middle
+        actor.put(V3(spot.x, VillagePlan.fountain.y, spot.y), yaw: 0, grid: paths.grid)
+        (spotBefore, wantBefore) = (nil, nil)
+        if calm {
+            nest.leave(after: -1)
+            (glideAge, cut) = (9, true)
+            return
+        }
+        (glideFrom, glideAge, glideTime, cut) = (focus, 0, 0.95 + min(0.8, simd_length(VillageNest.seat - focus) / 320), false)
+        let wait = glideTime * 0.55
+        actor.dive(from: VillageNest.seat, after: wait)
+        actor.happyUntil = clock + Double(wait) + 2
+        nest.leave(after: wait)
+    }
+
+    private func greet(_ id: UUID) {
+        guard let resident = residents[id] else { return }
+        let actor = resident.actor
+        if actor.stance != .stand { actor.turn(to: .stand) }
+        if id != current { resident.mind.resume(clock) } else { idle = 0 }
+        actor.happyUntil = clock + 1.6
+        if calm { return }
+        actor.bounce()
+        for index in 0..<(actor.gait == .egg ? 0 : 2) {
+            sparks.emit(.heart, at: actor.at + V3(Float(index) * 5 - 2.5, actor.crown + 3 + Float(index) * 2, 0), speed: V3(Float(index) * 3 - 1.5, 13, 0), size: 4.4 - Float(index) * 1.2, life: 1.15 + Float(index) * 0.15)
+        }
+    }
+
+    // MARK: 걸친 것
+
+    private var wardrobe: (wears: [Wear], rise: Float, model: String) = ([], 0, "")
+    private var rise: Float { wardrobe.model == hero?.folk.modelID ? wardrobe.rise : 0 }
+
+    private func dress(_ wears: [Wear], _ rise: Float, _ model: String) {
+        undress()
+        wardrobe = (wears, rise, model)
+        attach()
+    }
+    private func undress() {
+        for wear in wardrobe.wears { wear.node.removeFromParentNode() }
+        wardrobe = ([], 0, "")
+    }
+    // 그 자세의 몸이 있으면 바로 붙이고, 아직 없으면 몸이 올 때 붙인다. 자라서 몸이 바뀌면 새 몸에 맞춘 옷이 올 때까지 기다린다.
+    private func attach() {
+        guard let hero, hero.folk.modelID == wardrobe.model else { return }
+        for wear in wardrobe.wears {
+            guard let part = hero.part(wear.part, wear.stance), wear.node.parent !== part else { continue }
+            wear.node.removeFromParentNode()
+            part.addChildNode(wear.node)
+        }
+    }
+
+    // MARK: 먹기
+
+    // 배불러서 고개를 젓는 동안.
+    private var refuseUntil: Double = 0
+    // 앞에 놓인 음식. 나타나서 세 번에 나눠 줄어든다.
+    private var dish: (node: SCNNode, at: V3, age: Float, crumbs: Int)?
+    private static let dining: Float = 3.7
+
+    private func serve(_ node: SCNNode) {
+        dish?.node.removeFromParentNode()
+        dish = nil
+        guard let hero, hero.gait != .egg, hero.wet < 0.5 else { return }
+        hero.turn(to: .stand)
+        idle = 0
+        let out = hero.forward * (hero.snout + 3), at = V3(hero.at.x + out.x, 0, hero.at.z + out.y), floor = paths.grid.floor(at.x, at.z)
+        // 앞이 낭떠러지나 벽이면 발밑 높이에 둔다.
+        dish = (node, V3(at.x, abs(floor - hero.at.y) < 6 ? floor : hero.at.y, at.z), 0, 0)
+        node.simdOrientation = simd_quatf(angle: hero.yaw, axis: V3(0, 1, 0))
+        node.simdScale = V3(repeating: 0.01)
+        people.addChildNode(node)
+    }
+
+    private func dine(_ dt: Float) {
+        guard var meal = dish, let hero else { return }
+        meal.age += dt
+        let away = simd_length(V2(meal.at.x - hero.at.x, meal.at.z - hero.at.z)) > hero.snout + 13
+        if meal.age > Self.dining || (away && meal.age < Self.dining - 0.3) { meal.age = max(meal.age, Self.dining - 0.3) }
+        let t = meal.age, drop = 1 - VillageActor.ease(t / 0.3), chew = t > 0.6 && t < Self.dining - 0.5 && !away
+        // 세 번 베어 먹는다.
+        let bites = floor(max(0, min(2.99, (t - 0.6) / 0.86))), size = VillageActor.ease(t / 0.22) * (1 - bites * 0.24) * (1 - VillageActor.ease((t - Self.dining + 0.3) / 0.3))
+        meal.node.simdPosition = meal.at + V3(0, drop * 9, 0)
+        meal.node.simdScale = V3(repeating: max(0.01, size * 1.4))
+        hero.bow = chew ? 0.72 + 0.28 * sin(t * 15) : 0
+        if chew, Int(t / 0.3) > meal.crumbs, !calm {
+            meal.crumbs = Int(t / 0.3)
+            let side = Float(meal.crumbs % 3 - 1)
+            sparks.emit(.dust, at: meal.at + V3(0, 3, 0), speed: V3(side * 7, 14, 4 - side * 3), size: 1.1, life: 0.5, pull: 60)
+        }
+        if t >= Self.dining {
+            hero.bow = 0
+            meal.node.removeFromParentNode()
+            dish = nil
+            if !away {
+                hero.happyUntil = clock + 1.8
+                if !calm { sparks.emit(.heart, at: hero.at + V3(0, hero.crown + 3, 0), speed: V3(0, 12, 0), size: 4.4, life: 1.2) }
+            }
+        } else {
+            dish = meal
+        }
+    }
+
+    // MARK: 주인공
+
+    // 방향키를 누르고 있은 시간과 손을 뗀 뒤의 시간.
+    private var hold: Float = 0
+    private var idle: Float = 0
+    private var glanceAt: Double = 0
+
+    private func play(_ dt: Float, _ input: Inbox) {
+        guard let current, let resident = residents[current] else { return }
+        let hero = resident.actor, grid = paths.grid
+        var way = V2.zero
+        // 카메라가 보는 쪽이 앞이다.
+        if simd_length(input.way) > 0.05 {
+            let ahead = V2(-sin(turn), -cos(turn)), right = V2(cos(turn), -sin(turn))
+            way = right * input.way.x + ahead * input.way.y
+            way /= max(1, simd_length(way))
+            if resident.folk.hatching { way = .zero }
+        }
+        let going = way != .zero
+        hold = going ? hold + dt : 0
+        idle = going ? 0 : idle + dt
+        if going {
+            if hero.stance != .stand { hero.turn(to: .stand) }
+            hero.gaze = nil
+            hero.glance = .zero
+        }
+        // 앉은 몸을 아직 펴지 못했으면 다음 프레임에 간다.
+        let flying = hero.diving
+        hero.drive(hero.stance == .stand ? way : .zero, hold: hold, dt: dt, grid: grid)
+        if flying, !hero.diving { sparks.burst(at: hero.at + V3(0, 4, 0), count: 10, reach: 20) }
+        hero.shake = resident.folk.hatching ? 1 : resident.folk.ready ? 0.34 : 0
+        hero.cold = look == .cold || look == .snow
+        hero.hot = look == .hot
+        if !going { rest(hero, dt) }
+        if clock < refuseUntil {
+            hero.gaze = nil
+            hero.glance = V3(0.06, sin(Float(refuseUntil - clock) * 12) * 0.38, 0)
+        }
+        traces(resident, dt)
+    }
+
+    // 손을 떼면 이따금 둘러보다가 카메라를 돌아보고, 한참 있으면 앉고, 밤이면 잠든다. 잠깐 멈춘 것이면 보던 쪽을 그대로 본다.
+    private func rest(_ hero: VillageActor, _ dt: Float) {
+        guard dish == nil else { hero.gaze = dish?.at; return }
+        if hero.stance == .sleep { return }
+        let ready = hero.still && hero.wet < 0.5
+        if idle > 5, hero.stance == .stand {
+            let side = VillageActor.wrap(turn - hero.yaw)
+            if abs(side) > 0.5 { hero.face(turn - (side > 0 ? 0.32 : -0.32), dt: dt, rate: 3.4) }
+        }
+        // 알은 금이 간 앞쪽을 보일 뿐이다.
+        if hero.gait == .egg { return }
+        if clock > glanceAt {
+            glanceAt = clock + .random(in: 1.4...4.2)
+            hero.glance = idle > 2 && Float.random(in: 0...1) < 0.45 ? V3(.random(in: -0.1...0.12), .random(in: -0.6...0.6), .random(in: -0.13...0.13)) : .zero
+            hero.gaze = hero.glance == .zero ? eye : nil
+        }
+        guard ready else { return }
+        if night, idle > 75 { hero.turn(to: .sleep) } else if idle > 18, hero.stance == .stand { hero.turn(to: .sit) }
+    }
+
+    // 달리는 발밑의 먼지, 물에 들어갈 때와 헤엄칠 때의 물방울, 자는 숨.
+    private func traces(_ resident: Resident, _ dt: Float) {
+        guard !calm, resident.near, dt > 0 else { return }
+        let actor = resident.actor, wet = actor.wet > 0.5
+        if wet != resident.wasWet {
+            resident.wasWet = wet
+            resident.dripUntil = !wet && actor.gait == .paws && resident.folk.family != "turtle" ? clock + 4 : 0
+            if wet, clock > 41, let water = paths.grid.water(actor.at.x, actor.at.z) { sparks.splash(at: V3(actor.at.x, water, actor.at.z), size: min(1.5, 0.5 + actor.reach / 14)) }
+        }
+        if clock > resident.stepAt {
+            let back = actor.forward * -actor.reach * 0.7
+            if wet, actor.speed > actor.pace.dash * 0.7, let water = paths.grid.water(actor.at.x, actor.at.z) {
+                resident.stepAt = clock + 0.24
+                for side in [Float(-1), 1] { sparks.emit(.drop, at: V3(actor.at.x + back.x, water, actor.at.z + back.y), speed: V3(back.x * 1.4 + actor.forward.y * side * 6, 11, back.y * 1.4 - actor.forward.x * side * 6), size: 1, life: 0.45, pull: 60) }
+            } else if !wet, actor.speed > 30 {
+                resident.stepAt = clock + 0.15
+                sparks.emit(.dust, at: V3(actor.at.x + back.x, actor.at.y + 1, actor.at.z + back.y), speed: V3(.random(in: -4...4), 6, .random(in: -4...4)), size: 1.7, life: 0.42, pull: 14)
+            }
+        }
+        // 뭍에 올라와 걸음을 멈추면 물기를 턴다.
+        if clock < resident.dripUntil, clock > resident.dripUntil - 3.6, actor.speed < 6, actor.wet < 0.1, actor.stance == .stand {
+            resident.dripUntil = 0
+            actor.shakeOff()
+        }
+        if actor.shivering, clock > resident.stepAt {
+            resident.stepAt = clock + 0.05
+            let side: Float = Bool.random() ? 1 : -1, out = V2(actor.forward.y, -actor.forward.x) * side
+            let along = actor.forward * Float.random(in: -actor.reach * 0.6...actor.reach * 0.5), up = Float.random(in: 6...16)
+            sparks.emit(.drop, at: actor.at + V3(out.x * 2 + along.x, actor.height * 0.45, out.y * 2 + along.y), speed: V3(out.x * 20, up, out.y * 20), size: 0.9, life: 0.4, pull: 70)
+        }
+        if actor.stance == .sleep, clock > resident.breathAt {
+            resident.breathAt = clock + 2.5
+            let nose = actor.forward * actor.reach * 0.5
+            sparks.emit(.sleep, at: V3(actor.at.x + nose.x, actor.at.y + actor.crown + 1.5, actor.at.z + nose.y), speed: V3(1.6, 4.6, 0), size: 2.7, life: 2.2)
+        }
+    }
+
+    // MARK: 이웃
+
+    private var settled: Bool { clock > 48 }
+
+    private func around(_ dt: Float) -> VillageMind.Around {
+        let center = hero?.at ?? focus
+        return VillageMind.Around(now: clock, dt: dt, night: night, look: look, hero: hero, center: V2(center.x, center.z), eye: eye, wide: tan(Self.fov / 2) * aspect, others: order.compactMap { $0 == current ? nil : residents[$0]?.actor },
+                                  apart: paths.span / sqrt(Float(max(9, folks.count))), paths: paths) { [weak self] id, from, to, swims in
+            guard let self else { return }
+            let whim = Int(from.x * 7 + from.y * 13 + to.x * 17 + to.y * 29)
+            routes.async { [weak self] in
+                guard let self else { return }
+                post(.route(id, paths.route(from: from, to: to, swims: swims, whim: whim)))
+            }
+        }
+    }
+
+    private func live(_ dt: Float) {
+        let world = around(dt)
+        for id in order where id != current {
+            guard let resident = residents[id] else { continue }
+            let actor = resident.actor
+            actor.cold = look == .cold || look == .snow
+            actor.hot = look == .hot
+            if id == hovered, actor.gait != .egg, actor.stance != .sleep { attend(actor, dt) } else { resident.mind.tick(world) }
+            traces(resident, dt)
+        }
+    }
+
+    // 커서를 올린 이웃은 걸음을 멈추고 이쪽을 본다. 돌아다니는 펫을 누르기 쉽게 한다.
+    private func attend(_ actor: VillageActor, _ dt: Float) {
+        actor.move(.zero, 0, swim: 0, dt: dt, grid: paths.grid, quick: false)
+        actor.gaze = eye
+        actor.glance = .zero
+        actor.bow = 0
+        let side = VillageActor.wrap(turn - actor.yaw)
+        if actor.stance == .stand, actor.wet < 0.5, abs(side) > 0.7 { actor.face(turn - (side > 0 ? 0.5 : -0.5), dt: dt, rate: 3.2) }
+    }
+
+    // 움직임을 줄였으면 이웃은 가만히 있는다. 걷던 펫은 멈춰 서고, 냄새를 맡던 펫은 고개를 든다.
+    private func settle(_ dt: Float) {
+        for id in order where id != current {
+            guard let actor = residents[id]?.actor else { continue }
+            actor.bow = 0
+            actor.move(.zero, 0, swim: 0, dt: dt, grid: paths.grid, quick: false)
+        }
+    }
+
+    // 겹친 펫을 살짝 떼어 놓는다. 주인공 앞에서는 이웃이 비켜 준다.
+    private func separate(_ dt: Float) {
+        guard dt > 0 else { return }
+        let list = order.compactMap { residents[$0]?.actor }, hero = hero
+        for i in list.indices {
+            for k in (i + 1)..<list.count {
+                let a = list[i], b = list[k], gap = V2(b.at.x - a.at.x, b.at.z - a.at.z), keep = (a.reach + b.reach) * 0.62 + 1, far = simd_length(gap)
+                guard far < keep, abs(a.at.y - b.at.y) < 12 else { continue }
+                let push = (far > 0.01 ? gap / far : V2(1, 0)) * (keep - far) * min(1, dt * 7), share: Float = a === hero ? 0.12 : b === hero ? 0.88 : 0.5
+                a.nudge(-push * share, paths.grid)
+                b.nudge(push * (1 - share), paths.grid)
+            }
+        }
+    }
+
+    // MARK: 카메라
+
+    // 펫의 뒤를 따라가며 그 머리 너머를 보는 카메라. 보는 쪽은 손으로만 바뀌고 저절로 돌지 않는다. 집이 가로막으면 펫 쪽으로 다가섰다가 트이면 천천히 물러나고, 뒤가 언덕일 때만 그 너머로 조금 더 내려다본다.
+    private static let fov: Float = 54 * .pi / 180
+    // 카메라가 보는 쪽(0은 북쪽), 펫에게서 카메라를 올려다본 각도, 확대(1이면 처음 거리, 작을수록 가깝다). 처음에는 펫의 머리 너머로 하늘과 마을 나무가 같이 보이는 높이다.
+    private var turn: Float = 0
+    private var tilt: Float = 0.36
+    private var zoom: Float = 1
+    private static let zooms: ClosedRange<Float> = 0.6...2.4
+    // 아직 다 돌리지 않은 끌기와 다 당기지 않은 확대. 조금씩 나눠 쓴다. spin은 키로 시선을 돌리는 빠르기다.
+    private var pull = V2.zero
+    private var zoomGoal: Float = 1
+    private var spin: Float = 0
+    private var looking = false
+    private var lookSpeed: Float = 0
+    // 달리는 만큼 카메라가 조금 뒤처진 정도(0에서 1). 멈추면 다시 다가온다.
+    private var rush: Float = 0
+    // 카메라가 따라가는 자리. 늘 데리고 있는 펫의 몸 가운데다.
+    private var focus = VillagePlan.spawn
+    private var focusSpeed = V3.zero
+    private var spotBefore: V3?
+    private var wantBefore: V3?
+    private var wantSpeed = V3.zero
+    // 언덕에 가리지 않게 더 내려다보는 각도와, 카메라까지의 실제 거리, 앞이 트인 지 지난 시간, 나무에 가린 지 지난 시간, 카메라가 그 밑으로 내려가지 않는 높이.
+    private var over: Float = 0
+    private var overSpeed: Float = 0
+    private var reach: Float = 70
+    private var reachSpeed: Float = 0
+    private var freed: Float = 0
+    private var covered: Float = 0
+    // 펫을 보는 눈길보다 고개를 얼마나 드는지. 그만큼 펫이 화면 아래쪽에 놓인다.
+    private var lift = VillageWorld.lifts
+    private var liftSpeed: Float = 0
+    private var bed: Float = -40
+    private var bedSpeed: Float = 0
+    private var eyeBefore = V2.zero
+    private var eye = V3(6, 42, 131)
+    private(set) var facing = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+    private var glideFrom = VillagePlan.spawn
+    private var glideAge: Float = 9
+    private var glideTime: Float = 1
+    // 이번에는 따라가지 않고 바로 옮긴다. 처음 볼 때, 펫이 자리를 옮겨 놓였을 때, 움직임을 줄이고 펫을 바꿀 때다.
+    private var cut = true
+
+    private func aim(_ actor: VillageActor) -> V3 { actor.at + V3(0, actor.height * 0.52, 0) }
+    // 확대하지 않았을 때 펫에게서 떨어지는 거리. 바로 뒤에서 따라가는 만큼이라, 다 자란 펫은 창 높이의 4분의 1, 아기는 5분의 1쯤으로 보인다.
+    private func stretch(_ actor: VillageActor) -> Float { 27 + 2.3 * actor.height }
+    // 화면 한가운데에서 이만큼 아래의 눈길. 1이면 화면 맨 아래다.
+    private static func below(_ share: Float) -> Float { atan(share * tan(fov / 2)) }
+    private static let lifts = below(0.4)
+    // 한가운데에 두면 펫이 앞을 가려 다른 것을 볼 수 없다. 그래서 창 높이의 70% 자리에 내려 두고 그 머리 너머로 본다(사용자 의견, 2026-12-28).
+    // 가까울수록 몸이 크게 보이므로, 카메라 쪽 발끝이 창 밖으로 나가지 않을 만큼만 내린다. 몸을 돌려도 화면이 흔들리지 않게 어느 쪽을 보든 가장 긴 쪽으로 셈한다.
+    private func lower(_ actor: VillageActor) -> Float {
+        let gap = focus - eye, flat = max(1, simd_length(V2(gap.x, gap.z))), feet = atan2(gap.y - actor.height * 0.52, max(1, flat - actor.reach))
+        return min(Self.lifts, max(0, Self.below(0.93) - (atan2(gap.y, flat) - feet)))
+    }
+
+    // 카메라가 따라갈 높이와 발밑의 차이. 발밑을 그대로 따라가면 턱을 넘을 때마다 화면이 출렁이고, 늦게 따라가면 비탈과 낭떠러지에서 펫이 제자리를 벗어난다.
+    // 그래서 둘레의 땅을 섞어 턱을 비탈처럼 편 높이를 따라간다. 뛰어내릴 때는 발밑에서 멀어진 땅이 저절로 빠져 펫의 높이가 된다.
+    private func ease(_ actor: VillageActor) -> Float {
+        let at = actor.at, grid = paths.grid, reach: Float = 16
+        var sum: Float = 0, weight: Float = 4
+        for i in -4...4 {
+            for k in -4...4 {
+                let x = VillageTerrain.middle(VillageTerrain.post(at.x) + i), z = VillageTerrain.middle(VillageTerrain.post(at.z) + k), near = 1 - simd_length_squared(V2(x - at.x, z - at.z)) / (reach * reach)
+                guard near > 0, !grid.solid(x, z) else { continue }
+                let gap = max(grid.floor(x, z), (grid.water(x, z) ?? -99) - actor.draught) - at.y, part = near * near * (1 - VillageActor.ease((abs(gap) - 4) / 8))
+                sum += gap * part
+                weight += part
+            }
+        }
+        return sum / weight
+    }
+
+    private func ray(_ turn: Float, _ pitch: Float) -> V3 { V3(sin(turn) * cos(pitch), sin(pitch), cos(turn) * cos(pitch)) }
+
+    // 집 안이나 마을 나무의 잎 속인지. 언덕은 따로 본다(hill).
+    private func wall(_ p: V3) -> Bool {
+        let mass = paths.grid.mass(p.x, p.z)
+        if mass + 3 > p.y, mass > paths.grid.floor(p.x, p.z) + 1 { return true }
+        return simd_length_squared((p - VillagePlan.canopy.center) / VillagePlan.canopy.size) < 1
+    }
+    // 언덕을 살필 눈길이 시작하는 자리. 턱에 올라서는 순간이나 물속에서는 따라가는 자리가 땅이나 물에 잠겨 있다. 거기서부터 보면 바로 막힌 줄 알고 카메라가 펫에게 달려든다.
+    private func above(_ p: V3) -> V3 { V3(p.x, max(p.y, max(paths.grid.floor(p.x, p.z), paths.grid.water(p.x, p.z) ?? -40) + 3), p.z) }
+    // 땅이나 물에 닿을 만큼 낮은지. 펫에게서 멀수록 조금 더 띄운다.
+    private func hill(_ p: V3, _ t: Float) -> Bool { max(paths.grid.floor(p.x, p.z), paths.grid.water(p.x, p.z) ?? -40) + min(5, 1 + t * 0.06) > p.y }
+
+    // 막힌 데까지의 거리. 안 막히면 length 그대로다. 땅의 칸 크기만큼 뚝뚝 끊기지 않게 닿은 자리를 다시 좁혀 본다.
+    private func open(_ from: V3, _ way: V3, _ length: Float, _ blocked: (V3, Float) -> Bool) -> Float {
+        var t: Float = 5
+        while t < length {
+            if blocked(from + way * t, t) {
+                var low = t - 4, high = t
+                for _ in 0..<3 { let middle = (low + high) / 2; if blocked(from + way * middle, middle) { high = middle } else { low = middle } }
+                return max(0, low)
+            }
+            t += 4
+        }
+        return length
+    }
+
+    // 집에 막히지 않는 거리. 옆으로 조금 돌린 눈길도 같이 보아, 집 모서리가 다가오면 막히기 전부터 조금씩 다가선다.
+    private func arm(_ from: V3, _ pitch: Float, _ full: Float) -> Float {
+        var best = full
+        for step in -5...5 {
+            let side = Float(step) * 0.045, free = max(0, open(from, ray(turn + side, pitch), full + 6) { p, _ in wall(p) } - 6)
+            best = min(best, free + (full - free) * VillageActor.ease(abs(side) / 0.27))
+        }
+        return best
+    }
+
+    // 나무나 분수가 펫을 다 가릴 때, 그 앞에 설 수 있는 거리. 안 가리면 full 그대로다.
+    private func front(_ hero: VillageActor, _ eye: V3, _ full: Float) -> Float {
+        let hits = spots(hero).map { shut(from: $0, eye) }
+        return hits.contains(nil) ? full : hits.compactMap { $0 }.sorted()[1] - 8
+    }
+
+    // 뒤가 언덕일 때 볼 자리. 비탈이면 그 위로 조금 더 내려다보고, 가파르면 그만큼 다가선다. 덜 들고 덜 다가서는 쪽을 고른다.
+    private func slope(_ from: V3, _ full: Float, _ least: Float) -> (over: Float, far: Float) {
+        func far(_ pitch: Float) -> Float { open(from, ray(turn, pitch), full, hill) }
+        func toll(_ far: Float) -> Float { far >= full ? 0 : 0.03 + 1.3 * pow(1 - far / full, 1.5) + max(0, 1 - far / least) }
+        var best = (over: Float(0), far: far(tilt), cost: Float(0))
+        best.cost = toll(best.far)
+        guard best.cost > 0 else { return (0, best.far) }
+        for step in 1...16 {
+            let more = Float(step) * 0.07
+            guard more * 0.8 < best.cost, tilt + more < 1.35 else { break }
+            let far = far(tilt + more), cost = more * 0.8 + toll(far)
+            if cost < best.cost { best = (more, far, cost) }
+        }
+        guard best.over > 0 else { return (0, best.far) }
+        // 필요한 만큼만 든다.
+        var low = best.over - 0.07, high = best.over
+        for _ in 0..<4 { let middle = (low + high) / 2; if far(tilt + middle) >= best.far - 1 { high = middle } else { low = middle } }
+        return (high, best.far)
+    }
+
+    // 끌기와 확대와 시선을 돌리는 키를 받는다. 손을 따라 바로 움직이되 끝은 부드럽게 잦아든다.
+    private func steer(_ dt: Float, _ input: Inbox) {
+        pull += input.drag
+        zoomGoal = min(Self.zooms.upperBound, max(Self.zooms.lowerBound, zoomGoal * exp(input.zoom)))
+        let part = cut || calm ? 1 : 1 - exp(-dt / 0.045), now = pull * part
+        pull = simd_length(pull - now) < 0.05 ? .zero : pull - now
+        spin = VillageActor.approach(spin, input.spin * 1.9, dt, 0.09)
+        if input.spin == 0, abs(spin) < 0.01 { spin = 0 }
+        // 끄는 쪽을 바라본다.
+        turn = VillageActor.wrap(turn - now.x * 0.0045 - spin * dt)
+        // 새 알을 보여 달라고 했으면 분수 쪽으로 돌아선다. 손으로 돌리면 그만둔다.
+        if input.drag.x != 0 || input.spin != 0 { looking = false }
+        if looking {
+            let gap = VillageActor.wrap(atan2(focus.x - VillageNest.seat.x, focus.z - VillageNest.seat.z) - turn)
+            turn = VillageActor.wrap(turn + (calm || cut ? gap : VillageActor.chase(0, gap, &lookSpeed, 0.45, dt)))
+            if calm || cut || abs(gap) < 0.01 { looking = false }
+        }
+        tilt = min(1.25, max(0.02, tilt - now.y * 0.0045))
+        zoom = cut || calm || abs(zoomGoal - zoom) < 0.0005 ? zoomGoal : zoom * pow(zoomGoal / zoom, 1 - exp(-dt / 0.09))
+    }
+
+    // 데리고 있는 펫을 화면의 제자리에 두고 따라간다. 펫이 가는 빠르기만큼 같이 가므로 달려도 그 자리를 벗어나지 않고, 턱을 오르내릴 때의 출렁임만 걸러 낸다.
+    private func chase(_ actor: VillageActor, _ dt: Float) {
+        let spot = aim(actor), moved = dt > 0 ? (spot - (spotBefore ?? spot)) / dt : .zero
+        spotBefore = spot
+        let want = spot + V3(0, ease(actor), 0), pace = dt > 0 ? (want - (wantBefore ?? want)) / dt : .zero
+        wantBefore = want
+        if cut || simd_length(moved) > 700 {
+            (focus, focusSpeed, wantSpeed, cut) = (want, .zero, .zero, true)
+            return
+        }
+        guard dt > 0 else { return }
+        wantSpeed += (pace - wantSpeed) * (1 - exp(-dt / 0.06))
+        // 움직임을 줄였으면 뒤늦게 따라오는 흔들림 없이 펫에 붙어 간다.
+        if calm {
+            (focus, focusSpeed, glideAge) = (want, wantSpeed, 9)
+            return
+        }
+        if glideAge < 1 {
+            glideAge += dt / glideTime
+            focus = glideFrom + (want - glideFrom) * VillageActor.ease(glideAge)
+            focusSpeed = wantSpeed
+            return
+        }
+        // 가까이서 볼수록 같은 처짐도 크게 보이므로 그만큼 바짝 따라간다.
+        let time = min(0.2, max(0.06, 0.095 * reach / stretch(actor)))
+        for axis in 0..<3 { focus[axis] = VillageActor.chase(focus[axis], want[axis] + wantSpeed[axis] * time, &focusSpeed[axis], time, dt) }
+    }
+
+    private func frame(_ dt: Float, _ input: Inbox) {
+        steer(dt, input)
+        guard let hero else { mount(focus, tilt, reach, dt); return }
+        chase(hero, dt)
+        // least는 집을 등지고 섰을 때 다가서는 끝이다. 더 가까우면 펫이 화면을 덮으므로, 카메라가 벽에 들어서면 그 집이 비켜난다(peek).
+        rush = cut || calm ? 0 : VillageActor.approach(rush, min(1, hero.speed / max(1, hero.pace.dash)), dt, 0.45)
+        let full = stretch(hero) * zoom * (1 + 0.1 * rush), least = min(full, 22 + 1.3 * hero.height)
+        // 이대로 가면 곧 있을 자리도 같이 보아, 집 뒤로 들어가기 전에 다가서기 시작한다. 다른 펫에게 건너가는 동안에는 닿을 자리에서 본다.
+        let from = glideAge < 1 ? wantBefore ?? focus : focus, next = from + V3(wantSpeed.x, 0, wantSpeed.z) * 0.3
+        var ground = slope(above(from), full, least), free = arm(from, tilt + over, full)
+        if simd_length(next - from) > 1, !wall(next) {
+            let soon = slope(above(next), full, least)
+            ground = (max(ground.over, soon.over), min(ground.far, soon.far))
+            free = min(free, arm(next, tilt + over, full))
+        }
+        // 나무나 분수가 한동안 가리면 그 앞으로 다가선다. 그 앞이 너무 가까우면 제자리에서 그 둘레만 비쳐 보이게 둔다(peek).
+        let front = front(hero, from + ray(turn, tilt + over) * full, full)
+        covered = front < full && front > least ? covered + dt : 0
+        let far = min(ground.far, max(least, free), covered > 0.35 ? front : full)
+        if cut { (over, overSpeed, reach, reachSpeed, freed) = (ground.over, 0, min(ground.far, max(least, arm(from, tilt + ground.over, full))), 0, 0) } else {
+            over = VillageActor.chase(over, ground.over, &overSpeed, ground.over > over ? 0.4 : 0.9, dt)
+            // 다가설 때는 얼른, 물러날 때는 트인 것을 확인하고 천천히 간다. 손으로 확대할 때는 바로 따라온다.
+            freed = far > reach + 1 ? freed + dt : 0
+            if far < reach || freed > 0.2 || zoom != zoomGoal { reach = VillageActor.chase(reach, far, &reachSpeed, far < reach ? 0.3 : zoom != zoomGoal ? 0.3 : 0.8, dt) } else { reachSpeed = VillageActor.approach(reachSpeed, 0, dt, 0.08); reach += reachSpeed * dt }
+        }
+        mount(focus, min(1.36, tilt + over), reach, dt)
+        cut = false
+    }
+
+    private func mount(_ focus: V3, _ pitch: Float, _ far: Float, _ dt: Float) {
+        eye = focus + ray(turn, pitch) * far
+        // 카메라 밑의 땅과 물. 가는 쪽까지 넓게 보고 미리 떠올라, 턱을 지날 때 튀지 않는다.
+        let grid = paths.grid, flow = dt > 0 && !cut ? V2(eye.x - eyeBefore.x, eye.z - eyeBefore.y) / dt : .zero
+        eyeBefore = V2(eye.x, eye.z)
+        func ground(_ x: Float, _ z: Float) -> Float { max(grid.floor(x, z), grid.water(x, z) ?? -40) }
+        var low: Float = -40
+        for step in [0.1, 0.2, 0.3] as [Float] { low = max(low, ground(eye.x + flow.x * step, eye.z + flow.y * step)) }
+        for spot in [.zero, V2(6, 0), V2(-6, 0), V2(0, 6), V2(0, -6), V2(12, 0), V2(-12, 0), V2(0, 12), V2(0, -12)] as [V2] { low = max(low, ground(eye.x + spot.x, eye.z + spot.y)) }
+        // 얼마나 들지가 아니라 그 높이 자체를 따라간다. 뛰어내리는 펫을 따라 빠르게 내려가도 땅에 눌리지 않고, 낭떠러지 끝을 지나도 툭 떨어지지 않는다. 눈보다 한참 낮은 땅은 보지 않는다.
+        let room: Float = 8, goal = max(low + 5, eye.y - room), under = ground(eye.x, eye.z) + 2
+        if cut || bed < eye.y - room { (bed, bedSpeed) = (cut ? goal : eye.y - room, 0) }
+        // 손으로 빠르게 돌리면 떠오를 틈이 짧다. 낭떠러지에 닿기 전에 다 오를 만큼은 서두른다.
+        for time in [0.05, 0.1, 0.15, 0.2, 0.25] as [Float] where flow != .zero { bedSpeed = max(bedSpeed, (ground(eye.x + flow.x * time, eye.z + flow.y * time) + 2 - bed) / time) }
+        bed = VillageActor.chase(bed, goal, &bedSpeed, goal > bed ? 0.22 : 0.7, dt)
+        if bed < under { (bed, bedSpeed) = (under, max(0, bedSpeed)) }
+        // 닿기 조금 전부터 둥글게 받친다.
+        let near = max(0, room - abs(eye.y - bed))
+        eye.y = max(eye.y, bed) + near * near / (room * 4)
+        // 펫을 보는 눈길에서 그만큼 고개를 든다. 그래서 어느 쪽에서 보아도 펫은 화면의 같은 자리에 있다.
+        let gap = focus - eye, nod = hero.map(lower) ?? lift
+        if cut { (lift, liftSpeed) = (nod, 0) } else { lift = VillageActor.chase(lift, nod, &liftSpeed, 0.25, dt) }
+        facing = simd_quatf(angle: turn, axis: V3(0, 1, 0)) * simd_quatf(angle: atan2(gap.y, simd_length(V2(gap.x, gap.z))) + lift, axis: V3(1, 0, 0))
+        camera.simdPosition = eye
+        camera.simdOrientation = facing
+        sky.node.simdPosition = eye
+        studio.face(turn)
+        // 그림자는 앞쪽을 넓게 덮되, 멀리서 볼 때는 발치까지 닿게 당긴다.
+        let ahead = V3(-sin(turn), 0, -cos(turn))
+        sun.aim(focus + ahead * (120 - max(0, far - 190) * 0.5))
+    }
+
+    // 카메라 앞에서 비워 보일 것과, 주인공이 가려졌는지, 카메라가 들어선 집.
+    private var clearing = VillageClearing()
+    private var veiled = false
+    private var dimmed: Float = 0
+    private var hole: Float = 0
+    private var inside: Int?
+
+    // 주인공이 안 보일 때만 길을 튼다. 집을 등지고 서서 카메라가 벽 안에 들어서면 그 집이 비켜나고, 나무나 분수가 몸을 거의 다 가리면 그 둘레만 비쳐 보인다.
+    private func peek(_ dt: Float) {
+        guard let hero else { clearing = VillageClearing(); return }
+        let way = simd_normalize(eye - focus), far = simd_length(eye - focus), free = open(focus, way, far + 12) { p, _ in wall(p) }
+        if free < far + 2 {
+            let hit = focus + way * (free + 3)
+            if let next = plan.bulks.firstIndex(where: { simd_reduce_max(simd_abs(hit - $0.middle) - $0.half) < 0 }), next != inside {
+                inside = next
+                (clearing.middle, clearing.half, clearing.gone) = (plan.bulks[next].middle, plan.bulks[next].half, 0)
+            }
+        } else if free > far + 5 { inside = nil }
+        func ease(_ now: Float, _ open: Bool) -> Float { dt == 0 || calm ? (open ? 1 : 0) : min(1, max(0, now + (open ? dt / 0.16 : -dt / 0.3))) }
+        clearing.gone = ease(clearing.gone, inside != nil)
+        // 다 가려지거나 한쪽만 겨우 보이는 채로 이어지면 열고, 반이 드러나면 닫는다. 앞을 지나는 기둥이나 낮은 울타리에는 열리지 않는다.
+        let count = spots(hero).count { shut(from: $0, eye) != nil }
+        dimmed = count > 2 ? dimmed + dt : 0
+        veiled = veiled ? count > 2 : count > 3 || dimmed > 0.15
+        hole = ease(hole, veiled)
+        clearing.hero = hero.at + V3(0, hero.height * 0.5, 0)
+        clearing.hole = -6 + (min(14, max(6, hero.height * 0.5)) + 6) * VillageActor.ease(hole)
+    }
+
+    // 보여야 할 몸의 네 자리: 머리, 가운데, 등의 양쪽. 다리가 꽃이나 울타리에 묻히는 것은 괜찮다.
+    private func spots(_ hero: VillageActor) -> [V3] {
+        let side = V3(cos(turn), 0, -sin(turn)) * hero.reach * 0.6, tall = V3(0, hero.height, 0)
+        return [hero.at + tall * 0.86, hero.at + tall * 0.6, hero.at + tall * 0.75 + side, hero.at + tall * 0.75 - side]
+    }
+
+    // 몸의 한 자리에서 카메라 쪽으로 처음 막히는 거리. 비켜난 집과 카메라 코앞의 것은 이미 비쳐 보이므로 세지 않는다.
+    private func shut(from spot: V3, _ eye: V3) -> Float? {
+        let gap = eye - spot, far = simd_length(gap), way = gap / max(0.01, far)
+        for t in stride(from: Float(8), to: far - 16, by: 3) {
+            let p = spot + way * t
+            guard paths.grid.hides(p) else { continue }
+            if let inside, simd_reduce_max(simd_abs(p - plan.bulks[inside].middle) - plan.bulks[inside].half) < 0 { continue }
+            return t
+        }
+        return nil
+    }
+
+    // 카메라에서 그 자리까지 집이나 언덕에 막히지 않는지. 카메라가 집 안에 들어와 있으면 그 집은 비쳐 보이므로 세지 않는다.
+    private func clear(to spot: V3) -> Bool {
+        let gap = spot - eye, far = simd_length(gap), way = gap / max(0.01, far)
+        var inside = true, t: Float = 0
+        while t < far - 6 {
+            let p = eye + way * t
+            if wall(p) { if !inside { return false } } else { inside = false }
+            if paths.grid.floor(p.x, p.z) > p.y { return false }
+            t += 4
+        }
+        return true
+    }
+
+    // MARK: 보이기
+
+    private var aspect: Float = 1.5
+    private var hovered: UUID?
+
+    private func show(_ dt: Float, _ input: Inbox) {
+        aspect = max(0.4, input.size.x / max(1, input.size.y))
+        if hovered != input.hover { hovered = input.hover }
+        let back = facing.inverse, tall = 1 / tan(Self.fov / 2)
+        var list: [Resident] = []
+        for id in order {
+            guard let resident = residents[id] else { continue }
+            let actor = resident.actor, middle = actor.at + V3(0, actor.height * 0.5, 0), local = back.act(middle - eye), depth = -local.z, size = actor.reach + actor.height
+            resident.far = simd_length(middle - eye)
+            // 화면 밖이라도 그림자가 들어올 만한 자리는 움직인다.
+            resident.visible = depth > -size && abs(local.x) * tall / aspect < max(0, depth) + size * 2.4 + 24 && abs(local.y) * tall < max(0, depth) + size * 2.4 + 24
+            list.append(resident)
+        }
+        // 가까운 몇 마리만 부위마다 움직인다. 경계에서 바뀌었다 말았다 하지 않게 지금 움직이는 쪽을 조금 봐준다.
+        let ranked = list.filter { $0.visible || $0.actor === hero }.sorted { $0.far - ($0.near ? 20 : 0) < $1.far - ($1.near ? 20 : 0) }
+        for (index, resident) in ranked.enumerated() { resident.near = resident.actor === hero || index < input.lively && resident.far < (resident.near ? 540 : 500) }
+        for resident in list {
+            let actor = resident.actor
+            if !resident.visible, actor !== hero { resident.near = false }
+            actor.pose(now: clock, dt: dt, near: resident.near, shadow: shadow > 0 && resident.far < 340, grid: paths.grid, calm: calm)
+            resident.hidden = resident.visible && actor !== hero && !clear(to: actor.at + V3(0, actor.crown * 0.5, 0))
+        }
+        label(list, dt, input)
+    }
+
+    // 이름표를 놓는다. 숨은 펫도 찾을 수 있게 섬 어디에 있든 띄우되, 화면의 글이나 버튼과 겹치거나 먼저 놓은 이름과 겹치면 거둔다. 겹치면 둘 다 읽기 어렵다.
+    // 주인공과 가리킨 펫의 이름은 늘 두고, 그다음은 눈에 보이는 가까운 펫부터 놓는다.
+    private func label(_ list: [Resident], _ dt: Float, _ input: Inbox) {
+        func rank(_ resident: Resident) -> Float { resident.actor === hero ? -2 : resident.folk.id == hovered ? -1 : resident.far + (resident.hidden ? 2000 : 0) }
+        let back = facing.inverse, unit = 2 * tan(Self.fov / 2) / max(1, input.size.y)
+        // 새 알의 팻말이 먼저다. 이웃의 이름은 그 뒤로 들어가면 거둔다.
+        post(input, back: back, unit: unit, dt: dt)
+        var taken: [CGRect] = [signed].filter { !$0.isNull }
+        for resident in list.sorted(by: { rank($0) < rank($1) }) {
+            let actor = resident.actor, head = actor.at + V3(0, actor.crown + (actor === hero ? rise : 0) + 3.2, 0), marked = resident.folk.id == hovered, kept = marked || actor === hero
+            let rect = resident.visible ? seat(back.act(head - eye), actor.tag.size(simd_length(head - eye), marked: marked), input) : .null
+            // 그림의 둘레는 비어 있어 조금 겹쳐도 글자는 떨어져 있다. 한번 거둔 이름은 넉넉히 떨어진 뒤에 다시 띄워 깜빡이지 않게 한다.
+            let room = rect.insetBy(dx: rect.width * (resident.crowded ? 0.04 : 0.2), dy: rect.height * (resident.crowded ? 0.04 : 0.3))
+            resident.crowded = !kept && taken.contains { $0.intersects(room) }
+            let covered = !kept && (resident.crowded || input.covers.contains { $0.intersects(rect) })
+            if !covered, !rect.isNull { taken.append(rect) }
+            resident.label = covered ? .null : rect
+            actor.tag.place(at: head, eye: eye, facing: facing, unit: unit, marked: marked, covered: covered, dt: calm ? 0 : dt)
+        }
+    }
+
+    // 새 알의 팻말을 띄운다. 알이 옆으로 화면을 벗어나면 거두고 어느 쪽에 있는지만 적는다(VillageEggMark). 뒤에 있으면 가까이 도는 쪽이다.
+    private func post(_ input: Inbox, back: simd_quatf, unit: Float, dt: Float) {
+        guard offered, let size = nest.size else { (side, signed, blocking) = (0, .null, false); nest.hang(nil, window: input.size, unit: unit, eye: eye, facing: facing, dt: dt); return }
+        let local = back.act(nest.head - eye), depth = -local.z, scale = 1 / (max(1, depth) * unit), x = depth > 1 ? input.size.x / 2 + local.x * scale : local.x < 0 ? -9999 : 9999
+        // 알이 반쯤 창 밖으로 나가면 넘긴다. 끝에서 오락가락하지 않게 돌아올 때는 조금 더 들어온 뒤에 바꾼다.
+        let edge = side == 0 ? -2 * scale : 14
+        // 바로 뒤에 있을 때도 왼쪽과 오른쪽을 오가지 않게 한다.
+        if depth > 1, x > edge, x < input.size.x - edge { side = 0 } else if side == 0 || abs(local.x) > abs(local.z) * 0.12 || depth > 0 { side = local.x < 0 ? -1 : 1 }
+        // 알이 카메라와 주인공 사이에 있으면 옅게 비운다.
+        blocking = hero.map { hero in
+            [Float(0.3), 0.85].contains { part in
+                let line = hero.at + V3(0, hero.height * part, 0) - eye, far = simd_length(line), along = simd_dot(nest.middle - eye, line / far)
+                return along > 0 && along < far - hero.reach && simd_length(nest.middle - eye - line / far * along) < 9
+            }
+        } ?? false
+        let y = input.size.y / 2 - local.y * scale, low = back.act(nest.middle - eye), middle = input.size.y / 2 - low.y / (max(1, -low.z) * unit)
+        let spot = side == 0 ? VillageNest.spot(size, over: V2(x, y), middle: middle, window: input.size, covers: input.covers) : nil
+        signed = spot?.board ?? .null
+        nest.hover(hovered == nest.folk?.id)
+        nest.hang(spot, window: input.size, unit: unit, eye: eye, facing: facing, dt: calm ? 0 : dt)
+    }
+
+    // 카메라에서 본 자리(local) 위에 이만한 이름표를 띄우면 화면에 놓이는 자리.
+    private func seat(_ local: V3, _ size: V2, _ input: Inbox) -> CGRect {
+        let depth = -local.z, scale = input.size.y * 0.5 / tan(Self.fov / 2) / depth
+        guard depth > 1 else { return .null }
+        let x = input.size.x * 0.5 + local.x * scale, y = input.size.y * 0.5 - local.y * scale
+        return CGRect(x: CGFloat(x - size.x * 0.5), y: CGFloat(y - size.y), width: CGFloat(size.x), height: CGFloat(size.y))
+    }
+
+    // 움직임을 줄였을 때 아직 하던 일이 있는지. 걷거나 먹는 중이거나, 화면에 보이는 몸이 아직 다 멈추지 않았다.
+    private var stirring: Bool {
+        if hold > 0 || spin != 0 || dish != nil || clock < refuseUntil || hero?.happyUntil ?? 0 > clock { return true }
+        return order.contains { id in residents[id].map { !$0.actor.resting || $0.near && !$0.actor.hushed } ?? false }
+    }
+
+    private func publish(_ input: Inbox) {
+        let back = facing.inverse, tall = 1 / tan(Self.fov / 2), w = input.size.x, h = input.size.y, screen = CGRect(x: 0, y: 0, width: CGFloat(w), height: CGFloat(h))
+        var picks: [Pick] = []
+        for id in order {
+            guard let resident = residents[id], resident.visible else { continue }
+            let actor = resident.actor, local = back.act(actor.at + V3(0, actor.crown * 0.5, 0) - eye), depth = -local.z
+            var body = CGRect.null
+            // 집과 언덕 뒤에 있거나 아주 멀면 이름표로만 누를 수 있다.
+            if !resident.hidden, resident.far < 640, depth > 8 {
+                let x = (local.x * tall / (depth * aspect) * 0.5 + 0.5) * w, y = (0.5 - local.y * tall / depth * 0.5) * h
+                let halfW = max(actor.reach * 0.82, 5) * tall / depth * 0.5 * h, halfH = max(actor.crown * 0.52, 4) * tall / depth * 0.5 * h
+                body = CGRect(x: CGFloat(x - halfW), y: CGFloat(y - halfH), width: CGFloat(halfW * 2), height: CGFloat(halfH * 2))
+            }
+            guard body.intersects(screen) || resident.label.intersects(screen) else { continue }
+            picks.append(Pick(id: id, name: resident.folk.name, rect: body, label: resident.label, far: resident.far, main: id == current, egg: resident.folk.isEgg))
+        }
+        var egg = Egg(side: side)
+        if offered, side == 0, let folk = nest.folk {
+            let local = back.act(nest.middle - eye), depth = -local.z, scale = tall / max(1, depth) * 0.5 * h
+            // 팻말은 늘 보이고, 알은 가려지지 않았을 때만 누를 수 있다.
+            let body = depth > 8 && !blocking && clear(to: nest.middle) ? CGRect(x: CGFloat(w / 2 + local.x * scale - 6 * scale), y: CGFloat(h / 2 - local.y * scale - 7.5 * scale), width: CGFloat(12 * scale), height: CGFloat(15 * scale)) : .null
+            egg.spot = signed.union(body).intersection(screen).integral
+            picks.append(Pick(id: folk.id, name: folk.name, rect: body, label: signed, far: simd_length(nest.middle - eye), main: false, egg: true, fresh: true))
+        }
+        let place = current.flatMap { id in residents[id].map { Place(id: id, at: $0.actor.at, yaw: $0.actor.yaw, turn: turn, tilt: tilt, zoom: zoom) } }
+        if hero != nil { drawn += 1 }
+        let ready = drawn > 3, busy = calm && (stirring || !ready || looking || glideAge < 1 || abs(overSpeed) > 0.005 || abs(reachSpeed) > 0.5 || abs(liftSpeed) > 0.003 || abs(bedSpeed) > 0.5 || light != goal || waiting)
+        let tell = board.withLockUnchecked { board -> (() -> Void)? in
+            board.picks = picks
+            board.egg = egg
+            if let place { board.place = place }
+            board.busy = busy
+            guard ready, !board.ready else { return nil }
+            board.ready = true
+            return board.onReady
+        }
+        tell?()
+    }
+    // 주인공이 들어온 뒤에 그린 장수.
+    private var drawn = 0
+
+    // 들어온 식구의 수. 검사(scripts/check-village.swift)와 그림 도구가 읽는다.
+    var residentCount: Int { residents.count }
+}

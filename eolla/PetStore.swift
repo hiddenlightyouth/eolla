@@ -934,7 +934,7 @@ final class PetStore: ObservableObject {
         if isEggWaiting { return .eggReady }
         return mood == .asleep ? .asleep : .egg
     }
-    // 메뉴 막대 알의 느낌표(EOLLA-251). 관리 창 첫 화면의 새 알 알약과 같은 조건이라, 알을 받거나 알이 지나가면 함께 사라진다.
+    // 메뉴 막대 알의 느낌표(EOLLA-251). 관리 창 첫 화면의 분수 위에 놓인 새 알과 같은 조건이라, 알을 받거나 알이 지나가면 함께 사라진다.
     var menuBarNewEgg: Bool { doorEgg != nil && hasRoom }
     // 인사하거나 먹이를 먹을 때마다 늘어난다. 메뉴 막대 알이 이 값을 보고 폴짝 한 번 뛴다. 화면에 그리는 값이 아니라 @Published가 아니다.
     private(set) var menuBarHops = 0
@@ -1211,7 +1211,7 @@ final class PetStore: ObservableObject {
         track("door_egg_taken", petParameters(egg).merging(["previous_stage": previous?.stage.rawValue ?? "none", "raising": raisingCount]) { $1 })
     }
 
-    // 쉬는 펫이나 다 자란 펫과 바꿔 데리고 나온다. source는 어디서 바꿨는지다(menu, my_pets).
+    // 쉬는 펫이나 다 자란 펫과 바꿔 데리고 나온다. source는 어디서 바꿨는지다(menu, my_pets, chest, village).
     func bringOut(id: UUID, source: String) {
         guard canBringOut(id), let pet = resting.first(where: { $0.id == id }) ?? grownPets.first(where: { $0.id == id }) else { return }
         let previous = current
@@ -2085,6 +2085,11 @@ final class PetStore: ObservableObject {
     // 단계 하나를 마쳤을 때. by는 실제로 해 봤는지(action), 다음 버튼으로 넘겼는지(button)다.
     func trackGuideStep(_ step: Int, name: String, by: String) {
         track("guide_step", ["step": step, "name": name, "by": by])
+    }
+
+    // 관리 창의 마을에서 창을 연 뒤 처음 걸었을 때(VillageHost.walk). 이 화면을 실제로 돌아다녀 보는지 본다.
+    func trackVillageWalk() {
+        track("village_walked", petParameters(current).merging(["pets": allPets.count]) { $1 })
     }
 
     // 단계를 마쳐 칭찬할 때 폴짝 기뻐한다. 인사로 마친 단계는 이미 기뻐하고 있다.

@@ -1,0 +1,541 @@
+import Foundation
+import simd
+
+// 걷고 헤엄치고 날 수 있는 자리를 네 칸 간격으로 적어 둔 판. 펫의 움직임과 카메라가 함께 쓴다.
+nonisolated struct VillageGrid: Sendable {
+    static let cell: Float = 4
+    static let size = VillageTerrain.posts
+    static let dry = VillageTerrain.dry
+
+    // 발을 딛는 높이, 물 높이(없으면 dry), 지나갈 수 없는 칸, 그 자리에서 가장 높은 것(지붕, 나무갓)의 높이.
+    private(set) var floor: [Float]
+    private(set) var water: [Float]
+    private(set) var solid: [Bool]
+    private(set) var top: [Float]
+    // 카메라가 뚫고 들어가면 안 되는 덩어리(땅과 집)의 높이. 나무와 가로등은 가려진 만큼만 비쳐 보이므로 넣지 않는다.
+    private(set) var mass: [Float]
+    // 펫을 가릴 만한 것이 찬 칸. 기둥마다 네 칸 높이씩 64층을 비트로 적는다.
+    private var thick: [UInt64]
+
+    init(_ terrain: VillageTerrain) {
+        floor = terrain.levels
+        water = zip(terrain.levels, terrain.waters).map { $0 < $1 ? $1 : Self.dry }
+        solid = Array(repeating: false, count: Self.size * Self.size)
+        top = floor
+        mass = floor
+        thick = Array(repeating: 0, count: Self.size * Self.size)
+    }
+
+    static func index(_ x: Float, _ z: Float) -> Int? {
+        let i = VillageTerrain.post(x), k = VillageTerrain.post(z)
+        return i >= 0 && k >= 0 && i < size && k < size ? k * size + i : nil
+    }
+
+    func floor(_ x: Float, _ z: Float) -> Float { Self.index(x, z).map { floor[$0] } ?? -32 }
+    func water(_ x: Float, _ z: Float) -> Float? { Self.index(x, z).flatMap { water[$0] > Self.dry ? water[$0] : nil } ?? (Self.index(x, z) == nil ? VillageTerrain.sea : nil) }
+    func solid(_ x: Float, _ z: Float) -> Bool { Self.index(x, z).map { solid[$0] } ?? true }
+    func top(_ x: Float, _ z: Float) -> Float { Self.index(x, z).map { top[$0] } ?? -32 }
+    func mass(_ x: Float, _ z: Float) -> Float { Self.index(x, z).map { mass[$0] } ?? -32 }
+
+    // 네모난 자리를 막는다. height는 그 위로 솟은 높이, wall이 아니면 지나갈 수는 있고(나무갓 아래) 높이만 적는다. round면 분수나 둥근 집처럼 모서리가 없는 자리다.
+    mutating func block(_ x: Float, _ z: Float, halfX: Float, halfZ: Float, top height: Float, wall: Bool = true, round: Bool = false) {
+        each(x, z, halfX, halfZ) { at in
+            if round, Self.corner(at, x, z, halfX, halfZ) { return }
+            if wall { solid[at] = true }
+            top[at] = max(top[at], height)
+        }
+    }
+
+    // 카메라도 막는 덩어리로 적는다. 지붕의 윗면을 칸마다 적어, 처마는 낮고 용마루는 높다. 벽 밖으로 나온 처마와 차양은 펫이 그 밑을 걸으므로 세지 않는다.
+    mutating func heap(_ mesh: VillageMesh, at spot: SIMD3<Float>, turns: Int, halfX: Float, halfZ: Float, round: Bool = false) {
+        var heights: [Int: Float] = [:]
+        each(spot.x, spot.z, halfX, halfZ) { at in if !round || !Self.corner(at, spot.x, spot.z, halfX, halfZ) { heights[at] = spot.y + 20 } }
+        for face in stride(from: 0, to: mesh.indices.count, by: 3) {
+            let corners = (0..<3).map { mesh.vertices[Int(mesh.indices[face + $0])] }
+            guard corners[0].normal.y > 0.5 else { continue }
+            let points = corners.map { VillagePlan.turned($0.place, turns) }, low = simd_min(simd_min(points[0], points[1]), points[2]), high = simd_max(simd_max(points[0], points[1]), points[2]), middle = (low + high) / 2 + spot
+            // 조금이라도 걸친 칸까지 적는다.
+            each(middle.x, middle.z, (high.x - low.x) / 2 + 1.9, (high.z - low.z) / 2 + 1.9) { at in if let old = heights[at] { heights[at] = max(old, spot.y + high.y) } }
+        }
+        for (at, height) in heights { mass[at] = max(mass[at], height) }
+    }
+    private static func corner(_ at: Int, _ x: Float, _ z: Float, _ halfX: Float, _ halfZ: Float) -> Bool {
+        simd_length_squared(SIMD2(VillageTerrain.middle(at % size) - x, VillageTerrain.middle(at / size) - z) / SIMD2(halfX, halfZ)) >= 1
+    }
+
+    // 물 위의 다리와 부두처럼 새 바닥을 깐다. 이미 선 것이 있는 칸은 그 높이를 지우지 않는다.
+    mutating func pave(_ x: Float, _ z: Float, halfX: Float, halfZ: Float, at height: Float) {
+        each(x, z, halfX, halfZ) { at in
+            floor[at] = height
+            water[at] = Self.dry
+            top[at] = solid[at] ? max(top[at], height) : height
+            mass[at] = solid[at] ? max(mass[at], height) : height
+        }
+    }
+
+    // 도형이 지나는 칸을 채운다. 칸에 살짝 걸친 것은 세지 않는다.
+    mutating func fill(_ mesh: VillageMesh) {
+        let size = Self.size
+        func span(_ low: Float, _ high: Float) -> ClosedRange<Int> {
+            let part = min(0.5, (high - low) / 2)
+            return Int(((low + part) / Self.cell).rounded(.down))...Int(((high - part) / Self.cell).rounded(.down))
+        }
+        thick.withUnsafeMutableBufferPointer { thick in
+            mesh.faces { low, high in
+                let floors = span(low.y - Self.base, high.y - Self.base)
+                guard floors.lowerBound < 64, floors.upperBound >= 0 else { return }
+                let from = max(0, floors.lowerBound), to = min(63, floors.upperBound), bits = (UInt64.max >> UInt64(63 - (to - from))) << UInt64(from)
+                for k in span(low.z, high.z) { for i in span(low.x, high.x) where abs(i * 2 + 1) < size && abs(k * 2 + 1) < size { thick[(k + size / 2) * size + i + size / 2] |= bits } }
+            }
+        }
+    }
+    private static let base: Float = -16
+
+    // 그 자리에 눈길을 막는 것이 있는지.
+    func hides(_ p: SIMD3<Float>) -> Bool {
+        let level = Int((p.y - Self.base) / Self.cell)
+        guard p.y > Self.base, level < 64, let at = Self.index(p.x, p.z) else { return false }
+        return thick[at] >> UInt64(level) & 1 == 1
+    }
+
+    private func each(_ x: Float, _ z: Float, _ halfX: Float, _ halfZ: Float, _ body: (Int) -> Void) {
+        let size = Self.size
+        let low = (Int(((x - halfX) / Self.cell + 0.5).rounded(.down)) + size / 2, Int(((z - halfZ) / Self.cell + 0.5).rounded(.down)) + size / 2)
+        let high = (Int(((x + halfX) / Self.cell - 0.5).rounded(.down)) + size / 2, Int(((z + halfZ) / Self.cell - 0.5).rounded(.down)) + size / 2)
+        guard low.0 <= high.0, low.1 <= high.1 else { return }
+        for k in max(0, low.1)...min(size - 1, max(0, high.1)) { for i in max(0, low.0)...min(size - 1, max(0, high.0)) { body(k * size + i) } }
+    }
+}
+
+// 땅 위에 무엇이 어디에 서는지 정하고, 그릴 도형과 움직일 판을 한꺼번에 만든다(docs/feature-village.md).
+// 한눈에 들어오는 마을이 먼저다. 집은 넓은 풀밭을 사이에 두고 떨어져 서고, 장식은 가짓수와 색을 줄여 펫과 큰 것만 눈에 띄게 한다.
+nonisolated struct VillagePlan: Sendable {
+    typealias V2 = SIMD2<Float>
+    typealias V3 = SIMD3<Float>
+
+    private(set) var terrain = VillageTerrain()
+    private(set) var grid: VillageGrid
+    // 땅 그림. 날씨가 바뀌면 다시 칠한다.
+    private(set) var canvas: VillageCanvas
+    // 조각마다의 선 것(집과 나무), 작은 것(꽃과 풀), 빛나는 창, 먼바다의 섬. 장면에 올린 뒤에는 비운다(shed). 땅은 올릴 때 조각마다 만든다(VillageScenery).
+    private(set) var props: [VillageMesh]
+    private(set) var plants: [VillageMesh]
+    private(set) var glow = VillageMesh()
+    private(set) var isles = VillageMesh()
+    // 밤에 둘레를 밝히는 등불(자리와 닿는 거리)과 빛무리가 보이는 등불의 자리(크기는 w).
+    private(set) var lamps: [SIMD4<Float>] = []
+    private(set) var halos: [SIMD4<Float>] = []
+    // 연기가 오르는 굴뚝과 꽃잎이 날리는 벚나무.
+    private(set) var chimneys: [V3] = []
+    private(set) var blossoms: [V3] = []
+    // 벌이 드나드는 벌집 문과 모닥불.
+    private(set) var hive = V3.zero
+    private(set) var fire = V3.zero
+    // 나비가 찾아다니는 꽃무리.
+    private(set) var flowers: [V3] = []
+    // 카메라가 들어서면 통째로 비켜 줄 큰 것(집, 풍차, 벌집, 물범 굴)이 차지한 자리(가운데와 반 크기). 처마와 차양까지 든다.
+    private(set) var bulks: [(middle: V3, half: V3)] = []
+
+    static let spawn = V3(6, 16, 62)
+    static let fountain = V3(0, 16, -8)
+    // 마을 나무의 자리(블록)와 나무갓(가운데와 반지름). 카메라가 잎 속에 들어가지 않게 피한다.
+    static let tree = V2(0, -19)
+    static let canopy = (center: V3(tree.x * 8, 122, tree.y * 8), size: V3(78, 44, 78))
+    private var random = VillageRandom(20261227)
+    // 블록마다 무엇이 이미 서 있는지.
+    private var taken = [Bool](repeating: false, count: VillageTerrain.size * VillageTerrain.size)
+    private var stains: [VillageCanvas.Stain] = []
+    private var litters: [VillageCanvas.Litter] = []
+
+    init() {
+        grid = VillageGrid(terrain)
+        let count = VillageTerrain.chunks * VillageTerrain.chunks
+        props = Array(repeating: VillageMesh(), count: count)
+        plants = Array(repeating: VillageMesh(), count: count)
+        canvas = VillageCanvas()
+        buildings()
+        trees()
+        canvas = VillageCanvas(terrain, stains: stains, litters: litters)
+        greens()
+        for mesh in props { grid.fill(mesh) }
+        distance()
+    }
+
+    // 그래픽 카드에 올린 도형은 여기 남겨 두지 않는다.
+    mutating func shed() {
+        (props, plants) = ([], [])
+        glow = VillageMesh()
+        isles = VillageMesh()
+    }
+
+    private static func chunk(_ x: Float, _ z: Float) -> Int {
+        let span = VillageTerrain.half * 2 / Float(VillageTerrain.chunks)
+        func pick(_ value: Float) -> Int { min(VillageTerrain.chunks - 1, max(0, Int((value + VillageTerrain.half) / span))) }
+        return pick(z) * VillageTerrain.chunks + pick(x)
+    }
+
+    // MARK: 놓기
+
+    // 블록 좌표의 땅 높이(칸).
+    private func ground(_ u: Float, _ v: Float) -> Float { terrain.level(at: u * 8, v * 8) }
+
+    private mutating func occupy(_ u: Float, _ v: Float, _ halfU: Float, _ halfV: Float) {
+        for k in VillageTerrain.column(v - halfV)...VillageTerrain.column(v + halfV) { for i in VillageTerrain.column(u - halfU)...VillageTerrain.column(u + halfU) { taken[VillageTerrain.index(i, k)] = true } }
+    }
+
+    private mutating func stain(_ x: Float, _ z: Float, _ halfX: Float, _ halfZ: Float, reach: Float = 7, amount: Float = 0.36) { stains.append(.init(at: V2(x, z), half: V2(halfX, halfZ), reach: reach, amount: amount)) }
+
+    // 땅 한 블록의 겉과 높이를 바꾼다. 펫이 딛는 판도 같이 고친다.
+    private mutating func lay(_ kind: VillageTerrain.Kind, _ u: Float, _ v: Float, level: Float) {
+        let i = VillageTerrain.column(u), k = VillageTerrain.column(v)
+        terrain.set(kind, i, k, level: level)
+        grid.pave(VillageTerrain.center(i) * 8, VillageTerrain.center(k) * 8, halfX: 4, halfZ: 4, at: level)
+    }
+
+    private mutating func place(_ model: VillageModel, _ u: Float, _ v: Float, turns: Int = 0, y: Float? = nil) {
+        let at = V3(u * 8, y ?? ground(u, v), v * 8)
+        props[Self.chunk(at.x, at.z)].stamp(model.solid, at: at, turns: turns)
+        if !model.glow.isEmpty { glow.stamp(model.glow, at: at, turns: turns) }
+    }
+
+    private mutating func place(_ mesh: VillageMesh, _ u: Float, _ v: Float, turns: Int = 0, y: Float? = nil) { place(VillageModel(solid: mesh), u, v, turns: turns, y: y) }
+
+    // 카메라가 뚫고 들어가면 안 되는 큰 것(벌집, 풍차, 물범 굴). 땅에 놓고 그 자리를 막는다.
+    private mutating func heavy(_ model: VillageModel, _ u: Float, _ v: Float, turns: Int = 0, y: Float, half: Float, top: Float, round: Bool = false, spread: V2 = V2(8, 8)) {
+        place(model, u, v, turns: turns, y: y)
+        bulk(model, at: V3(u * 8, y, v * 8), half: V2(half, half) + spread)
+        grid.block(u * 8, v * 8, halfX: half, halfZ: half, top: y + top, round: round)
+        grid.heap(model.solid, at: V3(u * 8, y, v * 8), turns: turns, halfX: half, halfZ: half, round: round)
+    }
+
+    private mutating func bulk(_ model: VillageModel, at: V3, half: V2) {
+        let tall = model.solid.vertices.reduce(20) { max($0, $1.place.y) } + 4
+        // 바닥을 땅보다 조금 낮게 잡는다. 딱 맞추면 비켜난 집의 밑동이 땅 위에 가는 줄로 남는다. 땅은 따로 그려서 같이 비지 않는다.
+        bulks.append((at + V3(0, tall / 2 - 0.3, 0), V3(half.x, tall / 2, half.y)))
+    }
+
+    // 작은 살림. 땅에 놓고 그 자리를 막는다.
+    private mutating func set(_ model: VillageModel, _ u: Float, _ v: Float, turns: Int = 0, half: V2, top: Float, shade: Bool = true) {
+        let y = ground(u, v), across = turns % 2 == 0 ? half : V2(half.y, half.x)
+        place(model, u, v, turns: turns, y: y)
+        grid.block(u * 8, v * 8, halfX: across.x, halfZ: across.y, top: y + top)
+        occupy(u, v, across.x / 8, across.y / 8)
+        if shade { stain(u * 8, v * 8, across.x, across.y, reach: 5, amount: 0.34) }
+    }
+
+    fileprivate static func turned(_ point: V3, _ turns: Int) -> V3 {
+        switch turns % 4 {
+        case 1: V3(point.z, point.y, -point.x)
+        case 2: V3(-point.x, point.y, -point.z)
+        case 3: V3(-point.z, point.y, point.x)
+        default: point
+        }
+    }
+
+    // 집 한 채. half는 벽까지의 반 크기(칸), door는 문 앞 자리다.
+    private mutating func house(_ model: VillageModel, _ u: Float, _ v: Float, turns: Int, half: V2, top: Float, chimney: V3? = nil, round: Bool = false) {
+        let across = turns % 2 == 0 ? half : V2(half.y, half.x)
+        // 집터를 고르게 다지고 자리를 비워 둔다. 벽에서 한 블록 떨어진 가장자리는 모래밭까지 쌓아 올리지 않는다.
+        for k in VillageTerrain.column(v - across.y / 8 - 1.2)...VillageTerrain.column(v + across.y / 8 + 1.2) {
+            for i in VillageTerrain.column(u - across.x / 8 - 1.2)...VillageTerrain.column(u + across.x / 8 + 1.2) where terrain.kind(i, k) != .cobble {
+                let at = V2(VillageTerrain.center(i), VillageTerrain.center(k)), rim = simd_reduce_max(simd_abs(at - V2(u, v)) - across / 8) > 0.6
+                if !rim || ground(at.x, at.y) > 12 { lay(terrain.kind(i, k) == .trail ? .trail : .grass, at.x, at.y, level: 16) }
+            }
+        }
+        occupy(u, v, across.x / 8 + 1, across.y / 8 + 1)
+        let at = V3(u * 8, 16, v * 8)
+        place(model, u, v, turns: turns, y: 16)
+        bulk(model, at: at, half: across + 8)
+        grid.block(at.x, at.z, halfX: across.x + 1, halfZ: across.y + 1, top: 16 + top, round: round)
+        grid.heap(model.solid, at: at, turns: turns, halfX: across.x + 1, halfZ: across.y + 1, round: round)
+        stain(at.x, at.z, across.x, across.y, reach: 13, amount: 0.5)
+        terrain.shelter(u, v, radius: max(across.x, across.y) / 8 + 1.2, amount: 0.3)
+        let front = at + Self.turned(V3(0, 0, half.y + 12), turns)
+        lamps.append(SIMD4(front.x, 16, front.z, 52))
+        if let chimney { chimneys.append(at + Self.turned(chimney, turns)) }
+    }
+
+    private mutating func lamp(_ u: Float, _ v: Float) {
+        let y = ground(u, v)
+        place(VillageProps.lamp(), u, v)
+        grid.block(u * 8, v * 8, halfX: 2, halfZ: 2, top: y + 39)
+        occupy(u, v, 0.4, 0.4)
+        stain(u * 8, v * 8, 2.4, 2.4, reach: 5, amount: 0.3)
+        lamps.append(SIMD4(u * 8, y, v * 8, 84))
+        halos.append(SIMD4(u * 8, y + 32, v * 8, 30))
+    }
+
+    // 꽃 한 무더기. 한 무더기는 한 가지 꽃, 한 가지 색이다. 가운데가 촘촘하고 높다.
+    private mutating func bouquet(_ kind: VillageTrees.Flower, _ hex: Int, _ u: Float, _ v: Float, radius: Float) {
+        let center = V2(u, v) * 8, blooms = (0..<4).map { VillageTrees.flower(kind, hex, $0) }, count = Int(radius * radius * 0.34)
+        flowers.append(V3(center.x, terrain.level(at: center.x, center.y), center.y))
+        for index in 0..<count {
+            let a = Float(index) * 2.39996, r = radius * sqrt((Float(index) + 0.5) / Float(count)), p = center + V2(cos(a), sin(a)) * r + V2(random.range(-0.7, 0.7), random.range(-0.7, 0.7))
+            guard canvas.green(p.x, p.y), !grid.solid(p.x, p.y) else { continue }
+            plants[Self.chunk(p.x, p.y)].stamp(blooms[index % 4], at: V3(p.x, terrain.level(at: p.x, p.y), p.y), turns: index, scale: 1.02 - r / radius * 0.2 + random.unit() * 0.08)
+        }
+    }
+
+    // MARK: 집과 살림
+
+    private mutating func buildings() {
+        house(VillageBuildings.catHouse(), -15, -4.4, turns: 0, half: V2(26, 22), top: 62, chimney: V3(-14, 69, -10))
+        house(VillageBuildings.dogHouse(), 17, -4.6, turns: 0, half: V2(28, 22), top: 66, chimney: V3(15, 69, -10))
+        house(VillageBuildings.turtleHouse(), -15.5, 13, turns: 1, half: V2(27, 28), top: 54, round: true)
+        house(VillageBuildings.lizardHouse(), 15.5, 11.5, turns: 3, half: V2(32, 22), top: 56)
+
+        // 마을 나무.
+        let tree = Self.tree
+        for k in -4...3 { for i in -4...3 { lay(.grass, tree.x + Float(i) + 0.5, tree.y + Float(k) + 0.5, level: 16) } }
+        place(VillageTrees.great(), tree.x, tree.y, y: 16)
+        // 나무갓은 높아서 그 밑으로 걸어 다닌다. 줄기만 막는다.
+        grid.block(tree.x * 8, tree.y * 8, halfX: 15, halfZ: 15, top: 16 + 146)
+        occupy(tree.x, tree.y, 3, 3)
+        stain(tree.x * 8, tree.y * 8, 11, 11, reach: 26, amount: 0.4)
+        terrain.shelter(tree.x, tree.y, radius: 10.5, amount: 0.6)
+        lamps.append(SIMD4(tree.x * 8, 16, tree.y * 8 + 22, 96))
+        for at in VillageTrees.lanterns { halos.append(SIMD4(tree.x * 8 + at.x, 16 + at.y, tree.y * 8 + at.z, 24)) }
+
+        // 광장의 분수와 벤치.
+        place(VillageBuildings.fountain(), Self.fountain.x / 8, Self.fountain.z / 8, y: Self.fountain.y)
+        grid.block(0, -8, halfX: 28, halfZ: 28, top: 16 + 16, round: true)
+        stain(0, -8, 21, 21, reach: 14, amount: 0.3)
+        for (u, v, turns) in [(-5.4, -7.6, 0), (5.4, -7.6, 0)] as [(Float, Float, Int)] { set(VillageModel(solid: VillageProps.bench()), u, v, turns: turns, half: V2(13, 5), top: 12) }
+
+        // 가로등. 광장 앞쪽과 남쪽 길 어귀에는 두지 않아 처음 화면이 트인다.
+        for (u, v) in [(-8.6, -5.2), (8.6, -5.2), (-18.6, 5.2), (13, 3), (27.4, 9.4), (25.6, -8), (8.6, -15.6), (4.4, 19), (0.6, 27)] as [(Float, Float)] { lamp(u, v) }
+
+        // 새집. 마을 나무 그늘 끝에 하나 있다.
+        let perch = V2(-9.4, -14.4), perchGround = ground(perch.x, perch.y)
+        place(VillageBuildings.birdHouse(), perch.x, perch.y)
+        grid.block(perch.x * 8, perch.y * 8, halfX: 2, halfZ: 2, top: perchGround + 53)
+        occupy(perch.x, perch.y, 0.8, 0.8)
+        stain(perch.x * 8, perch.y * 8, 2, 2, reach: 6)
+
+        // 곤충의 집: 꽃밭 가운데의 짚으로 엮은 벌집.
+        let hive = V2(27, 2), hiveGround = ground(hive.x, hive.y)
+        for k in -2...1 { for i in -2...1 { lay(.meadow, hive.x + Float(i) + 0.5, hive.y + Float(k) + 0.5, level: hiveGround) } }
+        heavy(VillageBuildings.hive(), hive.x, hive.y, y: hiveGround, half: 13, top: 36)
+        occupy(hive.x, hive.y, 1.8, 1.8)
+        stain(hive.x * 8, hive.y * 8, 14, 14, reach: 9, amount: 0.4)
+        self.hive = V3(hive.x * 8, hiveGround + 12, hive.y * 8 + 14)
+
+        // 풍차. 둥근 마당은 길이 끝나는 계단 꼭대기와 높이가 같다.
+        let mill = VillageTerrain.mill, millGround = ground(mill.x - 0.5, mill.y + 5.5)
+        for k in -5...4 { for i in -5...4 where simd_length(V2(Float(i) + 0.5, Float(k) + 0.5)) < 4.9 { lay(.grass, mill.x + Float(i) + 0.5, mill.y + Float(k) + 0.5, level: millGround) } }
+        heavy(VillageBuildings.mill(), mill.x, mill.y, y: millGround, half: 24, top: 108, round: true, spread: V2(34, 10))
+        occupy(mill.x, mill.y, 4.4, 4)
+        stain(mill.x * 8, mill.y * 8, 20, 20, reach: 14, amount: 0.4)
+        terrain.shelter(mill.x, mill.y, radius: 4.4, amount: 0.3)
+        lamps.append(SIMD4(mill.x * 8, millGround, mill.y * 8 + 34, 50))
+
+        // 물범 굴. 부두 동쪽의 넓은 모래밭에서 바다를 본다.
+        let den = V2(13, 26.5), denGround = max(4, ground(den.x, den.y))
+        for k in -5...4 { for i in -5...4 where simd_length(V2(Float(i) + 0.5, Float(k) + 0.5)) < 5 { lay(.sand, den.x + Float(i) + 0.5, den.y + Float(k) + 0.5, level: denGround) } }
+        heavy(VillageBuildings.sealDen(), den.x, den.y, y: denGround, half: 28, top: 34, round: true)
+        occupy(den.x, den.y, 4.8, 4.8)
+        stain(den.x * 8, den.y * 8, 26, 26, reach: 12, amount: 0.36)
+        // 연못가와 바닷가의 바위.
+        for (index, spot) in [(28.5, 23.5, 26), (-18.5, 30.5, 26), (-34.5, -4.5, 24), (-26.8, -13.6, 18), (-24.6, -17.2, 22)].enumerated() as EnumeratedSequence<[(Float, Float, Float)]> {
+            let y = ground(spot.0, spot.1)
+            place(VillageTrees.rock(index, size: spot.2), spot.0, spot.1, turns: index, y: y - 1)
+            grid.block(spot.0 * 8, spot.1 * 8, halfX: spot.2 * 0.42, halfZ: spot.2 * 0.42, top: y + spot.2 * 0.62)
+            occupy(spot.0, spot.1, spot.2 / 20, spot.2 / 20)
+            stain(spot.0 * 8, spot.1 * 8, spot.2 * 0.4, spot.2 * 0.36, reach: 6, amount: 0.36)
+        }
+
+        // 숲의 모닥불, 해변의 파라솔. 모닥불 둘레는 고르게 다지되 모래밭까지 쌓아 올리지는 않는다.
+        let camp = V2(-29.6, 5), campGround = ground(camp.x, camp.y)
+        for k in -4...3 { for i in -4...3 where simd_length(V2(Float(i) + 0.5, Float(k) + 0.5)) < 3.8 {
+            let u = camp.x + Float(i) + 0.5, v = camp.y + Float(k) + 0.5
+            if ground(u, v) > 13 { lay(.forest, u, v, level: campGround) }
+        } }
+        set(VillageProps.campfire(), camp.x, camp.y, half: V2(8, 8), top: 10)
+        occupy(camp.x, camp.y, 3.2, 3.2)
+        terrain.yard(.trail, at: camp * 8, half: V2(22, 22), round: 20)
+        fire = V3(camp.x * 8, campGround, camp.y * 8)
+        lamps.append(SIMD4(fire.x, fire.y, fire.z, 96))
+        halos.append(SIMD4(fire.x, fire.y + 8, fire.z, 46))
+        set(VillageProps.parasol(), -9, 30.5, half: V2(4, 4), top: 40)
+        occupy(-9, 30.5, 3.4, 2.4)
+
+        water()
+        dock()
+    }
+
+    // 폭포와 다리.
+    private mutating func water() {
+        // 폭포 줄기로는 걷거나 헤엄쳐 오르지 못한다. 언덕 위에서 물길로 걸어 들어가지도 않게 둘레의 땅보다 높이 막는다. 바닷가로 층층이 내려가는 시냇물은 얕아서 걸어서 건넌다.
+        let first = VillageTerrain.tiers.first!.from, last = VillageTerrain.tiers.last!.to
+        grid.block(VillageTerrain.fallX, (first + last) / 2, halfX: VillageTerrain.fallHalf + 6, halfZ: (last - first) / 2, top: 92)
+        let bridge = VillageTerrain.bridge * 8
+        place(VillageProps.bridge(), VillageTerrain.bridge.x, VillageTerrain.bridge.y, y: 16)
+        for x in stride(from: -VillageProps.bridgeLong / 2 + 2, to: VillageProps.bridgeLong / 2, by: 4) { grid.pave(bridge.x + x, bridge.y, halfX: 2, halfZ: 8, at: 16 + VillageProps.rise(x)) }
+        for z in [-8, 8] as [Float] { grid.block(bridge.x, bridge.y + z + (z > 0 ? 2 : -2), halfX: VillageProps.bridgeLong / 2, halfZ: 2, top: 26) }
+        occupy(VillageTerrain.bridge.x, VillageTerrain.bridge.y, 3, 1.6)
+    }
+
+    // 남쪽 부두와 배. 배는 물결에 흔들려 따로 그린다(VillageLife).
+    static let boat = V3(74, VillageTerrain.sea - 1, 338)
+    private mutating func dock() {
+        var mesh = VillageMesh()
+        let x: Float = 36, from: Float = 252, to: Float = 372, y: Float = 8, board = VillageMesh.Paint(0xE0BA88, .plain), beam = VillageMesh.Paint(0xB98A63, .plain)
+        for z in stride(from: from, to: to, by: 4) { mesh.box(at: V3(x, y - 0.9, z + 2), size: V3(22, 1.8, 3.7), paint: board) }
+        for side in [-8, 8] as [Float] { mesh.box(at: V3(x + side, y - 2.6, (from + to) / 2), size: V3(2, 2, to - from), paint: beam) }
+        for z in stride(from: from + 6, through: to - 3, by: 27) { for side in [-10.4, 10.4] as [Float] { mesh.box(at: V3(x + side, -4, z), size: V3(3.6, 34, 3.6), paint: beam) } }
+        props[Self.chunk(x, 300)].stamp(mesh, at: .zero)
+        grid.pave(x, (from + to) / 2, halfX: 11, halfZ: (to - from) / 2, at: y)
+        occupy(x / 8, 38, 2, 8)
+        lamp(5.75, 45.7)
+        // 풀밭 끝에서 부두까지 모래 위에 깐 널길.
+        var walk = VillageMesh()
+        for z in stride(from: Float(216), to: 254, by: 4.4) { walk.box(at: V3(35.6, terrain.level(at: 35, z) + 0.5, z), size: V3(18, 1.2, 3.6), paint: board) }
+        props[Self.chunk(35, 230)].stamp(walk, at: .zero)
+    }
+
+    // MARK: 나무와 풀
+
+    // 나무 한 그루가 설 수 있는지. 길과 집과 물가에서 떨어지고 땅이 고른 곳이어야 한다.
+    private func roomy(_ i: Int, _ k: Int, clear: Int) -> Bool {
+        let height = terrain.height(i, k)
+        for b in -clear...clear {
+            for a in -clear...clear {
+                guard !taken[VillageTerrain.index(i + a, k + b)] else { return false }
+                if abs(a) <= 1, abs(b) <= 1, abs(terrain.height(i + a, k + b) - height) > 5 || terrain.kind(i + a, k + b) == .bed { return false }
+            }
+        }
+        return VillageTerrain.trailDistance(VillageTerrain.center(i), VillageTerrain.center(k)) > 2.5
+    }
+
+    private mutating func plant(_ kind: VillageTrees.Kind, _ i: Int, _ k: Int, _ variants: [VillageMesh], radius: Float, top: Float) {
+        let u = VillageTerrain.center(i), v = VillageTerrain.center(k), mesh = variants[Int(random.unit() * Float(variants.count))]
+        let shift = V2(random.range(-2.5, 2.5), random.range(-2.5, 2.5)), x = u * 8 + shift.x, z = v * 8 + shift.y, y = terrain.level(at: x, z)
+        props[Self.chunk(x, z)].stamp(mesh, at: V3(x, y, z), turns: Int(random.unit() * 4), scale: kind == .bush ? 0.9 + random.unit() * 0.3 : 0.92 + random.unit() * 0.2, tint: kind == .cherry ? V3(repeating: 1) : hue())
+        taken[VillageTerrain.index(i, k)] = true
+        grid.block(x, z, halfX: kind == .bush ? 6 : 4, halfZ: kind == .bush ? 6 : 4, top: y + top)
+        if kind != .bush { grid.block(x, z, halfX: radius * 8 - 4, halfZ: radius * 8 - 4, top: y + top, wall: false) }
+        terrain.shelter(x / 8, z / 8, radius: radius + 0.8, amount: kind == .bush ? 0.2 : 0.55)
+        stain(x, z, kind == .bush ? 5 : 3, kind == .bush ? 5 : 3, reach: kind == .bush ? 6 : 10, amount: 0.4)
+        if kind == .cherry {
+            litters.append(.init(at: V2(x, z), radius: 34, colors: [0xF9CEDD], amount: 0.14))
+            blossoms.append(V3(x, y + 38, z))
+        }
+    }
+
+    // 같은 종류의 나무도 잎 색이 아주 조금씩 다르다.
+    private mutating func hue() -> SIMD3<Float> { let warm = random.unit(); return SIMD3(0.96 + 0.09 * warm, 1, 1.03 - 0.07 * warm) * (0.97 + random.unit() * 0.05) }
+
+    private mutating func trees() {
+        typealias Tree = VillageTrees.Kind
+        // 나무의 본은 저마다 따로 만들 수 있어 동시에 만든다.
+        let kinds = Tree.allCases
+        var models = [VillageMesh](repeating: VillageMesh(), count: kinds.count * 3)
+        models.withUnsafeMutableBufferPointer { models in
+            nonisolated(unsafe) let models = models
+            DispatchQueue.concurrentPerform(iterations: kinds.count * 3) { at in models[at] = VillageTrees.tree(kinds[at / 3], at % 3 + 1) }
+        }
+        let library = Dictionary(uniqueKeysWithValues: kinds.enumerated().map { ($1, Array(models[$0 * 3..<$0 * 3 + 3])) })
+        let palms = (0..<3).map { VillageTrees.palm($0) }
+        // 눈에 띄는 벚나무는 세 그루뿐이고 서로 멀리 떨어져 있다.
+        for (u, v) in [(-22, -4.6), (13.4, -13.4), (-9, 23)] as [(Float, Float)] {
+            let i = VillageTerrain.column(u + 0.5), k = VillageTerrain.column(v + 0.5)
+            guard !taken[VillageTerrain.index(i, k)], terrain.height(i, k) >= 16, terrain.kind(i, k) != .bed else { continue }
+            plant(.cherry, i, k, library[.cherry]!, radius: 3.5, top: 56)
+        }
+        // 해변의 야자나무.
+        for (index, spot) in [(-3.5, 32.5), (20, 23), (-15, 28.5)].enumerated() as EnumeratedSequence<[(Float, Float)]> {
+            let i = VillageTerrain.column(spot.0), k = VillageTerrain.column(spot.1), x = VillageTerrain.center(i) * 8, z = VillageTerrain.center(k) * 8, y = terrain.level(at: x, z)
+            guard terrain.kind(i, k) == .sand, y >= 1, !taken[VillageTerrain.index(i, k)] else { continue }
+            props[Self.chunk(x, z)].stamp(palms[index % 3], at: V3(x, y, z), turns: index)
+            grid.block(x, z, halfX: 3, halfZ: 3, top: y + 56)
+            taken[VillageTerrain.index(i, k)] = true
+            stain(x, z, 2.6, 2.6, reach: 7)
+            terrain.shelter(x / 8, z / 8, radius: 3, amount: 0.3)
+        }
+        // 나머지는 땅마다 정한 촘촘함으로 흩뿌린다.
+        let size = VillageTerrain.size
+        var spots = (0..<size * size).filter { let kind = terrain.kind($0 % size, $0 / size); return kind != .bed && kind != .cobble && kind != .trail && kind != .sand }
+        spots.shuffle(using: &random)
+        for at in spots {
+            let i = at % size, k = at / size, u = VillageTerrain.center(i), v = VillageTerrain.center(k), roll = random.unit(), r = simd_length(V2(u, v)), height = terrain.height(i, k)
+            // 광장 둘레와 남쪽 풀밭은 비워 둔다. 넓게 트여야 펫이 한눈에 보인다.
+            if r < 21 || (abs(u - 1) < 13 && v > 0) { continue }
+            switch terrain.kind(i, k) {
+            case .forest:
+                if roll < 0.2, roomy(i, k, clear: 3) { let pick: Tree = roll < 0.13 ? .round : .tall; plant(pick, i, k, library[pick]!, radius: 2.5, top: 72) }
+                else if roll > 0.985, roomy(i, k, clear: 1) { plant(.bush, i, k, library[.bush]!, radius: 1, top: 12) }
+            case .meadow: break
+            case .rock:
+                if roll < 0.05, height < 60, roomy(i, k, clear: 3) { plant(.pine, i, k, library[.pine]!, radius: 2.5, top: 68) }
+            default:
+                if roll < 0.04, roomy(i, k, clear: 4) { let pick: Tree = v < -8 ? .pine : roll < 0.028 ? .round : .birch; plant(pick, i, k, library[pick]!, radius: 2.5, top: 68) }
+                else if roll > 0.99, roomy(i, k, clear: 1) { plant(.bush, i, k, library[.bush]!, radius: 1, top: 12) }
+            }
+        }
+    }
+
+    private mutating func greens() {
+        // 꽃은 집과 나무 곁의 몇 군데에만 심는다. 여기저기 흩어 놓으면 펫보다 눈에 띈다.
+        for (kind, hex, u, v, radius) in [(.tulip, 0xFFFFFF, -11.6, 0.4, 7), (.tulip, 0xFFD98A, 21.4, -0.6, 7), (.lavender, 0xC3B0F2, -10.8, 9.2, 8), (.daisy, 0xFFFFFF, 11.2, 17.4, 8), (.daisy, 0xFFFFFF, -5.6, -14.6, 8), (.tulip, 0xF9B4C6, 4.6, -13.4, 7), (.daisy, 0xFFFFFF, -24, -1.2, 7)] as [(VillageTrees.Flower, Int, Float, Float, Float)] { bouquet(kind, hex, u, v, radius: radius) }
+
+        let mushroom = VillageTrees.mushroom(), reeds = (0..<4).map { VillageTrees.reed($0) }, lilies = (0..<2).map { VillageTrees.lily($0) }, shells = (0..<2).map { VillageTrees.shell($0) }
+        // 꽃밭은 세 가지 꽃이 저마다 크게 무리 지어 핀다.
+        let beds = [(VillageTrees.Flower.daisy, 0xFFFFFF), (.tulip, 0xFFC3CF), (.lavender, 0xC3B0F2)].map { kind, hex in (0..<4).map { VillageTrees.flower(kind, hex, $0) } }
+        let count = VillageTerrain.posts
+        for b in 2..<count - 2 {
+            for a in 2..<count - 2 {
+                let kind = terrain.skin(a, b), cx = VillageTerrain.middle(a), cz = VillageTerrain.middle(b), u = cx / 8, v = cz / 8, block = VillageTerrain.index(VillageTerrain.column(u), VillageTerrain.column(v))
+                let x = cx + random.range(-1.9, 1.9), z = cz + random.range(-1.9, 1.9), y = terrain.level(a, b), roll = random.unit()
+                func put(_ mesh: VillageMesh, _ level: Float? = nil, scale: Float = 1) { plants[Self.chunk(x, z)].stamp(mesh, at: V3(x, level ?? y, z), turns: Int(roll * 997), scale: scale, open: 1 - terrain.shade(x, z)) }
+                switch kind {
+                case .bed:
+                    // 연못의 연잎, 물가의 부들.
+                    let level = terrain.water(a, b), pool = VillageTerrain.pondReach(u, v), run = VillageTerrain.streamReach(u, v)
+                    guard level == VillageTerrain.pond else { continue }
+                    if pool < 0.86, pool > 0.4, v > -15.6, roll < 0.025 { put(lilies[Int(random.unit() * 2)], VillageTerrain.pond, scale: 0.9 + random.unit() * 0.5) } else if min(pool, run) > 0.78, VillageNoise.smooth(u / 2.4, v / 2.4, 55) > 0.62, roll < 0.2, simd_length(V2(u, v) - VillageTerrain.bridge) > 3 { put(reeds[Int(random.unit() * 4)], scale: 0.8 + random.unit() * 0.3) }
+                    continue
+                case .sand:
+                    if y > 0, !taken[block], roll < 0.004 { put(shells[Int(random.unit() * 2)]) }
+                    continue
+                case .grass, .meadow, .forest, .trail, .rock: break
+                default: continue
+                }
+                guard canvas.green(x, z), !grid.solid(x, z) else { continue }
+                let clump = VillageNoise.smooth(u / 1.6, v / 1.6, 54)
+                if kind == .meadow, VillageNoise.smooth(u / 3.4, v / 3.4, 52) > 0.54, roll < 0.3 { let part = VillageNoise.smooth(u / 6, v / 6, 53); put(beds[part < 0.42 ? 0 : part < 0.58 ? 1 : 2][Int(random.unit() * 4)], scale: 0.9 + random.unit() * 0.2) }
+                else if kind == .forest, roll > 0.996 { put(mushroom, scale: 0.8 + random.unit() * 0.3) }
+                // 풀은 군데군데 모여 난다. 나머지는 깎은 잔디처럼 비워 둔다.
+                guard random.unit() < (kind == .rock ? 0.03 : 0.5) * max(0, clump - 0.62) / 0.38 else { continue }
+                let tall: Float = 2.2 + clump * 1.2, blades = 4 + Int(random.unit() * 2), first = random.unit() * 6.28
+                for index in 0..<blades {
+                    let way = first + Float(index) * 2.4 + random.range(-0.4, 0.4), out = V2(cos(way), sin(way)), p = V2(x, z) + out * random.range(0.2, 1.1)
+                    guard canvas.green(p.x, p.y), terrain.level(at: p.x, p.y) == y else { continue }
+                    let base = canvas.tint(p.x, p.y), high = tall * (0.6 + random.unit() * 0.5)
+                    plants[Self.chunk(p.x, p.y)].blade(at: V3(p.x, y, p.y), width: 0.7 + random.unit() * 0.3, tall: high, turn: way + 1.57 + random.range(-0.6, 0.6), lean: out * high * random.range(0.16, 0.4), base: base * 0.97, tip: base * 1.1, light: canvas.light(p.x, p.y), open: 1 - terrain.shade(p.x, p.y), seed: random.unit())
+                }
+            }
+        }
+    }
+
+    // 먼바다의 작은 섬들과 등대. 안개에 묻혀 흐릿하게 보인다.
+    static let lighthouse = V3(150, -6, -760)
+    private mutating func distance() {
+        let model = VillageProps.lighthouse()
+        isles.stamp(model.solid, at: Self.lighthouse)
+        glow.stamp(model.glow, at: Self.lighthouse)
+        halos.append(SIMD4(Self.lighthouse.x, Self.lighthouse.y + 112, Self.lighthouse.z, 90))
+        for (index, spot) in [(-760, -980, 1.5), (1240, 160, 1.7), (-1180, 260, 1.4), (900, 1050, 1.6)].enumerated() as EnumeratedSequence<[(Float, Float, Float)]> {
+            let n = 22, h = 9
+            var b = VillageBlocks(n, h, n, unit: 14)
+            let green = b.paint(.init(0x88C967, .plain, .green)), sand = b.paint(.init(0xF6E5BB, .plain)), c = Float(n - 1) / 2
+            for z in 0..<n {
+                for x in 0..<n {
+                    let p = V2((Float(x) - c) / 10, (Float(z) - c) / 7.4), bump = VillageNoise.smooth(Float(x) / 3.6 + Float(index) * 11, Float(z) / 3.6, 61), tall = (1 - simd_length(p)) * (3 + bump * 9)
+                    guard tall > 0 else { continue }
+                    for y in 0...min(h - 1, Int(tall)) { b[x, y, z] = y == 0 ? sand : green }
+                }
+            }
+            isles.stamp(b.mesh(), at: V3(spot.0, -8, spot.1), scale: spot.2)
+        }
+    }
+}

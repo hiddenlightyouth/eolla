@@ -1,0 +1,305 @@
+import AppKit
+import Combine
+import SceneKit
+import SwiftUI
+
+// 마을(VillageWorld)과 저장소(PetStore) 사이의 다리(docs/feature-village.md).
+// 관리 창이 열리면 마을을 뒤에서 짓고, 펫과 날씨가 바뀔 때마다 알려 주고, 창을 모두 닫으면 허물어 메모리를 돌려준다.
+@MainActor
+final class VillageHost: ObservableObject {
+    static let shared = VillageHost()
+
+    @Published private(set) var world: VillageWorld?
+    // 주인공이 들어와 첫 장면이 그려졌는지. 그 전에는 하늘빛만 보인다.
+    @Published private(set) var shown = false
+    // 누를 수 있는 펫 위에 커서가 있는지. 손가락 커서를 보인다.
+    @Published var pointed = false
+    // 정해 둔 시각(디버그 창). nil이면 이 Mac의 시각이다.
+    @Published var hour: Float? { didSet { sync() } }
+
+    private weak var store: PetStore?
+    // 마을을 그리는 뷰의 틀. 창을 닫을 때 뷰까지 버리게 한다.
+    weak var frame: VillageFrame?
+    // 장면이 바뀌었으니 한동안 그려 달라고 한다(움직임 줄이기에서는 쉬고 있다).
+    var onChange: (() -> Void)?
+    // 저장소가 바뀌는 것을 직접 듣는다. 마을 뷰에 넘기는 값이 그대로면 SwiftUI가 updateNSView를 부르지 않아서, 거기에 맡기면 이름, 날씨, 간식, 성장이 마을에 오지 않는다.
+    private var link: AnyCancellable?
+    private var building = false
+    private var opening = 0
+    // 창을 닫았다 열어도 있던 자리에서 이어진다. 앱을 끄면 처음 자리로 돌아간다.
+    private var place: VillageWorld.Place?
+    // 스크롤로 맞춘 거리. 사람마다 편한 거리가 달라서 앱을 껐다 켜도 이어진다. 이 Mac에만 남긴다.
+    private static let zoomKey = "eolla.village.zoom"
+    private var keep: DispatchWorkItem?
+
+    // 마을에 마지막으로 알린 것. 같으면 다시 보내지 않는다.
+    private struct Told: Equatable {
+        var folks: [VillageFolk]
+        var current: UUID?
+        // 받을 수 있는 새 알. 분수 위에 놓인다(VillageNest).
+        var egg: VillageFolk?
+        var look: VillageLook
+        var calm: Bool
+        var hour: Float?
+    }
+    private struct Clothes: Equatable {
+        let pet: UUID?
+        let model: String
+        let outfits: [PetWornOutfit]
+    }
+    private var told: Told?
+    // 마을 위에 떠 있는 글과 버튼의 자리(villageCover).
+    private(set) var covers: [String: CGRect] = [:]
+    private var clothes: Clothes?
+    // 새 알의 팻말을 그린 모습. 투명도 줄이기나 대비 증가를 켜면 색이 달라진다(PetGround.plate).
+    var plated = false { didSet { if plated != oldValue { sync() } } }
+    private var signed: Bool?
+    private var meal: Int?
+    private var walked = false
+
+    // MARK: 짓고 허물기
+
+    func open(_ store: PetStore) {
+        if link == nil || self.store !== store {
+            self.store = store
+            // 값이 바뀌기 직전에 온다. 다음 차례에 읽고, 한꺼번에 바뀐 것은 한 번만 읽는다.
+            link = store.objectWillChange.debounce(for: .zero, scheduler: DispatchQueue.main).sink { [weak self] in MainActor.assumeIsolated { self?.sync() } }
+        }
+        guard world == nil, !building, store.current != nil else { sync(); return }
+        building = true
+        opening += 1
+        let turn = opening, look = VillageLook(store.weather), hour = hour, place = place, shadow = VillageGear.current.shadow, zoom = UserDefaults.standard.object(forKey: Self.zoomKey) as? Double ?? 1
+        // 글꼴은 메인 스레드에서 만든다.
+        nonisolated(unsafe) let font = PetFont.drawn(14)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let world = VillageWorld(look: look, hour: hour, place: place, zoom: Float(zoom), font: font, shadowSize: shadow)
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.built(world, turn) } }
+        }
+    }
+
+    private func built(_ next: VillageWorld, _ turn: Int) {
+        // 짓는 사이에 창을 닫았으면 버린다.
+        guard turn == opening, building else { return }
+        building = false
+        told = nil
+        clothes = nil
+        signed = nil
+        // 열기 전에 먹기 시작한 것은 다시 차리지 않는다.
+        meal = store?.meal?.id
+        walked = false
+        next.onReady = { [weak self, weak next] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { if let self, let next, self.world === next { self.shown = true } } }
+        }
+        world = next
+        cover()
+        sync()
+    }
+
+    // 창을 모두 닫으면 부른다(AppDelegate.updatePolicy).
+    func close() {
+        link = nil
+        opening += 1
+        building = false
+        place = world?.lastPlace ?? place
+        world?.onReady = nil
+        world = nil
+        shown = false
+        pointed = false
+        frame?.show(nil)
+    }
+
+    // MARK: 저장소에서 마을로
+
+    func sync() {
+        guard let world, let store else { return }
+        let id = store.current?.id
+        let next = Told(folks: store.allPets.map { VillageFolk($0, hatching: store.hatching && $0.id == id) }, current: id, egg: store.hasRoom ? store.doorEgg.map { VillageFolk($0) } : nil, look: VillageLook(store.weather), calm: store.reducedMotion, hour: hour)
+        if next != told {
+            let folks = next.folks != told?.folks ? next.folks : nil
+            told = next
+            world.tell { box in
+                if let folks { box.folks = folks }
+                box.current = next.current
+                box.egg = next.egg
+                box.look = next.look
+                box.calm = next.calm
+                box.hour = next.hour
+            }
+            onChange?()
+        }
+        if next.egg != nil, signed != plated, let sign = VillageEggSign.drawn(plated: plated) {
+            signed = plated
+            world.post(.sign(sign))
+            onChange?()
+        }
+        dress(world, store)
+        if store.meal?.id != meal {
+            meal = store.meal?.id
+            // 다른 화면이 덮고 있거나 창이 보이지 않는 동안 먹은 것은 돌아왔을 때 다시 차리지 않는다.
+            if let meal = store.meal, frame?.stage?.open == true { serve(meal, world) }
+        }
+    }
+
+    // 마을 위의 글이나 버튼이 이 자리에 놓였다. nil이면 사라졌다.
+    func cover(_ name: String, _ rect: CGRect?) {
+        guard covers[name] != rect else { return }
+        covers[name] = rect
+        cover()
+        onChange?()
+    }
+    private func cover() {
+        let all = covers.values.filter { !$0.isEmpty }
+        world?.tell { $0.covers = all }
+    }
+
+    // 치장은 지금 데리고 있는 펫만 한다(PetStore.sceneOutfits). 자세마다 목과 머리 자리가 달라 따로 맞춘다(PetOutfits.fitsPose).
+    private func dress(_ world: VillageWorld, _ store: PetStore) {
+        let next = Clothes(pet: store.current?.id, model: store.modelID, outfits: store.sceneOutfits)
+        guard next != clothes else { return }
+        let bare = clothes?.outfits.isEmpty != false
+        clothes = next
+        if next.outfits.isEmpty, bare { return }
+        var wears: [VillageWorld.Wear] = [], rise: Float = 0
+        if let base = PetSceneController.model(next.model) {
+            for worn in next.outfits {
+                guard let outfit = PetOutfits.find(worn.item) else { continue }
+                rise = max(rise, Float(PetOutfits.rise(outfit, base: base, size: worn.size)))
+                for (stance, pose) in [(VillageActor.Stance.stand, "-walk"), (.sit, ""), (.sleep, "-sleep")] {
+                    guard !PetOutfits.hidden(outfit, pose: base.id + pose), let model = PetSceneController.model(base.id + pose),
+                          let made = PetOutfits.node(outfit, base: PetOutfits.fitsPose(outfit, pose: model) ? model : base, size: worn.size) else { continue }
+                    wears.append(.init(stance: stance, part: outfit.part, node: made.node))
+                }
+            }
+        }
+        world.post(.wear(wears, rise: rise, model: next.model))
+        onChange?()
+    }
+
+    private func serve(_ meal: PetMeal, _ world: VillageWorld) {
+        if meal.reaction == .full {
+            world.post(.refuse)
+        } else if let node = FoodModel.all.first(where: { $0.id == meal.model ?? PetFood.find(meal.food)?.model })?.node() {
+            world.post(.eat(node))
+        }
+        onChange?()
+    }
+
+    // MARK: 누르기
+
+    // 주인공이 알이면 저장소에 알려 깨우고, 그 밖에는 마을에서만 폴짝 뛰며 반긴다. 바탕화면 펫은 따라 하지 않는다.
+    func tap(_ id: UUID) {
+        guard let store else { return }
+        if id == store.doorEgg?.id { takeEgg(); return }
+        // 마을을 아직 짓는 중이어도 알은 깨운다.
+        if id == store.current?.id, store.modelID == "egg" { store.greet() }
+        world?.post(.greet(id))
+        onChange?()
+    }
+
+    // 주인공을 우클릭하면 바탕화면 펫과 같은 메뉴를, 이웃을 우클릭하면 바꿔 데리고 나오는 메뉴를 띄운다.
+    func menu(for pick: VillageWorld.Pick, with event: NSEvent, in view: NSView) {
+        guard let store else { return }
+        if pick.fresh {
+            let menu = VillageMenu { [weak self] in self?.takeEgg() }
+            withExtendedLifetime(menu) { NSMenu.popUpContextMenu(menu.make(name: String(localized: "새 알이 도착했어요"), title: String(localized: "알 받기"), enabled: true), with: event, for: view) }
+        } else if pick.id == store.current?.id {
+            let menu = PetContextMenu(feed: { store.feed($0) }, useItem: { store.useMenuFood($0) }, hide: { store.updatePreferences { $0.visible = false } })
+            withExtendedLifetime(menu) { menu.pop(snacks: store.foods(.snack), drink: store.foods(.drink).first, items: store.menuFoods, canFeed: store.canFeed, with: event, for: view) }
+        } else {
+            let menu = VillageMenu { [weak self] in self?.choose(pick.id) }
+            withExtendedLifetime(menu) { NSMenu.popUpContextMenu(menu.make(name: pick.name, enabled: store.canBringOut(pick.id)), with: event, for: view) }
+        }
+    }
+
+    // 분수 위의 새 알을 받는다. 확인 없이 바로 지금 펫이 되고, 있던 펫은 마을에 남는다(PetStore.takeDoorEgg).
+    func takeEgg() {
+        store?.takeDoorEgg()
+        sync()
+    }
+
+    // 화면 밖에 있는 새 알 쪽을 바라본다.
+    func lookAtEgg() {
+        world?.post(.look)
+        onChange?()
+    }
+
+    func choose(_ id: UUID) {
+        guard let store, store.canBringOut(id) else { return }
+        store.bringOut(id: id, source: "village")
+        VillageGuide.shared.did(.swap)
+        sync()
+    }
+
+    // 스크롤이 멎으면 맞춘 거리를 남긴다.
+    func zoomed() {
+        keep?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            if let zoom = self?.world?.lastPlace?.zoom { UserDefaults.standard.set(Double(zoom), forKey: Self.zoomKey) }
+        }
+        keep = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+
+    // 창을 연 뒤 처음 걸었을 때 한 번만 남긴다.
+    func walk() {
+        VillageGuide.shared.did(.walk)
+        guard !walked, let store else { return }
+        walked = true
+        store.trackVillageWalk()
+    }
+}
+
+extension VillageLook {
+    @MainActor init(_ weather: PetWeather?) {
+        self = switch weather {
+        case nil: .clear
+        case .rain: .rain
+        case .snow: .snow
+        case .cold: .cold
+        case .hot: .hot
+        }
+    }
+}
+
+// 마을 이웃을 우클릭했을 때의 메뉴. 항목의 target은 약한 참조라 부르는 쪽이 메뉴가 닫힐 때까지 이 객체를 붙잡아 둔다(PetContextMenu와 같다).
+final class VillageMenu: NSObject {
+    private let choose: () -> Void
+
+    init(choose: @escaping () -> Void) { self.choose = choose }
+
+    func make(name: String, title: String = String(localized: "펫 바꾸기"), enabled: Bool) -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.addItem(withTitle: name, action: nil, keyEquivalent: "").isEnabled = false
+        menu.addItem(.separator())
+        let item = menu.addItem(withTitle: title, action: #selector(pick), keyEquivalent: "")
+        item.target = self
+        item.isEnabled = enabled
+        return menu
+    }
+
+    @objc private func pick() { choose() }
+}
+
+// 마을을 얼마나 곱게 그릴지. 그림이 밀리면 한 단계씩 낮추고, 앱을 끌 때까지 그대로 둔다.
+struct VillageGear {
+    let samples: SCNAntialiasingMode
+    let shadow: Int
+    // 한 장에 그리는 점의 한도. 창이 아주 크면 조금 덜 촘촘하게 그린다.
+    let pixels: CGFloat
+    let lively: Int
+    let rate: Int
+
+    static let all = [
+        VillageGear(samples: .multisampling4X, shadow: 2048, pixels: 7_000_000, lively: 26, rate: 60),
+        VillageGear(samples: .multisampling2X, shadow: 1024, pixels: 3_600_000, lively: 14, rate: 60),
+        VillageGear(samples: .multisampling2X, shadow: 0, pixels: 2_000_000, lively: 8, rate: 30)
+    ]
+    // Intel Mac은 한 단계 가볍게 시작한다.
+    #if arch(x86_64)
+    static var level = 1
+    #else
+    static var level = 0
+    #endif
+    static var current: VillageGear { all[level] }
+}

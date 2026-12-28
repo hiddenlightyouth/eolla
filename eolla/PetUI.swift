@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 // 메뉴 막대, 관리 창, 시트가 같이 쓰는 화면 부품.
-// 원칙(사용자 결정): 담백하고 단순하게. 화면은 무채색이고 색은 펫에게만 있다. 잘 알려진 데스크톱 펫(RunCat, BongoCat 등)처럼 펫이 주인공이다.
+// 원칙(사용자 결정): 담백하고 단순하게. 펫이 주인공이라 화면은 무채색이고 색은 펫에게만 있다. 예외는 마을과 그 위의 돌봄 게이지(PetGauge.swift), 버튼(PetPill.swift)이다(2.0.0).
 // 글자는 Pretendard로 쓰고(PetFont), 버튼과 무대는 흰색의 옅은 농도 차이로만 구분한다.
 
 // 화면 글꼴은 Pretendard다(사용자 결정, 2026-11-12). 자간 -2%, 줄 높이 150%를 함께 준다.
@@ -31,6 +31,15 @@ enum PetFont {
         default: name = "Pretendard-Regular"
         }
         return .custom(name, fixedSize: size)
+    }
+
+    // 마을의 이름표처럼 SwiftUI 밖에서 그림으로 그리는 글씨. 없는 글자(이모지, 한자)는 시스템 글꼴이 대신한다.
+    static func drawn(_ size: CGFloat) -> CTFont {
+        if !system {
+            _ = registered
+            if let font = NSFont(name: "Pretendard-Medium", size: size) { return font as CTFont }
+        }
+        return NSFont.systemFont(ofSize: size, weight: .medium) as CTFont
     }
 }
 
@@ -74,10 +83,12 @@ struct PetStageBackground: View {
     }
 }
 
+// 위쪽 버튼 줄의 버튼. 어두운 창에서는 유리 알약, 마을 위에서는 도트 그림이 붙은 블록이다.
 struct PetHeaderButton: View {
     let symbol: String
     let title: LocalizedStringKey
     let action: () -> Void
+    @Environment(\.petGround) private var ground
 
     init(_ symbol: String, _ title: LocalizedStringKey, action: @escaping () -> Void) {
         self.symbol = symbol
@@ -86,11 +97,18 @@ struct PetHeaderButton: View {
     }
 
     var body: some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol).petFont(13, .medium)
-                .padding(.horizontal, 16).frame(height: 40).contentShape(Capsule())
+        Group {
+            if ground == .window {
+                Button(action: action) {
+                    Label(title, systemImage: symbol).petFont(13, .medium)
+                        .padding(.horizontal, 16).frame(height: 40).contentShape(Capsule())
+                }
+                .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
+            } else {
+                Button(action: action) { PetPillLabel(title: title, symbol: symbol) }
+                    .buttonStyle(PetPillStyle()).petPointer()
+            }
         }
-        .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
         .help(title).accessibilityLabel(title)
     }
 }
@@ -104,20 +122,27 @@ struct PetPrimaryButton: View {
     // 글자 길이에 맞춰 버튼 폭을 정할 때(fixedSize) 글자 양옆에 남길 여백.
     var padding: CGFloat = 0
     let action: () -> Void
+    @Environment(\.petGround) private var ground
 
     var body: some View {
-        Button(action: action) {
-            Group {
-                if symbol.isEmpty { Text(title) } else { Label(title, systemImage: symbol) }
+        if ground == .window {
+            Button(action: action) {
+                Group {
+                    if symbol.isEmpty { Text(title) } else { Label(title, systemImage: symbol) }
+                }
+                .petFont(13, .semibold)
+                    .foregroundStyle(Color.black.opacity(0.85))
+                    .lineLimit(1)
+                    .padding(.horizontal, padding)
+                    .frame(maxWidth: .infinity).frame(height: height).contentShape(Capsule())
             }
-            .petFont(13, .semibold)
-                .foregroundStyle(Color.black.opacity(0.85))
-                .lineLimit(1)
-                .padding(.horizontal, padding)
-                .frame(maxWidth: .infinity).frame(height: height).contentShape(Capsule())
+            .buttonStyle(.plain).petPointer()
+            .background(HabitatStyle.ink, in: Capsule())
+        } else {
+            // 마을 위에서는 노란 알약이다.
+            Button(action: action) { PetPillLabel(title: title, symbol: symbol, height: height, wide: true, padding: padding) }
+                .buttonStyle(PetPillStyle(tone: .honey)).petPointer().accessibilityLabel(title)
         }
-        .buttonStyle(.plain).petPointer()
-        .background(HabitatStyle.ink, in: Capsule())
     }
 }
 
@@ -170,6 +195,127 @@ private struct PetGlass<S: Shape>: ViewModifier {
 
 extension View {
     func petGlass<S: Shape>(in shape: S) -> some View { modifier(PetGlass(shape: shape)) }
+}
+
+// 글이 놓인 바탕(docs/feature-village.md). window는 어두운 창이다.
+// village는 3D 마을 바로 위다. 글 묶음을 상자로 받치지 않고 흰 글자에 짙은 외곽선(petOutline)만 두른다(사용자 결정, 2026-12-27). 버튼은 짙은 유리 대신 흰 알약이다(PetPill, 2026-12-28).
+// plate는 투명도 줄이기나 대비 증가를 켠 사람의 마을 위다. 외곽선 대신 글 묶음 뒤에 비치지 않는 짙은 판을 깔고, 버튼은 흰 판에 더 짙은 글자로 둔다.
+nonisolated enum PetGround { case window, village, plate }
+
+private struct PetGroundKey: EnvironmentKey {
+    static let defaultValue = PetGround.window
+}
+
+extension EnvironmentValues {
+    var petGround: PetGround {
+        get { self[PetGroundKey.self] }
+        set { self[PetGroundKey.self] = newValue }
+    }
+}
+
+// 마을 위의 글자와 기호에 두르는 짙은 외곽선. 번지는 그림자는 깔지 않는다(사용자 의견, 2026-12-28). 눈밭이나 흰 구름 위에서도 글자 바로 둘레가 짙어 4.5:1을 넘는다.
+// 같은 내용을 둘레로 조금씩 옮겨 찍어 만든다. 그림자 효과(shadow)로 만들면 마을이 바뀔 때마다 다시 계산되지만, 이렇게 그려 둔 그림은 글이 바뀔 때만 다시 그린다.
+// 그림뿐인 층이라 VoiceOver에서는 저절로 빠진다. accessibilityHidden(true)를 붙이면 바깥의 접근성 수정자가 이름 없는 항목으로 되살린다(macOS 27.3에서 확인).
+private struct PetOutline: ViewModifier {
+    let width: CGFloat
+    @Environment(\.petGround) private var ground
+    private static let reach: CGFloat = 16
+
+    func body(content: Content) -> some View {
+        content.background {
+            if ground == .village {
+                Canvas { context, size in
+                    guard let mark = context.resolveSymbol(id: 0) else { return }
+                    let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                    var ring = context
+                    ring.opacity = 0.86
+                    ring.addFilter(.colorMultiply(HabitatStyle.outline))
+                    ring.drawLayer { layer in
+                        for step in 0..<16 {
+                            let angle = Double(step) / 8 * .pi
+                            layer.draw(mark, at: CGPoint(x: center.x + cos(angle) * width, y: center.y + sin(angle) * width))
+                        }
+                    }
+                } symbols: {
+                    // 캔버스와 같은 크기로 채워야 여러 줄 글이 원래 글과 같은 곳에서 꺾인다.
+                    content.padding(Self.reach).tag(0)
+                }
+                .padding(-Self.reach).allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+// 입력란은 그림으로 찍어 둘 수 없어 그림자를 겹쳐 외곽선을 만든다. 이름을 고치는 동안에만 보인다.
+private struct PetFieldOutline: ViewModifier {
+    @Environment(\.petGround) private var ground
+
+    func body(content: Content) -> some View {
+        let color = HabitatStyle.outline.opacity(ground == .village ? 0.9 : 0)
+        content.shadow(color: color, radius: 1).shadow(color: color, radius: 1).shadow(color: color, radius: 1)
+    }
+}
+
+// 비치지 않는 짙은 판. 투명도 줄이기나 대비 증가를 켰을 때만 보인다.
+private struct PetPlate<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let reach: CGSize
+    @Environment(\.petGround) private var ground
+
+    func body(content: Content) -> some View {
+        content.background {
+            if ground == .plate {
+                shape.fill(HabitatStyle.plate).overlay { shape.strokeBorder(.white.opacity(0.36), lineWidth: 1) }
+                    .padding(.horizontal, -reach.width).padding(.vertical, -reach.height)
+            }
+        }
+    }
+}
+
+extension View {
+    // 글자가 클수록 굵게 준다. 마을 위가 아니면 아무것도 하지 않는다.
+    func petOutline(_ width: CGFloat = 0.8) -> some View { modifier(PetOutline(width: width)) }
+    func petFieldOutline() -> some View { modifier(PetFieldOutline()) }
+    // 글 묶음 뒤의 판. 투명도 줄이기나 대비 증가를 켰을 때만 보인다. 글자리는 그대로 두고 reach만큼 넓혀 그린다.
+    func petPlate<S: InsettableShape>(in shape: S, reach: CGSize) -> some View { modifier(PetPlate(shape: shape, reach: reach)) }
+}
+
+// 옅은 글자와 기호의 색. 마을 위에서는 뒤가 밝고 계속 바뀌므로 옅게 두지 않고 흰색으로 쓴다.
+struct PetTone: ShapeStyle {
+    let plain: Color
+    func resolve(in environment: EnvironmentValues) -> Color { environment.petGround == .window ? plain : .white }
+}
+
+extension ShapeStyle where Self == PetTone {
+    static var petInk: PetTone { PetTone(plain: HabitatStyle.ink) }
+    static var petSecondary: PetTone { PetTone(plain: HabitatStyle.secondary) }
+    static var petMuted: PetTone { PetTone(plain: HabitatStyle.muted) }
+}
+
+// 관리 창 위쪽 두 묶음의 자리. 이름표(첫째)는 왼쪽 위에, 버튼 줄(둘째)은 오른쪽 위에 둔다.
+// 이름표는 글 길이만큼만 차지하되 limit을 넘지 않는다. 이름이 길거나 업데이트 버튼이 떠서 버튼 줄과 닿으면 버튼 줄 아래로 내려간다.
+struct PetTopCorners: Layout {
+    let limit: CGFloat
+    let gap: CGFloat
+
+    // 딱 맞는 폭을 권하면 소수점 아래가 모자라 글자가 두 줄로 꺾인다. 제 폭이 들어가는 것에는 폭을 권하지 않는다.
+    private func measure(_ width: CGFloat?, _ subviews: Subviews) -> (offer: ProposedViewSize, tag: CGSize, bar: CGSize, width: CGFloat, drop: CGFloat) {
+        let offer = subviews[0].sizeThatFits(.unspecified).width <= limit ? ProposedViewSize.unspecified : ProposedViewSize(width: limit, height: nil)
+        let tag = subviews[0].sizeThatFits(offer), bar = subviews[1].sizeThatFits(.unspecified)
+        let least = tag.width + gap + bar.width, room = width.map { $0.isFinite ? $0 : least } ?? least
+        return (offer, tag, bar, room, least > room ? bar.height + gap : 0)
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 2 else { return .zero }
+        let part = measure(proposal.width, subviews)
+        return CGSize(width: part.width, height: max(part.bar.height, part.drop + part.tag.height))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        let part = measure(bounds.width, subviews)
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + part.drop), proposal: part.offer)
+        subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.minY), anchor: .topTrailing, proposal: .unspecified)
+    }
 }
 
 // 이 뷰가 놓인 창이 화면에 보이는지(occlusionState) 알려 준다. 관리 창이 유리 효과를 만들어도 되는지 정하는 데 쓴다(EOLLA-268).
@@ -297,32 +443,47 @@ struct PetCardBadge: View {
     }
 }
 
+// 보조 버튼. 자리를 다 채워 옆 버튼과 폭을 나눈다. 어두운 창에서는 유리 알약, 마을 위에서는 블록이다.
 struct PetSoftButton: View {
     let title: LocalizedStringKey
     let symbol: String
-    var height: CGFloat = 34
+    var height = PetPill.height
     let action: () -> Void
+    @Environment(\.petGround) private var ground
 
     var body: some View {
-        Button(action: action) { Label(title, systemImage: symbol).labelStyle(CareLabelStyle()).frame(height: height) }
-            .buttonStyle(.plain).petPointer()
-            .petGlass(in: Capsule())
+        if ground == .window {
+            Button(action: action) { Label(title, systemImage: symbol).labelStyle(CareLabelStyle()).frame(height: height) }
+                .buttonStyle(.plain).petPointer()
+                .petGlass(in: Capsule())
+        } else {
+            Button(action: action) { PetPillLabel(title: title, symbol: symbol, height: height, wide: true) }
+                .buttonStyle(PetPillStyle()).petPointer().accessibilityLabel(title)
+        }
+    }
+}
+
+// 유리 버튼 안쪽. 회색 기호와 글자를 가운데에 두고 버튼이 같은 폭으로 나뉜다.
+private struct CareLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon.font(.system(size: 12, weight: .medium)).foregroundStyle(HabitatStyle.secondary)
+            configuration.title.petFont(13, .medium)
+        }
+        .frame(maxWidth: .infinity).contentShape(Capsule())
     }
 }
 
 // 자란 펫을 돌보는 버튼 줄: 간식 메뉴와 물. 먹는 동안은 먹는 중 또는 마시는 중을 보여 준다.
 struct PetCareRow: View {
     @ObservedObject var store: PetStore
-    var height: CGFloat = 34
 
     var body: some View {
         // 먹다가 들려 쉬는 동안(mealResting)도 먹는 중으로 보인다. 버튼을 눌러도 받지 않아서다.
         let eating = store.meal != nil || store.mealResting
-        // 먹는 동안에도 유리 버튼을 빼지 않고 투명하게 둔다(EOLLA-156). 관리 창은 닫혀도 화면이 살아 있어서,
-        // 버튼을 뺐다 넣으면 창이 안 보이는 동안 유리 버튼이 새로 만들어진다. Tahoe 26(26.6, 26.6.2, 26.7.3에서 확인)에서는
-        // 그때 버튼 글자가 위아래로 뒤집혀 그려졌다. 27.2.1과 Sequoia 15에서는 생기지 않았다.
+        // 먹는 동안에도 버튼을 빼지 않고 투명하게 둔다. 커서를 올려 둔 채 다 먹으면 누르던 버튼이 그대로 이어진다.
         ZStack {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 Menu {
                     ForEach(store.foods(.snack)) { food in
                         // 좋아하는 음식을 알아낸 뒤로는 그 음식에 하트가 붙는다.
@@ -333,23 +494,20 @@ struct PetCareRow: View {
                         }
                     }
                 } label: {
-                    Label("간식", systemImage: "carrot").labelStyle(CareLabelStyle(opensMenu: true)).frame(height: height)
-                        // 이름 하나로 묶는다. 두면 macOS 27에서 VoiceOver가 기호까지 "당근", "간식", "아래로 이동" 세 버튼으로 읽는다(27.3에서 확인).
-                        // 기호만 accessibilityHidden(true)로 숨겨도 아래 accessibilityHidden(eating)이 false이면 다시 드러난다.
+                    PetPillLabel(title: "간식", symbol: "carrot", wide: true, opensMenu: true)
+                        // 이름 하나로 묶는다. 두면 macOS 27에서 VoiceOver가 안쪽의 그림과 글자를 버튼 여럿으로 나누어 읽는다(27.3에서 확인).
                         .accessibilityElement(children: .ignore).accessibilityLabel("간식")
                 }
-                .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain).petPointer()
-                .petGlass(in: Capsule())
+                // 배부르면 옅게 보인다. 눌러도 펫이 고개를 젓는다.
+                .menuStyle(.button).menuIndicator(.hidden).buttonStyle(PetPillStyle(faded: store.isFull)).petPointer()
                 // 숨어 있는 동안은 먹는 모습이 보이지 않아 먹이를 줄 수 없다.
                 .disabled(store.foods(.snack).isEmpty || !store.isVisible)
-                .opacity(store.isFull || !store.isVisible ? 0.55 : 1)
                 .help(store.isFull ? "배불러요" : "간식")
                 // 흐려진 모습만으로는 알 수 없으니 배부른 상태를 말로도 알린다.
                 .accessibilityValue(store.isFull ? Text("배불러요") : Text(verbatim: ""))
                 if let water = store.foods(.drink).first {
-                    PetSoftButton(title: "물", symbol: "drop", height: height) { store.feed(water.id) }
+                    PetSoftButton(title: "물", symbol: "drop") { store.feed(water.id) }
                         .disabled(!store.isVisible)
-                        .opacity(store.isVisible ? 1 : 0.55)
                 }
             }
             // 먹는 동안은 보이지도 눌리지도 않고 VoiceOver와 키보드 이동에서도 빠진다.
@@ -357,34 +515,16 @@ struct PetCareRow: View {
             .opacity(eating ? 0 : 1)
             .accessibilityHidden(eating)
             if eating {
-                Label(store.isDrinking ? LocalizedStringKey("마시는 중") : LocalizedStringKey("먹는 중"), systemImage: store.isDrinking ? "drop" : "fork.knife").labelStyle(CareLabelStyle()).foregroundStyle(HabitatStyle.secondary)
-                    .frame(height: height)
-                    .background(.white.opacity(0.05), in: Capsule())
+                PetPillSlot(title: store.isDrinking ? "마시는 중" : "먹는 중", symbol: store.isDrinking ? "drop" : "fork.knife")
             }
         }
     }
 }
 
-// 버튼 안쪽. 회색 기호와 둥근 글자를 가운데에 두고 버튼이 같은 폭으로 나뉜다. 메뉴가 열리는 버튼에는 작은 아래 화살표를 붙인다.
-struct CareLabelStyle: LabelStyle {
-    var opensMenu = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 5) {
-            configuration.icon.font(.system(size: 12, weight: .medium)).foregroundStyle(HabitatStyle.secondary)
-            configuration.title.petFont(13, .medium)
-            if opensMenu { Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(HabitatStyle.muted) }
-        }
-        .frame(maxWidth: .infinity).contentShape(Capsule())
-    }
-}
-
 #Preview("부품") {
-    let store = PetStore(startTimer: false)
     VStack(spacing: 12) {
         PetStageBackground().frame(height: 160)
         PetPrimaryButton(title: "깨우기", symbol: "hand.tap") {}
-        PetCareRow(store: store)
     }
     .padding(20).frame(width: 300).background(HabitatStyle.paper)
 }

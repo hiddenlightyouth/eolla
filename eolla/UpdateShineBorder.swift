@@ -10,7 +10,7 @@ struct UpdateShineBorder: View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animated)) { context in
             let turn = animated ? context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period) / Self.period : 0
             ZStack {
-                Capsule().strokeBorder(HabitatStyle.gold.opacity(animated ? 0.28 : 0.6), lineWidth: 1.2)
+                Capsule().strokeBorder(HabitatStyle.gold.opacity(animated ? 0.45 : 0.9), lineWidth: 1.6)
                 if animated {
                     Capsule().strokeBorder(AngularGradient(stops: [
                         .init(color: .clear, location: 0),
@@ -29,7 +29,7 @@ struct UpdateShineBorder: View {
 }
 
 #Preview {
-    Text("업데이트 준비됨").padding(.horizontal, 16).frame(height: 40)
-        .overlay { UpdateShineBorder(animated: true) }
-        .padding(40).background(HabitatStyle.paper)
+    Button {} label: { PetPillLabel(title: "업데이트 준비됨", symbol: "arrow.down.circle.fill") }
+        .buttonStyle(PetPillStyle(shine: true))
+        .padding(40).background(Color(red: 0.5, green: 0.75, blue: 0.9)).environment(\.petGround, .village)
 }

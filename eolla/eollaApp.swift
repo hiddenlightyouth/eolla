@@ -13,9 +13,10 @@ struct eollaApp: App {
             ContentView().environmentObject(delegate.store)
         }
         .windowStyle(.hiddenTitleBar)
-        // 창 크기를 바꿀 수 있다(사용자 요청, 2026-11-14). 처음 크기가 가장 작은 크기다(HabitatStyle.window). 낮은 화면에서는 높이만 더 낮다(PetWindowFit).
+        // 창 크기를 바꿀 수 있다(사용자 요청, 2026-11-14). 처음에는 1280x720으로 열고(HabitatStyle.opening), 1000x720까지 줄일 수 있다(HabitatStyle.window). 낮은 화면에서는 높이만 더 낮다(PetWindowFit).
+        // 크기는 기억하지 않으므로(restorationBehavior) 예전 크기로 쓰던 사람도 앱을 다시 켜면 이 크기로 열린다.
         .windowResizability(.contentMinSize)
-        .defaultSize(width: HabitatStyle.window.width, height: HabitatStyle.startHeight)
+        .defaultSize(HabitatStyle.opening)
         .defaultLaunchBehavior(delegate.store.current == nil ? .presented : .suppressed)
         .restorationBehavior(.disabled)
         .commands {
@@ -289,6 +290,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             PetSceneController.trimCaches(keeping: store.modelID)
             PetPortrait.releaseRenderer()
             PetPortrait.clearCache()
+            // 마을도 허문다. 다시 열면 뒤에서 새로 짓고, 있던 자리에서 이어진다(VillageHost).
+            VillageHost.shared.close()
             if store.homePage != nil { store.homePage = nil }
         }
     }
@@ -368,7 +371,7 @@ struct PetMenuView: View {
             store.setWeather(on)
         }))
         .disabled(store.current == nil)
-        // 펫 바꾸기는 메뉴 막대에 두지 않고 관리 창의 "내 펫" 화면에서만 한다. 새 알은 관리 창 첫 화면의 알 도착 칸이 알린다(2026-11-17 사용자 결정).
+        // 펫 바꾸기는 메뉴 막대에 두지 않고 관리 창의 "내 펫" 화면과 마을에서만 한다(2026-11-17 사용자 결정). 새 알은 첫 화면의 분수 위에 놓인다(VillageNest).
         Divider()
         // 피드백 보내기(EOLLA-213). 관리 창을 열고 피드백 화면을 펼친다. 펫이 없는 첫 실행(온보딩)에는 막는다.
         Button("피드백 보내기") { menuAction("feedback"); AppDelegate.shared?.showFeedback() }

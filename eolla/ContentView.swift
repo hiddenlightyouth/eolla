@@ -8,11 +8,20 @@ struct HabitatStyle {
     static let green = Color(red: 0.66, green: 0.76, blue: 0.65)
     static let paper = Color(red: 0.08, green: 0.09, blue: 0.10)
     static let gold = Color(red: 0.93, green: 0.76, blue: 0.39)
+    // 마을 위의 흰 글자에 두르는 외곽선의 색(petOutline)과, 투명도 줄이기나 대비 증가를 켰을 때 까는 판의 색(petPlate).
+    static let outline = Color(red: 0.20, green: 0.14, blue: 0.105)
+    static let plate = Color(red: 0.07, green: 0.09, blue: 0.11)
     // 되돌리기 같은 초기화 동작에만 쓰는 붉은색.
     static let danger = Color(red: 0.95, green: 0.42, blue: 0.40)
-    // 관리 창의 처음 크기이자 가장 작은 크기. 메뉴 막대와 Dock을 뺀 자리가 이보다 낮은 화면에서는 높이만 그만큼 낮춘다(PetWindowFit, EOLLA-371). 종족이 늘어 도감이 비좁아져 850x610에서 키웠다(사용자 결정, 2026-11-14).
-    // 창은 이보다 크게 늘릴 수 있고, 늘리면 무대의 펫이 함께 커진다.
-    static let window = CGSize(width: 1000, height: 700)
+    // 관리 창을 처음 열 때의 크기(제목 막대까지 더한 값). 마을이 한눈에 들어오는 16:9다(사용자 결정, 2026-12-27). 화면이 이보다 작으면 화면에 들어가는 만큼만 연다.
+    static var opening: CGSize {
+        let size = CGSize(width: 1280, height: 720)
+        guard let room = NSScreen.main?.visibleFrame else { return size }
+        return CGSize(width: max(window.width, min(size.width, room.width)), height: min(size.height, room.height))
+    }
+    // 관리 창의 가장 작은 크기(제목 막대를 뺀 내용). 메뉴 막대와 Dock을 뺀 자리가 이보다 낮은 화면에서는 높이만 그만큼 낮춘다(PetWindowFit, EOLLA-371). 종족이 늘어 도감이 비좁아져 850x610에서 키웠다(사용자 결정, 2026-11-14).
+    // 제목 막대(32)를 더해 720이 되게 700에서 688로 줄였다. 더 높으면 SwiftUI가 처음 크기를 그만큼 키운다.
+    static let window = CGSize(width: 1000, height: 688)
     // 낮은 화면에서 줄이는 한계. 튜토리얼 카드(약 530)가 잘리지 않는 높이다.
     static let lowestHeight: CGFloat = 560
     static func minHeight(in room: CGFloat) -> CGFloat { min(window.height, max(lowestHeight, room.rounded(.down))) }
@@ -43,34 +52,46 @@ struct ContentView: View {
     @State private var feedbackReturn: PetHomePage?
     // 관리 창이 화면에 보이는지. 보이지 않는 동안은 유리 효과를 만들지 않는다(petGlass, EOLLA-268).
     @State private var windowVisible = true
-    // 창의 가장 작은 높이. 보통 700이고 낮은 화면에서만 줄어든다(PetWindowFit).
+    // 창의 가장 작은 높이. 보통 688이고 낮은 화면에서만 줄어든다(PetWindowFit).
     @State private var minHeight = HabitatStyle.startHeight
+    // 켜면 마을 위의 글 뒤에 비치지 않는 판을 깐다(PetGround).
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    private var plated: Bool { reduceTransparency || contrast == .increased }
+    // 다른 화면이나 튜토리얼이 마을을 덮고 있는지. 그동안 마을과 게이지를 멈춘다.
+    private var covered: Bool { page != nil || store.guide != nil }
 
     var body: some View {
         ZStack {
             if store.current == nil {
                 PetOnboardingView().transition(.opacity)
             } else {
-                // 창 전체가 무대다(Wallspace의 첫 화면 구도). 펫은 오른쪽에 크게 서고, 이름과 동작은 왼쪽 아래에 모은다.
+                // 창 전체가 마을이다(VillageView, docs/feature-village.md). 지금 펫을 움직이고, 만난 펫들이 같이 산다.
+                // 네 모서리의 글과 버튼은 예전 자리 그대로 마을 위에 띄운다(사용자 요청, 2026-12-27). 글 묶음은 상자로 받치지 않고 외곽선(petOutline)으로 읽히게 한다. 버튼은 흰 알약이다(PetPill, 사용자 요청 2026-12-28).
                 ZStack(alignment: .bottomLeading) {
-                    // 창을 늘리면 무대도 같은 비율로 커진다. 왼쪽 글 묶음(444까지)은 그대로 두고 남은 자리의 가운데에 선다.
-                    GeometryReader { proxy in
-                        // 1000x700에서 1배다. 낮은 화면에서 창이 700보다 낮으면 무대도 줄여 위아래가 잘리지 않게 한다(EOLLA-371).
-                        let scale = max(0.7, min((proxy.size.width - 460) / Self.stageSize.width, (proxy.size.height - 140) / Self.stageSize.height))
-                        habitat(scale: scale).frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .padding(.leading, 444).padding(.trailing, 16).padding(.top, 36)
-                    }
-                    introduction.frame(width: 320).padding(.leading, 40).padding(.bottom, 48)
+                    VillageView(paused: covered)
+                    introduction.frame(width: 320).villageCover("care").padding(.leading, Self.margin).padding(.bottom, 48)
                 }
                 // 함께한 시간, 이름, 상태는 왼쪽 위에 둔다. 이름이 화면에서 가장 큰 글자다(사용자 결정, 2026-11-14).
-                .overlay(alignment: .topLeading) { identity.frame(width: 420, alignment: .leading).padding(.leading, 40).padding(.top, 52) }
-                .overlay(alignment: .top) { header }
-                .overlay(alignment: .bottomTrailing) { links }
-                .overlay(alignment: .topTrailing) {
-                    if store.doorEgg != nil, store.hasRoom { newEggNotice.padding(.trailing, 40).padding(.top, 72).transition(.opacity) }
+                .overlay(alignment: .top) {
+                    PetTopCorners(limit: 420, gap: 24) {
+                        identity.villageCover("identity").padding(.top, 14).petPlate(in: Self.plate, reach: CGSize(width: 18, height: 8))
+                        header.villageCover("header")
+                    }
+                    .padding(.horizontal, Self.margin).padding(.top, 20)
                 }
-                // 다른 화면을 펼친 동안에도 펫 장면은 그대로 두고 가리기만 한다(다시 만들면 동작이 처음부터 시작된다).
-                .opacity(page == nil ? 1 : 0).allowsHitTesting(page == nil).accessibilityHidden(page != nil || store.guide != nil)
+                .overlay(alignment: .bottomTrailing) { links }
+                // 새 알은 분수 위에 놓이고 그 위에 팻말이 뜬다(VillageNest, 사용자 요청 2026-12-28). 알이 화면 밖에 있을 때만 창 끝에 작은 표시를 띄운다.
+                .overlay { if store.doorEgg != nil, store.hasRoom, !covered { VillageEggMark(margin: Self.margin).transition(.opacity) } }
+                // 처음에만 뜨는 조작 안내. 펫이 가운데 아래에 있으므로 겹치지 않게 오른쪽 아래의 링크 위에 둔다.
+                .overlay(alignment: .bottomTrailing) {
+                    VillageHint(hasOthers: store.allPets.count > 1).villageCover("hint").padding(.trailing, Self.margin).padding(.bottom, 66)
+                }
+                .foregroundStyle(.white)
+                .modifier(VillageSunlight(look: VillageLook(store.weather), calm: store.reducedMotion))
+                .environment(\.petGround, plated ? .plate : .village)
+                // 다른 화면을 펼친 동안에도 마을은 그대로 두고 가리기만 한다(다시 지으면 처음부터 시작된다).
+                .opacity(page == nil ? 1 : 0).allowsHitTesting(page == nil).accessibilityHidden(covered)
                 .transition(.opacity)
             }
             if let page {
@@ -111,23 +132,15 @@ struct ContentView: View {
         .background { PetWindowFit(minHeight: $minHeight) }
     }
 
-    // 위쪽 줄: 오른쪽에 둥근 유리 버튼(내 펫, 아이템, 도감, 이벤트, 상점, 설정, 공유). 도움말은 뺐다(사용자 결정, 2026-11-17).
+    // 위쪽 줄: 오른쪽에 버튼(내 펫, 아이템, 도감, 이벤트, 상점, 설정, 공유). 도움말은 뺐다(사용자 결정, 2026-11-17).
     // 이벤트 화면은 2026-11-18에 뺐다가 관리자 페이지에서 만든 이벤트를 보여 주도록 되살렸다(EOLLA-338). 로고와 앱 이름은 두지 않는다(사용자 결정, 2026-11-12). 온보딩에는 이 줄이 없다.
     private var header: some View {
         HStack(spacing: 10) {
-            Spacer()
-            // App Store에 새 버전이 있으면 버튼 줄 왼쪽에 업데이트 버튼이 나온다(AppUpdate). 금빛 기호로 눈에 띄게 한다.
+            // App Store에 새 버전이 있으면 버튼 줄 왼쪽에 업데이트 버튼이 나온다(AppUpdate). 금빛 기호와 테두리로 눈에 띄게 한다.
             if let version = update.available {
-                Button { update.openStore(from: "home") } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: "arrow.down.circle.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(HabitatStyle.gold)
-                        Text("업데이트 준비됨").petFont(13, .semibold)
-                    }
-                    .padding(.horizontal, 16).frame(height: 40).contentShape(Capsule())
-                }
-                .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
+                Button { update.openStore(from: "home") } label: { PetPillLabel(title: "업데이트 준비됨", symbol: "arrow.down.circle.fill") }
                 // 테두리에 금빛이 한 바퀴씩 돈다(사용자 요청, 2026-12-01). 움직임 줄이기면 멈춘 금빛 테두리다. 다른 화면을 펼친 동안은 멈춘다.
-                .overlay { UpdateShineBorder(animated: !store.reducedMotion && page == nil) }
+                .buttonStyle(PetPillStyle(shine: !store.reducedMotion && page == nil)).petPointer()
                 .help(Text("새 버전 \(version) 업데이트"))
                 .accessibilityLabel(Text("새 버전 \(version) 업데이트"))
                 .accessibilityInputLabels([Text("업데이트 준비됨"), Text("업데이트")])
@@ -147,19 +160,17 @@ struct ContentView: View {
                 shareButton
             }
         }
-        .padding(.horizontal, 40).padding(.top, 20)
     }
 
-    // 버튼 줄 맨 오른쪽의 둥근 공유 버튼(사용자 요청, 2026-11-17). Eolla 홈페이지 주소를 macOS 공유 메뉴로 보낸다.
+    // 버튼 줄 맨 오른쪽의 공유 버튼(사용자 요청, 2026-11-17). Eolla 홈페이지 주소를 macOS 공유 메뉴로 보낸다.
     // 할 일: App Store에 출시하면 공유 주소를 App Store의 이 앱 페이지(https://apps.apple.com/app/id<앱 번호>)로 바꾼다(사용자 결정, 2026-11-17).
     private var shareButton: some View {
         ShareLink(item: Self.homepage,
                   subject: Text("Eolla"),
                   message: Text("바탕화면에서 함께 자라는 펫, Eolla")) {
-            Image(systemName: "square.and.arrow.up").font(.system(size: 14, weight: .semibold))
-                .frame(width: 40, height: 40).contentShape(Circle())
+            PetPillLabel(symbol: "square.and.arrow.up")
         }
-        .buttonStyle(.plain).petPointer().petGlass(in: Circle())
+        .buttonStyle(PetPillStyle()).petPointer()
         .help("공유하기").accessibilityLabel("공유하기")
         .accessibilityInputLabels([Text("공유하기"), Text("공유")])
     }
@@ -174,59 +185,44 @@ struct ContentView: View {
         HStack(spacing: 18) {
             // 공지사항(EOLLA-339). 안 읽은 새 공지가 있으면 앞에 금빛 점을 찍는다.
             NoticesLink { page = .notices }
-            Link("공식 홈페이지", destination: Self.homepage).petPointer()
+            Link(destination: Self.homepage) { Text("공식 홈페이지").petOutline() }.petPointer()
             // 피드백 보내기(EOLLA-213). 위쪽 버튼 줄에 두었다가 너무 커서 이 작은 글자 링크로 옮겼다(사용자 요청, 2026-11-30).
             // 설정의 피드백 카드도 그대로 둔다.
-            Button("피드백") { page = .feedback }
+            Button { page = .feedback } label: { Text("피드백").petOutline() }
                 .buttonStyle(.plain).petPointer()
                 .accessibilityInputLabels([Text("피드백"), Text("피드백 보내기")])
             if store.current?.stage != .egg {
-                Button("튜토리얼") { store.beginGuide(.replay) }
+                // 마을의 조작 안내(VillageHint)도 튜토리얼을 닫으면 다시 보인다.
+                Button { VillageGuide.shared.reset(); store.beginGuide(.replay) } label: { Text("튜토리얼").petOutline() }
                     .buttonStyle(.plain).petPointer()
                     .accessibilityInputLabels([Text("튜토리얼"), Text("튜토리얼 다시 보기")])
             }
         }
-        .petFont(12, .medium).foregroundStyle(HabitatStyle.muted)
-        .padding(.trailing, 40).padding(.bottom, 24)
+        .petFont(12, .medium).foregroundStyle(.petMuted)
+        .petPlate(in: Capsule(), reach: CGSize(width: 16, height: 8)).villageCover("links")
+        .padding(.trailing, Self.margin).padding(.bottom, 26)
     }
 
-
-    // 오른쪽 무대. 메뉴 막대와 같은 옅은 카드와 바닥 빛(PetStageBackground)이고, 단계마다 펫이 차지하는 높이를 키운다.
-    private func habitat(scale: CGFloat) -> some View {
-        ZStack {
-            PetStageBackground(warm: store.isEggWaiting || store.hatching || store.growthMoment != nil, cornerRadius: 28, glow: CGSize(width: 340 * scale, height: 60 * scale), card: false)
-            LivingPetView(modelID: store.modelID, color: store.sceneColor,
-                          rare: store.current?.isRare ?? false, calm: store.reducedMotion,
-                          egg: store.eggPhase, paused: page != nil || store.guide != nil,
-                          crisp: true,
-                          fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.shownStage) * 0.92),
-                          outfits: store.sceneOutfits,
-                          onEggTap: { store.greet() })
-                // VoiceOver와 음성 명령에서는 무대의 펫이 누를 수 있는 버튼 하나다. 누르면 화면을 누른 것과 같다.
-                .accessibilityLabel(Text(store.name))
-                .accessibilityHint(store.isEggWaiting ? Text("클릭하면 알이 깨어나요") : Text("클릭하면 반겨 줘요"))
-        }
-        .frame(width: Self.stageSize.width * scale, height: Self.stageSize.height * scale)
-    }
-
-    // 1000x700 창에서의 무대 크기. 왼쪽 글 묶음(40에서 360)의 유리 버튼과 겹치지 않는 폭이다. 겹치면 유리가 장면이 그려질 때마다 다시 합성된다.
-    private static let stageSize = CGSize(width: 540, height: 560)
+    // 네 모서리의 글이 창 가장자리에서 떨어진 거리와, 글 묶음 뒤에 까는 판의 모양.
+    private static let margin: CGFloat = 40
+    private static let plate = RoundedRectangle(cornerRadius: 20, style: .continuous)
 
     // 왼쪽 위 글 묶음. 함께한 시간(작게), 이름(크게), 지금 상태(기호와 짧은 낱말) 순서다.
     // 함께한 시간은 기록일 뿐이라 크게 두지 않는다. 주인공은 펫과 이름이다.
+    // 글은 마우스를 받지 않는다. 그 위에서도 끌어서 둘러보고 뒤의 펫을 누를 수 있다.
     private var identity: some View {
         VStack(alignment: .leading, spacing: 0) {
             // 알일 때는 함께한 시간이 흐르지 않는다. 알 상태는 이름 밑 표시가 알려 주므로 이 줄을 숨긴다.
             if let pet = store.current, pet.stage != .egg {
                 TimelineView(.periodic(from: .now, by: 60)) { timeline in
                     Text(PetStore.togetherLabel(since: store.current?.togetherSince ?? timeline.date, now: timeline.date))
-                        .petFont(13.5, .semibold).monospacedDigit()
-                        .foregroundStyle(HabitatStyle.muted)
+                        .petFont(13.5, .medium).monospacedDigit()
+                        .foregroundStyle(.petMuted).petOutline()
                 }
-                .padding(.bottom, 8)
+                .padding(.bottom, 8).allowsHitTesting(false)
             }
             nameField
-            PetStatusTags(tags: store.statusTags).padding(.top, 12)
+            PetStatusTags(tags: store.statusTags).padding(.top, 12).allowsHitTesting(false)
         }
         // 부화나 자람처럼 화면을 보지 않으면 놓치는 순간은 VoiceOver가 소리 내어 알린다.
         .onChange(of: store.growthMoment) { _, moment in
@@ -241,59 +237,36 @@ struct ContentView: View {
             if store.current?.stage != .egg {
                 // 수치는 매초 발행하지 않으므로 1분마다 다시 읽는다. 먹이를 주면 저장소가 바뀌어 바로 갱신된다.
                 TimelineView(.periodic(from: .now, by: 60)) { _ in
-                    VStack(spacing: 10) {
-                        PetNeedGauge(title: "포만감", symbol: "fork.knife", percent: store.fullnessPercent)
-                        PetNeedGauge(title: "수분", symbol: "drop.fill", percent: store.hydrationPercent)
+                    VStack(alignment: .leading, spacing: 8) {
+                        PetNeedGauge(title: String(localized: "포만감"), icon: .carrot, percent: store.fullnessPercent, calm: store.reducedMotion, covered: covered)
+                        PetNeedGauge(title: String(localized: "수분"), icon: .drop, percent: store.hydrationPercent, calm: store.reducedMotion, covered: covered)
                     }
+                    .petPlate(in: Self.plate, reach: CGSize(width: 18, height: 14))
                 }
             }
-            VStack(spacing: 12) {
+            VStack(spacing: 8) {
                 actions
-                PetSoftButton(title: store.isVisible ? "잠시 숨기기" : "다시 보이기", symbol: store.isVisible ? "moon" : "sun.max", height: 40) {
+                PetSoftButton(title: store.isVisible ? "잠시 숨기기" : "다시 보이기", symbol: store.isVisible ? "moon" : "sun.max") {
                     store.updatePreferences { $0.visible.toggle() }
                 }
                 .disabled(store.storageMessage != nil)
             }
             .padding(.top, 24)
             if let message = store.storageMessage {
-                Text(message).petFont(12).foregroundStyle(HabitatStyle.muted).padding(.top, 12)
+                Text(message).petFont(12, .medium).foregroundStyle(.petMuted).petOutline().allowsHitTesting(false)
+                    .petPlate(in: Self.plate, reach: CGSize(width: 18, height: 10)).padding(.top, plated ? 22 : 12)
             }
         }
-    }
-
-    // 새 알이 찾아왔을 때(문 앞 알)만 오른쪽 위 버튼 줄 아래에 뜨는 알약. 그 알의 색으로 그리고 takeDoorEgg로 데려온다(EOLLA-251).
-    // 전에는 왼쪽 아래 동작 밑에 제목과 두세 줄 설명이 있는 칸이었는데, 말이 많고 눈에 덜 띈다는 의견으로 제목과 버튼만 남겼다(사용자 결정, 2026-12-01).
-    // 지금 펫이 어디로 가는지는 받은 뒤 내 펫 화면에 보인다. 누르면 확인 없이 바로 데려온다(2026-11-17).
-    // 무대 위로 내려오지 않게 한 줄 높이로 둔다. 세로 카드는 가장 작은 창에서 키 큰 어른(코기, 메인쿤)의 귀와 닿았다.
-    // 자라는 펫이 셋이면 알이 오지 않고(EOLLA-45), 남아 있어도 받을 수 없으니 숨긴다.
-    // 좌우 여백은 알약 높이에서 버튼 높이를 뺀 절반(15)으로 맞춰, 알과 버튼이 알약 끝에서 위아래와 같은 거리에 놓인다(EOLLA-278).
-    // 알 그림은 46pt 칸 가운데 약 25pt만 차지해서, 칸 폭으로 자리를 잡으면 왼쪽 여백이 오른쪽의 두 배 넘게 보였다.
-    // 그래서 그림은 46pt로 그리되 자리는 알 폭(26pt)만큼만 잡는다. 칸 양옆의 빈 곳은 투명해 알약 밖으로 넘쳐도 보이지 않는다.
-    private var newEggNotice: some View {
-        HStack(spacing: 12) {
-            PetPortrait(modelID: "egg", color: store.doorEgg?.sceneColor ?? PetPalette.defaultID)
-                .frame(width: 46, height: 44)
-                .frame(width: 26)
-                .accessibilityHidden(true)
-            Text("새 알이 도착했어요").petFont(14, .semibold).lineLimit(1)
-            // 꼬마일 때 찾아온 알도 받을 수 있게 문 앞 알을 데려오는 길(takeDoorEgg)로 받는다. adopt는 어른일 때만 받는다.
-            PetPrimaryButton(title: "알 받기", height: 30, padding: 16) { store.takeDoorEgg() }.fixedSize()
-        }
-        .padding(.horizontal, 15).padding(.vertical, 8)
-        .petGlass(in: Capsule())
-        // 무대의 어두운 바탕에서 알약 끝이 묻히지 않게 옅은 테두리를 한 번 더 두른다(사용자 요청, 2026-12-01).
-        .overlay { Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 1) }
-        .accessibilityElement(children: .contain)
     }
 
     // 메뉴 막대와 같은 규칙: 상태마다 주요 동작은 하나다.
     @ViewBuilder private var actions: some View {
         if store.isEggWaiting || store.hatching {
-            PetPrimaryButton(title: "깨우기", symbol: "hand.tap", height: 40) { store.greet() }.disabled(store.hatching)
+            PetPrimaryButton(title: "깨우기", symbol: "hand.tap", height: PetPill.height) { store.greet() }.disabled(store.hatching)
         } else if store.modelID == "egg" {
-            PetPrimaryButton(title: "쓰다듬기", symbol: "hand.raised", height: 40) { store.greet() }
+            PetPrimaryButton(title: "쓰다듬기", symbol: "hand.raised", height: PetPill.height) { store.greet() }
         } else {
-            PetCareRow(store: store, height: 40)
+            PetCareRow(store: store)
         }
     }
 }
@@ -306,51 +279,14 @@ struct PetStatusTags: View {
 
     var body: some View {
         Text(verbatim: tags.first?.title ?? "")
-            .foregroundStyle(tags.first?.bright == true ? HabitatStyle.ink : HabitatStyle.secondary)
-            .petFont(15, .semibold)
+            .foregroundStyle(tags.first?.bright == true ? .petInk : .petSecondary)
+            .petFont(15, .medium)
             .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            .petOutline()
             .contentTransition(.opacity)
             .animation(.easeInOut(duration: 0.25), value: tags)
             .accessibilityLabel("상태")
             .accessibilityValue(Text(verbatim: tags.first?.title ?? ""))
-    }
-}
-
-// 게임의 체력 막대처럼 열 칸으로 나눈 돌봄 게이지. 가득 찬 상태에서 시간이 지나면 줄고, 간식이나 물을 주면 다시 찬다.
-// 기호에 배경을 두지 않고 색도 넣지 않는다(사용자 결정, 2026-11-14). 화면의 다른 곳처럼 무채색이고 기호와 이름으로 구분한다.
-struct PetNeedGauge: View {
-    let title: LocalizedStringKey
-    let symbol: String
-    let percent: Int
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(HabitatStyle.secondary)
-                .frame(width: 18)
-            // 영어 이름(Fullness)이 한국어보다 길어 이름 칸을 넓힌다. 두 줄로 꺾이지 않게 한 줄로 둔다.
-            Text(title).petFont(12.5, .semibold).foregroundStyle(HabitatStyle.ink).lineLimit(1)
-                .frame(width: PetFont.system ? 60 : 46, alignment: .leading)
-            HStack(spacing: 3) {
-                ForEach(0..<10, id: \.self) { index in
-                    // 마지막 칸은 남은 만큼만 채운다.
-                    let fill = min(1, max(0, Double(percent) / 10 - Double(index)))
-                    RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(.white.opacity(0.08))
-                        .overlay(alignment: .leading) {
-                            GeometryReader { proxy in
-                                RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(HabitatStyle.ink).frame(width: proxy.size.width * fill)
-                            }
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 2.5, style: .continuous))
-                }
-            }
-            .frame(height: 9)
-            Text(verbatim: "\(percent)%").petFont(12.5, .semibold).monospacedDigit()
-                .foregroundStyle(HabitatStyle.secondary)
-                .frame(width: 40, alignment: .trailing)
-        }
-        .animation(.easeOut(duration: 0.35), value: percent)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title).accessibilityValue(Text(verbatim: "\(percent)%"))
     }
 }
 
@@ -663,7 +599,7 @@ extension ContentView {
         HStack(spacing: 8) {
             if editingName {
                 TextField("이름", text: Binding(get: { store.name }, set: { store.setName($0) }))
-                    .textFieldStyle(.plain).focused($nameFocused)
+                    .textFieldStyle(.plain).focused($nameFocused).frame(width: 280).petFieldOutline()
                     .onSubmit { finishNaming() }
                     .onChange(of: nameFocused) { _, focused in if !focused { finishNaming() } }
                     // 입력란이 막 생긴 순간에는 아직 창의 입력 대상이 될 수 없어 바로 잡으면 커서가 오지 않았다(다시 눌러야 했다).
@@ -677,14 +613,14 @@ extension ContentView {
                     .onDisappear { stopWatchingOutsideClicks() }
                     .accessibilityLabel("펫 이름")
             } else {
-                Text(store.name).lineLimit(1).accessibilityAddTraits(.isHeader)
+                Text(store.name).lineLimit(1).petOutline(1.1).allowsHitTesting(false).accessibilityAddTraits(.isHeader)
                 Button { editingName = true } label: {
-                    Image(systemName: "pencil").font(.system(size: 16)).foregroundStyle(HabitatStyle.muted).frame(width: 28, height: 28)
+                    Image(systemName: "pencil").font(.system(size: 17, weight: .medium)).foregroundStyle(.white).petOutline().frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).petPointer().help("이름 바꾸기").accessibilityLabel("이름 바꾸기")
             }
         }
-        .petFont(48, .bold).frame(height: 60)
+        .petFont(48, .medium).frame(height: 60)
     }
 
     private func finishNaming() {
@@ -1162,15 +1098,14 @@ private struct EventsHeaderButton: View {
     var body: some View {
         let fresh = board.hasNewReward(store: store)
         PetHeaderButton("gift", "이벤트", action: action)
-            .overlay(alignment: .topTrailing) {
-                if fresh {
-                    Circle().fill(HabitatStyle.gold).frame(width: 9, height: 9)
-                        .overlay { Circle().strokeBorder(HabitatStyle.paper, lineWidth: 1.5) }
-                        .offset(x: -2, y: 2).allowsHitTesting(false).accessibilityHidden(true)
-                }
-            }
             .accessibilityValue(fresh ? Text("받을 보상 있음") : Text(verbatim: ""))
             .accessibilityInputLabels([Text("이벤트")])
+            // 접근성 수정자보다 뒤에 얹는다. 앞에 두면 그림이 따로 읽히는 항목이 된다.
+            .overlay(alignment: .topTrailing) {
+                if fresh {
+                    PetNewsDot().offset(x: -1, y: 1).allowsHitTesting(false)
+                }
+            }
     }
 }
 
@@ -1184,8 +1119,8 @@ private struct NoticesLink: View {
         let fresh = board.hasNew()
         Button(action: action) {
             HStack(spacing: 5) {
-                if fresh { Circle().fill(HabitatStyle.gold).frame(width: 6, height: 6).accessibilityHidden(true) }
-                Text("공지사항").foregroundStyle(fresh ? HabitatStyle.ink : HabitatStyle.muted)
+                if fresh { PetNewsDot(ring: HabitatStyle.outline) }
+                Text("공지사항").petOutline()
             }
         }
         .buttonStyle(.plain).petPointer()
@@ -1475,12 +1410,3 @@ extension PetPage where Trailing == EmptyView {
         self.init(title: title, width: width, onClose: onClose, content: content, trailing: { EmptyView() })
     }
 }
-
-#Preview("게이지") {
-    VStack(spacing: 10) {
-        PetNeedGauge(title: "포만감", symbol: "fork.knife", percent: 63)
-        PetNeedGauge(title: "수분", symbol: "drop.fill", percent: 15)
-    }
-    .padding(20).frame(width: 360).background(HabitatStyle.paper)
-}
-

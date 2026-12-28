@@ -95,6 +95,8 @@ struct DebugPanelView: View {
     @ObservedObject private var events = PetEventBoard.shared
     @ObservedObject private var notices = PetNoticeBoard.shared
     @ObservedObject private var push = PetPush.shared
+    // 마을의 시각을 바꿔 본다(docs/feature-village.md).
+    @ObservedObject private var village = VillageHost.shared
     @State private var giftNotice: String?
     private static let tabs = ["상태", "동작", "환경", "아이템", "관리자"]
 
@@ -253,6 +255,14 @@ struct DebugPanelView: View {
                     pill(["rain": "비", "snow": "눈", "cold": "추움", "hot": "더움"][weather.rawValue] ?? weather.rawValue,
                          tint: store.weather == weather ? DebugStyle.accent : HabitatStyle.ink) { store.debugWeather(weather) }
                 }
+            }
+            // 관리 창의 마을만 이 시각으로 보인다. 펫의 잠과 성장은 실제 시각을 따른다. 앱을 다시 켜면 실제 시각으로 돌아간다.
+            group("마을 시각") {
+                pill("실제", tint: village.hour == nil ? DebugStyle.accent : HabitatStyle.ink) { village.hour = nil }
+                ForEach([6, 10, 15, 18.5, 20, 23], id: \.self) { (hour: Float) in
+                    pill(hour == 18.5 ? "18:30" : "\(Int(hour)):00", tint: village.hour == hour ? DebugStyle.accent : HabitatStyle.ink) { village.hour = hour }
+                }
+                pill("조작 안내 다시") { VillageGuide.shared.reset() }
             }
             // 위치 권한: 설정 화면의 권한 안내를 실제 권한을 바꾸지 않고 본다. 날씨를 켠 뒤에 쓴다.
             group("위치 권한") {

@@ -1,0 +1,107 @@
+import Foundation
+import simd
+
+// 마을 살림살이의 도형: 가로등, 벤치, 다리, 모닥불, 배, 파라솔, 등대(docs/feature-village.md).
+// 앞이 +z이고 원점은 바닥 가운데다. 가짓수를 적게 두고 하나하나를 몇 조각으로만 만든다.
+nonisolated enum VillageProps {
+    typealias Paint = VillageMesh.Paint
+    typealias V3 = SIMD3<Float>
+
+    private static func spin(_ angle: Float) -> simd_quatf { simd_quatf(angle: angle, axis: V3(0, 1, 0)) }
+    private static func roll(_ angle: Float) -> simd_quatf { simd_quatf(angle: angle, axis: V3(0, 0, 1)) }
+    private static func nod(_ angle: Float) -> simd_quatf { simd_quatf(angle: angle, axis: V3(1, 0, 0)) }
+    private static let wood = 0xD8AE7C, beam = 0xB98A63
+
+    // MARK: 길가
+
+    // 가로등. 등불은 밤에 빛난다.
+    static func lamp() -> VillageModel {
+        var model = VillageModel()
+        let metal = Paint(0x7C919A, .plain, .matter, grain: 0)
+        model.solid.box(at: V3(0, 1.2, 0), size: V3(5, 2.4, 5), paint: metal)
+        model.solid.box(at: V3(0, 15, 0), size: V3(2, 27, 2), paint: metal)
+        model.solid.box(at: V3(0, 28.6, 0), size: V3(6.4, 1.2, 6.4), paint: metal)
+        model.glow.box(at: V3(0, 32, 0), size: V3(5, 5.8, 5), paint: Paint(0xFFE9B4, .plain, .still, grain: 0))
+        model.solid.box(at: V3(0, 35.5, 0), size: V3(7.6, 1.4, 7.6), paint: metal)
+        model.solid.box(at: V3(0, 36.9, 0), size: V3(4, 1.4, 4), paint: metal)
+        return model
+    }
+
+    static func bench() -> VillageMesh {
+        var mesh = VillageMesh()
+        let leg = Paint(beam, .plain), board = Paint(wood, .plain)
+        for x in [-10, 10] as [Float] { mesh.box(at: V3(x, 2.6, 0), size: V3(1.8, 5.2, 6), paint: leg); mesh.box(at: V3(x, 8, -3), size: V3(1.8, 9, 1.4), paint: leg) }
+        mesh.box(at: V3(0, 5.8, 0.4), size: V3(26, 1.4, 7), paint: board)
+        mesh.box(at: V3(0, 10.8, -2.4), size: V3(26, 4, 1.2), paint: board)
+        return mesh
+    }
+
+    // 시냇물을 건너는 나무다리. 가운데가 볼록하다. 길이는 x축 방향이다.
+    static let bridgeLong: Float = 36, bridgeWide: Float = 16
+    static func rise(_ x: Float) -> Float { (3 * (1 - pow(min(1, abs(x) / (bridgeLong / 2)), 2)) * 2).rounded() / 2 }
+    static func bridge() -> VillageMesh {
+        var mesh = VillageMesh()
+        let count = Int(bridgeLong / 3), post = Paint(beam, .plain), board = Paint(wood, .plain)
+        for index in 0..<count {
+            let x = -bridgeLong / 2 + 1.5 + Float(index) * 3
+            mesh.box(at: V3(x, rise(x) - 0.7, 0), size: V3(2.8, 1.6, bridgeWide), paint: board)
+            for z in [-1, 1] as [Float] { mesh.box(at: V3(x, rise(x) + 7.4, z * (bridgeWide / 2 - 0.4)), size: V3(3.1, 1.4, 1.4), paint: board); mesh.box(at: V3(x, rise(x) - 2.4, z * (bridgeWide / 2 - 2)), size: V3(3.1, 2.4, 2), paint: post) }
+        }
+        for z in [-1, 1] as [Float] { for x in stride(from: -bridgeLong / 2 + 1, through: bridgeLong / 2 - 1, by: 17) { mesh.box(at: V3(x, rise(x) + 3.4, z * (bridgeWide / 2 - 0.4)), size: V3(2.2, 11, 2.2), paint: post) } }
+        return mesh
+    }
+
+    static func campfire() -> VillageModel {
+        var model = VillageModel()
+        for index in 0..<9 { let turn = spin(Float(index) * 2 * .pi / 9); model.solid.box(at: turn.act(V3(0, 1.3, 7.4)), size: V3(4, 2.6, 3), paint: Paint(0xC6C8C4, .stone), turn: turn) }
+        for index in 0..<3 { let turn = spin(Float(index) * 1.05); model.solid.box(at: V3(0, 2.4 + Float(index) * 0.7, 0), size: V3(2.2, 2.2, 12), paint: Paint(0x9C7355, .plain), turn: turn * nod(0.2)) }
+        for (at, size, hex) in [(V3(0, 5, 0), V3(4, 5, 4), 0xFF9E4A), (V3(0.6, 8, 0.4), V3(2.8, 4, 2.8), 0xFFC25C), (V3(-0.4, 10.6, 0), V3(1.6, 3, 1.6), 0xFFE58A)] as [(V3, V3, Int)] { model.glow.box(at: at, size: size, paint: Paint(hex, .plain, .still, grain: 0), turn: spin(0.6)) }
+        model.glow.sway(0.8, from: 3, over: 9, leaf: 1)
+        for angle in [0.6, 2.7, 4.4] as [Float] { model.solid.stamp(VillageTrees.stump(), at: V3(sin(angle) * 21, 0, cos(angle) * 21)) }
+        return model
+    }
+
+    // MARK: 물가
+
+    static func boat() -> VillageMesh {
+        var mesh = VillageMesh()
+        let hull = Paint(0xF2A596, .plain), inside = Paint(wood, .plain), rail = Paint(0xFFF7E9, .plain, .matter, grain: 0)
+        mesh.box(at: V3(0, 1, 0), size: V3(13, 2, 27), paint: inside)
+        for x in [-7, 7] as [Float] { mesh.box(at: V3(x, 3.6, 0), size: V3(1.8, 6, 28), paint: hull); mesh.box(at: V3(x, 7, 0), size: V3(2.4, 1, 28.4), paint: rail) }
+        mesh.box(at: V3(0, 3.6, -14), size: V3(15, 6, 1.8), paint: hull); mesh.box(at: V3(0, 7, -14), size: V3(16, 1, 2.4), paint: rail)
+        for (index, width) in [12.6, 9.6, 6.4, 3].enumerated() as EnumeratedSequence<[Float]> { mesh.box(at: V3(0, 3.8 + Float(index) * 0.5, 14.8 + Float(index) * 2), size: V3(width, 6, 2.1), paint: hull); mesh.box(at: V3(0, 7.2 + Float(index) * 0.5, 14.8 + Float(index) * 2), size: V3(width + 1, 1, 2.2), paint: rail) }
+        for z in [-6, 5] as [Float] { mesh.box(at: V3(0, 5, z), size: V3(13, 1.1, 4), paint: inside) }
+        return mesh
+    }
+
+    // 파라솔과 수건.
+    static func parasol() -> VillageModel {
+        var model = VillageModel()
+        let lean = roll(-0.12), cloth = [Paint(0xF6B5A6, .plain, .roof, grain: 0), Paint(0xFBD0C4, .plain, .roof, grain: 0)]
+        model.solid.box(at: lean.act(V3(0, 18, 0)), size: V3(1.4, 38, 1.4), paint: Paint(0xFFF6E8, .plain, .matter, grain: 0), turn: lean)
+        for index in 0..<8 {
+            let turn = lean * spin(Float(index) * .pi / 4), paint = cloth[index % 2]
+            model.solid.box(at: lean.act(V3(0, 35, 0)) + turn.act(V3(0, -0.8, 5.4)), size: V3(6.6, 0.9, 11), paint: paint, turn: turn * nod(0.24)); model.solid.box(at: lean.act(V3(0, 35, 0)) + turn.act(V3(0, -4.2, 14)), size: V3(12.6, 0.9, 8), paint: paint, turn: turn * nod(0.46))
+        }
+        model.solid.box(at: V3(15, 0.5, 0.2), size: V3(12, 0.8, 24), paint: Paint(0xA9D3EA, .plain, .still, grain: 0))
+        return model
+    }
+
+    // 바다 멀리 보이는 등대섬. 불빛은 밤에 켜진다.
+    static func lighthouse() -> VillageModel {
+        let n = 15, c = Float(n - 1) / 2
+        var b = VillageBlocks(n, 6, n, unit: 6)
+        let rock = b.paint(Paint(0xC3C8C4, .plain)), grass = b.paint(Paint(0x93CC6B, .plain, .green))
+        for y in 0..<6 { for z in 0..<n { for x in 0..<n where simd_length(SIMD2(Float(x) - c, Float(z) - c)) + VillageNoise.smooth(Float(x) / 2, Float(z + y) / 2, 5) * 2.4 < 8.4 - Float(y) * 0.9 { b[x, y, z] = y == 5 ? grass : rock } } }
+        var tower = VillageBlocks(9, 24, 9, unit: 4)
+        let white = tower.paint(Paint(0xFFFAF0, .plain, .matter, grain: 0)), red = tower.paint(Paint(0xF2A596, .plain, .matter, grain: 0)), deck = tower.paint(Paint(0x7C919A, .plain))
+        for y in 0..<24 {
+            let radius: Float = y < 18 ? 4.3 - Float(y) * 0.075 : y == 18 ? 4.4 : y < 21 ? 0 : 3.6 - Float(y - 21) * 1.1
+            for z in 0..<9 { for x in 0..<9 where simd_length(SIMD2(Float(x) - 4, Float(z) - 4)) < radius { tower[x, y, z] = y == 18 ? deck : y > 18 || (y / 6) % 2 == 1 ? red : white } }
+        }
+        var model = VillageModel(solid: b.mesh())
+        model.solid.stamp(tower.mesh(), at: V3(0, 32, 0))
+        model.glow.box(at: V3(0, 32 + 80, 0), size: V3(15, 9, 15), paint: Paint(0xFFE9B0, .plain, .still, grain: 0))
+        return model
+    }
+}

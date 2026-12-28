@@ -432,6 +432,11 @@ final class PetSceneController {
         }
     }
     static func hasModel(_ id: String) -> Bool { source.ranges[id] != nil }
+    // 마을은 펫 수십 마리의 모델을 백그라운드에서 풀어 도형으로 굽고 바로 버린다(VillageCaster). 여기에 기억해 두면 창을 닫을 때까지 수십 MB가 남는다.
+    static func unpacker(_ id: String) -> (@Sendable () -> VoxelModel?)? {
+        guard let slice = source.ranges[id] else { return nil }
+        return { decode(slice) }
+    }
     // 새가 나는 모습. 새가 아니면 nil이다. 바탕화면에서 나는 길을 정할 때 쓴다(DesktopPetController.takeOff).
     static func flight(_ id: String) -> PetFlight.Style? {
         switch model(id)?.gait {
