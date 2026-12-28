@@ -2,7 +2,7 @@
 
 Eolla should be usable by everyone, including people who use VoiceOver, Voice Control or other accessibility settings on the Mac. This page describes what the app supports today and how to tell us when something doesn't work.
 
-Last reviewed: November 16, 2026, on a real Mac with VoiceOver and Voice Control. Updated November 18, 2026 for version 1.0, which has no shop and adds the Egg Odds screen.
+Last reviewed: November 16, 2026, on a real Mac with VoiceOver and Voice Control. Updated November 18, 2026 for version 1.0, which has no shop and adds the Egg Odds screen. Updated December 27, 2026 for version 2.0, where the home window became a village.
 
 ## Supported Features
 
@@ -13,7 +13,7 @@ These match the Accessibility Nutrition Labels on the App Store. "Common tasks" 
 | VoiceOver | Yes | Every common task can be done with VoiceOver from start to finish |
 | Voice Control | Yes | Every action is a named button. Nothing requires dragging or rubbing |
 | Dark Interface | Yes | The app window is always dark |
-| Differentiate Without Color Alone | Yes | Gauges show a percentage, and states are also shown with text or symbols. In the collection, coats you have met are filled dots and the rest are empty outlines |
+| Differentiate Without Color Alone | Yes | Gauges are rows of ten carrots and ten water drops. You can read them by shape and count, empty ones are much darker, and pointing at a row shows the percentage. States are also shown with text or symbols. In the collection, coats you have met are filled dots and the rest are empty outlines |
 | Sufficient Contrast | Yes | All text meets at least 4.5:1 against the background |
 | Reduced Motion | Yes | Follows the system setting and the app's own Reduce Motion setting |
 | Captions | Not applicable | The app has no video or spoken audio |
@@ -21,7 +21,7 @@ These match the Accessibility Nutrition Labels on the App Store. "Common tasks" 
 
 ## VoiceOver
 
-1. The pet in the home window and the pet on your desktop are each read as a single button named after your pet. The hint tells you what happens when you press it, such as waking the egg or saying hi.
+1. The village in the home window and the pet on your desktop are each read as a single button named after your pet. The hint tells you what happens when you press it, such as waking the egg or saying hi. Your other pets walk around the village as scenery, and each of them is read as a card in My Pets.
 2. The desktop pet has named actions: say hi (or wake up for an egg) and hide for a while.
 3. When your pet is hungry or thirsty, the thought bubble is read as text, for example "I'm hungry, snack please."
 4. Fullness and water gauges are read as a name and a percentage. The status under the pet's name is read as "Status" followed by each word shown, such as "Sleepy, Hungry".
@@ -50,15 +50,19 @@ Some interactions use the mouse, but each has another way:
 | Drag the pet to move it | "Bring Back" in Settings ("I can't find my pet") returns it to the bottom-right corner of the current screen |
 | Right-click for snack, water or hide | Buttons in the home window and the menu bar, and the desktop pet's VoiceOver actions |
 | Rub to pet | Petting is just for fun and is not needed for any task |
+| Drag to look around the village | Press Q or E, and the view turns left or right |
+| Right-click another pet in the village to switch to it | Choose its card in My Pets |
+
+Walking around the village uses W, A, S, D or the arrow keys. It is just for fun too: every task can be done with the buttons.
 
 ## Contrast and Transparency
 
-1. Text uses three colors with contrast ratios of about 15:1, 9:1 and 7:1 against the app background.
-2. The home window lets the desktop show through. If you turn on Reduce Transparency or Increase Contrast in System Settings, it becomes solid.
+1. Text uses three colors with contrast ratios of about 15:1, 9:1 and 7:1 against the app background. Over the bright village, text is white with a dark outline and buttons are white capsules with dark text, and both keep at least 4.5:1. With Reduce Transparency or Increase Contrast on, the text sits on solid dark panels and the buttons get dark borders.
+2. Screens such as Settings let the desktop show through. If you turn on Reduce Transparency or Increase Contrast in System Settings, they become solid.
 
 ## Motion
 
-When Reduce Motion is on (in System Settings or in the app's Settings), the desktop pet stops wandering, animations pause or become simple fades, and the purchase fireworks are skipped.
+When Reduce Motion is on (in System Settings or in the app's Settings), the desktop pet stops wandering, the village stands still until you walk or look around, animations pause or become simple fades, and the purchase fireworks are skipped.
 
 ## Known Limitations
 

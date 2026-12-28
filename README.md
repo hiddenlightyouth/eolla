@@ -33,13 +33,13 @@ This repository is the macOS app. A Windows version is in beta in a separate rep
 ## Screenshots
 
 <p align="center">
-  <img src="docs/images/readme/home-adult.png" alt="Home window showing a grown dog named Mochi, fullness and water gauges, and Snack, Water and Hide Pet buttons. My Pets, Items, Collection, Events and Settings are along the top" width="100%" />
+  <img src="docs/images/readme/home-adult.png" alt="Home window showing the village: a grown dog named Mochi stands by the fountain with the other pets around, next to fullness and water gauges and Snack, Water and Hide Pet buttons. My Pets, Items, Collection, Events and Settings are along the top" width="100%" />
 </p>
 
 <table>
   <tr>
     <td width="50%"><img src="docs/images/readme/onboarding.png" alt="Onboarding screen: Your egg has arrived, with a speckled egg" /></td>
-    <td width="50%"><img src="docs/images/readme/home-egg.png" alt="Home window with a cracked egg and a Hatch button" /></td>
+    <td width="50%"><img src="docs/images/readme/home-egg.png" alt="Home window with a cracked egg in the village square and a Hatch button" /></td>
   </tr>
   <tr>
     <td align="center">An egg arrives</td>
@@ -88,19 +88,20 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 ## Features
 
 1. **Lives on your desktop.** A transparent panel with only the pet on it. Clicks pass through everywhere except the pet itself, so it never gets in the way.
-2. **Reacts to your Mac.** It types on a tiny laptop while you type, gets hot when your Mac heats up, dozes off when you step away or the battery runs low, cheers when you plug in the charger, and hides during screen capture if you want.
-3. **Reacts to the world.** With your permission, it feels the rain, snow and cold through WeatherKit. Only an approximate location is used. You can switch this on or off right from the menu bar.
-4. **Snacks and water.** Fullness and water slowly go down. A thought bubble pops up when it's hungry or thirsty, and each family eats snacks that suit its diet. Care notifications can remind you, and you choose how often in Settings.
-5. **Pet it, pick it up.** Click to say hi, rub to pet, drag to move it somewhere else. In the main window, drag your pet to turn it around and see every side.
-6. **Up to three growing pets.** Only the pet that's out on the desktop grows. The others rest in My Pets in the main window until you bring them out again. Grown pets stay there too, and you can bring any of them back. When the pet that's out is grown, its card in My Pets lets you show it as a baby or a little one again.
-7. **Items and gifts.** Dress up your pet with hats, sunglasses and a collar, or feed it a Superfood. Items arrive as gifts or event rewards. Nothing is sold.
-8. **Events and notices.** Events shows what's going on, with rewards to claim and daily check-ins. Notices brings news from us.
-9. **Collection and egg odds.** Five families (cats, dogs, lizards, turtles, seals) and 24 species. Every egg is free. Most bring a regular breed, and about 3 in 100 bring one of 12 special breeds (never your first egg). About the Odds, at the top right of Collection, lists the exact chance of every breed, color and golden pattern.
-10. **Menu bar first.** After the first launch, the window steps aside. Snacks, water and hiding are in the menu bar, which also tells you when a new version is on the App Store. Switching pets and picking up new eggs happen in the main window.
-11. **iCloud backup.** Optional. Without it, everything stays on this Mac. There is no account to sign up for.
-12. **Four languages.** English, Korean, Japanese and Simplified Chinese. Follows your system language, or pick one in Settings.
-13. **Accessible.** VoiceOver, Voice Control, sufficient contrast, Reduce Motion and Dark Mode are supported. See [ACCESSIBILITY.md](.github/ACCESSIBILITY.md).
-14. **Send feedback.** Write to us from Settings or the menu bar. Everything sent along is shown before you send it, and you can ask for a reply by email.
+2. **A village for all your pets.** Open the main window and every pet you have is there, living on a small block island. Walk your pet around with W, A, S, D or the arrow keys, and drag or press Q and E to look around. The others wander all over the island on their own, and their names show through houses and trees so you can always find them. The sky follows your clock, and rain, snow, heat and cold change the scenery when weather reactions are on.
+3. **Reacts to your Mac.** It types on a tiny laptop while you type, gets hot when your Mac heats up, dozes off when you step away or the battery runs low, cheers when you plug in the charger, and hides during screen capture if you want.
+4. **Reacts to the world.** With your permission, it feels the rain, snow and cold through WeatherKit. Only an approximate location is used. You can switch this on or off right from the menu bar.
+5. **Snacks and water.** Fullness and water slowly go down. A thought bubble pops up when it's hungry or thirsty, and each family eats snacks that suit its diet. Care notifications can remind you, and you choose how often in Settings.
+6. **Pet it, pick it up.** Click to say hi, rub to pet, drag to move it somewhere else. On the Items screen, drag your pet to turn it around and see every side.
+7. **Up to three growing pets.** Only the pet that's out on the desktop grows. The others wait in the main window until you bring them out again, from My Pets or by right-clicking them in the village. Grown pets stay there too, and you can bring any of them back. When the pet that's out is grown, its card in My Pets lets you show it as a baby or a little one again.
+8. **Items and gifts.** Dress up your pet with hats, sunglasses and a collar, or feed it a Superfood. Items arrive as gifts or event rewards. Nothing is sold.
+9. **Events and notices.** Events shows what's going on, with rewards to claim and daily check-ins. Notices brings news from us.
+10. **Collection and egg odds.** Five families (cats, dogs, lizards, turtles, seals) and 24 species. Every egg is free. Most bring a regular breed, and about 3 in 100 bring one of 12 special breeds (never your first egg). About the Odds, at the top right of Collection, lists the exact chance of every breed, color and golden pattern.
+11. **Menu bar first.** After the first launch, the window steps aside. Snacks, water and hiding are in the menu bar, which also tells you when a new version is on the App Store. Switching pets and picking up new eggs happen in the main window.
+12. **iCloud backup.** Optional. Without it, everything stays on this Mac. There is no account to sign up for.
+13. **Four languages.** English, Korean, Japanese and Simplified Chinese. Follows your system language, or pick one in Settings.
+14. **Accessible.** VoiceOver, Voice Control, sufficient contrast, Reduce Motion and Dark Mode are supported. See [ACCESSIBILITY.md](.github/ACCESSIBILITY.md).
+15. **Send feedback.** Write to us from Settings or the menu bar. Everything sent along is shown before you send it, and you can ask for a reply by email.
 
 ### Privacy
 
@@ -138,13 +139,15 @@ One external package: Firebase Analytics (Swift Package Manager). `GoogleService
 
 1. **App shell** collects signals (heat, idle time, typing, clicks, drags, time of day, weather) and turns them into a pet state.
 2. **Pet renderer** (`PetSceneController`, SceneKit) only receives the model, color, mood and motion settings, and moves the body part by part every frame.
-3. **Species content** is plain JSON. Voxel models are generated by Node scripts in `scripts/models/`, so a new family is a data file, not new app code.
-4. **Storage** keeps your pets in `UserDefaults`, and mirrors them to iCloud key-value storage if you opted in.
+3. **Village** (`VillageWorld`, SceneKit) builds the island in code, lets every pet live there, and changes its light with the time of day and the weather.
+4. **Species content** is plain JSON. Voxel models are generated by Node scripts in `scripts/models/`, so a new family is a data file, not new app code.
+5. **Storage** keeps your pets in `UserDefaults`, and mirrors them to iCloud key-value storage if you opted in.
 
 ```
 eolla/
 ├── eollaApp.swift              # Entry point, menu bar, app lifecycle
 ├── ContentView.swift           # Onboarding, home, settings, collection
+├── Village*.swift              # The village in the main window (scenery, pets, camera, controls)
 ├── PetMyPetsView.swift         # My Pets (current, growing, grown)
 ├── PetItemsView.swift          # Items and gifts
 ├── PetEventsView.swift         # Events and daily check-ins
@@ -216,6 +219,7 @@ Design and development notes live in [`docs/`](docs) (written in Korean).
 | [planning.md](docs/planning.md) | Core experience, growth and reactions |
 | [eolla-rules.md](docs/eolla-rules.md) | Character rules: stages, faces, colors, species and breeds |
 | [pet-development.md](docs/pet-development.md) | Models, parts, motion and the render tools |
+| [feature-village.md](docs/feature-village.md) | The village: controls, places, weather, code and measurements |
 | [roadmap.md](docs/roadmap.md) | What comes next |
 | [accessibility.md](docs/accessibility.md) | Accessibility rules for building screens |
 | [feature-windows.md](docs/feature-windows.md) | Windows version: what matches the Mac app and what differs |
