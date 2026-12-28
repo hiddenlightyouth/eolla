@@ -674,7 +674,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
 
     // 달리는 발밑의 먼지, 물에 들어갈 때와 헤엄칠 때의 물방울, 자는 숨.
     private func traces(_ resident: Resident, _ dt: Float) {
-        guard !calm, resident.near, dt > 0 else { return }
+        guard !calm, resident.near, dt > 0, !resident.actor.away else { return }
         let actor = resident.actor, wet = actor.wet > 0.5
         if wet != resident.wasWet {
             resident.wasWet = wet
@@ -1100,6 +1100,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         // 가까운 몇 마리만 부위마다 움직인다. 경계에서 바뀌었다 말았다 하지 않게 지금 움직이는 쪽을 조금 봐준다.
         let ranked = list.filter { $0.visible || $0.actor === hero }.sorted { $0.far - ($0.near ? 20 : 0) < $1.far - ($1.near ? 20 : 0) }
         for (index, resident) in ranked.enumerated() { resident.near = resident.actor === hero || index < input.lively && resident.far < (resident.near ? 540 : 500) }
+        unveil(list)
         for resident in list {
             let actor = resident.actor
             if !resident.visible, actor !== hero { resident.near = false }
@@ -1107,6 +1108,29 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
             resident.hidden = resident.visible && actor !== hero && !clear(to: actor.at + V3(0, actor.crown * 0.5, 0))
         }
         label(list, dt, input)
+    }
+
+    // 주인공 앞을 지나거나 앞에서 자는 이웃이 주인공을 가리면 비킬 때까지 비워 둔다. 멈춰 선 이웃은 스스로도 비켜 준다(VillageMind.makeWay).
+    // 가려지기 시작할 때 비우고 거의 다 비켰을 때 다시 보여, 끝에 걸쳐도 깜빡이지 않는다.
+    private func unveil(_ list: [Resident]) {
+        let back = facing.inverse, star = hero.flatMap { outline($0, back) }
+        for resident in list {
+            let actor = resident.actor
+            // 카메라가 몸속에 들어와 있으면 화면이 그 털로 가득 찬다.
+            if actor !== hero, simd_length(actor.at + V3(0, actor.crown * 0.5, 0) - eye) < actor.reach { actor.away = true; continue }
+            guard actor !== hero, let star, let one = outline(actor, back), one.depth < star.depth else { actor.away = false; continue }
+            let low = simd_max(one.low, star.low), high = simd_min(one.high, star.high), size = star.high - star.low
+            let part = max(0, high.x - low.x) * max(0, high.y - low.y) / max(0.0001, size.x * size.y)
+            actor.away = part > (actor.away ? 0.06 : 0.18)
+        }
+    }
+
+    // 화면에 놓인 몸의 네모. 앞에서 보면 좁고 옆에서 보면 길다. 크기는 카메라에서 1만큼 떨어진 곳에서 잰다. 카메라 뒤에 있으면 없다.
+    private func outline(_ actor: VillageActor, _ back: simd_quatf) -> (low: V2, high: V2, depth: Float)? {
+        let way = actor.forward * (actor.snout - actor.reach), local = back.act(actor.at + V3(way.x, actor.crown * 0.5, way.y) - eye), depth = -local.z
+        guard depth > 1 else { return nil }
+        let side = abs(sin(actor.yaw - turn)), half = V2(actor.reach * side + actor.girth * sqrt(max(0, 1 - side * side)), actor.crown * 0.5) / depth, middle = V2(local.x, local.y) / depth
+        return (middle - half, middle + half, depth)
     }
 
     // 이름표를 놓는다. 숨은 펫도 찾을 수 있게 섬 어디에 있든 띄우되, 화면의 글이나 버튼과 겹치거나 먼저 놓은 이름과 겹치면 거둔다. 겹치면 둘 다 읽기 어렵다.
@@ -1173,8 +1197,8 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
             guard let resident = residents[id], resident.visible else { continue }
             let actor = resident.actor, local = back.act(actor.at + V3(0, actor.crown * 0.5, 0) - eye), depth = -local.z
             var body = CGRect.null
-            // 집과 언덕 뒤에 있거나 아주 멀면 이름표로만 누를 수 있다.
-            if !resident.hidden, resident.far < 640, depth > 8 {
+            // 집과 언덕 뒤에 있거나, 주인공을 가려 비워 두었거나, 아주 멀면 이름표로만 누를 수 있다.
+            if !resident.hidden, !actor.away, resident.far < 640, depth > 8 {
                 let x = (local.x * tall / (depth * aspect) * 0.5 + 0.5) * w, y = (0.5 - local.y * tall / depth * 0.5) * h
                 let halfW = max(actor.reach * 0.82, 5) * tall / depth * 0.5 * h, halfH = max(actor.crown * 0.52, 4) * tall / depth * 0.5 * h
                 body = CGRect(x: CGFloat(x - halfW), y: CGFloat(y - halfH), width: CGFloat(halfW * 2), height: CGFloat(halfH * 2))

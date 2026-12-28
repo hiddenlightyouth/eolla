@@ -40,8 +40,9 @@ nonisolated final class VillageCast: @unchecked Sendable {
     private(set) var parts: [Part] = []
     // 멀리 있을 때 쓰는 한 덩어리.
     let whole: SCNGeometry
-    // 꼬리를 뺀 몸의 가운데(x)와 키, 앞뒤 길이의 반, 코끝(z), 몸통의 위 끝.
+    // 꼬리를 뺀 몸의 가운데(x)와 너비의 반, 키, 앞뒤 길이의 반, 코끝(z), 몸통의 위 끝.
     let middle: Float
+    let girth: Float
     let height: Float
     let reach: Float
     let front: Float
@@ -89,6 +90,7 @@ nonisolated final class VillageCast: @unchecked Sendable {
             if cell.part == "body" { torso = max(torso, p.y + h.y) }
         }
         middle = low.x > high.x ? 0 : (low.x + high.x) / 2
+        girth = low.x > high.x ? 5 : (high.x - low.x) / 2
         height = low.x > high.x ? 10 : high.y
         reach = low.x > high.x ? 6 : (high.z - low.z) / 2
         front = low.x > high.x ? 6 : high.z

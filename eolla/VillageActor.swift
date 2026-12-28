@@ -16,9 +16,10 @@ nonisolated final class VillageActor: @unchecked Sendable {
     let gait: VillageBody.Gait
     let pace: VillagePace
     let habit: Habit
-    // 선 몸의 키와 앞뒤 길이의 반, 가운데에서 코끝까지, 물에 잠기는 깊이.
+    // 선 몸의 키와 앞뒤 길이의 반, 너비의 반, 가운데에서 코끝까지, 물에 잠기는 깊이.
     let height: Float
     let reach: Float
+    let girth: Float
     let snout: Float
     let draught: Float
 
@@ -95,6 +96,7 @@ nonisolated final class VillageActor: @unchecked Sendable {
         habit = body.gait == .crawl || body.gait == .paddle ? .sea : .land
         height = cast.height
         reach = cast.reach
+        girth = cast.girth
         snout = cast.front - body.hub
         draught = switch body.gait {
         case .crawl, .paddle: cast.back * 0.56
@@ -179,6 +181,9 @@ nonisolated final class VillageActor: @unchecked Sendable {
     private var quiet: Float = 0
     var hushed: Bool { quiet > 1.6 }
     var forward: V2 { V2(sin(yaw), cos(yaw)) }
+    // 주인공을 가려서 비워 두는지(VillageWorld.unveil)와, 그래서 옅어진 정도(1이면 다 보이고 0이면 없다). 이름표는 그대로 둔다.
+    var away = false
+    private(set) var veil: Float = 1
     // 비탈을 걷거나 돌 때 몸을 기울이지 않고 곧게 두는 몸. 두 발로 선 새와 알이다.
     private var level: Bool { gait.bird || gait == .egg }
     // 지금 자세의 머리 끝. 이름표와 하트가 뜨는 높이다.
@@ -496,13 +501,20 @@ nonisolated final class VillageActor: @unchecked Sendable {
         node.simdOrientation = simd_quatf(angle: yaw, axis: V3(0, 1, 0)) * simd_quatf(angle: -slope, axis: V3(1, 0, 0))
         node.simdScale = V3(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5) * max(0.01, pop)
         let ground = max(footing(at.x, at.z, grid), grid.water(at.x, at.z) ?? -32), up = max(0, at.y - ground)
-        let show = grown > 0.3 && wet < 0.6 && !diving
+        // 옅게 비치는 채로 두면 카메라 코앞에서 유리 덩어리처럼 보이므로 끝까지 비운다. 움직임을 줄였으면 바로 바꾼다.
+        let clear = calm || dt == 0 ? (away ? 0 : 1) : min(1, max(0, veil + (away ? -dt : dt) / 0.18))
+        if clear != veil {
+            veil = clear
+            node.opacity = CGFloat(veil)
+            node.isHidden = veil == 0
+        }
+        let show = grown > 0.3 && wet < 0.6 && !diving && veil > 0
         if blob.isHidden == show { blob.isHidden = !show }
         if show {
             let size = (reach * 0.9 + 3.2) * (1 + min(1, up / 60) * 0.7)
             blob.simdPosition = V3(at.x, ground + 0.22, at.z)
             blob.simdScale = V3(size, 1, size)
-            blob.opacity = CGFloat(1 - min(0.7, up / 90))
+            blob.opacity = CGFloat((1 - min(0.7, up / 90)) * veil)
         }
         guard let body = bodies[stance] else { return }
         if near {

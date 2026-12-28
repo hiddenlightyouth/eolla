@@ -140,7 +140,7 @@ struct VillageChecks {
         NSApp.setActivationPolicy(.prohibited)
         precondition(!PetSceneController.modelIDs.isEmpty, "검증 번들에 모델 JSON이 필요합니다")
         // 마을 하나가 수백 MB라 검사마다 치운다.
-        for check in [controls, changes, eggs, camera, slopes, sight, walls, tags, steps, traps, neighbours, birds, calm, page, outfits, light] { autoreleasepool { check() } }
+        for check in [controls, changes, eggs, camera, slopes, sight, walls, tags, steps, traps, neighbours, veils, birds, calm, page, outfits, light] { autoreleasepool { check() } }
         VillageGuide.shared.reset()
         UserDefaults.standard.removeObject(forKey: zoomKey)
         Home.suites.forEach(UserDefaults.standard.removePersistentDomain(forName:))
@@ -882,6 +882,51 @@ struct VillageChecks {
         check("neighbours do not stutter", Float(froze) < Float(going) * 0.004, "\(froze) of \(going) frames")
         check("neighbours keep their heads out of the walls", buried < 60, "\(buried) frames")
         print("Checked: neighbours")
+    }
+
+    // 카메라와 주인공 사이에 이웃이 들어오면 비워 두고, 비키면 다시 보인다. 이름표는 남아 그 펫으로 바꿀 수 있다.
+    @MainActor static func veils() {
+        guard let grid = land() else { return }
+        for calm in [false, true] {
+            let pets = [pet("corgi", "주인공"), pet("chowchow", "앞"), pet("cheese", "옆")], world = open(pets, calm: calm), mode = calm ? "with less motion" : "with motion"
+            fill(world, pets.count)
+            run(world, 1)
+            let list = actors(world)
+            guard let hero = list[pets[0].id], let front = list[pets[1].id], let side = list[pets[2].id] else { check("the pets are there", false); return }
+            // 주인공에게서 카메라 쪽으로 along, 옆으로 off만큼 떨어진 자리에 붙잡아 둔다.
+            func hold(_ frames: Int, _ actor: VillageActor, _ along: Float, _ off: Float, each: () -> Void = {}) {
+                for _ in 0..<frames {
+                    actor.put(SIMD3(hero.at.x + off, 0, hero.at.z + along), yaw: .pi / 2, grid: grid)
+                    if actor === front { side.put(SIMD3(hero.at.x + 46, 0, hero.at.z), yaw: 0, grid: grid) }
+                    autoreleasepool { world.step(1 / 60) }
+                    each()
+                }
+            }
+            hold(30, front, 20, -70)
+            check("a pet at the side is shown \(mode)", !front.node.isHidden && front.node.opacity == 1 && !front.blob.isHidden)
+            hold(calm ? 1 : 14, front, 20, 0)
+            check("a pet in front of mine steps out of sight \(mode)", front.node.isHidden && front.blob.isHidden, "\(front.veil)")
+            let pick = world.picks.first { $0.id == front.folk.id }
+            check("its name stays \(mode)", !front.tag.node.isHidden && pick?.label.isNull == false && pick?.rect.isNull == true, "\(String(describing: pick))")
+            check("the others stay \(mode)", !hero.node.isHidden && hero.node.opacity == 1 && !side.node.isHidden && side.node.opacity == 1)
+            // 끝에 걸쳐 오락가락해도 깜빡이지 않는다.
+            var edge: Float = 0
+            while front.away, edge < 60 { edge += 0.5; hold(1, front, 20, edge) }
+            check("the edge is found \(mode)", edge > 4 && edge < 40, "\(edge)")
+            var turns = 0, was = front.away
+            for step in 0..<40 { hold(3, front, 20, edge + (step % 2 == 0 ? 0.6 : -0.6)) { if front.away != was { turns += 1; was = front.away } } }
+            check("it does not flicker at the edge \(mode)", turns < 2, "\(turns) turns")
+            hold(calm ? 1 : 14, front, 20, -70)
+            check("it is back once it is out of the way \(mode)", !front.node.isHidden && front.node.opacity == 1 && !front.blob.isHidden, "\(front.veil)")
+            hold(20, front, -40, 0)
+            check("a pet behind mine is shown \(mode)", !front.node.isHidden && front.node.opacity == 1)
+            // 비워 둔 펫으로 바꾸면 그 펫이 바로 나온다.
+            hold(20, front, 20, 0)
+            world.tell { $0.current = front.folk.id }
+            for _ in 0..<20 { autoreleasepool { world.step(1 / 60) } }
+            check("a pet out of sight is shown once it is mine \(mode)", !front.node.isHidden && front.node.opacity == 1, "\(front.veil)")
+        }
+        print("Checked: nobody covers the pet")
     }
 
     // 새도 날지 않고 걷고 뛴다(사용자 결정, 2026-12-27). 뛰어내릴 때 말고는 땅이나 물에서 뜨지 않고, 날개는 접혀 있다.
