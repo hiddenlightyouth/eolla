@@ -156,7 +156,7 @@ nonisolated final class VillageActor: @unchecked Sendable {
     // 제자리에서 폴짝 뛴다.
     func bounce(_ strength: Float = 1) {
         guard wet < 0.5, fall == 0 else { return }
-        fall = 62 * strength
+        fall = 62 * strength * sqrt(trim)
     }
 
     // 높은 곳(from)에서 지금 선 자리로 뛰어내린다. wait초 뒤에 뛰고, 닿을 때까지 다른 걸음은 받지 않는다.
@@ -197,6 +197,8 @@ nonisolated final class VillageActor: @unchecked Sendable {
     var crown: Float { (bodies[stance].map { $0.cast.height * scale } ?? height) * max(0.3, grown) }
     // 서로 닿지 않게 비워 둘 둘레. 물범과 바다거북은 길이보다 너비가 크다.
     var bulk: Float { max(reach, girth) }
+    // 하트, 먼지, 물방울, 이름표의 틈처럼 몸을 따라 커지고 작아지는 것의 배율. 중형견이 1쯤이다.
+    var trim: Float { min(1.3, max(0.3, height / 19)) }
     // 얼굴이 있는 높이.
     var eyes: V3 { V3(at.x + sin(yaw) * snout * 0.6, at.y + height * (stance == .sleep ? 0.4 : 0.74), at.z + cos(yaw) * snout * 0.6) }
 
@@ -537,7 +539,7 @@ nonisolated final class VillageActor: @unchecked Sendable {
         let show = grown > 0.3 && wet < 0.6 && !diving && veil > 0
         if blob.isHidden == show { blob.isHidden = !show }
         if show {
-            let size = (reach * 0.9 + 3.2) * (1 + min(1, up / 60) * 0.7)
+            let size = (reach * 0.9 + 3.2 * min(1, trim)) * (1 + min(1, up / 60) * 0.7)
             blob.simdPosition = V3(at.x, ground + 0.22, at.z)
             blob.simdScale = V3(size, 1, size)
             blob.opacity = CGFloat((1 - min(0.7, up / 90)) * veil)
@@ -549,10 +551,10 @@ nonisolated final class VillageActor: @unchecked Sendable {
             body.shadowed(shadow)
             let (s, c) = (sin(yaw), cos(yaw)), pitch = slope
             // 몸 아래 한 점의 땅 높이. 몸에 붙은 좌표로 묻고, 비탈로 기운 몸에서 센 높이로 답한다.
-            body.step(cue(now, calm), now: pulse, dt: hushed ? 0 : dt) { [at, scale] point in
+            body.step(cue(now, calm), now: pulse, dt: hushed ? 0 : dt) { [at, scale, stride = min(5, height * 0.34)] point in
                 let spot = point * scale
                 let low = grid.floor(at.x + c * spot.x + s * spot.y, at.z - s * spot.x + c * spot.y) - at.y - tan(pitch) * spot.y
-                return abs(low) < 5 ? low / scale : 0
+                return abs(low) < stride ? low / scale : 0
             }
         } else {
             if !body.root.isHidden { body.root.isHidden = true }

@@ -20,6 +20,7 @@ nonisolated final class VillageMotes: @unchecked Sendable {
     float level;
     float3 shine;
     float3 eye;
+    float home;
     #pragma transparent
     #pragma body
     float3 origin = _geometry.color.xyz;
@@ -54,6 +55,9 @@ nonisolated final class VillageMotes: @unchecked Sendable {
         p = eye + (rel - box * floor(rel / box)) - box * 0.5;
         along = \(along);
         alpha = smoothstep(1.0, 0.72, length(p - eye) / (box.x * 0.5));
+        // 큰 집 안에는 들이치지 않는다. 주인공이 안에 있으면(home) 비켜난 벽과 카메라 사이에도 내리지 않는다.
+        float3 shed = abs(p - float3(\(VillageHome.center.x), \(VillageHome.center.y + VillageHome.ridge / 2), \(VillageHome.center.z))) - float3(\(VillageHome.outer.x) + home * 44.0, \(VillageHome.ridge / 2) + home * 40.0, \(VillageHome.outer.y) + home * 44.0);
+        alpha *= step(0.0, max(shed.x, max(shed.y, shed.z)));
         """
     }
 
@@ -133,7 +137,7 @@ nonisolated final class VillageMotes: @unchecked Sendable {
         material.blendMode = kind == .fireflies ? .add : .alpha
         material.transparencyMode = .aOne
         material.shaderModifiers = [.geometry: Self.head + body + Self.tail.replacingOccurrences(of: "TINT", with: "float3(\(tint.x), \(tint.y), \(tint.z))").replacingOccurrences(of: "CLOSE", with: "float(\(close))")]
-        for (key, value) in [("clock", 0), ("level", alpha)] as [(String, Float)] { material.setValue(NSNumber(value: value), forKey: key) }
+        for (key, value) in [("clock", 0), ("level", alpha), ("home", 0)] as [(String, Float)] { material.setValue(NSNumber(value: value), forKey: key) }
         for (key, value) in [("eye", V3.zero), ("shine", V3(1, 1, 1))] { material.setValue(NSValue(scnVector3: SCNVector3(value)), forKey: key) }
         geometry.firstMaterial = material
         node = SCNNode(geometry: geometry)
@@ -161,10 +165,13 @@ nonisolated final class VillageMotes: @unchecked Sendable {
     // 둘레의 빛(선형 색). 스스로 빛나지 않으므로 노을에는 물들고 밤에는 어둡다.
     var shine = V3(1, 1, 1) { didSet { if shine != oldValue { material.setValue(NSValue(scnVector3: SCNVector3(shine)), forKey: "shine") } } }
 
-    func step(_ clock: Double, eye: V3) {
+    // home은 주인공이 큰 집 안에 있는 정도다.
+    func step(_ clock: Double, eye: V3, home: Float) {
         guard !node.isHidden else { return }
         // 되풀이하는 시간이 길어도 소수점이 뭉개지지 않게 자른다. 상자를 도는 알갱이는 눈에 띄지 않는 순간에 이어진다.
         material.setValue(NSNumber(value: Float(clock.truncatingRemainder(dividingBy: 3600))), forKey: "clock")
-        if kind == .rain || kind == .snow { material.setValue(NSValue(scnVector3: SCNVector3(eye)), forKey: "eye") }
+        guard kind == .rain || kind == .snow else { return }
+        material.setValue(NSValue(scnVector3: SCNVector3(eye)), forKey: "eye")
+        material.setValue(NSNumber(value: home), forKey: "home")
     }
 }

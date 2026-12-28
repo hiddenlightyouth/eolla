@@ -43,6 +43,20 @@ extension View {
         onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { VillageHost.shared.cover(name, $0) }
             .onDisappear { VillageHost.shared.cover(name, nil) }
     }
+
+    // 네 모서리의 묶음에 붙인다. 걷기 시작하면 바로 사라지고 가만히 서면 돌아온다. 자리는 그대로 둔다.
+    func villageCorner() -> some View { modifier(VillageCorner()) }
+}
+
+private struct VillageCorner: ViewModifier {
+    @ObservedObject private var host = VillageHost.shared
+    @Environment(\.petCalm) private var calm
+
+    func body(content: Content) -> some View {
+        let away = host.strolling
+        content.opacity(away ? 0 : 1).allowsHitTesting(!away)
+            .animation(calm ? nil : .easeInOut(duration: away ? 0.16 : 0.32), value: away)
+    }
 }
 
 // 마을 위의 버튼에 지금 마을의 빛을 알려 준다(petSun). 1분마다 다시 보고, 날씨가 바뀌면 서서히 옮겨 간다.
@@ -371,6 +385,7 @@ final class VillageSCNView: SCNView {
             }
         }
         world?.tell { ($0.way, $0.spin) = (way, spin) }
+        host.stroll(way != .zero)
         stir()
     }
 

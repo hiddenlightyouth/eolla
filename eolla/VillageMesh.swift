@@ -126,7 +126,7 @@ nonisolated struct VillageVertex: Sendable {
     private(set) var frame: Frame
     private(set) var coat: Coat
 
-    // bend는 바람에 흔들리는 정도(x)와 빛이 비쳐 드는 잎인지(y)다. 땅에서는 물에 잠긴 정도(x)다.
+    // bend는 바람에 흔들리는 정도(x)와 빛이 비쳐 드는 잎인지(y)다. 땅에서는 물에 잠긴 정도(x)고, 큰 집에서는 조각의 번호(x, 음수)다.
     init(_ place: SIMD3<Float>, normal: SIMD3<Float>, shade: SIMD4<Float>, coord: SIMD2<Float>, bend: SIMD2<Float> = .zero, tone: VillageTone, up: Bool, open: Float, seed: Float) {
         frame = Frame(place: (place.x, place.y, place.z), normal: VillageBuffer.small(normal), coord: (coord.x, coord.y), bend: (VillageBuffer.half(bend.x), VillageBuffer.half(bend.y)))
         coat = Coat(shade: Self.pack(shade), trait: SIMD4(tone.rawValue, up ? 1 : 0, Self.byte(open), Self.byte(seed)))
@@ -245,6 +245,9 @@ nonisolated struct VillageMesh: Sendable {
     mutating func sway(_ amount: Float, from low: Float = 0, over height: Float, leaf: Float = 0) {
         for index in vertices.indices { vertices[index].bend(SIMD2(amount * pow(max(0, min(1.4, (vertices[index].place.y - low) / height)), 1.3), leaf)) }
     }
+
+    // 큰 집의 어느 조각인지 적는다(VillageHome.Piece). 흔들리지 않는 도형이라 흔들림 자리에 음수로 싣는다. 셰이더가 읽고 카메라를 막는 조각만 비운다.
+    mutating func mark(_ piece: VillageHome.Piece) { for index in vertices.indices { vertices[index].bend(SIMD2(-Float(piece.rawValue), 0)) } }
 
     // 상자 하나. at은 가운데, turn은 가운데를 축으로 돌리는 회전이다. 가려질 면은 skip으로 뺀다(축 순서 x, y, z의 양수와 음수: 1, 2, 4, 8, 16, 32).
     mutating func box(at: SIMD3<Float>, size: SIMD3<Float>, paint: Paint, turn: simd_quatf? = nil, skip: Int = 0, seed: Float? = nil, foot: Float = 1, open: Float = 1) {

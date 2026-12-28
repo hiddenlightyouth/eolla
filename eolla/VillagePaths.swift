@@ -59,6 +59,8 @@ nonisolated struct VillagePaths: Sendable {
         for at in 0..<size * size {
             let center = Self.spot(at), i = at % size, k = at / size
             guard i > 4, k > 4, i < size - 5, k < size - 5 else { continue }
+            // 이웃은 큰 집에 들어가지 않는다. 안에 남은 펫은 걸어 나온다.
+            if VillageHome.covers(V3(center.x, VillageHome.center.y, center.y)) { continue }
             let around = [at - 1, at + 1, at - size, at + size]
             switch ground[at] {
             case .land:

@@ -75,13 +75,14 @@ nonisolated struct VillageTerrain: Sendable {
     // 풍차가 선 언덕 꼭대기.
     static let mill = SIMD2<Float>(22, -19)
 
-    // 길. 광장에서 부두, 꽃밭, 풍차, 숲, 언덕으로 이어진다(블록 좌표).
+    // 길. 광장에서 부두, 꽃밭, 풍차, 숲, 언덕, 큰 집의 문으로 이어진다(블록 좌표). 언덕으로 가는 길은 큰 집을 동쪽으로 돌아간다.
     static let trails: [[SIMD2<Float>]] = [
         [SIMD2(0, 6), SIMD2(0.2, 10), SIMD2(1.6, 16), SIMD2(2.6, 23), SIMD2(4.5, 30), SIMD2(4.5, 34)],
         [SIMD2(6, 0.8), SIMD2(12, 0.8), SIMD2(18, 1.6), SIMD2(24, 4.8), SIMD2(30.5, 9)],
         [SIMD2(20.4, 2.8), SIMD2(23.6, -2.4), SIMD2(23.6, -8), SIMD2(21.5, -14.4)],
         [SIMD2(-6, 1.2), SIMD2(-11, 1.4), SIMD2(-17, 2.8), SIMD2(-23, 4), SIMD2(-28.8, 5.4)],
-        [SIMD2(3, -6), SIMD2(6.4, -10.6), SIMD2(7.4, -17), SIMD2(5, -24.6), SIMD2(-1.5, -28), SIMD2(-8, -28.4)]
+        [SIMD2(7, -3), SIMD2(11.4, -7.4), SIMD2(11.8, -17), SIMD2(7.6, -22.4), SIMD2(-1, -23.4), SIMD2(-8, -27.4)],
+        [SIMD2(0, -6), SIMD2(0, -9)]
     ]
     // 시냇물. 연못에서 나와 숲길의 다리 밑을 지나 서쪽 바다로 간다.
     static let stream: [SIMD2<Float>] = [SIMD2(-23.5, -10.5), SIMD2(-26.6, -7.4), SIMD2(-25.4, -3), SIMD2(-22.8, 0.6), SIMD2(-22.9, 5), SIMD2(-25.2, 9.6), SIMD2(-29.8, 12.6), SIMD2(-39, 15)]
@@ -121,8 +122,8 @@ nonisolated struct VillageTerrain: Sendable {
 
     static func ease(_ x: Float) -> Float { let u = min(1, max(0, x)); return u * u * (3 - 2 * u) }
 
-    // 집이 서는 자리. 둘레를 고르게 둔다.
-    private static let flats: [SIMD3<Float>] = [SIMD3(-15, -4.4, 6), SIMD3(17, -4.6, 6), SIMD3(-15.5, 13, 6), SIMD3(15.5, 11.5, 6), SIMD3(0, -19, 7), SIMD3(27, 2, 4), SIMD3(13, 26, 6)]
+    // 큰 집, 마을 나무, 벌집이 서는 자리. 둘레를 고르게 둔다.
+    private static let flats: [SIMD3<Float>] = [SIMD3(0, -14.5, 11), SIMD3(0, -26.5, 6), SIMD3(27, 2, 4)]
 
     // 한 자리의 높이와 겉. 물길은 아직 파지 않았다.
     private static func shape(_ u: Float, _ v: Float) -> (level: Float, kind: Kind) {

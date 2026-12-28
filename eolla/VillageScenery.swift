@@ -28,6 +28,7 @@ nonisolated final class VillageScenery: @unchecked Sendable {
             }
         }
         for mesh in plan.props { add(mesh, shade.solid, shadow: true) }
+        add(plan.home, shade.solid, shadow: true)
         for mesh in plan.plants { add(mesh, shade.plant, shadow: false) }
         add(plan.glow, shade.glow, shadow: false)
         add(plan.isles, shade.wall, shadow: false)

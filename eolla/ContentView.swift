@@ -70,22 +70,24 @@ struct ContentView: View {
                 // 네 모서리의 글과 버튼은 예전 자리 그대로 마을 위에 띄운다(사용자 요청, 2026-12-27). 글 묶음은 상자로 받치지 않고 외곽선(petOutline)으로 읽히게 한다. 버튼은 흰 알약이다(PetPill, 사용자 요청 2026-12-28).
                 ZStack(alignment: .bottomLeading) {
                     VillageView(paused: covered)
-                    introduction.frame(width: 320).villageCover("care").padding(.leading, Self.margin).padding(.bottom, 48)
+                    introduction.frame(width: 320).villageCover("care").villageCorner().padding(.leading, Self.margin).padding(.bottom, 48)
                 }
+                // 걷는 동안에는 네 묶음을 모두 비우고 멈춰 서면 다시 보인다(villageCorner, 사용자 요청 2026-12-28).
                 // 함께한 시간, 이름, 상태는 왼쪽 위에 둔다. 이름이 화면에서 가장 큰 글자다(사용자 결정, 2026-11-14).
                 .overlay(alignment: .top) {
                     PetTopCorners(limit: 420, gap: 24) {
                         identity.villageCover("identity").padding(.top, 14).petPlate(in: Self.plate, reach: CGSize(width: 18, height: 8))
                         header.villageCover("header")
                     }
+                    .villageCorner()
                     .padding(.horizontal, Self.margin).padding(.top, 20)
                 }
-                .overlay(alignment: .bottomTrailing) { links }
+                .overlay(alignment: .bottomTrailing) { links.villageCorner() }
                 // 새 알은 분수 위에 놓이고 그 위에 팻말이 뜬다(VillageNest, 사용자 요청 2026-12-28). 알이 화면 밖에 있을 때만 창 끝에 작은 표시를 띄운다.
                 .overlay { if store.doorEgg != nil, store.hasRoom, !covered { VillageEggMark(margin: Self.margin).transition(.opacity) } }
                 // 처음에만 뜨는 조작 안내. 펫이 가운데 아래에 있으므로 겹치지 않게 오른쪽 아래의 링크 위에 둔다.
                 .overlay(alignment: .bottomTrailing) {
-                    VillageHint(hasOthers: store.allPets.count > 1).villageCover("hint").padding(.trailing, Self.margin).padding(.bottom, 66)
+                    VillageHint(hasOthers: store.allPets.count > 1).villageCover("hint").villageCorner().padding(.trailing, Self.margin).padding(.bottom, 66)
                 }
                 .foregroundStyle(.white)
                 .modifier(VillageSunlight(look: VillageLook(store.weather), calm: store.reducedMotion))

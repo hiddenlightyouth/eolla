@@ -152,7 +152,7 @@ nonisolated struct VillageLight: Equatable, Sendable {
 
 extension SCNLight {
     // 선형 값으로 된 빛을 넣는다. 세기는 1이 1000이다.
-    fileprivate nonisolated func shine(_ value: SIMD3<Float>) {
+    nonisolated func shine(_ value: SIMD3<Float>) {
         let top = max(0.0001, simd_reduce_max(value))
         color = VillageLight.color(VillageColor.screen(value / top))
         intensity = CGFloat(top * 1000)
@@ -240,12 +240,14 @@ nonisolated final class VillageStudio: @unchecked Sendable {
     }
 
     // 해를 따라 빛깔이 조금 물들고, 밤과 흐린 날에는 약해진다. 아래에서 되비치는 빛은 늘 따뜻하다.
-    func apply(_ light: VillageLight) {
+    // 큰 집 안(home)에서는 해가 들지 않는 만큼 방의 따뜻한 불빛으로 더 비춘다.
+    func apply(_ light: VillageLight, home: Float = 0) {
         let night = light.stars, tone = VillageColor.mix(SIMD3(1, 1, 1), VillageColor.linear(light.beam), 0.6 - 0.5 * night)
         func level(_ day: Float, _ dark: Float) -> Float { (day + (dark - day) * night) * (1 - light.veil * 0.3) }
-        key.shine(tone * level(0.24, 0.13))
-        side.shine(tone * level(0.16, 0.09))
-        bounce.shine(SIMD3(1, 0.78, 0.52) * level(0.2, 0.1))
+        let warm = VillageColor.mix(SIMD3(1, 0.97, 0.9), SIMD3(1, 0.8, 0.56), light.lamps)
+        key.shine(VillageColor.mix(tone * level(0.24, 0.13), warm * 0.62, home))
+        side.shine(VillageColor.mix(tone * level(0.16, 0.09), warm * 0.4, home))
+        bounce.shine(SIMD3(1, 0.78, 0.52) * (level(0.2, 0.1) * (1 - home) + 0.24 * home))
     }
 
     // 카메라가 보는 쪽(VillageWorld.turn)에 맞춘다.

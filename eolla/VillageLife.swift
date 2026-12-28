@@ -412,7 +412,7 @@ nonisolated final class VillageLife: @unchecked Sendable {
         for item in motes { item.motes.shine = item.kind == .fireflies ? V3(1, 1, 1) : lit }
     }
 
-    func step(_ now: Double, dt: Float, eye: V3, hero: V3) {
+    func step(_ now: Double, dt: Float, eye: V3, hero: V3, home: Float = 0) {
         let clock = Float(now.truncatingRemainder(dividingBy: 3600)), rate = first ? 1 : 1 - exp(-dt / 0.8)
         shown.bugs += (goal.bugs - shown.bugs) * rate
         shown.night += (goal.night - shown.night) * rate
@@ -428,7 +428,7 @@ nonisolated final class VillageLife: @unchecked Sendable {
             case .fountain, .spray: 1
             }
             motes[index].motes.show(calm ? 0 : amount, dt: first ? 0 : dt)
-            motes[index].motes.step(now, eye: eye)
+            motes[index].motes.step(now, eye: eye, home: home)
         }
         if calm {
             guard !hushed else { return }

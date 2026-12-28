@@ -47,19 +47,23 @@ extension VillageFolk {
 }
 
 // 종마다 다른 빠르기(초당 칸). 걷기, 달리기, 헤엄, 빠른 헤엄이다. 새도 마을에서는 날지 않고 걷고 달린다.
-// 마을에서 서로 견준 몸의 크기(1이면 모델 그대로, 고양이가 기준이다). 모델은 어느 종이나 비슷한 키로 그려져 있어, 나란히 서면 참새와 바다코끼리가 같은 크기로 보인다.
-// 실제 비율 그대로면 참새는 보이지 않고 바다코끼리는 화면을 다 덮으므로, 크고 작은 차례를 지키며 차이를 줄였다. 자라는 비율이 달라지지 않게 단계마다 같은 값을 쓴다.
+// 마을에서 서로 견준 몸의 크기. 모델은 어느 종이나 비슷한 키로 그려져 있어, 그대로 세우면 참새와 바다코끼리가 같은 크기로 보인다.
+// 고양이(1)에 견준 실제 몸길이와 키의 비율이다(사용자 요청, 2026-12-29). 도마뱀붙이는 너무 작아 보이지 않으므로 조금 키우고(실제 0.27), 바다코끼리는 큰 집의 문을 지나도록 줄였다(실제 5.6).
+// 자라는 비율이 달라지지 않게 단계마다 같은 값을 쓴다.
 nonisolated enum VillageSize {
+    // 고양이 한 마리가 집과 문과 맥북 옆에서 고양이만 해 보이는 크기. 모든 종이 이 위에서 줄거나 커진다.
+    static let base: Float = 0.72
     private static let kinds: [String: Float] = [
-        "sparrow": 0.6, "owl": 0.85, "seagull": 0.8, "eagle": 1.1,
-        "gecko": 0.55, "frilled": 0.85,
-        "russianblue": 0.92, "ragdoll": 1.08,
-        "pomeranian": 0.8, "bichon": 0.95, "poodle": 1, "corgi": 1.1, "chowchow": 1.3, "nureong": 1.4, "baekgu": 1.4, "spotty": 1.35,
-        "tortoise": 1, "hawksbill": 1.15, "coral": 1.25, "forest": 1.35,
-        "spotted": 1.5, "harp": 1.55, "walrus": 1.85
+        "sparrow": 0.5, "owl": 0.92, "seagull": 0.95, "eagle": 1.5,
+        "gecko": 0.36, "frilled": 0.75,
+        "russianblue": 0.9, "persian": 1.07, "ragdoll": 1.15, "mainecoon": 1.03,
+        "pomeranian": 0.68, "bichon": 0.9, "poodle": 0.95, "corgi": 1.15, "chowchow": 1.6, "nureong": 1.95, "baekgu": 1.95, "spotty": 1.9,
+        "tortoise": 0.8, "hawksbill": 1.6, "coral": 1.75, "forest": 2,
+        "spotted": 2.5, "harp": 2.9, "walrus": 3.4
     ]
-    // 알은 무엇이 나올지 드러나지 않게 모두 같다. 표에 없는 새 종은 모델 그대로 선다.
-    static func scale(_ folk: VillageFolk) -> Float { folk.isEgg ? 1 : kinds[folk.species] ?? 1 }
+    // 알은 무엇이 나올지 드러나지 않게 모두 같다. 표에 없는 새 종은 고양이와 같은 비율로 선다.
+    static func ratio(_ folk: VillageFolk) -> Float { folk.isEgg ? 1 : kinds[folk.species] ?? 1 }
+    static func scale(_ folk: VillageFolk) -> Float { base * ratio(folk) }
 }
 
 nonisolated struct VillagePace: Sendable {
@@ -86,7 +90,7 @@ nonisolated struct VillagePace: Sendable {
         case .toddle: (walk, run, swim, dash) = (11, 31, 10, 16)
         case .egg: (walk, run, swim, dash) = (12, 16, 8, 10)
         }
-        let size = (stage == "baby" ? 0.78 : stage == "little" ? 0.9 : 1) * pow(scale, 0.35)
+        let size = (stage == "baby" ? 0.78 : stage == "little" ? 0.9 : 1) * 0.94 * pow(scale / VillageSize.base, 0.3)
         walk *= size
         run *= size
         swim *= size

@@ -16,6 +16,8 @@ final class VillageHost: ObservableObject {
     @Published var pointed = false
     // 정해 둔 시각(디버그 창). nil이면 이 Mac의 시각이다.
     @Published var hour: Float? { didSet { sync() } }
+    // 걷는 동안인지. 네 모서리의 글과 버튼을 비워 마을만 보이게 한다(villageCorner, 사용자 요청 2026-12-28).
+    @Published private(set) var strolling = false
 
     private weak var store: PetStore?
     // 마을을 그리는 뷰의 틀. 창을 닫을 때 뷰까지 버리게 한다.
@@ -54,7 +56,11 @@ final class VillageHost: ObservableObject {
     // 새 알의 팻말을 그린 모습. 투명도 줄이기나 대비 증가를 켜면 색이 달라진다(PetGround.plate).
     var plated = false { didSet { if plated != oldValue { sync() } } }
     private var signed: Bool?
+    // 큰 집의 진열대에 마지막으로 올린 아이템.
+    private var goods: [VillageGoods.Owned]?
     private var meal: Int?
+    // 멈춰 선 뒤 모서리가 돌아올 때까지의 기다림.
+    private var pause: DispatchWorkItem?
     private var walked = false
 
     // MARK: 짓고 허물기
@@ -84,6 +90,7 @@ final class VillageHost: ObservableObject {
         told = nil
         clothes = nil
         signed = nil
+        goods = nil
         // 열기 전에 먹기 시작한 것은 다시 차리지 않는다.
         meal = store?.meal?.id
         walked = false
@@ -92,6 +99,7 @@ final class VillageHost: ObservableObject {
         }
         world = next
         cover()
+        next.post(.laptop(VillageGoods.laptop()))
         sync()
     }
 
@@ -106,6 +114,9 @@ final class VillageHost: ObservableObject {
         shown = false
         pointed = false
         frame?.show(nil)
+        // 뷰를 버리며 키를 놓았다. 다시 열 때는 처음부터 모서리가 보인다.
+        pause?.cancel()
+        if strolling { linger() }
     }
 
     // MARK: 저장소에서 마을로
@@ -133,6 +144,7 @@ final class VillageHost: ObservableObject {
             onChange?()
         }
         dress(world, store)
+        furnish(world, store)
         if store.meal?.id != meal {
             meal = store.meal?.id
             // 다른 화면이 덮고 있거나 창이 보이지 않는 동안 먹은 것은 돌아왔을 때 다시 차리지 않는다.
@@ -148,8 +160,32 @@ final class VillageHost: ObservableObject {
         onChange?()
     }
     private func cover() {
-        let all = covers.values.filter { !$0.isEmpty }
+        // 비워 둔 모서리 뒤의 이름표는 거두지 않는다. 화면 끝의 새 알 표시는 걷는 동안에도 남아 있다.
+        let all = covers.filter { !$0.value.isEmpty && (!strolling || $0.key == "egg") }.map(\.value)
         world?.tell { $0.covers = all }
+    }
+
+    // 걷기 시작하면 바로 모서리를 비우고, 멈춰 서서 잠깐 지나면 다시 보인다. 키를 톡톡 두드려 걷는 동안에는 깜빡이지 않는다.
+    // VoiceOver나 스위치 제어를 쓰면 비우지 않는다. 읽거나 고르던 버튼이 사라지면 안 된다.
+    static let pauseSeconds = 0.6
+    func stroll(_ walking: Bool) {
+        pause?.cancel()
+        pause = nil
+        if walking {
+            guard !strolling, !NSWorkspace.shared.isVoiceOverEnabled, !NSWorkspace.shared.isSwitchControlEnabled else { return }
+            strolling = true
+            cover()
+        } else if strolling {
+            let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.linger() } }
+            pause = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.pauseSeconds, execute: work)
+        }
+    }
+    private func linger() {
+        pause = nil
+        strolling = false
+        cover()
+        onChange?()
     }
 
     // 치장은 지금 데리고 있는 펫만 한다(PetStore.sceneOutfits). 자세마다 목과 머리 자리가 달라 따로 맞춘다(PetOutfits.fitsPose).
@@ -172,6 +208,15 @@ final class VillageHost: ObservableObject {
             }
         }
         world.post(.wear(wears, rise: rise, model: next.model))
+        onChange?()
+    }
+
+    // 큰 집의 진열대를 내 아이템과 맞춘다. 받거나 쓰거나 숨기면 바로 바뀐다.
+    private func furnish(_ world: VillageWorld, _ store: PetStore) {
+        let next = VillageGoods.owned(store)
+        guard next != goods else { return }
+        goods = next
+        world.post(.furnish(VillageGoods.make(next, definition: store.consumableDefinition), none: String(localized: "아이템이 없어요")))
         onChange?()
     }
 

@@ -27,7 +27,7 @@ nonisolated final class VillageNest: @unchecked Sendable {
     // 알의 몸 가운데와 머리 끝.
     var middle: V3 { Self.seat + V3(0, tall * 0.55, 0) }
     var head: V3 { Self.seat + V3(0, tall + 2, 0) }
-    private var tall: Float { body?.cast.height ?? 13 }
+    private var tall: Float { (body?.cast.height ?? 13) * VillageSize.base }
 
     // 둥지와 알, 화면에 붙는 팻말.
     let node = SCNNode()
@@ -52,6 +52,7 @@ nonisolated final class VillageNest: @unchecked Sendable {
         let straw = SCNNode(geometry: Self.straw().geometry(shade.solid))
         node.simdPosition = Self.base
         egg.simdPosition = Self.seat - Self.base
+        egg.simdScale = V3(repeating: VillageSize.base)
         node.addChildNode(straw)
         node.addChildNode(egg)
         node.isHidden = true

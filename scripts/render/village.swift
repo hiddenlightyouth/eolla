@@ -4,7 +4,7 @@ import SceneKit
 import SwiftUI
 
 // 마을이 보이는 관리 창 첫 화면을 PNG로. 인자: 출력 PNG. 나머지는 환경 변수로 준다.
-// PET=corgi/grown(종과 단계) NAME=모찌 COUNT=15(펫 수) HOUR=11 WEATHER=rain(rain, snow, cold, hot) SIZE=1280x720 WAIT=1(그리기 전에 마을을 움직여 둘 초) READY=1(깨어날 알)
+// PET=corgi/grown(종과 단계) NAME=모찌 COUNT=15(펫 수) HOUR=11 WEATHER=rain(rain, snow, cold, hot) SIZE=1280x720 WAIT=1(그리기 전에 마을을 움직여 둘 초) READY=1(깨어날 알) GOODS=1(큰 집의 진열대에 놓일 아이템을 모두 가진 채)
 @main
 struct VillagePicture {
     @MainActor static func main() {
@@ -35,6 +35,10 @@ struct VillagePicture {
         store.habitat.current = pet(lead[0], PetStage(rawValue: lead.count > 1 ? lead[1] : "grown") ?? .grown, 0)
         if let name = given["NAME"] { store.habitat.current?.name = name }
         store.habitat.collection = (1..<max(1, Int(given["COUNT"] ?? "15") ?? 15)).map { pet(all[($0 * 5 + 3) % all.count].id, .grown, $0) }
+        if given["GOODS"] != nil {
+            store.habitat.outfits = PetOutfits.all.map { PetOwnedOutfit(id: "o" + $0.id, item: $0.id, receivedAt: Date(), expiresAt: nil, source: "gift") }
+            store.habitat.consumables = store.consumableDefinitions.map { PetOwnedConsumable(id: "c" + $0.id, item: $0.id, count: 2, receivedAt: Date(), expiresAt: nil, source: "gift") }
+        }
         store.habitat.preferences.guideSeen = true
         #if DEBUG
         if let weather = given["WEATHER"] { store.debugWeather(PetWeather(rawValue: weather)) }

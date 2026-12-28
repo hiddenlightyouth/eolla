@@ -183,10 +183,10 @@ nonisolated final class VillageSparks: @unchecked Sendable {
         if let shape = shapes[kind] { sparks[index].node.geometry = shape }
     }
 
-    func burst(at point: V3, count: Int = 14, reach: Float = 26) {
+    func burst(at point: V3, count: Int = 14, reach: Float = 26, scale: Float = 1) {
         for index in 0..<count {
             let a = Float(index) / Float(count) * 2 * .pi, up = 0.4 + Float(index % 3) * 0.35
-            emit(.star, at: point, speed: V3(cos(a) * reach, up * reach * 1.5, sin(a) * reach), size: 2.6 + Float(index % 3) * 0.8, life: 0.8 + Float(index % 4) * 0.12, pull: 46)
+            emit(.star, at: point, speed: V3(cos(a) * reach, up * reach * 1.5, sin(a) * reach) * scale, size: (2.6 + Float(index % 3) * 0.8) * scale, life: 0.8 + Float(index % 4) * 0.12, pull: 46 * scale)
         }
     }
 
