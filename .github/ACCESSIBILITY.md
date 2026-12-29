@@ -57,7 +57,7 @@ Walking around the village uses W, A, S, D or the arrow keys. It is just for fun
 
 ## Contrast and Transparency
 
-1. Text uses three colors with contrast ratios of about 15:1, 9:1 and 7:1 against the app background. Over the bright village, text is white with a dark outline and buttons are white capsules with dark text, and both keep at least 4.5:1. With Reduce Transparency or Increase Contrast on, the text sits on solid dark panels and the buttons get dark borders.
+1. Text uses three colors with contrast ratios of about 15:1, 9:1 and 7:1 against the app background. Over the bright village, text is white with a dark outline, pet names are white on dark plates, and buttons are white capsules with dark text, and all of them keep at least 4.5:1. The name of a pet hidden behind a house or a tree is fainter on purpose, about 3:1 in front of a bright wall. With Reduce Transparency or Increase Contrast on, the text and the names sit on solid dark panels and the buttons get dark borders.
 2. Screens such as Settings let the desktop show through. If you turn on Reduce Transparency or Increase Contrast in System Settings, they become solid.
 
 ## Motion
