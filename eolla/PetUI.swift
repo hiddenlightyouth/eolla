@@ -249,18 +249,25 @@ struct PetWindowFit: NSViewRepresentable {
 
         private func fit(moving: Bool) {
             // 테두리 없는 창(그림 도구 screens.swift)과 전체 화면은 건드리지 않는다.
-            guard let window, let screen = window.screen ?? NSScreen.main, window.styleMask.contains(.titled), !window.styleMask.contains(.fullScreen) else { return }
+            guard let window, let lowest = lowest(for: window) else { return }
+            onChange?(lowest.content)
+            // SwiftUI가 창의 가장 작은 크기를 바꾼 다음에 옮긴다. 먼저 줄이면 창이 다시 커진다.
+            if moving { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.place() } }
+        }
+
+        // 지금 화면에서 창의 가장 작은 높이. 내용만 잰 높이와 제목 막대까지 더한 높이다.
+        private func lowest(for window: NSWindow) -> (content: CGFloat, frame: CGFloat)? {
+            guard let screen = window.screen ?? NSScreen.main, window.styleMask.contains(.titled), !window.styleMask.contains(.fullScreen) else { return nil }
             // 창 높이에서 내용이 쓰지 못하는 몫(제목 막대, macOS 26에서 32).
             let extra = max(0, window.frame.height - window.contentLayoutRect.height)
-            let lowest = HabitatStyle.minHeight(in: screen.visibleFrame.height - extra)
-            onChange?(lowest)
-            // SwiftUI가 창의 가장 작은 크기를 바꾼 다음에 옮긴다. 먼저 줄이면 창이 다시 커진다.
-            if moving { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.place(lowest: lowest + extra) } }
+            let content = HabitatStyle.minHeight(in: screen.visibleFrame.height - extra)
+            return (content, content + extra)
         }
 
         // 아래가 Dock 뒤로 들어간 창만 줄이고 올린다.
-        private func place(lowest: CGFloat) {
-            guard let window, let room = (window.screen ?? NSScreen.main)?.visibleFrame, !window.styleMask.contains(.fullScreen),
+        // 모니터를 뽑으면 기다리는 0.05초 사이에 창이 다른 화면으로 넘어가므로 가장 작은 높이를 여기서 다시 잰다(EOLLA-406).
+        private func place() {
+            guard let window, let lowest = lowest(for: window)?.frame, let room = (window.screen ?? NSScreen.main)?.visibleFrame,
                   window.frame.minY < room.minY else { return }
             var frame = window.frame
             frame.size.height = max(lowest, min(frame.height, room.height))
