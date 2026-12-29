@@ -2,7 +2,12 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-29. 거북과 하프물범의 맥북을 같은 단계의 고양이만 하게 키웠다(`PetDeskPlan`, EOLLA-399). 저장 형식과 리소스는 그대로다. 까닭과 잰 값은 [pet-development.md](pet-development.md)의 "2026-12-28 거북과 하프물범의 맥북 크기"에 있다.
+> 마지막 갱신 2026-12-29. 1.2.1을 `main`에 올린 뒤 찾은 버그를 고쳤다(EOLLA-400에서 EOLLA-406). 저장 형식과 리소스는 그대로다. 까닭과 확인한 것은 [pet-development.md](pet-development.md)의 "2026-12-29 1.2.1 출시 전 버그 점검"에 있다.
+> 1. 책상: 움직임 줄이기에서 방향과 앞발을 맞춘다(`PetSceneController.faceDesk`). 쓰다듬는 동안 맥북도 멈춘다(`readKeys`). 누르거나 쓰다듬거나 메뉴를 연 동안에는 책상 자리로 걷지 않고 기다린다(`settleForDesk`). 배터리에서 졸면 초당 10장으로 그린다.
+> 2. 치장: 잠든 거북은 모자를 등딱지에 얹고 선글라스를 숨긴다(`PetOutfits.rest`, `hidden`). 목줄은 갈기에 덮이는 자리까지만 두른다(`collar`).
+> 3. 관리 창: 화면이 바뀐 뒤 창을 옮기는 순간에 가장 작은 높이를 다시 잰다(`PetWindowFit`).
+
+> 이전 갱신 2026-12-29. 거북과 하프물범의 맥북을 같은 단계의 고양이만 하게 키웠다(`PetDeskPlan`, EOLLA-399). 저장 형식과 리소스는 그대로다. 까닭과 잰 값은 [pet-development.md](pet-development.md)의 "2026-12-28 거북과 하프물범의 맥북 크기"에 있다.
 
 > 이전 갱신 2026-12-28. 책상을 펴면 거북만 반대쪽을 보던 것을 고쳤다(EOLLA-398). 거북은 거울상으로 뒤집지 않으므로 왼쪽을 볼 때 책상 노드(`PetDesk.side`)와 두 팔의 자리(`PetDeskPlan.flipped`)만 좌우를 바꾼다. 저장 형식과 리소스는 그대로다. 까닭과 잰 값은 [pet-development.md](pet-development.md)의 "2026-12-28 거북 책상 방향"에 있다.
 
@@ -256,7 +261,7 @@
 | `scripts/render/christmas-tree.py` | 이벤트 겨울 테마의 크리스마스 나무 그림(`Assets.xcassets/ChristmasTree.imageset`)을 만든다 |
 | `scripts/check-pet-hit-testing.swift` | 모든 모델(`PetSceneController.modelIDs`, 지금 260개)의 표면 판정, 투명 여백, 숨긴 모델, 효과와 먹이의 클릭 제외, 알의 부위, 들어 올리거나 자라는 순간의 머리 자리 검증 |
 | `scripts/fixtures/test-turtle.family.json` | 데이터만으로 새 종족이 들어오는지 확인하는 시험용 종족(앱에는 넣지 않음) |
-| `scripts/check-desk.swift` | 키보드에 반응하기 책상 검증 프로그램(앉은 몸 모두의 자리와 눈 가림, 치는 움직임, 도중에 바뀔 때 남는 것, 의자에서 내려오는지와 창 위로 잘리지 않는지, 돌아앉는 중의 꼬리, 펴는 동안 창 안에 있는지) |
+| `scripts/check-desk.swift` | 키보드에 반응하기 책상 검증 프로그램(앉은 몸 모두의 자리와 눈 가림, 치는 움직임, 도중에 바뀔 때 남는 것, 의자에서 내려오는지와 창 위로 잘리지 않는지, 돌아앉는 중의 꼬리, 펴는 동안 창 안에 있는지, 움직임 줄이기에서 방향과 앞발이 맞는지, 쓰다듬는 동안 치지 않는지) |
 | `scripts/check-desk-motion.swift` | 책상을 펴고, 치고, 쓰다듬고, 졸고, 접고, 먹고, 자는 상황을 이어 돌리며 부위와 책상이 한 프레임에 튀는지 재는 검증 프로그램(EOLLA-355) |
 | `scripts/check-pet-state.swift` | 별도 임시 저장소를 쓰는 성장, 저장, 먹이, 날씨 분류, 지운 장소 기록 정리 검증 프로그램 |
 | `LICENSE` | 저장소 라이선스. 보기만 허용하고 모든 권리를 보유한다(사용자 결정, 2026-12-21, EOLLA-352). Pretendard는 원래 라이선스(OFL)를 따른다 |

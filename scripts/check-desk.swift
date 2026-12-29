@@ -18,6 +18,8 @@ struct DeskCheck {
         tails()
         sides()
         opening()
+        still()
+        petted()
         print("Passed: desk plans, typing motion, desk scenes")
     }
 
@@ -574,6 +576,56 @@ struct DeskCheck {
             let half = Float(PetSceneController.viewScale(pet.model)) * 220 / 180
             precondition(most[i] > 0 && most[i] < half, "\(pet.model) \(pet.name) 책상을 펴는 동안 창 밖 \(most[i] - half)")
         }
+    }
+
+    // 움직임 줄이기에서 다시 그려도 방향이 그대로인지, 책상 앞에서 갈아입어도 앞발이 자판에 있는지(EOLLA-400).
+    static func still() {
+        for model in ["turtle-grown-hawksbill", "turtle-grown-tortoise", "cat-grown-cheese", "dog-grown-bichon"] {
+            func show(_ c: PetSceneController) {
+                c.keyCounter = { 0 }
+                c.update(modelID: model, color: color(model), mood: .idle, reduced: true, work: .desk)
+            }
+            func turn(_ c: PetSceneController) -> CGFloat { find(PetDesk.nodeName, in: c.scene.rootNode)?.parent?.eulerAngles.y ?? .nan }
+            func paws(_ c: PetSceneController) -> [SIMD3<Float>] {
+                find("armL", in: c.scene.rootNode)?.parent?.childNodes.filter { $0.name == nil && $0.geometry != nil }.map(\.simdPosition) ?? []
+            }
+            let once = PetSceneController()
+            show(once)
+            let before = turn(once)
+            show(once)
+            precondition(abs(turn(once) - before) < 0.001, "\(model) 다시 그리면 \(before)에서 \(turn(once))로 돌아감")
+            for item in PetOutfits.all {
+                let worn = [PetWornOutfit(item: item.id, size: item.size)]
+                let late = PetSceneController(), early = PetSceneController()
+                show(late)
+                late.dress(worn)
+                early.dress(worn)
+                show(early)
+                precondition(abs(turn(late) - turn(early)) < 0.001, "\(model) \(item.id) 갈아입은 뒤 방향 \(turn(late))")
+                let far = zip(paws(late), paws(early)).map { simd_distance($0, $1) }.max() ?? 0
+                precondition(paws(late).count == paws(early).count && far < 0.05, "\(model) \(item.id) 갈아입은 뒤 앞발이 \(far)칸 벗어남")
+            }
+        }
+    }
+
+    // 쓰다듬는 동안에는 키를 눌러도 치지 않고, 손을 뗀 뒤에도 그사이 누른 키를 몰아 치지 않는다(EOLLA-402).
+    static func petted() {
+        let model = "cat-grown-cheese", c = PetSceneController()
+        var count: UInt32 = 0
+        c.keyCounter = { count }
+        c.roams = true
+        func show(_ petting: Bool) { c.update(modelID: model, color: color(model), mood: .idle, reduced: false, work: .desk, petting: petting) }
+        show(false)
+        run(1.5, [])
+        show(true)
+        for _ in 0..<6 { count += 1; run(0.15, []) }
+        precondition(c.deskPhase.age > 0.9, "쓰다듬는 동안 침 \(c.deskPhase.age)")
+        show(false)
+        run(0.5, [])
+        precondition(c.deskPhase.age > 1.4, "손을 뗀 뒤 밀린 키를 침 \(c.deskPhase.age)")
+        count += 1
+        run(0.3, [])
+        precondition(c.deskPhase.age < 0.4, "손을 뗀 뒤 누른 키를 안 침 \(c.deskPhase.age)")
     }
 
     static func color(_ model: String) -> String {

@@ -1031,8 +1031,9 @@ final class PetSceneController {
         // 치는 손은 0.1초 안에 내려갔다 올라오므로 쉬는 박자보다 많이 그린다(EOLLA-250). 타자는 몇 시간씩 이어질 수 있어
         // 배터리에서는 줄인다. 120Hz 화면은 고르게 나뉘는 40장, 60Hz 화면은 40장이 고르지 않게 끊기므로 30장이다.
         let tapping = power == .plugged ? 60 : displayRate % 40 == 0 ? 40 : 30
+        // 배터리에서 졸 때는 책상이 있어도 쉬는 박자(10장)가 앞선다(EOLLA-403).
         let desired = switch power {
-        case _ where waiting: 15
+        case _ where waiting && !resting: 15
         case .plugged: resting ? 15 : lively ? move : deskActive ? min(move, tapping) : roams ? 30 : 60
         case .battery: resting ? 10 : lively ? move : deskActive ? min(move, tapping) : roams ? 24 : 60
         case .saver: resting ? 10 : lively || deskActive ? min(move, 30) : roams ? 15 : 30
@@ -2658,6 +2659,8 @@ final class PetSceneController {
         if !working { deskWaits = false }
         if working, desk == nil { takeOutDesk(reduced: reduced) } else if !working, desk != nil { putAwayDesk(animated: !reduced, quick: mood == .asleep) }
         else if dozed != (liveWork == .dozing) { desk?.shine(dozed, seconds: dozed ? 0.2 : 0.8) }
+        // 움직임 줄이기에서는 위에서 앉은 방향으로 맞춘 몸을 다시 책상 쪽으로 돌린다. 아래 guard 뒤에서만 돌렸을 때는 다음 갱신에 17도에서 29도 돌아갔다(EOLLA-400).
+        if !driving, desk != nil { faceDesk() }
         let eggPhase = modelID == "egg" ? (egg ?? .calm) : nil
         guard previousMood != mood || previousReduced != reduced || previousEgg != eggPhase || previousWork != liveWork || arriving || switching else { return }
         let fresh = previousMood != mood
@@ -2667,10 +2670,7 @@ final class PetSceneController {
         previousEgg = eggPhase
         animate(mood, reduced: reduced, fresh: fresh)
         if reduced, let desk {
-            // 책상 앞에서는 프레임 구동과 같은 만큼만 돌아앉는다. 다 돌아앉으면 거북의 넓은 책상이 창 오른쪽에서 잘렸다.
-            yaw = workSide * modelYaw * Self.workTurn
-            turn.eulerAngles.y = yaw
-            mirrorForYaw()
+            faceDesk()
             applyDesk(PetDeskMotion.still(deskMotion?.plan ?? desk.plan))
         }
         // 들림 자세(-hold)가 없는 거북과 물범은 걷던 모델 그대로 들리므로 여기서 머리를 맞춘다. 전에는 자세만 한 프레임에 되돌려,
@@ -2701,7 +2701,22 @@ final class PetSceneController {
         outfits = list
         dressHead()
         // 몸통 아이템을 입거나 벗어 앞으로 나온 정도가 달라지면 책상을 다시 맞춘다.
-        if let desk, let plan = deskPlan(), plan != desk.plan { removeDesk(); takeOutDesk(reduced: !driving, instant: true) }
+        if let desk, let plan = deskPlan(), plan != desk.plan {
+            removeDesk()
+            takeOutDesk(reduced: !driving, instant: true)
+            // 프레임 구동이 없으면 앞발을 새 자판에 올려 줄 곳이 없다(EOLLA-400).
+            if !driving, let plan = deskMotion?.plan {
+                faceDesk()
+                applyDesk(PetDeskMotion.still(plan))
+            }
+        }
+    }
+
+    // 프레임 구동 없이 책상 쪽으로 돌아앉는다. 프레임 구동과 같은 만큼만 돈다. 다 돌아앉으면 거북의 넓은 책상이 창 오른쪽에서 잘렸다.
+    private func faceDesk() {
+        yaw = workSide * modelYaw * Self.workTurn
+        turn.eulerAngles.y = yaw
+        mirrorForYaw()
     }
 
     // 머리에 붙은 아이템을 모두 떼고 지금 아이템들을 앉은 모델 기준으로 만들어 붙인다. 도감 그림자와 알은 입지 않는다.
@@ -2720,9 +2735,9 @@ final class PetSceneController {
         guard !silhouette, !id.isEmpty, id != "egg", let base = Self.model(Self.baseID(id)) else { return }
         let pose = Self.model(id) ?? base
         for worn in outfits {
-            guard let outfit = PetOutfits.find(worn.item), !PetOutfits.hidden(outfit, pose: id), let parent = parts[outfit.part] else { continue }
+            guard let outfit = PetOutfits.find(worn.item), !PetOutfits.hidden(outfit, pose: pose), let parent = parts[outfit.part] else { continue }
             let model = PetOutfits.fitsPose(outfit, pose: pose) ? pose : base
-            guard let made = PetOutfits.node(outfit, base: model, size: worn.size) else { continue }
+            guard let made = PetOutfits.node(outfit, base: model, size: worn.size, shell: pose) else { continue }
             parent.addChildNode(made.node)
             if roams, outfit.part == "head" {
                 made.node.enumerateHierarchy { node, _ in
@@ -5203,6 +5218,8 @@ final class PetSceneController {
         defer { lastKeyCount = count }
         guard let last = lastKeyCount else { return }
         if count != last, liveWork == .dozing { onDeskWake?() }
+        // 쓰다듬는 동안은 손이 멈춰 있으므로 맥북도 멈춘다. 그사이 누른 키는 버려 손을 뗀 뒤에 몰아 치지 않는다(EOLLA-402).
+        guard !livePetting else { deskKeys = PetDeskKeys(); return }
         let ready = deskKeys.tick(Int(min(4, count &- last)), at: now)
         if deskKeys.held { deskMotion?.hold(at: now) }
         guard ready, deskMotion?.strike(at: now) == true else { return }
