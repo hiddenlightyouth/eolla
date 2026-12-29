@@ -2671,7 +2671,7 @@ final class PetSceneController {
             yaw = workSide * modelYaw * Self.workTurn
             turn.eulerAngles.y = yaw
             mirrorForYaw()
-            applyDesk(PetDeskMotion.still(desk.plan))
+            applyDesk(PetDeskMotion.still(deskMotion?.plan ?? desk.plan))
         }
         // 들림 자세(-hold)가 없는 거북과 물범은 걷던 모델 그대로 들리므로 여기서 머리를 맞춘다. 전에는 자세만 한 프레임에 되돌려,
         // 떠서 헤엄치던 바다거북이 들리는 순간 바닥 높이로 3칸 툭 떨어졌다(EOLLA-392).
@@ -5087,22 +5087,28 @@ final class PetSceneController {
     }
 
     // 몸이 책상 쪽을 보고 있는지. 정면을 넘어 반대쪽으로 도는 중이면 거울상이 곧 바뀐다.
-    private var facesDesk: Bool { mirrorSide == workSide && yaw * workSide >= 0 }
+    private var facesDesk: Bool { (!mirrors || mirrorSide == workSide) && yaw * workSide >= 0 }
 
     // instant면 연출 없이 바로 편다(아이템을 갈아입어 다시 맞출 때).
     private func takeOutDesk(reduced: Bool, instant: Bool = false) {
         guard let plan = deskPlan() else { return }
         updateFacing()
-        // 거북은 거울상으로 뒤집지 않으므로(mirrors) 비틀어 놓은 책상에 맞는 한쪽으로만 앉는다.
-        workSide = facing >= 0 || !mirrors ? 1 : -1
+        workSide = facing >= 0 ? 1 : -1
         // 반대쪽을 보고 있거나 반대쪽으로 도는 중이면 돌아앉은 뒤에 편다. 먼저 펴면 정면을 지나는 프레임에 책상과 두 팔이 반대쪽으로 튀었다.
-        deskWaits = driving && !reduced && !instant && mirrors && !facesDesk
+        deskWaits = driving && !reduced && !instant && !facesDesk
         if deskWaits { return }
         let item = PetDesk(plan: plan), now = CACurrentMediaTime()
+        // 거북은 몸을 거울상으로 뒤집지 않으므로(mirrors) 왼쪽을 볼 때 책상과 두 팔의 자리만 뒤집는다.
+        let flips = !mirrors && workSide < 0
+        if flips {
+            item.side = -1
+            item.node.position.x *= -1
+            item.node.eulerAngles.y *= -1
+        }
         // 걷다 앉거나 자다 깨는 중이면 몸이 거의 바뀔 때까지 기다린다. 바로 펴면 웅크린 몸 한가운데에 책상이 나타난다.
         let wait: CFTimeInterval = reduced || instant || morphTracks.isEmpty ? 0 : 0.3
         desk = item
-        deskMotion = PetDeskMotion(plan: plan)
+        deskMotion = PetDeskMotion(plan: flips ? plan.flipped : plan)
         deskAt = now + wait
         if !reduced, !instant { deskMotion?.open(at: deskAt) }
         lastKeyCount = nil
@@ -5169,7 +5175,7 @@ final class PetSceneController {
             // 펴기 전에는 숨긴다. 점처럼 작은 책상이 놓아 떨어지는 펫을 따라 내려왔다.
             let size = max(0.01, seatGrow.value), hidden = seatGrow.value <= 0
             if seat.desk.node.isHidden != hidden { seat.desk.node.isHidden = hidden }
-            Self.resize(seat.desk.node, to: SCNVector3(size, size, size))
+            Self.resize(seat.desk.node, to: SCNVector3(size * seat.desk.side, size, size))
         }
         let height = seatRest.height + (seat?.height ?? 0) * seatGrow.value
         guard turn.position.y != height else { return }
@@ -5254,7 +5260,7 @@ final class PetSceneController {
         let w = Float(weight), one = SIMD3<Float>(repeating: 1), turned = weight < 1 ? (weight - deskHold.from.value) / (1 - deskHold.from.value) : 1
         if let head = parts["head"], !head.hasActions { Self.orient(head, to: Self.mix(deskFrom.head, pose.head, turned)) }
         // 상이 턱 밑으로 들어오는 몸(거북, 엎드린 물범)은 머리를 조금 든다.
-        if let plan = desk?.plan {
+        if let plan = deskMotion?.plan {
             deskRaise = plan.raise
             deskShift = ((plan.left?.shift ?? .zero) + pose.left.nudge, (plan.right?.shift ?? .zero) + pose.right.nudge)
         }

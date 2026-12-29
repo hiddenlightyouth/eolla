@@ -33,6 +33,21 @@ struct PetDeskPlan: Equatable {
         func middle(_ girth: Float) -> SIMD3<Float> { straight ? SIMD3(tip.x * girth * slim.x, 0, 0) : .zero }
         // 가운데 줄에서 본 팔 길이
         var length: Float { straight ? simd_length(SIMD2(tip.y, tip.z)) : simd_length(tip) }
+        // 좌우를 바꾼 팔
+        var flipped: Limb {
+            let mirror = SIMD3<Float>(-1, 1, 1)
+            var limb = self
+            for path in [\Limb.shoulder, \.shift, \.tip, \.press, \.hover, \.hold, \.ready] { limb[keyPath: path] *= mirror }
+            limb.wrist = wrist.map { $0 * mirror }
+            limb.palm = palm.map { simd_quatf(ix: $0.imag.x, iy: -$0.imag.y, iz: -$0.imag.z, r: $0.real) }
+            return limb
+        }
+    }
+    // 왼쪽을 보고 앉을 때의 두 팔. 몸을 거울상으로 뒤집지 않는 거북만 쓴다. 책상은 노드째 뒤집는다(PetDesk.side).
+    var flipped: PetDeskPlan {
+        var plan = self
+        (plan.left, plan.right) = (right?.flipped, left?.flipped)
+        return plan
     }
     // 팔이 시작되는 자리
     func root(_ limb: Limb) -> SIMD3<Float> { limb.shoulder + limb.shift + limb.middle(girth) }
@@ -483,6 +498,8 @@ final class PetDesk {
 
     let plan: PetDeskPlan
     let node = SCNNode()
+    // 책상이 보는 쪽(오른쪽 1, 왼쪽 -1). 몸을 거울상으로 뒤집지 않는 거북이 왼쪽을 볼 때만 -1이다.
+    var side: CGFloat = 1
     let laptop = SCNNode()
     let lid = SCNNode()
     let light = SCNNode()

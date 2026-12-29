@@ -2,7 +2,9 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-28. 폴짝 뛰거나 들릴 때 모자 끝이 바탕화면 창 위에서 잘리던 것과, 인사하는 중에 책상을 켜고 끄면 몸이 바닥으로 떨어지던 것을 고쳤다(`PetSceneController.keepHatInside`, `animate(fresh:)`, EOLLA-397). 저장 형식과 리소스는 그대로다. 까닭과 잰 값은 [pet-development.md](pet-development.md)의 "2026-12-28 모자 잘림과 폴짝"에 있다.
+> 마지막 갱신 2026-12-28. 책상을 펴면 거북만 반대쪽을 보던 것을 고쳤다(EOLLA-398). 거북은 거울상으로 뒤집지 않으므로 왼쪽을 볼 때 책상 노드(`PetDesk.side`)와 두 팔의 자리(`PetDeskPlan.flipped`)만 좌우를 바꾼다. 저장 형식과 리소스는 그대로다. 까닭과 잰 값은 [pet-development.md](pet-development.md)의 "2026-12-28 거북 책상 방향"에 있다.
+
+> 이전 갱신 2026-12-28. 폴짝 뛰거나 들릴 때 모자 끝이 바탕화면 창 위에서 잘리던 것과, 인사하는 중에 책상을 켜고 끄면 몸이 바닥으로 떨어지던 것을 고쳤다(`PetSceneController.keepHatInside`, `animate(fresh:)`, EOLLA-397). 저장 형식과 리소스는 그대로다. 까닭과 잰 값은 [pet-development.md](pet-development.md)의 "2026-12-28 모자 잘림과 폴짝"에 있다.
 
 > 이전 갱신 2026-12-27. 책상을 펴다 접거나 접다 다시 펼 때 책상, 머리, 앞발, 노트북 뚜껑이, 돌아서다 말 때 꼬리가 한 프레임에 튀던 것을 고쳤다(EOLLA-355). 정한 시간에 오가는 세기는 도중에 되돌려도 그때 빠르기에서 이어 간다(`PetDesk.swift`의 `PetBlend`). 원인과 측정값, 고치지 않은 것 둘은 [pet-development.md](pet-development.md)의 "2026-12-27 책상과 꼬리를 도중에 바꿀 때 튀던 것"에 있다. 저장 형식은 그대로다.
 
