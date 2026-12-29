@@ -119,6 +119,8 @@ export function walkPose(sp, sit, hold = false) {
   for (const c of flat ? trimWalkHead(headCells) : headCells) {
     // 들림은 턱 아래로 드리운 털 구름(갈기, 목털)을 뺀다. 바로 밑에서 몸통이 시작돼 가로줄만 남아 이나 웃는 입처럼 보였다(2026-12-03, FB-16).
     if (hold && mammal && c.fluff && c.y < H.y0) continue
+    // 걸을 때는 갈기 아래 끝의 털끝(반 칸 블록)만 뺀다. 가슴 앞으로 막대 둘이 튀어나와 보였다(EOLLA-354).
+    if (tune && c.fluff && c.s[2] !== 1 && c.y < H.y0) continue
     b.extras.push({ ...c, x: c.x, y: c.y + dy, z: c.z + dz, s: [...c.s] })
   }
 
@@ -150,7 +152,7 @@ export function walkPose(sp, sit, hold = false) {
         const ridge = flat && tz < 0.3 ? y1 - 1 : y1
         const spine = flat && ((y === ridge && x === 0 && (z - z0) % 2 === 0) || (side && y === ridge - 1 && (z - z0) % 3 === 1) || (y === ridge && Math.abs(x) === w - 1 && (z - z0) % 3 === 2))
         const base = belly || lowSide ? 'belly' : spine ? 'stripe' : flat && x === 0 && y === y1 ? 'body' : x === 0 && y === y1 ? 'stripe' : (mammal || flat) && z === z1 && y < y1 - 1 && Math.abs(x) <= w - 2 ? 'belly' : 'body'
-        b.put(x, y, z, (base === 'body' && o.walkPaint?.(x, y, z, { half: w, y0, y1, z0, z1 })) || base, 'body')
+        b.put(x, y, z, (base === 'body' && o.walkPaint?.(x, y, z, { half: w, y0, y1, z0, z1, hold })) || base, 'body')
       }
   }
 
@@ -195,12 +197,21 @@ export function walkPose(sp, sit, hold = false) {
     const top = mammal ? y1 + 3 : y1 + 0.5
     const w = mammal ? [2, 2] : (o.tailW ?? [2, 1])
     // 품종 꼬리(tailKind): 'stub'은 엉덩이에 작은 털 뭉치만, 'puff'는 등 위 털 뭉치, 'fan'은 등에 얹은 넓은 부채, 'curl'은 등 위로 동그랗게 말리고, 'pom'은 짧게 서서 끝에 방울이 달린다.
-    if (o.tailKind === 'stub') for (const s of [-1, 1]) b.half(s * 1, y0 + 1.5, z0 - 0.5, [2, 2.2, 1.2], 'belly', 'tail')
+    // 들린 웰시코기 엉덩이 털은 등 쪽에 붙인다. 걷기 자리에 두면 세웠을 때 다리 사이로 조각이 비어져 나왔다(EOLLA-354).
+    if (o.tailKind === 'stub') for (const s of [-1, 1]) b.half(s * 1, hold ? y1 : y0 + 1.5, hold ? z0 + 1.2 : z0 - 0.5, [2, hold ? 1.2 : 2.2, hold ? 2.2 : 1.2], 'belly', 'tail')
+    // 들린 누렁이, 흰둥이, 점박이, 포메라니안은 꼬리를 등에 붙여 몸 뒤로 숨긴다. 걷기 꼬리를 그대로 세우면 다리 사이로 찢어진 조각처럼 보였고,
+    // 고양이처럼 옆으로 늘어뜨리면 짧은 꼬리가 뒷다리와 겹쳐 신발처럼 보였다(EOLLA-354).
+    else if (hold && (o.tailKind === 'dog' || o.tailKind === 'fan')) tailLine(b, [[0, y1, z0 + 1], [0, y1 + 1, z0 + 2.5], [0, y1 + 1, z0 + 4]], 2, 2, (t) => (t > 0.75 ? 'belly' : 'body'))
     else if (o.tailKind === 'dog') {
       // 강아지 기본 꼬리: 엉덩이에서 뒤 위로 짧게 솟아 끝이 살짝 앞으로 휜다(고양이처럼 길게 S자로 솟지 않는다).
       const L = Math.max(3, Math.round(headH * 0.5))
       tailLine(b, [[0, y1 - 0.5, z0], [0, y1 + L * 0.5, z0 - L * 0.45], [0, y1 + L * 0.95, z0 - L * 0.5], [0, y1 + L * 1.1, z0 - L * 0.3]], 2, 2, (t) => (t > 0.75 ? 'belly' : 'body'))
-    } else if (o.tailKind === 'puff') b.half(0, y1 + 0.8, z0 + 0.4, [3, 2.6, 3], 'mark', 'tail')
+    } else if (o.tailKind === 'puff') {
+      // 비숑: 잘 때와 같은 둥근 솜뭉치. 블록 하나로 두니 네모난 상자를 얹은 것 같았다(EOLLA-354).
+      // 뒤 끝이 몸통 뒤 끝을 넘지 않게 앞으로 당겨 둔다(바탕화면 크기를 걷는 몸 길이로 정한다).
+      const r = { baby: 1.3, little: 1.5 }[sp.stage] ?? 1.75, y = y1 + 2, z = z0 + 2 // 중심을 칸에 맞춰야 고르게 둥글다
+      roundTail(b, [[0, y, z], [0, y, z + 0.01]], () => r, () => 'mark')
+    }
     else if (o.tailKind === 'fan') tailLine(b, [[0, y1 - 1, z0], [0, y1 + 1.5, z0 - 1], [0, y1 + 2.5, z0 + 1], [0, y1 + 2, z0 + 3]], 4, 4, (t) => (t > 0.5 ? 'stripe' : 'body'))
     else if (o.tailKind === 'curl') tailLine(b, [[0, y1 - 1, z0], [0, y1 + 1, z0 - 1], [0, y1 + 2.5, z0 + 0.5], [0, y1 + 2, z0 + 2.5], [0, y1 + 1, z0 + 3]], 2, 2, (t) => (t > 0.6 ? 'belly' : 'body'))
     else if (o.tailKind === 'pom') {
@@ -217,7 +228,9 @@ export function walkPose(sp, sit, hold = false) {
         : mammal
         ? [[0, y0 + 1, z0], [0, y0 + 1.5, z0 - back * 0.45], [0, (y0 + top) / 2, z0 - back * 0.8], [0, top, z0 - back * 0.85], [0, top + 0.6, z0 - back * 0.6]]
         : [[0, y0 + 1, z0], [0, y0 + 0.8, z0 - back * 0.4], [0, y0 + 1.2, z0 - back * 0.75], [0, y0 + 2, z0 - back]]
-      tailLine(b, path, o.tailKind === 'bushy' ? 3 : w[0], o.tailKind === 'bushy' ? 2 : w[1], o.tailLinePaint)
+      // 짧게 늘어뜨린 들림 꼬리는 끝 칸이 먼저 놓인 칸에 가려 치즈 고양이의 밝은 끝이 사라졌다. 마지막 한 칸 길이는 끝 색으로 칠한다(EOLLA-384).
+      const tip = hold && o.tailTipPaint?.(1)
+      tailLine(b, path, o.tailKind === 'bushy' ? 3 : w[0], o.tailKind === 'bushy' ? 2 : w[1], tip ? (t, top) => (t > 1 - 1 / hang ? tip : o.tailLinePaint(t, top)) : o.tailLinePaint)
     }
   }
 
@@ -246,15 +259,13 @@ export function walkPose(sp, sit, hold = false) {
 // 머리는 왼쪽에 바닥에 내려놓고, 오른쪽 뒤에 둥글게 만 몸 언덕, 턱 옆에 접은 앞발 둘,
 // 꼬리는 몸 뒤에서 나와 오른쪽을 돌아 몸 앞을 낮게 감싸고 코끝에서 살짝 말려 올라가 C자로 닫힌다.
 // 머리와 머리 장식은 앉은 모델의 블록을 그대로 옮긴다(크기 그대로). 몸 언덕에는 등 가운데 줄무늬만 둔다(무늬가 많으면 얼룩덜룩해 보임).
-// 잠 자세로 옮긴 머리 칸 가운데 바닥 줄에서 주둥이 폭 밖에 있는 밝은 칸인지(EOLLA-34).
-// 머리를 바닥에 내려놓으면 앉았을 때 가려 있던 턱 밑면이 얼굴 폭 전체에 걸친 하얀 줄로 드러나 입처럼 읽힌다.
-// 가운데 주둥이는 품종 얼굴이라 남기고, 그 양옆만 몸 색으로 칠한다. 전에는 머리의 밝은 칸을 모두 칠해 주둥이까지 사라졌다.
+// 주둥이 폭의 절반(EOLLA-34). 머리를 바닥에 내려놓으면 턱 밑면이 얼굴 폭 전체에 걸친 하얀 줄로 드러나 입처럼 읽힌다.
+// 가운데 주둥이는 품종 얼굴이라 남기고, 그 양옆만 몸 색으로 칠한다(curlPose). 전에는 머리의 밝은 칸을 모두 칠해 주둥이까지 사라졌다.
 const MUZZLE_HALF = 1.5
-const floorBelly = (c, dy, midX) => c.part === 'head' && c.slot === 'belly' && c.y + dy - c.s[1] / 2 < 0.99 && Math.abs(c.x - midX) > MUZZLE_HALF
 
 export function sleepPose(sp, sit) {
   const o = sp.o
-  if (o.paws) return curlPose(sp, sit) // 포유류(고양이, 강아지)는 몸을 도넛처럼 만다
+  if (o.paws) return curlPose(sp, sit) // 포유류(고양이, 강아지)는 옆으로 웅크린다
   const sitCells = [...sit.b.cells.values(), ...sit.b.extras]
   const H = partBounds(sitCells.filter((c) => Math.abs(c.x) > 0.5), 'head')
   // 원본 머리는 높이 9칸이다. 그 비율로 몸 언덕, 앞발, 꼬리를 키우고 줄인다.
@@ -262,19 +273,23 @@ export function sleepPose(sp, sit) {
   const r = (v) => Math.round(v * k)
   const b = builder()
 
-  // 머리: 오른쪽 끝이 x = -1, 바닥 y = 0, 뒤통수가 z = 1에 오게 내려놓는다. 바닥 아래로 내려가는 장식(턱 주름 끝 등)은 뺀다.
-  const dx = Math.round(-1 - H.x1), dy = Math.round(-H.y0), dz = Math.round(1 - H.z0)
+  // 머리: 오른쪽 끝이 x = -1, 바닥 y = 0, 뒤통수가 z = 1에 오게 내려놓고, 그 모서리를 축으로 줄인다(고양이, 강아지와 같은 비율).
+  // 바닥 아래로 내려가는 장식(턱 주름 끝 등)은 뺀다.
+  const corner = [H.x1 + Math.round(-1 - H.x1), H.y0 + Math.round(-H.y0), H.z0 + Math.round(1 - H.z0)]
+  const shift = (p) => [H.x1, H.y0, H.z0].map((v, i) => +(corner[i] + (p[i] - v) * SLEEP_HEAD).toFixed(3))
   for (const c of sitCells) {
     if (!HEAD_PARTS.has(c.part ?? 'body')) continue
     // 완전히 바닥 아래로 내려가는 장식만 뺀다. 아래 끝만 걸쳐도 빼면 머리 맨 아래 줄이 통째로 빠져 얼굴 밑에 틈(하얀 줄)이 생긴다.
-    if (c.y + dy + c.s[1] / 2 <= 0.01) continue
+    const [x, y, z] = shift([c.x, c.y, c.z]), size = c.s.map((v) => +(v * SLEEP_HEAD).toFixed(4))
+    if (y + size[1] / 2 <= 0.01) continue
     // 바닥에 내려놓은 머리의 밝은 턱 아랫면은 얼굴 바로 밑에 하얀 줄로 보여 입처럼 읽힌다. 잘 때는 몸 색으로 칠한다.
     // 도마뱀 머리의 밝은 칸은 턱 밑면(목)뿐이라 모두 칠해도 얼굴 무늬가 사라지지 않는다. 주둥이 무늬가 있는 포유류는 curlPose가 따로 다룬다(EOLLA-34).
     const slot = c.part === 'head' && c.slot === 'belly' ? 'body' : c.slot
-    b.extras.push({ ...c, slot, x: c.x + dx, y: c.y + dy, z: c.z + dz, s: [...c.s] })
+    b.extras.push({ ...c, slot, x, y, z, s: size })
   }
 
   // 몸 언덕: 가운데가 볼록한 타원 언덕. 옆 칸보다 낮은 곳에는 반 칸 블록을 얹어 계단이 둥글게 이어진다.
+  // 등줄무늬는 뒤쪽 절반에만 둔다. 앞쪽까지 칠하면 볼과 몸 사이로 흰 점처럼 비친다.
   const cx = r(2), cz = r(-3), rx = 7 * k, rz = 6 * k, peak = 5.5 * k
   const top = (x, z) => {
     const d = Math.hypot((x - cx) / rx, (z - cz) / rz)
@@ -284,20 +299,19 @@ export function sleepPose(sp, sit) {
     for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {
       const t = top(x, z)
       if (t < 0) continue
-      for (let y = 0; y <= t; y++) b.put(x, y, z, x === cx && y === t ? 'stripe' : 'body', 'body')
+      for (let y = 0; y <= t; y++) b.put(x, y, z, x === cx && z <= cz && y === t ? 'stripe' : 'body', 'body')
       if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ax, az]) => top(x + ax, z + az) > t)) b.half(x, t + 0.75, z, [1, 0.5, 1], 'body', 'body')
     }
 
   // 턱 옆에 접어 넣은 앞발 둘.
-  const headLeft = H.x0 + dx, chin = Math.round(H.z1 + dz - r(2.5))
+  const headLeft = shift([H.x0, 0, 0])[0], front = shift([0, 0, H.z1])[2], chin = Math.round(front - r(2.5))
   // 왼발은 머리 왼쪽 면에 바로 붙인다(떨어지면 따로 떠 보인다).
   // 꼬리 없는 품종(웰시코기)은 왼발을 가려 줄 꼬리가 없어 떨어져 보이므로 가운데 발만 둔다.
   for (const x0 of o.tailKind === 'stub' ? [0] : [Math.round(headLeft - 1.5), 0]) for (let x = x0; x <= x0 + 1; x++) for (const z of [chin, chin + 1]) b.put(x, 0, z, 'body', 'body')
 
   // 꼬리: 원본 경로를 비율대로 옮겨 끊김 없는 선으로 잇는다. 오른쪽과 뒤는 머리 높이 비율, 왼쪽(머리 쪽)은 머리 너비 비율,
   // 앞쪽은 머리 깊이 비율로 옮겨 꼬리가 늘 머리 앞을 지난다. 뿌리 3칸에서 끝 1칸까지 가늘어진다.
-  const front = H.z1 + dz
-  const sx = (x) => x < 0 ? x * ((H.x1 - H.x0) / 10) : x * k
+  const sx = (x) => x < 0 ? x * ((H.x1 - H.x0) * SLEEP_HEAD / 10) : x * k
   // 앞쪽은 꼬리가 얼굴 바로 앞에 붙어 지나가게 한다. 틈이 있으면 그 사이로 바닥 뒤가 비쳐 얼굴 밑에 하얀 줄(입처럼)이 보였다.
   const sz = (z) => z <= 0 ? z * k : z * ((front + 0.6) / 10)
   const path = [[6, -10], [9, -7], [10, -3], [9, 1], [7, 5], [3, 7.5], [-1, 9], [-5, 10], [-9, 10], [-12, 9.5]]
@@ -305,133 +319,217 @@ export function sleepPose(sp, sit) {
   // 꼬리 뒤쪽 절반만 줄무늬를 둔다. 얼굴 앞을 지나는 앞쪽에 밝은 줄이 있으면 입처럼 보인다.
   const stripes = o.tailLinePaint ?? ((t, top) => (top && Math.floor(t * 8) % 2 ? 'stripe' : 'body'))
   const tailPaint = (t, top) => (t < 0.45 ? stripes(t, top) : 'body')
-  if (o.tailKind === 'stub') { const shift = (p) => [p[0] + dx, p[1] + dy, p[2] + dz]; return { b, shift, tailPivot: [sx(6), 0, sz(-10)] } } // 꼬리 없는 품종(웰시코기)
+  if (o.tailKind === 'stub') return { b, shift, tailPivot: [sx(6), 0, sz(-10)] } // 꼬리 없는 품종(웰시코기)
   tailLine(b, path.map(([x, z], i) => [sx(x), (width - 1) / 2 * (1 - i / (path.length - 1)), sz(z)]), width, 1, tailPaint, 'tail')
   // 꼬리 끝: 코 앞에서 위로 말려 올라간다.
   const [tipX, tipZ] = [Math.round(sx(-12)), Math.round(sz(9.5))]
   for (const [x, y, z] of [[tipX, 1, tipZ], [tipX, 2, tipZ], [tipX, 3, tipZ - 1]]) b.put(x, y, z, 'body', 'tail')
 
-  const shift = (p) => [p[0] + dx, p[1] + dy, p[2] + dz]
+  // 턱 받침: 앱이 머리를 옆으로 0.22 기울여 오른쪽 턱이 들린다. 그 틈으로 바탕화면이 비쳐 하얀 이빨처럼 보였다(EOLLA-354).
+  // 얼굴보다 조금 안쪽에 몸 색 칸을 턱 높이까지 채운다.
+  const [middle, , face] = shift([0, 0, o.head.z1 + 0.5]), from = Math.round(middle)
+  for (let x = from; x <= -1; x++) {
+    const rise = 0.55 + (x - 0.5 - from) * Math.sin(0.22)
+    if (rise > 0.5) b.half(x, (rise - 0.5) / 2, face - 1.7, [1, rise + 0.5, 2.6], 'body', 'body')
+  }
+
   return { b, shift, tailPivot: [sx(6), 0, sz(-10)] }
 }
 
-// 포유류(고양이, 강아지)의 잠: 몸을 굵은 관처럼 C자로 둥글게 말고 잔다(2026-11-14, 언덕 하나로 쌓던 몸이 방석처럼 보인다는 사용자 의견).
-// 위에서 보면 가슴(왼쪽 뒤)에서 등을 돌아 엉덩이(오른쪽 앞)까지 몸이 반원을 그리고, 머리는 앞 왼쪽에, 꼬리는 엉덩이에서 앞쪽을 돌아 턱 밑까지 감싸 고리를 닫는다.
-// 몸 단면은 바깥쪽(등)이 높고 안쪽이 낮아 둥글게 만 느낌이 나고, 엉덩이 쪽이 가장 굵다. 머리와 머리 장식은 앉은 모델의 블록을 그대로 옮긴다.
+// 고양이와 강아지의 잠 체형(EOLLA-262). size는 같은 종족 기본 품종(치즈, 누렁이) 대비 크기, tall은 등 높이, long은 몸 길이, tail은 [굵기, 끝 굵기, 끝 각도],
+// round는 굵고 둥근 꼬리의 [반지름, 끝 각도], ball은 꼬리 끝 방울 색, light는 꼬리에서 밝은 털이 시작하는 자리, head는 앉은 머리 대비 잠든 머리 크기다.
+// 크기를 머리 높이로 재면 귀가 큰 품종(러시안블루, 메인쿤, 웰시코기)만 몸이 부풀어 단계와 체형으로 정한다.
+// 몸 부피가 걷는 몸을 넘지 않는 가장 큰 크기로 둔다.
+const SLEEP_SIZE = { cat: { baby: 0.85, little: 0.97, grown: 1.26 }, dog: { baby: 0.8, little: 0.98, grown: 1.18 } }
+const SLEEP_BREEDS = {
+  russianblue: { size: 1.02, head: 0.95, tall: 0.9, tail: [2, 1, -0.1] },
+  persian: { size: 0.86, head: 0.86, tall: 1.12, round: [2.1, 0.3] },
+  mainecoon: { size: 1.21, head: 0.96, round: [1.9, 0.15] },
+  ragdoll: { size: 0.97, head: 0.88, round: [2.2, 0.3] },
+  bichon: { size: 0.93, tall: 1.1, ball: 'mark' },
+  chowchow: { size: 1.05, head: 0.96, tall: 1.05, round: [1.8, 0.4] },
+  corgi: { head: 0.97, tall: 0.88, long: 1.08, butt: true, cheeks: true },
+  poodle: { size: 0.94, head: 0.89, tall: 1.08, ball: 'mark', tail: [2, 1, 0.5] },
+  pomeranian: { size: 0.97, head: 0.96, tall: 1.12, round: [1.8, 0.4], light: 0.5 },
+  spotty: { patch: true },
+}
+// 잠든 머리 크기의 기본값. 웅크린 몸은 머리 뒤로 숨어 앉은 머리를 그대로 옮기면 머리만 커 보였다.
+// 화면에서 머리가 차지하는 비중이 앉았을 때와 비슷하게 품종마다 맞춘다(SLEEP_BREEDS의 head).
+const SLEEP_HEAD = 0.92
+// 잠든 머리를 옆으로 눕히고 앞으로 숙이는 각도. 앱의 PetSceneController.curlTilt와 같아야 볼이 바닥에 닿는다.
+const SLEEP_TILT = 0.28, SLEEP_PITCH = 0.13
+
+// 포유류(고양이, 강아지)의 잠: 볼을 바닥에 대고 옆으로 웅크린다(2026-12-22, EOLLA-262).
+// 전에는 몸을 도넛처럼 말고 앞발 둘을 턱 밑에 모았다. 위에서 보면 등이 구불구불했고, 얼굴은 바닥에서 잘린 것처럼 보였다.
+// 머리와 머리 장식은 앉은 모델의 블록을 조금 줄여 옮긴다. 몸은 머리 뒤의 등과 오른쪽 앞의 허벅지가 이어지는 한 덩이다.
 function curlPose(sp, sit) {
-  const o = sp.o
-  const sitCells = [...sit.b.cells.values(), ...sit.b.extras]
-  const H = partBounds(sitCells.filter((c) => Math.abs(c.x) > 0.5 && !c.fluff), 'head')
-  const k = (H.y1 - H.y0) / 9
-  const b = builder()
+  const o = sp.o, b = builder()
+  const [kin, stage, breed] = sp.id.split('-'), dog = kin === 'dog'
+  const F = SLEEP_BREEDS[breed] ?? {}, k = SLEEP_SIZE[kin][stage] * (F.size ?? 1), hs = F.head ?? SLEEP_HEAD
+  const wide = 0.86 * (F.long ?? 1), tall = 0.9 * (F.tall ?? 1)
+  const T = SLEEP_TILT, PT = SLEEP_PITCH
+  const cells = [...sit.b.cells.values(), ...sit.b.extras]
+  const H = partBounds(cells.filter((c) => Math.abs(c.x) > 0.5 && !c.fluff), 'head')
+  const headW = (H.x1 - H.x0) * hs, headMid = (H.x0 + H.x1) / 2
+  const mid = Math.round(-3.7 * k), back = Math.round(-1.5 * k), rear = H.z0 + Math.round(back - H.z0)
+  // 머리 옆선. 머리를 왼쪽으로 1.2칸 빼서 몸이 덜 숨게 한다.
+  const left = mid - headW / 2 - 1.2, right = left + headW
+  // 얼굴 면(주둥이 제외). flat은 앉은 모델의 자리, face는 줄인 뒤의 자리다.
+  const flat = Math.max(...cells.filter((c) => (c.part ?? 'body') === 'head' && c.slot === 'body' && !c.fluff && c.y > (H.y0 + H.y1) / 2).map((c) => c.z + c.s[2] / 2))
+  const face = rear + (flat - H.z0) * hs
+  const lift = (face - rear) * Math.sin(PT) - 0.5 // 기울이고 숙인 머리의 왼쪽 볼이 바닥에 닿는 높이
+  // 머리는 왼쪽 아래 뒤끝(left, lift, rear)을 축으로 줄인다. 앱도 이 축으로 기울인다.
+  const small = (x, y, z) => [left + (x - H.x0) * hs, lift + (y - H.y0) * hs, rear + (z - H.z0) * hs]
 
-  // 몸이 도는 길: 가운데(0, 0)를 중심으로 반지름 R인 반원. 각도 0은 앞(+z), 왼쪽이 음수다.
-  // 고리를 머리 쪽으로 바짝 감고(반지름 5에서 4.4), 몸 언덕은 머리보다 낮게 해 머리가 앞에 얹힌 모습이 되게 한다.
-  // 몸이 머리만큼 높으면 바탕화면 카메라에서 큰 덩어리 앞에 얼굴 상자가 붙은 것처럼 보였다(2026-11-22, 사용자 점검).
-  const R = 4.4 * k, A0 = -2.2, A1 = 1.25 - 2 * Math.PI // 가슴(-126도)에서 뒤(180도)를 돌아 엉덩이(72도)까지
-  const at = (u) => { const a = A0 + (A1 - A0) * u; return [R * Math.sin(a), R * Math.cos(a)] }
-  // 굵기: 가슴에서 엉덩이로 갈수록 굵고 높다.
-  const halfW = (u) => (2.6 + 0.9 * u) * k, peak = (u) => (3.6 + 1.2 * u) * k
-  const samples = Array.from({ length: 41 }, (_, i) => i / 40)
-  // 칸마다 가장 가까운 길 위 점을 찾아 높이를 정한다. 바깥쪽(등)으로 높이 중심을 조금 민다.
-  const field = (x, z) => {
-    let best = null
-    for (const u of samples) {
-      const [px, pz] = at(u)
-      const d = Math.hypot(x - px, z - pz)
-      const w = halfW(u)
-      if (d > w) continue
-      // 길 바깥쪽이면 양수
-      const out = (x * px + z * pz) / Math.max(0.01, Math.hypot(px, pz)) - Math.hypot(px, pz)
-      const f = (d / w) * (out >= 0 ? 0.85 : 1.1)
-      const h = peak(u) * Math.sqrt(Math.max(0, 1 - f * f))
-      if (!best || h > best.h) best = { h, u, out }
-    }
-    return best
-  }
-  const L = Math.round((A0 - A1) * R)
-  const ext = Math.ceil(R + halfW(1)) + 1
-  const tops = new Map()
+  // 몸: 앉은 몸처럼 윗면이 넓고 모서리만 층층이 깎인 덩이(lump)를 겹친다.
+  // 허벅지(hc)는 등보다 한두 칸 낮은 둥근 덩이라 뒷다리를 앞으로 당긴 모습이 보인다. 앞끝은 얼굴보다 앞, 뒤끝은 등과 겹친다.
+  const zf = face + 2.6 * k, zr = -k
+  const hc = [mid + 8.9 * k * wide - 0.3, (zf + zr) / 2], hr = [4.9 * k * wide, (zf - zr) / 2]
+  const round = (v) => (v < 1 ? (1 - v ** 2.6) ** (1 / 2.6) : 0)
+  const lump = (x, z, c, r, h) => h * round(Math.hypot((x - c[0]) / r[0], (z - c[1]) / r[1]))
+  // 접힌 앞다리와 가슴: 볼 밑에 한 칸 깔려 기운 머리를 받친다. 발은 내밀지 않는다.
+  const chest = (x, z) => (lump(x, z, [left + 5 * k, face - 5.5 * k], [4.6 * k, 4.6 * k], 3.2) >= 0.75 || (x > left + 2 && x < hc[0] && z > back && z < face - 2) ? 1 : 0)
+  // 어깨: 등에서 왼쪽 볼 밑으로 둥글게 내려온다. 없으면 머리가 몸 밖으로 튀어나와 보인다.
+  const shoulder = (x, z) => lump(x, z, [left + 4.1 * k, back + 3 * k * wide], [3.6 * k * wide, 4.8 * k * wide], 3.6 * k * tall)
+  const thigh = (x, z) => lump(x, z, hc, hr, 6 * k * tall)
+  // 등은 얇게 두고 목 쪽으로 갈수록 낮춘다. 머리에 가려 안 보이는 살을 던 만큼 몸을 길게 키웠다.
+  const nape = (x) => 1 - 0.45 * Math.min(1, Math.max(0, (right - x) / headW))
+  const spine = (x, z) => lump(x, z, [mid + 4.3 * k * wide, back + 0.4 * k - 1.7 * k * wide], [7.8 * k * wide, 3.6 * k * wide], 6 * k * tall * nape(x))
+  // 등 윗면은 머리 옆에서 엉덩이까지 낮아지기만 한다. 허벅지가 솟으면 혹처럼 보였다.
+  const slope = (x) => (5.9 - 1.8 * Math.min(1, Math.max(0, (x - right) / (hc[0] + hr[0] - right)))) * k * tall
+  // 받침은 머리보다 안쪽에 둔다. 비스듬히 보이는 만큼 등 뒤쪽은 더 안으로 넣어야 귀 옆으로 삐져나오지 않는다.
+  const tucked = (x, z) => { const a = left + 3 - x + 0.55 * Math.max(0, back - z), c = z - (face - 1.5); return a > 0 || (x < right && c > 0) || (x < left + 5 && a + c > -2) }
+  const solid = (x, z) => (tucked(x, z) ? 0 : Math.round(Math.min(slope(x), Math.max(chest(x, z), shoulder(x, z), thigh(x, z), spine(x, z)))))
+  // 기운 턱 밑에 들어가는 몸의 높이. 허벅지가 오른쪽 볼 밑을 받친다.
+  const under = (x, z) => Math.max(0, Math.floor(Math.max(0, x - 0.5 - left) * Math.tan(T) + Math.max(0, face - 1 - z) * Math.tan(PT) + 1.01))
+  const height = (x, z) => (x < right - 0.5 && z > face - 3 ? Math.min(solid(x, z), under(x, z)) : solid(x, z))
+  const near = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+  const ext = Math.ceil(11 * k), tops = new Map()
   for (let x = -ext; x <= ext; x++) for (let z = -ext; z <= ext; z++) {
-    const f = field(x, z)
-    if (!f || f.h < 0.6) continue
-    tops.set(`${x},${z}`, { t: Math.max(1, Math.round(f.h)), ...f })
+    let h = height(x, z)
+    if (x < right - 0.5 && z > back - 0.5) h = Math.min(h, under(x, z))
+    if (!h) continue
+    // 혼자 솟거나 꺼진 칸을 이웃 높이에 맞춘다.
+    const n = near.map(([c, d]) => height(x + c, z + d)).sort((p, q) => p - q)
+    if (h > n[3]) h = n[3]
+    if (h < n[1] && n[1] === n[3]) h = n[1]
+    if (h) tops.set(`${x},${z}`, h)
   }
-  for (const [key, { t, u, out }] of tops) {
-    const [x, z] = key.split(',').map(Number)
-    for (let y = 0; y < t; y++) {
-      // 품종 무늬(o.walkPaint): 걷는 몸통과 같은 함수로 칠한다. 몸길이 방향 z는 엉덩이(0)에서 가슴(L)까지 잰다.
-      const paint = y >= t - 2 && o.walkPaint?.(out >= 0 ? 1 : -1, y, Math.round((1 - u) * L), { half: 3, y0: 0, y1: t - 1, z0: 0, z1: L })
-      b.put(x, y, z, paint || 'body', 'body')
+  const topAt = (x, z) => tops.get(`${x},${z}`) ?? 0
+  // 같은 층에서 이웃이 하나뿐인 칸은 돌기로 보여 한 층 내린다. 다듬을 것이 없을 때까지 되풀이한다.
+  for (let more = true; more;) {
+    more = false
+    for (const [key, h] of [...tops]) {
+      const [x, z] = key.split(',').map(Number)
+      if (near.filter(([c, d]) => topAt(x + c, z + d) >= h).length >= 2) continue
+      more = true
+      if (h > 1) tops.set(key, h - 1); else tops.delete(key)
     }
-    // 이웃보다 높은 칸 옆의 낮은 칸에는 반 칸을 얹어 계단을 둥글게 잇는다.
-    const hi = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ax, az]) => (tops.get(`${x + ax},${z + az}`)?.t ?? 0) > t)
-    if (hi) b.half(x, t - 0.25, z, [1, 0.5, 1], 'body', 'body')
+  }
+  // 등과 허벅지 위에 작은 조각(8칸 미만)만 한 층 솟으면 혹처럼 보인다. 그 층을 깎는다.
+  for (const [key, h] of [...tops]) {
+    if (h < 3 || tops.get(key) !== h) continue
+    const patch = new Set([key]), todo = [key]
+    while (todo.length) {
+      const [x, z] = todo.pop().split(',').map(Number)
+      for (const [c, d] of near) { const q = `${x + c},${z + d}`; if (!patch.has(q) && (tops.get(q) ?? 0) >= h) { patch.add(q); todo.push(q) } }
+    }
+    if (patch.size < 8) for (const q of patch) tops.set(q, h - 1)
+  }
+  // 목: 기울어 들린 머리와 등 사이의 틈을 메운다. 앞에서는 머리에 가려 안 보인다.
+  for (let x = Math.round(left + 3 * k); x < right - 1; x++) for (let z = back + 2; z < back + 5; z++) {
+    const h = topAt(x, z), y0 = h - 0.5
+    const top = 0.5 + (x - 0.5 - left) * Math.tan(T) + Math.max(0, face - z - 0.5) * Math.tan(PT) + 0.1
+    if (h && top - y0 > 0.1 && top - y0 < 3) b.half(x, (y0 + top) / 2, z, [1, top - y0, 1], 'body', 'body')
+  }
+  // 점박이는 허벅지 앞과 엉덩이 위에 얼룩 하나씩, 웰시코기는 엉덩이 끝에 둥글게 밝은 털을 둔다. 모두 앞에서 보이는 자리다.
+  const within = (x, z, cx, cz, r) => Math.hypot(x - cx, z - cz) <= r
+  const mark = (x, y, z, h) => {
+    const side = z > hc[1] && Math.abs(x - Math.round(hc[0] - 0.6 * k)) < 1.9 * k && y >= 2 && y < 2 + Math.round(3.2 * k)
+    if (F.patch && (side || (y >= h - 2 && within(x, z, hc[0] + 2.2 * k, hc[1] - 2.4 * k, 2.4 * k)))) return 'mark'
+    if (F.butt && x > hc[0] + hr[0] * (0.1 + 0.2 * y)) return 'belly'
+    return 'body'
+  }
+  // 줄무늬가 있는 품종(걷는 몸통의 walkPaint)은 등에서 허벅지 앞까지 이어지는 한 칸 띠를 둔다. 볼 옆 골짜기는 비운다. 한 칸만 칠해지면 구멍처럼 보였다.
+  const striped = !dog && [0, 1, 2, 3, 4, 5, 6].some((z) => o.walkPaint?.(0, 5, z, { half: 3, y0: 0, y1: 6, z0: -1, z1: 9 }) === 'stripe')
+  // 꼬마 치즈와 고등어는 띠가 등에서 꺼진 자리에 놓여 앞 두 칸만 얼룩처럼 보였다. 한 칸 왼쪽으로 옮긴다.
+  const phase = stage === 'little' && !F.round ? 2 : 0
+  for (const [key, h] of tops) {
+    const [x, z] = key.split(',').map(Number)
+    const band = striped && (x + 30) % 3 === phase && (x > right + 1.5 || z < back)
+    for (let y = 0; y < h; y++) b.put(x, y, z, band && y >= 2 ? 'stripe' : mark(x, y, z, h), 'body')
   }
 
-  // 머리: 가슴 끝 바로 앞, 앞 왼쪽 바닥에 턱을 괴고 앞을 본다.
-  const [cx, cz] = at(0)
-  const headW = H.x1 - H.x0
-  // 머리를 한 칸 바닥에 묻어 턱을 앞발 위에 괸 것처럼 한다. 바닥에 선 채 앞을 보면 식빵 앞면에 얼굴이 붙은 것처럼 보였다(2026-11-22, 디자인 점검).
-  // 다만 코가 앞발 높이보다 낮아지면 앞발에 가려진다. 코가 아래쪽에 붙은 품종(포메라니안)은 그만큼 덜 묻는다(EOLLA-34).
-  const pawH = 1
-  const nose = sitCells.filter((c) => c.slot === 'nose' && HEAD_PARTS.has(c.part ?? 'body'))
-  const noseMid = nose.length ? Math.min(...nose.map((c) => c.y)) : Infinity
-  const dx = Math.round(cx + 1.2 * k - headW / 2 - H.x0), dz = Math.round(cz + 0.5 * k - H.z0)
-  const dy = Math.max(Math.round(-H.y0) - 1, Math.ceil(pawH + 0.1 - noseMid))
-  for (const c of sitCells) {
+  // 뒷발 자리: 허벅지에서 나와 얼굴 옆 바닥에 놓인다. 발목은 허벅지 안에서 시작한다.
+  const fe = hc[0] - 1.6
+  const fz = face - 2.2, fd = 2.2 * k + 2.2, fh = 1.7, toe = 0.9
+  // 앱이 기울이고 숙인 뒤의 자리. 머리 피벗(left, lift, rear)을 축으로 돈다.
+  const leaned = (x, y, z) => {
+    const X = x - left, Y = y - lift, Z = z - rear, up = X * Math.sin(T) + Y * Math.cos(T)
+    return [left + X * Math.cos(T) - Y * Math.sin(T), lift + up * Math.cos(PT) - Z * Math.sin(PT), rear + up * Math.sin(PT) + Z * Math.cos(PT)]
+  }
+  // 발가락은 밝은 주둥이의 오른쪽 끝에서 한 칸 가까이 뗀다. 붙으면 한 덩어리로 보인다.
+  const muzzle = cells.filter((c) => (c.part ?? 'body') === 'head' && c.slot === 'belly' && !c.fluff && c.z > flat - 1.1 && (F.cheeks || Math.abs(c.x - headMid) < 3))
+    .map((c) => leaned(...small(c.x + c.s[0] / 2, c.y - c.s[1] / 2, c.z + c.s[2] / 2))).filter((p) => p[1] < fh + 0.6).map((p) => p[0])
+  const fx = Math.min(fe - 2.6, Math.max(left + 1.3 / Math.tan(T), mid - 0.5 * k, ...muzzle.map((x) => x + 0.9)))
+  for (const c of cells) {
     if (!HEAD_PARTS.has(c.part ?? 'body')) continue
-    if (c.y + dy + c.s[1] / 2 <= 0.01) continue
-    const slot = floorBelly(c, dy, (H.x0 + H.x1) / 2) ? 'body' : c.slot // 바닥 줄의 주둥이 양옆 밝은 칸만 몸 색으로(입처럼 보임, EOLLA-34)
-    b.extras.push({ ...c, slot, x: c.x + dx, y: c.y + dy, z: c.z + dz, s: [...c.s] })
+    const [x, y, z] = small(c.x, c.y, c.z), s = c.s.map((v) => v * hs), low = c.y - c.s[1] / 2 - H.y0
+    if (low < -0.05 && c.z > flat - 2.2) continue // 턱 밑으로 내려온 앞쪽 털. 주둥이 밑에 혀처럼 매달려 보였다.
+    // 갈기와 볼털: 기울인 뒤 바닥이나 받침 밑으로 내려가는 뭉치는 뺀다. 턱 밑에 따로 떨어진 블록처럼 보였다.
+    if (c.fluff || low < -0.05 || Math.abs(c.x - headMid) > (H.x1 - H.x0) / 2) {
+      if (leaned(x - s[0] / 2, y - s[1] / 2, z + s[2] / 2)[1] < (c.z > flat - 1.2 ? 0.25 : -0.52)) continue
+      if (x < left && leaned(x, y - s[1] / 2, z)[1] < 0.5) continue // 왼쪽 볼에 눌린 뭉치
+    }
+    // 몸에 묻힌 처진 귀 끝. 머리와 몸 사이로 점처럼 비쳤다.
+    if (dog && !c.fluff && c.slot !== 'body' && x > right - 0.6 * hs) {
+      const [ex, ey, ez] = leaned(x, y, z)
+      if (ey + 1 < topAt(Math.round(ex) + 1, Math.round(ez) + 1)) continue
+    }
+    // 뒷발을 뚫고 내려오는 털 뭉치도 뺀다. 갈기가 있는 품종만 해당한다.
+    if ((c.fluff || low < 0.5) && c.slot !== 'nose' && [-1, 0, 1].some((sx) => [-1, 0, 1].some((sz) => {
+      const [px, py, pz] = leaned(x + sx * s[0] / 2, y - s[1] / 2, z + sz * s[2] / 2)
+      return py < fh - 0.6 && px > fx && px < fe && pz > fz && pz < fz + fd
+    }))) continue
+    // 턱 밑의 밝은 칸은 입처럼 보여 몸 색으로 칠하고, 가운데 주둥이와 앞으로 나온 강아지 주둥이는 품종 얼굴이라 남긴다(EOLLA-34).
+    // 비숑은 얼굴이 모두 흰색이라 턱 앞면을 통째로 칠한다.
+    const light = c.part === 'head' && c.slot === 'belly'
+    // 웰시코기는 볼까지 흰 얼굴이라 앞면은 칠하지 않는다. 칠하면 흰 볼이 볼 위 얇은 띠만 남았다(EOLLA-354).
+    const chin = low < 1.9 && Math.abs(c.x - headMid) > MUZZLE_HALF && !(dog && c.z + c.s[2] / 2 > flat + 0.6) && !(F.cheeks && c.z + c.s[2] / 2 > flat - 0.1)
+    const [px, py, pz] = [x, y, z].map((v) => +v.toFixed(3))
+    b.extras.push({ ...c, slot: light && (chin || (breed === 'bichon' && c.z > flat - 1.1)) ? 'body' : c.slot, x: px, y: py, z: pz, s: s.map((v) => +v.toFixed(4)) })
   }
-  const front = H.z1 + dz, mid = (H.x0 + H.x1) / 2 + dx
+  b.half((fx + toe + fe) / 2, fh / 2 - 0.5, fz + fd / 2, [fe - fx - toe, fh, fd], 'body', 'body')
+  const tw = (2.2 * k - 0.3) / 3
+  for (const t of [-1, 0, 1]) b.half(fx + toe / 2 - (t ? 0 : 0.12), fh / 2 - 0.55, fz + 2.2 + 1.1 * k + t * (tw + 0.15), [toe + (t ? 0 : 0.24), fh - 0.1, tw], 'belly', 'body')
 
-  // 턱 밑으로 모은 앞발 둘. 얼굴 앞면 바로 앞 바닥에 놓여 턱을 괸다.
-  // 앞발은 몸색 그대로 둔다. 밝게 칠하면 얼굴 밑에서 이빨처럼 보였다(2026-11-22).
-  // 앞발 뒷면이 얼굴 앞면에 닿게 놓는다. 전에는 블록의 뒤쪽 절반이 얼굴 안으로 들어가 앞발이 얼굴을 뚫고 나온 것처럼 보였고,
-  // 높이도 입과 코를 덮었다(EOLLA-34). 높이는 한 칸으로 낮춰 턱 밑에 머문다.
-  const pawD = 2.2
-  for (const s of [-1, 1]) {
-    const px = mid + s * 1.8 * k, pw = 2 * k
-    // 앞발이 놓일 자리 위로 가장 앞에 나온 머리 블록(털 뭉치 포함)에 뒷면을 맞춘다. 얼굴 앞면만 보면 푸들처럼 털이 앞으로 나온 품종에서 털을 뚫었다.
-    const reach = Math.max(front, ...b.extras.filter((c) => HEAD_PARTS.has(c.part ?? 'body') && c.y - c.s[1] / 2 < pawH && Math.abs(c.x - px) < (pw + c.s[0]) / 2).map((c) => c.z + c.s[2] / 2))
-    const paw = { x: px, y: pawH / 2, z: reach + pawD / 2 - 0.05, s: [pw, pawH, pawD] }
-    // 검사: 앞발이 실제 머리 블록과 세 방향 모두 0.1칸 넘게 겹치면(얼굴을 뚫으면) 모델을 만들지 않는다.
-    const pierced = b.extras.some((c) => HEAD_PARTS.has(c.part ?? 'body') && [0, 1, 2].every((i) => {
-      const a = [paw.x, paw.y, paw.z][i], h = [c.x, c.y, c.z][i]
-      return Math.min(a + paw.s[i] / 2, h + c.s[i] / 2) - Math.max(a - paw.s[i] / 2, h - c.s[i] / 2) > 0.1
-    }))
-    if (pierced) throw new Error(`${sp.id}: 잠 앞발이 얼굴을 뚫는다`)
-    b.half(paw.x, paw.y, paw.z, paw.s, 'body', 'body')
+  // 꼬리: 엉덩이 바깥 바닥을 따라 돌아 앞에서 멈춘다. 각도 0은 앞(+z)이다.
+  const ring = (a, out, y) => [hc[0] + (hr[0] + out) * Math.sin(a), y, hc[1] + (hr[1] + out) * Math.cos(a)]
+  const grow = { baby: 0.72, little: 0.85, grown: 1 }[stage]
+  const ball = (a, r) => { const [x, , z] = ring(a, r * 0.75, 0); roundTail(b, [[x, r - 0.5, z], [x + 0.01, r - 0.5, z]], () => r, () => F.ball) }
+  if (F.round) {
+    // 굵은 꼬리를 네모 단면으로 이으면 벽돌처럼 보여 걷는 꼬리처럼 둥글게 만든다.
+    const r = F.round[0] * grow, pts = [2.3, 1.7, 1.1, F.round[1]].map((a, i) => ring(a, i ? r * 0.7 : -0.5, r - 0.5))
+    const paint = F.light ? (t) => (t > F.light ? 'belly' : 'body')
+      : dog ? (t) => (t > 0.88 ? 'belly' : 'body')
+      : breed === 'mainecoon' ? (t, up, s) => (t > 0.93 || (t > 0.12 && s % 3.2 < 0.9) ? 'stripe' : 'body')
+      : (t) => o.tailLinePaint?.(t) ?? 'body'
+    roundTail(b, pts, (t) => r * (t < 0.2 ? 0.8 + t : t > 0.85 ? 1 - (t - 0.85) * 1.6 : 1), paint)
+  } else if (breed === 'bichon') ball(0.95, 1.7 * grow) // 엉덩이에 붙은 솜뭉치
+  else if (o.tailKind !== 'stub') {
+    const [w0, w1, end] = F.tail ?? (dog ? [3, 2, 0.15] : [2, 2, 0.3]), out = dog ? (w0 - 1) / 2 + 0.1 : 0.7
+    const pts = Array.from({ length: 15 }, (_, i) => {
+      const g = Math.min(1, 0.7 + i * 0.06), p = ring(2.4 + (end - 2.4) * i / 14, out, 0.5)
+      return [hc[0] + (p[0] - hc[0]) * g, 0.49, hc[1] + (p[2] - hc[1]) * g]
+    })
+    // 끝 색 바로 앞에 밝은 띠가 한 줄 끼면 끊겨 보여 몸 색으로 둔다.
+    const paint = F.ball ? () => 'body'
+      : dog ? (t) => (t > 0.92 ? 'belly' : 'body')
+      : (t) => (t > 0.86 && t < 0.9 && o.tailTipPaint?.(t) === 'belly' ? 'body' : o.tailLinePaint?.(t) ?? 'body')
+    tailLine(b, pts, stage === 'baby' ? Math.min(2, w0) : w0, w1, paint, 'tail')
+    if (F.ball) ball(end, 1.6 * grow) // 푸들: 끝에 둥근 방울
   }
-
-  // 꼬리: 엉덩이에서 나와 몸 앞쪽 바깥을 돌아 턱 밑 앞발 옆까지 감싼다. 바닥에 낮게 깔려 얼굴을 가리지 않는다.
-  const [hx, hz] = at(1)
-  const tailPivot = [hx, 0.5, hz]
-  // 뒷발: 엉덩이 앞 끝에서 바닥에 놓여 머리 쪽을 향한다. 둥글게 만 몸의 끝이 엉덩이라는 게 보인다.
-  const hd = Math.hypot(hx, hz)
-  b.half(hx - 1.2 * k * hz / hd * -1 - 0.8 * k, 0.6, hz + 1.6 * k, [1.8 * k, 1.2, 2.2 * k], 'belly', 'body')
-  if (o.tailKind === 'stub') return { b, shift: (p) => [p[0] + dx, p[1] + dy, p[2] + dz], tailPivot } // 꼬리 없는 품종(웰시코기)
-  const bushy = o.tailKind === 'bushy' || o.tailKind === 'fan' || o.tailKind === 'puff'
-  // 꼬리는 굵게 해 얼굴 앞을 감은 고리가 멀리서도 보이게 한다.
-  // 끝으로 갈수록 가늘어진다. 끝까지 굵으면 뭉툭하게 잘린 벽돌처럼 보였다.
-  const w0 = bushy ? Math.max(3, Math.round(2.8 * k)) : Math.max(3, Math.round(2.6 * k)), w1 = bushy ? Math.max(2, w0 - 1) : 1
-  const rr = R + halfW(1) + 0.4 // 몸 바깥을 돈다(안쪽이면 몸에 묻혀 안 보였다)
-  const pts = []
-  for (let i = 0; i <= 8; i++) {
-    const a = 1.6 - i * (1.5 / 8), rad = rr + Math.sin(i / 8 * Math.PI) * 0.6 * k
-    pts.push([rad * Math.sin(a), (w0 - 1) / 2, rad * Math.cos(a)])
-  }
-  // 끝은 얼굴 오른쪽 볼 옆에서 멈춘다. 입 앞까지 오면 밝은 꼬리 끝이 입에 문 막대처럼 보였다.
-  pts.push([mid + headW * 0.5 + 0.5, (w1 - 1) / 2 + 0.5, front - 1.5 * k])
-  // 굵은 꼬리에 줄무늬를 그대로 칠하면 진한 벽돌처럼 보여(2026-11-22), 잠 꼬리는 몸색에 품종의 끝 색만 둔다.
-  // 끝 색은 앉은 꼬리와 같은 출처(종족 파일의 tailTipPaint)를 쓴다. 전에는 모든 품종에 따로 정한 밝은 끝을 칠해 품종 색이 달라졌다(EOLLA-34).
-  const tip = (t) => o.tailTipPaint?.(t) ?? 'body'
-  tailLine(b, pts, w0, w1, tip, 'tail')
-  if (o.tailKind === 'pom') b.half(...pts[pts.length - 1].map((v, i) => (i === 1 ? v + 0.6 : v)), [2.4, 2.2, 2.4], 'belly', 'tail')
-
-  return { b, shift: (p) => [p[0] + dx, p[1] + dy, p[2] + dz], tailPivot }
+  return { b, shift: () => [left, lift, rear].map((v) => +v.toFixed(3)), tailPivot: [hc[0], 0.5, hc[1] - hr[1]] }
 }
 
 // 걷는 꼬리의 모양(FB-17). 길이는 reach(예전 꼬리가 뒤로 뻗던 거리)의 배수, 높이는 등 위 칸, 말림은 끝이 등 쪽으로 돌아오는 정도다.

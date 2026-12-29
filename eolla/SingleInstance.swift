@@ -57,7 +57,8 @@ enum SingleInstance {
     }
 
     // NSRunningApplication.isTerminated는 실행 루프가 돌아야 바뀌므로 프로세스를 직접 본다. 샌드박스에서는 살아 있는 앱이면 EPERM이 온다.
+    // 오류 값은 errno가 아니라 __error()로 읽는다. Swift의 errno는 libswift_errno.dylib를 꼭 필요로 해서, 그 파일이 없는 초기 macOS 15.0에서는 앱이 켜지지도 못한다.
     private static func isRunning(_ app: NSRunningApplication) -> Bool {
-        kill(app.processIdentifier, 0) == 0 || errno != ESRCH
+        kill(app.processIdentifier, 0) == 0 || __error().pointee != ESRCH
     }
 }

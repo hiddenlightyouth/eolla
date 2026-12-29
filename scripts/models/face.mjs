@@ -21,17 +21,29 @@ export function drawFace(b, { eye, front, nose }) {
   if (nose) b.half(0, eye.y - FACE.cheekBelow, z + (nose.z ?? 0), nose.s ?? [0.8, 0.5, 0.08], nose.slot ?? 'nose', 'head')
 }
 
-// 감은 눈(eyesClosed): 눈 위에 몸 색 눈꺼풀을 덮고 가는 선을 긋는다. 평소에는 숨기고 깜빡일 때와 잘 때만 보인다.
+// 감은 눈(eyesClosed): 눈 위에 얼굴 색 눈꺼풀을 덮고 가는 선을 긋는다. 평소에는 숨기고 깜빡일 때와 잘 때만 보인다.
 // 머리 축을 그대로 써서 고개를 돌려도 함께 움직인다.
+// 눈꺼풀(lid)은 바로 뒤 얼굴 칸의 색을 따르고, 두 색에 걸치면 칸마다 나눈다. 몸 색으로만 칠하면 눈 둘레가 흰 웰시코기는 감은 눈이 주황색 네모로 보였다(EOLLA-381).
 export function addEyelids(model) {
   const eyes = model.cells.filter(c => c.part === 'head' && c.slot === 'eye');
   if (!eyes.length) return;
   // 왼눈과 오른눈은 두 눈 사이 가운데를 기준으로 나눈다. 잠 자세처럼 머리를 옆으로 옮긴 모델에서도 두 눈이 섞이지 않는다.
   const middle = (Math.min(...eyes.map(c => c.p[0])) + Math.max(...eyes.map(c => c.p[0]))) / 2;
+  const plane = eyes[0].p[2] - eyes[0].s[2] / 2; // 눈이 붙은 얼굴 앞면
+  const face = model.cells.filter(c => c.part === 'head' && c.slot !== 'eye' && Math.abs(c.p[2] + c.s[2] / 2 - plane) < 0.01);
+  const lid = (cell) => {
+    const pieces = face.flatMap(c => {
+      const [x0, y0] = [0, 1].map(k => Math.max(cell.p[k] - cell.s[k] / 2, c.p[k] - c.s[k] / 2));
+      const [x1, y1] = [0, 1].map(k => Math.min(cell.p[k] + cell.s[k] / 2, c.p[k] + c.s[k] / 2));
+      return Math.min(x1 - x0, y1 - y0) > 0.001 ? [{ ...cell, p: [(x0 + x1) / 2, (y0 + y1) / 2, cell.p[2]], s: [x1 - x0, y1 - y0, cell.s[2]], slot: c.slot }] : [];
+    });
+    if (pieces.every(c => c.slot === pieces[0].slot)) model.cells.push({ ...cell, slot: pieces[0]?.slot ?? 'body' });
+    else model.cells.push(...pieces);
+  };
   for (const side of [-1, 1]) {
     const cells = eyes.filter(c => Math.sign(c.p[0] - middle) === side);
     if (!cells.length) continue;
-    for (const c of cells) model.cells.push({ p: [c.p[0], c.p[1], c.p[2] + c.s[2] / 2 + 0.012], s: [c.s[0] + 0.1, c.s[1] + 0.1, 0.02], slot: 'body', part: 'eyesClosed' });
+    for (const c of cells) lid({ p: [c.p[0], c.p[1], c.p[2] + c.s[2] / 2 + 0.012], s: [c.s[0] + 0.1, c.s[1] + 0.1, 0.02], part: 'eyesClosed' });
     // 감은 눈의 선: 눈 아래쪽 3분의 1 높이에 눈보다 조금 넓게 긋는다.
     const lo = k => Math.min(...cells.map(c => c.p[k] - c.s[k] / 2));
     const hi = k => Math.max(...cells.map(c => c.p[k] + c.s[k] / 2));
@@ -43,7 +55,7 @@ export function addEyelids(model) {
     const h = y1 - y0, mid = (x0 + x1) / 2
     const outer = side > 0 ? [mid, x1 + 0.05] : [x0 - 0.05, mid], inner = side > 0 ? [x0 - 0.05, mid] : [mid, x1 + 0.05]
     for (const [[a, b], depth] of [[outer, 0.55], [inner, 0.35]]) {
-      model.cells.push({ p: [(a + b) / 2, y1 + 0.05 - (h * depth + 0.05) / 2, front + 0.03], s: [b - a, h * depth + 0.05, 0.04], slot: 'body', part: 'eyesDroop' });
+      lid({ p: [(a + b) / 2, y1 + 0.05 - (h * depth + 0.05) / 2, front + 0.03], s: [b - a, h * depth + 0.05, 0.04], part: 'eyesDroop' });
     }
   }
   model.pivots.eyesClosed = model.pivots.head;

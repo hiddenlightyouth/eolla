@@ -1,7 +1,6 @@
 // 알. 모든 종족이 같은 알에서 태어난다(docs/eolla-rules.md 2절). 알 색은 펫 색을 따른다.
 // 무료 알은 9색 중 무작위라 무엇이 나올지 모른다. 유료로 고른 알은 그 품종 털색에 금빛 별(badge)이 붙는다.
 import { builder } from '../voxel.mjs'
-import { FACE } from '../face.mjs'
 
 function eggModel(o) {
   const b = builder()
@@ -37,9 +36,8 @@ function eggModel(o) {
   
   // 유료 품종 알의 금빛 표시: 알 앞면 가운데의 작은 별(앱이 유료 알일 때만 보인다, PetScene "badge").
   for (const [x, y, w, h] of [[0, 4.5, 0.5, 2.1], [0, 4.5, 2.1, 0.5], [0, 4.5, 1.1, 1.1]]) b.half(x, y, 5.56, [w, h, 0.12], 'gold', 'badge')
+  // 뚜껑이 열리면 보이는 어두운 속. 아기 얼굴 없이 눈만 두었더니 알에 눈이 붙은 것처럼 보여 눈은 두지 않는다(EOLLA-390).
   b.half(0, CAP - 0.45, 0, [9, 0.1, 9], 'line', 'peek')
-  // 금 사이로 내다보는 눈. 얼굴 공식과 같은 점 눈이다.
-  for (const sd of [-1, 1]) b.half(sd * 1.5, CAP + 0.5, 2.4, [FACE.eye[0], FACE.eye[1], 0.3], 'eye', 'peek')
   return { b }
 }
 

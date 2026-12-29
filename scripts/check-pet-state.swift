@@ -97,23 +97,47 @@ struct PetStateChecks {
         store.habitat.current?.activeSeconds = PetStage.grown.start
         store.habitat.current?.hatched = true
         store.sleepSimulation = .init(night: true, idleSeconds: 0, batteryLevel: 6, onPower: false)
-        store.tick(keyCount: 100)
-        precondition(store.mood == .sleepy && store.work == nil)
-        store.tick(keyCount: 190)
-        precondition(store.mood.roams && store.work == .typing, "타이핑 시작이 저전지 졸음보다 먼저")
+        // 키보드에 반응하기(EOLLA-355): 옛 설정(기본 켜짐)은 이어 쓰지 않고, 켜야만 책상을 편다.
+        store.habitat.preferences.workAlong = true
+        store.tick()
+        precondition(store.mood == .sleepy && store.work == nil, "켜지 않으면 옛 설정이 켜져 있어도 책상을 펴지 않음")
+        store.setWorkDesk(true, from: "check")
+        precondition(store.habitat.preferences.workDesk == true)
+        store.tick()
+        precondition(store.mood.roams && store.work == .desk, "켜 두면 저전지 졸음보다 먼저")
+        for (idle, mood, work) in [(100, PetMood.idle, PetWork?.some(.desk)), (181, .sleepy, .dozing), (0, .idle, .desk), (601, .asleep, nil), (0, .idle, .desk)] {
+            store.sleepSimulation?.idleSeconds = idle
+            store.tick()
+            precondition(store.mood == mood && store.work == work, "밤에도 3분에 책상 앞에서 졸고 10분에 접고 잠: \(idle) \(store.mood) \(String(describing: store.work))")
+        }
+        // 책상 앞에서 졸다가 키를 누르면 다음 틱을 기다리지 않고 깬다. 졸고 있지 않으면 아무 일도 없다.
         store.sleepSimulation?.idleSeconds = 181
-        store.tick(keyCount: 190)
-        precondition(store.mood == .asleep && store.work == nil)
+        store.wakeForTyping()
+        precondition(store.work == .desk, "졸고 있지 않으면 그대로")
+        store.tick()
+        precondition(store.work == .dozing)
         store.sleepSimulation?.idleSeconds = 0
-        store.tick(keyCount: 191)
-        precondition(store.work != nil && store.mood.roams, "다시 타이핑하면 잠에서 깨어 함께 일하기")
+        store.wakeForTyping()
+        precondition(store.mood == .idle && store.work == .desk, "졸다가 키를 누르면 바로 깸")
         store.sleepSimulation?.batteryLevel = 80
         store.debugNap()
-        store.tick(keyCount: 192)
-        precondition(!store.isNapping && store.work != nil)
+        store.tick()
+        precondition(!store.isNapping && store.work == .desk, "함께 일하는 동안 낮잠 없음")
+        store.habitat.preferences.visible = false
+        store.updateWork()
+        precondition(store.work == nil, "숨기면 접음")
+        store.habitat.preferences.visible = true
+        store.updateWork()
+        precondition(store.work == .desk)
+        store.setWorkDesk(false, from: "check")
+        precondition(store.work == nil, "끄면 다음 틱을 기다리지 않고 바로 접음")
+        store.setWorkDesk(true, from: "check")
+        precondition(store.work == .desk)
         store.habitat.current?.activeSeconds = 0
         store.habitat.current?.hatched = false
-        store.tick(keyCount: 192)
+        store.tick()
+        precondition(store.work == nil, "알은 책상을 펴지 않음")
+        store.setWorkDesk(false, from: "check")
         store.sleepSimulation = nil
         for mood in [PetMood.sleepy, .asleep, .idle] {
             store.mood = mood
@@ -603,6 +627,11 @@ struct PetStateChecks {
         careStore.feed(careStore.foods(.drink).first!.id)
         precondition(careStore.hydrationPercent == 50 && careStore.hungerPercent == 100, "물 한 번은 수분을 절반만 채우고 포만감은 그대로")
         precondition(careStore.craving == [careStore.foods(.snack).first!.id], "배고프면 첫 간식을 떠올림")
+        // 키보드에 반응하기를 켜 둔 동안 바탕화면 펫은 배고픈 티를 내지 않는다. 게이지와 눌렀을 때 하는 말은 그대로다(EOLLA-355).
+        careStore.setWorkDesk(true, from: "check")
+        precondition(careStore.shownCraving.isEmpty && !careStore.craving.isEmpty && careStore.needLine != nil && careStore.hungerPercent == 100, "책상을 켜 두면 배고픈 티를 감춤")
+        careStore.setWorkDesk(false, from: "check")
+        precondition(careStore.shownCraving == careStore.craving, "끄면 다시 배고픈 티를 냄")
         careStore.finishMeal(careStore.meal!.id)
         careStore.feed(careStore.foods(.drink).first!.id)
         precondition(careStore.hydrationPercent == 100, "물 두 번이면 가득 참")

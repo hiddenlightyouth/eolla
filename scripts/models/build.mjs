@@ -84,7 +84,7 @@ for (const m of models.filter(m => !/-(walk|sleep|hold)$/.test(m.id))) {
   if (cheek > edge - 0.5) throw new Error(`${m.id}: 볼(${cheek})이 머리 옆선(${edge})에 너무 붙었다`)
 }
 // 검사: 잠 자세의 머리는 앉은 머리를 옮긴 것이라 품종 얼굴 무늬(주둥이 같은 밝은 칸)가 남아 있어야 한다.
-// 머리의 밝은 칸을 모두 몸 색으로 칠해 모든 고양이와 강아지가 잘 때 단색이 된 적이 있다(EOLLA-34). 지금은 가장 적은 품종도 21%가 남는다.
+// 머리의 밝은 칸을 모두 몸 색으로 칠해 모든 고양이와 강아지가 잘 때 단색이 된 적이 있다(EOLLA-34). 지금은 가장 적은 품종도 19%가 남는다.
 // 주둥이 무늬가 있는 포유류(o.paws, 고양이와 강아지)만 본다. 도마뱀 머리의 밝은 칸은 턱 밑면뿐이라 잘 때 모두 몸 색이다.
 for (const m of models.filter(m => m.id.endsWith('-sleep'))) {
   const sitId = m.id.slice(0, -'-sleep'.length)
@@ -100,6 +100,27 @@ for (const m of models.filter(m => m.id.endsWith('-hold'))) {
   const body = m.cells.filter(c => c.part === 'body')
   const span = (k) => Math.max(...body.map(c => c.p[k] + c.s[k] / 2)) - Math.min(...body.map(c => c.p[k] - c.s[k] / 2))
   if (span(2) <= span(0)) throw new Error(`${m.id}: 들림 몸통 세로(${span(2)})가 가로(${span(0)})보다 길지 않다`)
+}
+// 검사: 고양이, 강아지, 도마뱀의 앉은 머리에서 귀, 귀 끝 털, 코가 떨어져 있지 않아야 한다. 푸들 귀와 아기 메인쿤 귀 끝 털이 떠 있던 적이 있다(EOLLA-354).
+// 코를 빼고 검사하던 때는 강아지 다섯 품종의 코가 주둥이에서 반 칸 떨어진 것을 놓쳤다(EOLLA-380). 턱 아래 털끝은 앉은 몸통에 묻히므로 뺀다.
+for (const m of models.filter(m => !/^(egg|turtle|seal)/.test(m.id) && !/-(walk|sleep|hold)$/.test(m.id))) {
+  const chin = SPECIES.find(s => s.id === m.id).o.head.y0
+  const head = m.cells.filter(c => c.part === 'head' && c.slot !== 'eye' && c.p[1] >= chin)
+  const joined = new Set([head[0]]), todo = [head[0]]
+  while (todo.length) {
+    const a = todo.pop()
+    for (const c of head) if (!joined.has(c) && [0, 1, 2].every(d => Math.abs(a.p[d] - c.p[d]) <= (a.s[d] + c.s[d]) / 2 + 0.15)) { joined.add(c); todo.push(c) }
+  }
+  if (joined.size < head.length) throw new Error(`${m.id}: 머리에서 떨어진 칸이 ${head.length - joined.size}개 있다`)
+}
+// 검사: 웰시코기는 잘 때도 얼굴 앞면의 흰 볼이 앉았을 때와 같아야 한다(EOLLA-354).
+for (const stage of ['baby', 'little', 'grown']) {
+  const [sit, sleep] = ['', '-sleep'].map(p => models.find(m => m.id === `dog-${stage}-corgi${p}`))
+  const cheeks = (m) => {
+    const front = Math.max(...m.cells.filter(c => c.part === 'head' && c.slot === 'body').map(c => c.p[2]))
+    return m.cells.filter(c => c.part === 'head' && c.slot === 'belly' && c.p[2] >= front).length
+  }
+  if (cheeks(sleep) !== cheeks(sit)) throw new Error(`${sleep.id}: 잘 때 흰 볼 칸(${cheeks(sleep)})이 앉았을 때(${cheeks(sit)})와 다르다`)
 }
 // 앱이 읽는 압축 형식(2026-11-25, EOLLA-43). 칸마다 위치, 크기, 부위, 슬롯 이름을 다 적으면 12MB가 넘었다.
 // 모델마다 칸 종류(부위, 슬롯, 크기, 회전) 표 kinds를 두고, 같은 종류가 이어지는 칸을 묶음 하나([종류 번호, x, y, z, x, y, z, ...])로 적는다.
