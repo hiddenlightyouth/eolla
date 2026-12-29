@@ -178,8 +178,12 @@ final class DesktopPetController {
     // 키보드에 반응하기를 켰을 때 놓아 둔 자리에 와 있는지(EOLLA-355). 돌아다니다 벗어나 있으면 자리로 뛰어오게 하고 false를 돌려준다.
     // 다 뛰어오면 advanceWandering이 store.updateWork를 불러 책상을 편다. 걸을 수 없는 때(움직임 줄이기, 조는 중)는 그 자리에서 편다.
     func settleForDesk() -> Bool {
-        guard wandering, let panel, panel.isVisible, store.mood.roams, !store.reducedMotion, walkable.ok,
+        guard wandering, let panel, panel.isVisible, !store.reducedMotion, walkable.ok,
               abs(wanderOffset) >= 12 * store.habitat.preferences.size || store.walking != 0 else { return true }
+        // 누르거나 쓰다듬거나 메뉴를 연 동안과 그 직후(기분 좋음)에는 걷지도 펴지도 않고 기다린다. 전에는 advanceWandering이 바로 멈춰
+        // 1초마다 걸음이 끊겼고, 쓰다듬은 직후에는 자리가 아닌 곳에 폈다(EOLLA-401).
+        guard pressOrigin == nil, !isTrackingMenu, !store.petting, store.mood != .happy else { return false }
+        guard store.mood.roams else { return true }
         guard !(wanderTarget == 0 && wanderRuns && wanderReturn == nil) else { return false }
         let now = ProcessInfo.processInfo.systemUptime
         let side: CGFloat = wanderOffset < 0 ? 1 : -1
