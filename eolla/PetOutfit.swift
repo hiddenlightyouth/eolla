@@ -333,10 +333,12 @@ enum PetOutfits {
     // 목 자리가 다른 걷기 자세의 목줄과, 머리 축이 다른 잠 자세의 모자와 안경은 그 자세의 모델로 따로 맞춘다(fitsPose).
     // 흔들리는 마디(모자 끝, 방울)는 따로 합친 노드(sway-0부터)로 매달고, 장면이 joints를 보고 찾아 흔든다(EOLLA-302).
     // 옆으로 기운 조각은 flops를 보고 찾아, 돌아설 때 반대쪽으로 이어서 옮긴다(EOLLA-385).
-    static func node(_ outfit: PetOutfit, base: VoxelModel, size: PetOutfitSize = .medium) -> Made? {
-        let key = "\(outfit.id)/\(base.id)/\(size.rawValue)"
+    static func node(_ outfit: PetOutfit, base: VoxelModel, size: PetOutfitSize = .medium, shell: VoxelModel? = nil) -> Made? {
+        let shell = shell.flatMap { outfit.part == "head" && tucked($0) ? $0 : nil }
+        let key = "\(outfit.id)/\(base.id)/\(size.rawValue)" + (shell == nil ? "" : "/shell")
         if let ready = templates[key] { return ready.map { ($0.node.sceneCopy(), $0.joints, $0.flops) } }
-        let made: Made? = layout(outfit, base: base, scale: size.scale).map { shape, origin in
+        let made: Made? = layout(outfit, base: base, scale: size.scale).map { made, origin in
+            let shape = shell.map { rest(made, origin: origin, on: $0) } ?? made
             let node = assemble(shape, origin: origin, flatten: true)
             node.name = "outfit"
             node.enumerateHierarchy { child, _ in child.categoryBitMask = PetEffects.foodMask }
@@ -355,18 +357,24 @@ enum PetOutfits {
     }
 
     // 둥글게 몸을 만 잠 자세에서는 목이 바닥에 묻혀 목줄 고리가 얼굴 앞에 떠 보였다. 그 자세에서는 목줄을 숨긴다.
-    static func hidden(_ outfit: PetOutfit, pose id: String) -> Bool {
-        outfit.shape == "collar" && id.hasSuffix("-sleep")
+    // 머리를 등딱지에 넣고 자는 거북은 얼굴이 없으므로 선글라스를 숨긴다. 등딱지 앞 허공에 떠 보였다(EOLLA-404).
+    static func hidden(_ outfit: PetOutfit, pose: VoxelModel) -> Bool {
+        pose.id.hasSuffix("-sleep") && (outfit.shape == "collar" || outfit.shape == "sunglasses" && tucked(pose))
+    }
+
+    // 머리를 등딱지에 넣고 자는 모델인지(거북).
+    private static func tucked(_ pose: VoxelModel) -> Bool {
+        pose.id.hasSuffix("-sleep") && !pose.cells.contains { $0.part == "head" && $0.slot == "eye" }
     }
 
     // 자세 모델로 따로 맞추는 모양인지. 걷기 자세는 머리가 몸 앞 위에 얹혀 턱 밑이 비어 있어서,
     // 앉은 모델로 맞춘 목줄이 턱 밑 허공에 막대처럼 떴다(2026-12-09 사용자 의견). 목줄은 걷기 모델로 맞춰 가슴 앞에 붙인다.
     // 들림 자세는 몸을 세워 앉은 자세처럼 머리 밑에 몸이 오므로 앉은 모델로 맞춘다.
     // 잠 자세는 머리를 옆으로 눕히려고 머리 축이 볼 쪽 바닥에 있어서, 앉은 모델로 맞춘 모자와 안경이 머리 옆 허공에 떴다(EOLLA-378).
-    // 잘 때 머리를 등딱지에 넣는 거북은 잠 모델에 얼굴이 없다. 앉은 모델로 맞춰 머리가 들어간 자리에 그대로 걸쳐 둔다.
+    // 잘 때 머리를 등딱지에 넣는 거북은 잠 모델에 얼굴이 없다. 앉은 모델로 만든 모자를 등딱지 앞쪽에 내려 얹는다(rest).
     static func fitsPose(_ outfit: PetOutfit, pose: VoxelModel) -> Bool {
         if outfit.shape == "collar" { return pose.id.hasSuffix("-walk") }
-        return pose.id.hasSuffix("-sleep") && pose.cells.contains { $0.part == "head" && $0.slot == "eye" }
+        return pose.id.hasSuffix("-sleep") && !tucked(pose)
     }
 
     private struct Block {
@@ -412,6 +420,31 @@ enum PetOutfits {
     private static let defaultColors: [String: (main: String, accent: String)] = [
         "collar": ("D9373B", "F2B632"), "santa-hat": ("D9373B", "F7F4EE"), "knit-hat": ("E8D9BD", "9C7350"), "sunglasses": ("202027", "2E3A4F"),
     ]
+
+    // 머리를 넣고 자는 거북의 등딱지 앞쪽에 모자를 내려 얹는다(EOLLA-404). 머리 자리에 두면 등딱지 앞 허공에 떴다.
+    // 앞에서부터 반 칸씩 뒤로 옮기며, 모자 밑의 등딱지가 테두리에 가려질 만큼 고른 첫 자리에 놓는다.
+    private static func rest(_ shape: Shape, origin: SIMD3<Float>, on shell: VoxelModel) -> Shape {
+        guard let brim = shape.blocks.first, let pivot = shell.pivots["head"] else { return shape }
+        // 모자는 머리 축에 매달리므로 앉은 모델과 자는 모델의 축 차이만큼 옮겨서 잰다.
+        let shift = SIMD3<Float>(pivot[0], pivot[1], pivot[2]) - origin
+        let half = brim.size / 2, middle = brim.center + shift
+        func height(_ z: Float) -> Float? {
+            shell.cells.filter { abs($0.p[0] - middle.x) < half.x * 0.6 + $0.s[0] / 2 && abs($0.p[2] - z) <= $0.s[2] / 2 }.map { $0.p[1] + $0.s[1] / 2 }.max()
+        }
+        let front = shell.cells.map { $0.p[2] + $0.s[2] / 2 }.max() ?? middle.z
+        var best: (z: Float, bottom: Float, rise: Float)?
+        for step in 0...Int(max(0, front * 2)) {
+            let z = front - half.z - Float(step) / 2
+            guard z >= 0 || best == nil, let a = height(z + half.z * 0.8), let b = height(z), let c = height(z - half.z * 0.8) else { continue }
+            let low = min(a, b, c), rise = max(a, b, c) - low
+            if best == nil || rise < best!.rise - 0.01 { best = (z, low - 0.3, rise) }
+            if rise <= brim.size.y * 0.7 { break }
+        }
+        guard let best else { return shape }
+        let by = SIMD3<Float>(0, best.bottom - (middle.y - half.y), best.z - middle.z)
+        return Shape(blocks: shape.blocks.map { var block = $0; block.center += by; return block },
+                     joints: shape.joints.map { var joint = $0; joint.pivot += by; return joint })
+    }
 
     // 모양 블록과 붙일 부위의 축(모델 좌표). 알이나 머리가 없는 모델, 모양을 만들 수 없는 모델은 nil이다.
     private static func layout(_ outfit: PetOutfit, base: VoxelModel, scale: Float) -> (Shape, SIMD3<Float>)? {
@@ -844,13 +877,25 @@ enum PetOutfits {
         let fur = head.filter { overlaps($0, 1, bottom, top) && abs($0.p[0] - middle) < 2 }
         if let front = fur.map({ $0.p[2] + $0.s[2] / 2 }).max() { maxZ = max(maxZ, front + margin) }
         let y = (top + bottom) / 2
-        let w = maxX - minX, d = maxZ - minZ, midZ = (minZ + maxZ) / 2
-        var shape = Shape(blocks: [
-            Block(center: [middle, y, maxZ - thick / 2], size: [w, band, thick], color: main),
-            Block(center: [middle, y, minZ + thick / 2], size: [w, band, thick], color: main),
-            Block(center: [minX + thick / 2, y, midZ], size: [thick, band, d], color: main),
-            Block(center: [maxX - thick / 2, y, midZ], size: [thick, band, d], color: main),
-        ])
+        let w = maxX - minX
+        // 옆 띠는 앞에서부터 갈기에 덮이는 자리까지만 두른다. 갈기 뒤로 다시 나온 끝이 옆구리에 빨간 조각으로 따로 떠 보였다
+        // (걷는 차우차우와 포메라니안, EOLLA-405).
+        let around = (body + head).filter { overlaps($0, 1, bottom, top) }
+        func buried(_ side: Float) -> Float? {
+            let face = side < 0 ? minX : maxX
+            return stride(from: maxZ - 0.05, to: minZ, by: -0.5).first { z in
+                let over = around.filter { side * ($0.p[0] - face) + $0.s[0] / 2 > 0.02 && abs($0.p[2] - z) < $0.s[2] / 2 }
+                let high = over.map { $0.p[1] + $0.s[1] / 2 }.max() ?? 0, low = over.map { $0.p[1] - $0.s[1] / 2 }.min() ?? 0
+                return min(high, top) - max(low, bottom) > band * 0.6
+            }
+        }
+        let ends = (left: buried(-1), right: buried(1))
+        var shape = Shape(blocks: [Block(center: [middle, y, maxZ - thick / 2], size: [w, band, thick], color: main)])
+        if ends.left == nil, ends.right == nil { shape.blocks.append(Block(center: [middle, y, minZ + thick / 2], size: [w, band, thick], color: main)) }
+        for (x, end) in [(minX + thick / 2, ends.left), (maxX - thick / 2, ends.right)] {
+            let back = end ?? minZ
+            shape.blocks.append(Block(center: [x, y, (back + maxZ) / 2], size: [thick, band, maxZ - back], color: main))
+        }
         // 방울: 띠 앞의 짙은 고리에 매달린 둥근 방울이다. 고리는 띠에 붙어 있고 방울만 흔들린다. 방울 앞에 가는 홈이 있다.
         let size = max(1.0, min(1.5, w * 0.13)) * scale
         shape.blocks.append(Block(center: [middle, y - band * 0.15, maxZ + 0.08], size: [size * 0.5, band, 0.4], color: darker(main)))

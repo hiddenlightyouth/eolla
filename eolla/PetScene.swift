@@ -2720,9 +2720,9 @@ final class PetSceneController {
         guard !silhouette, !id.isEmpty, id != "egg", let base = Self.model(Self.baseID(id)) else { return }
         let pose = Self.model(id) ?? base
         for worn in outfits {
-            guard let outfit = PetOutfits.find(worn.item), !PetOutfits.hidden(outfit, pose: id), let parent = parts[outfit.part] else { continue }
+            guard let outfit = PetOutfits.find(worn.item), !PetOutfits.hidden(outfit, pose: pose), let parent = parts[outfit.part] else { continue }
             let model = PetOutfits.fitsPose(outfit, pose: pose) ? pose : base
-            guard let made = PetOutfits.node(outfit, base: model, size: worn.size) else { continue }
+            guard let made = PetOutfits.node(outfit, base: model, size: worn.size, shell: pose) else { continue }
             parent.addChildNode(made.node)
             if roams, outfit.part == "head" {
                 made.node.enumerateHierarchy { node, _ in
