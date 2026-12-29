@@ -67,11 +67,11 @@ nonisolated struct VillageLight: Equatable, Sendable {
         return light
     }
 
-    // 두 빛이 눈으로 구별되지 않을 만큼 가까운지.
-    func near(_ other: VillageLight) -> Bool {
+    // 두 빛이 눈으로 구별되지 않을 만큼 가까운지. within을 크게 주면 비슷한 때인지 본다.
+    func near(_ other: VillageLight, within: Float = 0.002) -> Bool {
         func gap(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float { simd_reduce_max(simd_abs(a - b)) }
-        return max(gap(sky, other.sky), gap(horizon, other.horizon), gap(beam, other.beam), gap(around, other.around)) < 0.002
-            && max(abs(power - other.power), abs(fill - other.fill), abs(lamps - other.lamps), abs(stars - other.stars), abs(shade - other.shade), abs(veil - other.veil), abs(disc - other.disc)) < 0.002
+        return max(gap(sky, other.sky), gap(horizon, other.horizon), gap(beam, other.beam), gap(around, other.around)) < within
+            && max(abs(power - other.power), abs(fill - other.fill), abs(lamps - other.lamps), abs(stars - other.stars), abs(shade - other.shade), abs(veil - other.veil), abs(disc - other.disc)) < within
     }
 
     static func at(hour: Float, look: VillageLook) -> VillageLight {
@@ -455,7 +455,7 @@ nonisolated final class VillageSky: @unchecked Sendable {
         for cloud in drift {
             var at = cloud.node.simdPosition
             at.x += cloud.speed * dt
-            if at.x > 2200 { at.x = -2200 }
+            if at.x > 2200 { at.x -= 4400 * ((at.x - 2200) / 4400).rounded(.up) }
             cloud.node.simdPosition = at
         }
         for index in ring.indices {

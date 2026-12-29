@@ -2091,6 +2091,9 @@ final class PetStore: ObservableObject {
     func trackVillageWalk() {
         track("village_walked", petParameters(current).merging(["pets": allPets.count]) { $1 })
     }
+    func trackVillagePhoto() {
+        track("village_photo", petParameters(current).merging(["pets": allPets.count]) { $1 })
+    }
 
     // 단계를 마쳐 칭찬할 때 폴짝 기뻐한다. 인사로 마친 단계는 이미 기뻐하고 있다.
     // 들린 채로 쓰다듬기 단계를 마치면 기뻐하지 않는다. 들린 동안 기뻐하면 버둥대던 자세가 앉은 자세로 바뀐다(EOLLA-205).

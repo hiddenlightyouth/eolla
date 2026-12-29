@@ -198,8 +198,14 @@ struct VillageChecks {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         precondition(!PetSceneController.modelIDs.isEmpty, "검증 번들에 모델 JSON이 필요합니다")
+        // 마지막 모습은 임시 폴더에 남긴다. 사용자의 캐시는 건드리지 않는다.
+        let folder = FileManager.default.temporaryDirectory.appending(path: "eolla.check-village.\(UUID().uuidString)", directoryHint: .isDirectory)
+        VillageGlimpse.folder = folder
         // 마을 하나가 수백 MB라 검사마다 치운다.
-        for check in [controls, changes, eggs, camera, slopes, sight, walls, tags, house, shelf, gaze, soles, bars, leaps, steps, traps, neighbours, crowds, voyage, veils, sizes, birds, calm, page, outfits, light] { autoreleasepool { check() } }
+        // 처음 연 화면을 보는 snap이 맨 앞이다. 그다음부터는 앞의 창에서 있던 자리를 이어받는다.
+        for check in [snap, controls, glimpse, changes, eggs, photo, camera, slopes, sight, walls, tags, house, shelf, gaze, soles, bars, leaps, steps, traps, neighbours, crowds, voyage, veils, sizes, birds, calm, page, outfits, light, lamps] { autoreleasepool { check() } }
+        VillageGlimpse.finish()
+        try? FileManager.default.removeItem(at: folder)
         VillageGuide.shared.reset()
         UserDefaults.standard.removeObject(forKey: zoomKey)
         Home.suites.forEach(UserDefaults.standard.removePersistentDomain(forName:))
@@ -220,7 +226,7 @@ struct VillageChecks {
             store.habitat.collection = ["corgi", "snow", "gecko", "harp", "forest", "eagle"].enumerated().map { pet($1, "펫\($0)") }
         }
         home.settle()
-        let guide = VillageGuide.shared
+        let guide = VillageGuide.shared, faced = home.hero.turn
         check("W walks away from the camera", home.press(13, "w").z < -5)
         check("walking is remembered for the hint", guide.tried == [.walk])
         check("S walks back", home.press(1, "s").z > 5)
@@ -307,7 +313,7 @@ struct VillageChecks {
 
         // 시선은 손으로만 돈다. Q와 E로 돌리고, 끌어서도 둘러본다. 제목 막대 자리는 창의 것이다.
         var looked = home.hero
-        check("walking does not turn the view", looked.turn == 0, "\(looked.turn)")
+        check("walking does not turn the view", looked.turn == faced, "\(faced) \(looked.turn)")
         _ = home.press(12, "q", 0.5)
         check("Q looks left without walking", home.hero.turn > looked.turn + 0.5 && simd_distance(home.hero.at, looked.at) < 0.3 && guide.tried.contains(.look), "\(looked.turn) to \(home.hero.turn)")
         looked = home.hero
@@ -385,6 +391,271 @@ struct VillageChecks {
         }
         home.host.close(); home.window.orderOut(nil); home.window.contentView = nil; spin(0.5)
         print("Checked: controls, resting, closing and reopening")
+    }
+
+    // 창을 닫을 때 남긴 모습이 다시 열자마자 보이고, 마을이 다 지어지면 다들 그 자리와 자세로 이어진다(VillageGlimpse).
+    @MainActor static func glimpse() {
+        let home = Home { store in
+            store.habitat.current = pet("corgi", "주인공")
+            store.habitat.collection = ["snow", "gecko", "poodle", "owl", "tortoise"].enumerated().map { pet($1, "펫\($0)") }
+        }
+        home.settle()
+        home.run(3)
+        home.world.tell { $0.way = SIMD2(-0.4, 1) }; home.run(1); home.world.tell { $0.way = .zero }; home.run(1.5)
+        func shut() -> (place: VillageWorld.Place, spots: [UUID: VillageActor.Stance])? {
+            let before = actors(home.world), place = home.world.lastPlace
+            home.host.close(); VillageGlimpse.finish()
+            return place.map { ($0, before.mapValues(\.stance)) }
+        }
+        guard let left = shut(), let saved = VillageGlimpse.last() else { check("closing keeps the last look", false); return }
+        check("the memo holds everybody", saved.memo.place.id == left.place.id && saved.memo.place.others.count == 5, "\(saved.memo.place.others.count)")
+        check("the picture fills the window", saved.image.map { $0.width >= Int(Home.size.width) && $0.height >= Int(Home.size.height) - 60 } ?? false, "\(saved.image.map { "\($0.width)x\($0.height)" } ?? "none")")
+        // 여는 그 자리에서 바로 있어야 한다. 마을은 아직 짓는 중이다.
+        home.host.open(home.store)
+        check("the last look is there at once", home.host.glimpse != nil && home.world == nil)
+        home.settle()
+        spin(VillageHost.fade * 2 + 0.3)
+        check("the picture is dropped when the village is up", home.host.glimpse == nil && home.host.shown)
+        let back = actors(home.world)
+        check("the current pet and the camera stay put", simd_distance(home.hero.at, left.place.at) < 3 && abs(VillageActor.wrap(home.hero.turn - left.place.turn)) < 0.02, "\(home.hero.at) \(left.place.at)")
+        let far = saved.memo.place.others.compactMap { id, spot in back[id].map { simd_distance($0.at, spot.at) } }
+        // 다시 열린 뒤 몇 걸음은 걸었을 수 있다.
+        check("neighbours stay where they were", far.count == 5 && far.allSatisfy { $0 < 45 }, "\(far)")
+
+        // 지금과 다르면 그림을 쓰지 않는다. 있던 자리는 그대로 쓴다.
+        for (name, edit, undo) in [
+            ("another pet", { home.store.bringOut(id: home.store.habitat.collection[0].id, source: "village") }, {}),
+            ("another coat", { home.store.habitat.current?.color = home.store.habitat.current?.color == "black" ? "white" : "black" }, {}),
+            ("nightfall", { home.host.hour = 22 }, { home.host.hour = 11 })] as [(String, () -> Void, () -> Void)] {
+            guard shut() != nil else { check("closing with \(name)", false); continue }
+            edit()
+            home.host.open(home.store)
+            check("no old picture after \(name)", home.host.glimpse == nil)
+            undo()
+            home.settle()
+        }
+        // 망가진 파일과 없는 파일은 그냥 넘어간다.
+        guard shut() != nil, let file = VillageGlimpse.folder?.appending(path: "last.plist") else { return }
+        try? Data("broken".utf8).write(to: file)
+        home.host.open(home.store)
+        check("a broken file is ignored", home.host.glimpse == nil)
+        home.settle()
+        // 앱을 다시 켠 것처럼 기억을 비우면 파일만 보고 이어진다. 앞의 창과 상관없이 자리와 자세가 남는다.
+        home.world.tell { $0.way = SIMD2(1, 0.2) }; home.run(0.8); home.world.tell { $0.way = .zero }; home.run(1)
+        let last = shut()
+        check("a new launch finds the place in the file", last.map { simd_distance(VillageGlimpse.last()?.memo.place.at ?? .zero, $0.place.at) < 3 } ?? false)
+        home.window.orderOut(nil); home.window.contentView = nil; spin(0.3)
+        print("Checked: the last look")
+    }
+
+    // MARK: 단체 사진
+
+    @MainActor static func minds(_ world: VillageWorld) -> [UUID: VillageMind] {
+        guard let residents = Mirror(reflecting: world).children.first(where: { $0.label == "residents" })?.value else { return [:] }
+        return Dictionary(uniqueKeysWithValues: Mirror(reflecting: residents).children.compactMap { item in
+            let pair = Mirror(reflecting: item.value).children.map(\.value)
+            guard pair.count == 2, let id = pair[0] as? UUID, let mind: VillageMind = hidden("mind", of: pair[1]) else { return nil }
+            return (id, mind)
+        })
+    }
+    private final class Shots { var list: [VillagePhoto.Shot] = [] }
+
+    // 관리 창에서 사진기를 누른다. 모서리가 비고, 다 찍으면 돌아온다.
+    @MainActor static func snap() {
+        let home = Home { store in
+            store.habitat.current = pet("corgi", "주인공")
+            store.habitat.collection = ["snow", "gecko", "poodle"].enumerated().map { pet($1, "펫\($0)") }
+        }
+        home.settle()
+        home.run(0.6)
+        let quiet = NSWorkspace.shared.isVoiceOverEnabled || NSWorkspace.shared.isSwitchControlEnabled, window = CGRect(origin: .zero, size: Home.size)
+        guard let pick = home.world.picks.first(where: \.photo) else { check("the camera is on the first screen", false); return }
+        check("the camera and its label are on the first screen", window.contains(pick.rect) && window.contains(pick.label) && pick.label.maxY <= pick.rect.minY + 8, "\(pick)")
+        check("the camera stands beside the current pet", home.world.picks.first(where: \.main).map { !$0.rect.intersects(pick.rect) } ?? false)
+        for spot in [CGPoint(x: pick.label.midX, y: pick.label.midY), CGPoint(x: pick.rect.midX, y: pick.rect.midY)] { check("the label and the camera are both buttons", home.world.pick(at: spot)?.photo == true) }
+        let x = pick.label.midX, y = Home.size.height - pick.label.midY
+        home.view.mouseDown(with: home.mouse(.leftMouseDown, x, y)); home.view.mouseUp(with: home.mouse(.leftMouseUp, x, y))
+        home.run(0.4)
+        check("a click empties the corners", home.host.posing != quiet)
+        check("the camera is put away", !home.world.picks.contains(where: \.photo))
+        home.wait(14) { minds(home.world).values.allSatisfy(\.seated) }
+        check("everybody comes", minds(home.world).values.allSatisfy(\.seated))
+        check("it does not end by itself", home.host.shooting)
+        // 사진기를 두 번 누른 것은 한 번으로 치고, 빈 데를 누르면 끝난다.
+        func click(_ x: CGFloat, _ y: CGFloat, count: Int = 1) { home.view.mouseDown(with: home.mouse(.leftMouseDown, x, y, clicks: count)); home.view.mouseUp(with: home.mouse(.leftMouseUp, x, y, clicks: count)); home.run(0.3) }
+        click(1100, 600, count: 2)
+        check("a double click does not end it", home.host.shooting)
+        click(1100, 600)
+        check("a click on the sky ends it", !home.host.shooting && !home.host.posing && minds(home.world).values.allSatisfy { $0.seat == nil })
+        home.wait(4) { home.world.picks.contains(where: \.photo) }
+        check("the camera comes back", home.world.picks.contains(where: \.photo))
+        // 찍는 도중에 닫아도 다시 열면 여느 때와 같다.
+        home.host.takePhoto(); home.run(3)
+        home.host.close(); VillageGlimpse.finish()
+        check("closing in the middle of a photo ends it", !home.host.posing)
+        home.host.open(home.store); home.settle()
+        let eye = home.world.camera.simdPosition
+        check("the camera is back behind the pet", simd_distance(eye, home.hero.at) < 90 && minds(home.world).values.allSatisfy { $0.seat == nil }, "\(simd_distance(eye, home.hero.at))")
+        home.host.close(); home.window.orderOut(nil); home.window.contentView = nil; spin(0.3)
+        print("Checked: the camera button")
+    }
+
+    // 어디에 흩어져 있든 모두 제자리에 모여 이쪽을 보고, 10초 뒤에 흩어진다.
+    @MainActor static func photo() {
+        let kinds = ["corgi", "snow", "gecko", "harp", "forest", "eagle", "sparrow", "owl", "seagull", "poodle", "persian", "spotted", "frilled", "tortoise", "walrus", "chowchow", "mackerel", "bichon"]
+        // 자리만 따로 셈해 본다. 몇 마리가 어떤 크기로 모여도 서로 겹치지 않고 땅 위에 있으며 화면에 다 담긴다.
+        guard let grid = land() else { return }
+        var random = VillageRandom(5)
+        for count in [1, 2, 3, 4, 5, 7, 9, 12, 16, 24, 40] { for round in 0..<6 {
+            let guests = (0..<count).map { index in
+                // 작은 펫이 많고 바다코끼리만 한 펫은 드물다.
+                let height = 3 + 31 * pow(random.range(0, 1), 2), reach = height * random.range(0.3, 0.75)
+                return VillagePhoto.Guest(id: UUID(), height: height, girth: height * random.range(0.25, 0.42), reach: reach, snout: reach * random.range(0.8, 1.1), main: index == 0, sits: true)
+            }
+            let seats = VillagePhoto.seats(guests), way = SIMD2(sin(VillagePhoto.turn), cos(VillagePhoto.turn)), side = SIMD2(way.y, -way.x)
+            check("everyone has a seat", seats.count == count)
+            var bad: [String] = []
+            for (index, a) in guests.enumerated() {
+                guard let at = seats[a.id]?.at else { continue }
+                if grid.solid(at.x, at.y) || grid.water(at.x, at.y) != nil { bad.append("blocked \(at)") }
+                for b in guests[(index + 1)...] {
+                    guard let to = seats[b.id]?.at else { continue }
+                    // 몸의 네모끼리 겹치지 않는다. 코에서 꼬리까지가 앞뒤, 너비가 좌우다.
+                    let aside = abs(simd_dot(to - at, side)), nose = simd_dot(at, way) + a.snout, other = simd_dot(to, way) + b.snout
+                    if aside < a.girth + b.girth, nose - 2 * a.reach < other, other - 2 * b.reach < nose { bad.append("touching") }
+                }
+            }
+            check("seats for \(count) are clear (\(round))", bad.isEmpty, "\(bad.prefix(3))")
+            for aspect in [Float(16) / 9, 1.2, 2.4] {
+                let view = VillagePhoto.view(guests, seats, fov: 54 * .pi / 180, aspect: aspect) { grid.floor($0.x, $0.y) }, back = view.facing.inverse, tall = tan(Float(27) * .pi / 180)
+                let out = guests.filter { guest in
+                    let at = seats[guest.id]!.at, floor = grid.floor(at.x, at.y)
+                    return [Float(0), guest.height].contains { up in [Float(-1), 1].contains { let q = at + side * (guest.girth * $0), p = back.act(SIMD3(q.x, floor + up, q.y) - view.eye); return p.z > -4 || abs(p.x) > -p.z * tall * aspect * 0.97 || abs(p.y) > -p.z * tall * 0.97 } }
+                }
+                check("\(count) pets fit in a \(aspect) window", out.isEmpty, "\(out.count) are outside")
+            }
+        } }
+
+        for (count, start, seconds) in [(1, VillagePlan.spawn, 3.0), (6, VillagePlan.spawn, 24), (14, SIMD3<Float>(-60, 16, -30), 40), (24, SIMD3(560, 0, 60), 16)] {
+            let pets = (0..<count).map { pet(kinds[$0 % kinds.count], "펫\($0)") }, world = open(pets, at: start), shots = Shots(), aspect = Float(Home.size.width / Home.size.height), tall = tan(Float(27) * .pi / 180)
+            fill(world, count); run(world, seconds)
+            world.onPhoto = { shots.list.append($0) }
+            let names = "\(count) pets"
+            world.post(.photo); run(world, 0.1)
+            check("\(names): gathering is told", shots.list == [.gathering])
+            var gathered = 0.0
+            while !shots.list.contains(.ready), gathered < 20 { run(world, 0.1); gathered += 0.1 }
+            let minds = minds(world), late = pets.filter { minds[$0.id]?.seated != true }
+            check("\(names): together within \(VillagePhoto.patience) seconds", gathered < Double(VillagePhoto.patience) + 0.3 && late.count <= count / 12, "\(gathered) \(late.map(\.species))")
+            run(world, 2.5)
+            let folk = actors(world), eye = world.camera.simdPosition, back = world.camera.simdOrientation.inverse
+            var bad: [String] = []
+            for one in pets {
+                guard let actor = folk[one.id], let seat = minds[one.id]?.seat else { bad.append("\(one.species) has no seat"); continue }
+                if simd_distance(SIMD2(actor.at.x, actor.at.z), seat.at) > 1 { bad.append("\(one.species) off its seat") }
+                if abs(VillageActor.wrap(atan2(eye.x - actor.at.x, eye.z - actor.at.z) - actor.yaw)) > 0.25 { bad.append("\(one.species) looks away") }
+                if seat.sits != (actor.stance == .sit) { bad.append("\(one.species) \(actor.stance)") }
+                if actor.away || !actor.tag.node.isHidden { bad.append("\(one.species) is cleared or named") }
+                let p = back.act(actor.at + SIMD3(0, actor.height * 0.5, 0) - eye)
+                if p.z > -8 || abs(p.x) > -p.z * tall * aspect || abs(p.y) > -p.z * tall { bad.append("\(one.species) out of the frame") }
+            }
+            check("\(names): everyone poses", bad.isEmpty, "\(bad)")
+            // 저절로 끝나지 않는다. 걷기 시작하면 바로 끝난다.
+            run(world, 25)
+            check("\(names): they stay until the pet moves", shots.list == [.gathering, .ready] && self.minds(world).values.allSatisfy { $0.seat != nil }, "\(shots.list)")
+            world.tell { $0.way = SIMD2(0, 1) }; run(world, 0.1)
+            check("\(names): walking ends the photo", shots.list == [.gathering, .ready, .over] && self.minds(world).values.allSatisfy { $0.seat == nil }, "\(shots.list)")
+            run(world, 1); world.tell { $0.way = .zero }
+            guard count > 1 else { continue }
+            let before = folk.mapValues { SIMD2($0.at.x, $0.at.z) }
+            run(world, 9)
+            let moved = pets.dropFirst().filter { simd_distance(before[$0.id]!, SIMD2(folk[$0.id]!.at.x, folk[$0.id]!.at.z)) > 30 }.count
+            check("\(names): they scatter", moved * 4 >= (count - 1) * 3, "\(moved)")
+            check("\(names): nobody passes through others afterwards", folk.values.allSatisfy { !$0.ghost && !$0.posed })
+            check("\(names): the camera is behind the pet again", simd_distance(world.camera.simdPosition, folk[pets[0].id]!.at) < 90)
+        }
+
+        // 제자리에서 뛰는 것은 사진을 끝내지 않고, 걸으면 끝난다. 모이는 도중에도 그렇다.
+        let pets = [pet("corgi", "하나"), pet("snow", "둘"), pet("poodle", "셋"), pet("owl", "넷")]
+        do {
+            let world = open(pets), shots = Shots()
+            fill(world, 4); run(world, 2)
+            world.onPhoto = { shots.list.append($0) }
+            world.post(.photo); run(world, 9)
+            let at = actors(world)[pets[0].id]!.at
+            world.tell { $0.leap = true }; run(world, 0.15)
+            check("jumping in the photo", actors(world)[pets[0].id]!.aloft)
+            run(world, 1)
+            check("a jump keeps the seat", !shots.list.contains(.over) && simd_distance(actors(world)[pets[0].id]!.at, at) < 1)
+            world.tell { $0.way = SIMD2(0, 1) }; run(world, 1.6)
+            check("walking leaves the photo", shots.list.last == .over && simd_distance(actors(world)[pets[0].id]!.at, at) > 8, "\(shots.list)")
+            check("the camera follows the pet that left", simd_distance(world.camera.simdPosition, actors(world)[pets[0].id]!.at) < 100)
+            world.tell { $0.way = .zero }; run(world, 9)
+            check("the photo is over once", shots.list.filter { $0 == .over }.count == 1)
+            world.post(.photo); run(world, 1); world.tell { $0.way = SIMD2(1, 0) }; run(world, 0.1)
+            check("walking stops the gathering", shots.list.last == .over && pets.allSatisfy { minds(world)[$0.id]?.seat == nil })
+            world.tell { $0.way = .zero }; run(world, 3)
+            // 부르지 않고 흩으면 아무 일도 없다.
+            let told = shots.list.count
+            world.post(.scatter); run(world, 0.1)
+            check("nothing to end", shots.list.count == told)
+            // 찍는 도중에 자라면 새 몸도 줄에 선다.
+            world.post(.photo); run(world, 9)
+            var grown = pets; grown[2].activeSeconds = 100
+            world.tell { $0.folks = grown.map { VillageFolk($0) } }
+            for _ in 0..<400 where actors(world)[pets[2].id]?.folk.looksLike(VillageFolk(grown[2])) != true { spin(0.004); run(world, 1 / 60) }
+            run(world, 9)
+            check("a pet that changed takes its seat again", pets.allSatisfy { minds(world)[$0.id]?.seated == true } && shots.list.last == .ready)
+            world.tell { $0.folks = pets.map { VillageFolk($0) } }
+            for _ in 0..<400 where actors(world)[pets[2].id]?.folk.looksLike(VillageFolk(pets[2])) != true { spin(0.004); run(world, 1 / 60) }
+            // 다시 눌러도, 도중에 또 눌러도 된다.
+            world.post(.photo); run(world, 1); world.post(.photo); run(world, 9)
+            check("pressing twice", shots.list.last == .ready)
+            // 다른 펫으로 바꾸면 끝난다.
+            world.tell { $0.current = pets[1].id }; run(world, 3)
+            check("changing the pet ends the photo", shots.list.last == .over && pets.allSatisfy { minds(world)[$0.id]?.seat == nil })
+            check("the camera follows the new pet", world.lastPlace?.id == pets[1].id && simd_distance(world.camera.simdPosition, actors(world)[pets[1].id]!.at) < 90)
+        }
+        // 알도 굴러와 함께 찍고, 끝나면 있던 데로 돌아간다.
+        do {
+            var egg = pet("snow", "알"); egg.hatched = false; egg.activeSeconds = 100
+            let world = open([pets[0], egg])
+            fill(world, 2); run(world, 2)
+            guard let actor = actors(world)[egg.id] else { check("the egg is there", false); return }
+            let home = actor.at
+            world.post(.photo); run(world, 9)
+            check("the egg joins", minds(world)[egg.id]?.seated == true && simd_distance(actor.at, home) > 10)
+            world.post(.scatter); run(world, 40)
+            check("the egg rolls back home", simd_distance(actor.at, home) < 12, "\(simd_distance(actor.at, home))")
+        }
+        // 알을 데리고 있어도 찍는다.
+        do {
+            var egg = pet("snow", "알"); egg.hatched = false; egg.activeSeconds = 100
+            let world = open([egg, pets[0], pets[2]]), shots = Shots()
+            fill(world, 3); run(world, 1)
+            world.onPhoto = { shots.list.append($0) }
+            world.post(.photo); run(world, 9)
+            check("a photo with the egg in hand", minds(world)[egg.id]?.seated == true && shots.list == [.gathering, .ready])
+        }
+        // 움직임을 줄였으면 달려오지 않고 바로 자리에 서고, 끝나면 있던 자리에 돌아가 있다.
+        do {
+            let world = open(pets, calm: true), shots = Shots()
+            fill(world, 4); run(world, 2)
+            world.onPhoto = { shots.list.append($0) }
+            let before = actors(world).mapValues(\.at)
+            world.post(.photo); run(world, 0.2)
+            check("a calm photo is ready at once", shots.list == [.gathering, .ready])
+            let lined = actors(world).mapValues(\.at), eye = world.camera.simdPosition
+            run(world, 6)
+            check("nobody moves in a calm photo", actors(world).allSatisfy { simd_distance($0.value.at, lined[$0.key]!) < 1 } && simd_distance(world.camera.simdPosition, eye) < 0.5)
+            for _ in 0..<150 where world.busy { run(world, 0.2) }
+            check("a calm photo rests while it waits", !world.busy && shots.list.last == .ready)
+            world.tell { $0.way = SIMD2(0, 1) }; run(world, 0.1); world.tell { $0.way = .zero }; run(world, 0.2)
+            check("a calm photo puts the others back", shots.list.last == .over && actors(world).allSatisfy { $0.key == pets[0].id || simd_distance($0.value.at, before[$0.key]!) < 2 }, "\(shots.list)")
+            for _ in 0..<150 where world.busy { run(world, 0.2) }
+            check("and rests again", !world.busy)
+        }
+        print("Checked: the group photo")
     }
 
     // MARK: 저장소에서 마을로
@@ -576,6 +847,21 @@ struct VillageChecks {
         }
         check("the camera glides to the egg", leap < 6 && next.lastPlace?.id == taken.id, "\(leap) in one frame")
         print("Checked: the new egg on the fountain")
+    }
+
+    // MARK: 등불
+
+    // 등불은 모두 그것을 든 물건 곁의 땅 위에 있다. 바다에 묻힌 가로등의 머리만 물 위로 나와 빛나던 적이 있다(사용자 의견, 2026-12-29).
+    @MainActor static func lamps() {
+        let plan = VillagePlan(), grid = VillagePaths(plan).grid
+        check("there are lamps", plan.halos.count > 8)
+        for halo in plan.halos {
+            let near = [SIMD2<Float>(0, 0), SIMD2(12, 0), SIMD2(-12, 0), SIMD2(0, 12), SIMD2(0, -12)].map { SIMD2(halo.x, halo.z) + $0 }
+            check("a lamp stands on the ground", near.contains { grid.water($0.x, $0.y) == nil }, "\(halo)")
+            let ground = grid.floor(halo.x, halo.z)
+            check("a lamp hangs at its height", halo.y > ground + 3, "\(halo) over \(ground)")
+        }
+        print("Checked: the lamps")
     }
 
     // MARK: 마을만 따로
@@ -860,6 +1146,32 @@ struct VillageChecks {
             check("nothing is cut away in the open", whole(clearing(open)), "\(clearing(open)) at \(x), \(z)")
             check("the camera stands back in the open", reach(open) > 50, "\(reach(open)) at \(x), \(z)")
         }
+        // 광장의 사진기도 카메라 코앞을 덮거나 주인공을 가리면 비키고, 걸어 나오면 다시 선다.
+        let stand = VillagePhoto.stand, tall = tan(Float(27) * .pi / 180), aspect = Float(Home.size.width / Home.size.height)
+        func aside(_ world: VillageWorld) -> Bool { hidden("photo", of: world, as: VillagePhoto.self)?.node.isHidden ?? false }
+        func covered(_ from: SIMD3<Float>, _ to: SIMD3<Float>) -> Bool { (0...80).contains { let p = simd_quatf(angle: -0.42 - .pi, axis: SIMD3(0, 1, 0)).act(from + (to - from) * (Float($0) / 80) - stand); return abs(p.x) < 5.5 && p.y > 13.2 && p.y < 20 && abs(p.z) < 2.4 } }
+        var stepped = 0, stood = 0
+        for kind in ["corgi", "gecko", "walrus"] { for turn in [0.42, 0, 2.2, -1.4] as [Float] { for far in [14, 26, 40, 56, 72, 100] as [Float] {
+            let at = SIMD3(stand.x - sin(turn) * far, 16, stand.z - cos(turn) * far), world = open([pet(kind, "주인공")], at: at, turn: turn, calm: true)
+            fill(world, 1); run(world, 1)
+            guard let hero = actors(world).values.first else { check("the pet is by the camera", false); continue }
+            let eye = world.camera.simdPosition, face = world.camera.simdOrientation
+            // 화면을 고르게 나눈 자리 가운데 사진기의 몸이 덮은 몫과, 주인공의 머리와 몸이 가렸는지.
+            var share = 0
+            for x in -10...10 { for y in -6...6 { let ray = face.act(SIMD3(Float(x) / 10 * tall * aspect, Float(y) / 6 * tall, -1)); if covered(eye, eye + ray * 400) { share += 1 } } }
+            let hid = [0.86, 0.6].allSatisfy { covered(eye, hero.at + SIMD3(0, hero.height * $0, 0)) }
+            if aside(world) { stepped += 1 } else {
+                stood += 1
+                check("the camera does not cover the screen or the pet", Double(share) / (21 * 13) < 0.2 && !hid, "\(kind), turn \(turn), \(far) away: \(share * 100 / 273)% hidden \(hid)")
+            }
+            if far == 100 { check("the camera stands while it is out of the way", !aside(world) || share > 10 || hid, "\(kind), turn \(turn)") }
+        } } }
+        check("the camera both stands and steps aside", stepped > 8 && stood > 8, "\(stepped), \(stood)")
+        let past = open([star], at: SIMD3(stand.x - sin(0.42) * 40, 16, stand.z - cos(0.42) * 40), turn: 0.42)
+        fill(past, 1); run(past, 1)
+        check("the camera steps aside", aside(past))
+        past.tell { $0.drag = SIMD2(260, 0) }; run(past, 1.5)
+        check("the camera stands again once it is out of the way", !aside(past))
         print("Checked: only what stands in the way steps aside, and the roof stays")
     }
 
@@ -1105,6 +1417,7 @@ struct VillageChecks {
         ([plan.home, plan.glow] + plan.props).forEach { rise($0) }
         let swing = simd_quatf(angle: VillagePlan.bow, axis: SIMD3(0, 1, 0))
         rise(VillageProps.boat()) { swing.act($0) + VillagePlan.boat }
+        rise(VillageProps.camera()) { VillagePhoto.facing.act($0) + VillagePhoto.stand }
         var odd: [String] = [], stands = 0
         for i in -88..<88 { for k in -88..<88 {
             let x = Float(i) * 4 + 2, z = Float(k) * 4 + 2

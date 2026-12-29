@@ -85,7 +85,7 @@ nonisolated enum VillageTone: UInt8, Sendable {
 }
 
 // 날씨마다의 겉모습.
-nonisolated enum VillageLook: Sendable, CaseIterable {
+nonisolated enum VillageLook: String, Sendable, CaseIterable, Codable {
     case clear, rain, snow, cold, hot
 
     private static let white = VillageColor.hex(0xF4F8FC)

@@ -10,14 +10,18 @@ final class VillageHost: ObservableObject {
     static let shared = VillageHost()
 
     @Published private(set) var world: VillageWorld?
-    // 주인공이 들어와 첫 장면이 그려졌는지. 그 전에는 하늘빛만 보인다.
+    // 주인공이 들어와 첫 장면이 그려졌는지. 그 전에는 지난번의 마지막 모습(glimpse)이 보이고, 그것도 없으면 하늘빛만 보인다.
     @Published private(set) var shown = false
+    @Published private(set) var glimpse: CGImage?
     // 누를 수 있는 펫 위에 커서가 있는지. 손가락 커서를 보인다.
     @Published var pointed = false
     // 정해 둔 시각(디버그 창). nil이면 이 Mac의 시각이다.
     @Published var hour: Float? { didSet { sync() } }
     // 걷는 동안인지. 네 모서리의 글과 버튼을 비워 마을만 보이게 한다(villageCorner, 사용자 요청 2026-12-28).
     @Published private(set) var strolling = false
+    // 단체 사진을 찍는 중인지. 그동안 모서리를 비운다(villageCorner). 화면 읽기를 쓰면 비우지 않는다(stroll과 같다).
+    @Published private(set) var shooting = false
+    var posing: Bool { shooting && !NSWorkspace.shared.isVoiceOverEnabled && !NSWorkspace.shared.isSwitchControlEnabled }
     // 큰 집의 진열대에서 여는 중인 보물상자와, 열 수 없어 띄운 안내(VillageChestLayer).
     struct Chest { let item: PetConsumable; let grant: String; let name: String }
     @Published var chest: Chest?
@@ -32,8 +36,8 @@ final class VillageHost: ObservableObject {
     private var link: AnyCancellable?
     private var building = false
     private var opening = 0
-    // 창을 닫았다 열어도 있던 자리에서 이어진다. 앱을 끄면 처음 자리로 돌아간다.
-    private var place: VillageWorld.Place?
+    // 창을 닫을 때 남긴 자리. 창을 닫았다 열어도, 앱을 껐다 켜도 있던 자리에서 이어진다(VillageGlimpse).
+    private var memo: VillageGlimpse.Memo?
     // 스크롤로 맞춘 거리. 사람마다 편한 거리가 달라서 앱을 껐다 켜도 이어진다. 이 Mac에만 남긴다.
     private static let zoomKey = "eolla.village.zoom"
     private var keep: DispatchWorkItem?
@@ -61,6 +65,8 @@ final class VillageHost: ObservableObject {
     // 새 알의 팻말을 그린 모습. 투명도 줄이기나 대비 증가를 켜면 색이 달라진다(PetGround.plate).
     var plated = false { didSet { if plated != oldValue { sync() } } }
     private var signed: Bool?
+    // 사진기의 이름표를 그린 모습. 새 알의 팻말과 같다.
+    private var lettered: Bool?
     // 큰 집의 진열대에 마지막으로 올린 아이템과, 그 이름표의 그림. 바뀐 것만 다시 그린다.
     private(set) var goods: [VillageGoods.Owned]?
     private var signs: (plated: Bool, drawn: [String: (thing: VillageGoods.Owned, sign: VillageGoods.Sign)]) = (false, [:])
@@ -71,20 +77,34 @@ final class VillageHost: ObservableObject {
 
     // MARK: 짓고 허물기
 
+    // 창을 띄우기 바로 전에 부르고(AppDelegate.showHome), 창에 마을이 나타날 때 한 번 더 부른다. 먼저 불러 둔 만큼 창이 뜨자마자 마을이 보인다.
     func open(_ store: PetStore) {
         if link == nil || self.store !== store {
             self.store = store
             // 값이 바뀌기 직전에 온다. 다음 차례에 읽고, 한꺼번에 바뀐 것은 한 번만 읽는다.
             link = store.objectWillChange.debounce(for: .zero, scheduler: DispatchQueue.main).sink { [weak self] in MainActor.assumeIsolated { self?.sync() } }
         }
-        guard world == nil, !building, store.current != nil else { sync(); return }
+        guard world == nil, !building, let current = store.current else { sync(); return }
         building = true
         opening += 1
-        let turn = opening, look = VillageLook(store.weather), hour = hour, place = place, shadow = VillageGear.current.shadow, zoom = UserDefaults.standard.object(forKey: Self.zoomKey) as? Double ?? 1
+        let turn = opening, look = VillageLook(store.weather), hour = hour, shadow = VillageGear.current.shadow, zoom = UserDefaults.standard.object(forKey: Self.zoomKey) as? Double ?? 1
+        let saved = VillageGlimpse.last(), folks = store.allPets.map { VillageFolk($0) }
+        memo = memo ?? saved?.memo
+        var place = memo?.place
+        if let memo, let folk = folks.first(where: { $0.id == current.id }), memo.fits(folk, look: look, hour: hour ?? VillageSunlight.clock(Date())) {
+            // 방금 닫은 모습을 아직 다 남기지 못했으면 그보다 오래된 그림은 쓰지 않는다.
+            if saved?.memo.stamp == memo.stamp { glimpse = saved?.image }
+        } else {
+            // 그림이 맞지 않을 만큼 달라졌으면 이웃은 저마다 새로 자리를 잡는다.
+            place?.others = [:]
+            place?.clock = 0
+        }
+        let caster = VillageCaster()
+        caster.warm(folks, first: current.id, place: place)
         // 글꼴은 메인 스레드에서 만든다.
         nonisolated(unsafe) let font = PetFont.drawn(VillageTag.points)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let world = VillageWorld(look: look, hour: hour, place: place, zoom: Float(zoom), font: font, shadowSize: shadow)
+            let world = VillageWorld(look: look, hour: hour, place: place, zoom: Float(zoom), font: font, shadowSize: shadow, caster: caster)
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.built(world, turn) } }
         }
     }
@@ -96,12 +116,16 @@ final class VillageHost: ObservableObject {
         told = nil
         clothes = nil
         signed = nil
+        lettered = nil
         goods = nil
         // 열기 전에 먹기 시작한 것은 다시 차리지 않는다.
         meal = store?.meal?.id
         walked = false
         next.onReady = { [weak self, weak next] in
-            DispatchQueue.main.async { MainActor.assumeIsolated { if let self, let next, self.world === next { self.shown = true } } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { if let self, let next, self.world === next { self.appear() } } }
+        }
+        next.onPhoto = { [weak self, weak next] shot in
+            DispatchQueue.main.async { MainActor.assumeIsolated { if let self, let next, self.world === next { self.shot(shot) } } }
         }
         world = next
         cover()
@@ -109,18 +133,34 @@ final class VillageHost: ObservableObject {
         sync()
     }
 
-    // 창을 모두 닫으면 부른다(AppDelegate.updatePolicy).
+    // 마을이 그림 위로 떠오른다. 다 떠오르면 그림은 버린다.
+    static let fade = 0.18
+    private func appear() {
+        shown = true
+        let turn = opening
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.fade * 2) { [weak self] in MainActor.assumeIsolated { if let self, self.opening == turn { self.glimpse = nil } } }
+    }
+
+    // 창을 모두 닫거나 앱을 끌 때 부른다(AppDelegate). 있던 자리와 마지막 모습을 남긴다.
     func close() {
         link = nil
         opening += 1
         building = false
-        place = world?.lastPlace ?? place
+        let world = world, look = told?.look, seen = shown, size = frame?.stage?.points ?? .zero
         world?.onReady = nil
-        world = nil
+        world?.onPhoto = nil
+        self.world = nil
+        shooting = false
         shown = false
+        glimpse = nil
         pointed = false
         (chest, chestBlock) = (nil, nil)
         frame?.show(nil)
+        if seen, let world, let look, let place = world.depart(), let folk = told?.folks.first(where: { $0.id == place.id }) {
+            let memo = VillageGlimpse.Memo(hero: VillageCaster.key(folk.modelID, folk.color, folk.rare), look: look, hour: hour ?? VillageSunlight.clock(Date()), place: place)
+            self.memo = memo
+            VillageGlimpse.keep(world, memo, size: size)
+        }
         // 뷰를 버리며 키를 놓았다. 다시 열 때는 처음부터 모서리가 보인다.
         pause?.cancel()
         if strolling { linger() }
@@ -146,6 +186,11 @@ final class VillageHost: ObservableObject {
             }
             onChange?()
         }
+        if lettered != plated, let pill = VillagePhotoPill.drawn(plated: plated) {
+            lettered = plated
+            world.post(.shutter(idle: pill.idle, hover: pill.hover))
+            onChange?()
+        }
         if next.egg != nil, signed != plated, let sign = VillageEggSign.drawn(plated: plated) {
             signed = plated
             world.post(.sign(sign))
@@ -169,7 +214,7 @@ final class VillageHost: ObservableObject {
     }
     private func cover() {
         // 비워 둔 모서리 뒤의 이름표는 거두지 않는다. 화면 끝의 새 알 표시는 걷는 동안에도 남아 있다.
-        let all = covers.filter { !$0.value.isEmpty && (!strolling || $0.key == "egg") }.map(\.value)
+        let all = covers.filter { !$0.value.isEmpty && (!strolling && !posing || $0.key == "egg") }.map(\.value)
         world?.tell { $0.covers = all }
     }
 
@@ -254,6 +299,22 @@ final class VillageHost: ObservableObject {
         onChange?()
     }
 
+    // 광장의 사진기를 눌렀다. 모두 분수 앞에 모여 이쪽을 본다. 지금 펫이 걷기 시작하면 흩어지고, 찍는 중에 다시 불러도 그렇다.
+    func takePhoto() {
+        guard let world else { return }
+        world.post(shooting ? .scatter : .photo)
+        if !shooting { store?.trackVillagePhoto() }
+        onChange?()
+    }
+    private func shot(_ shot: VillagePhoto.Shot) {
+        if shot == .ready { AccessibilityNotification.Announcement(String(localized: "모두 모였어요")).post() }
+        let on = shot != .over
+        guard shooting != on else { return }
+        shooting = on
+        cover()
+        onChange?()
+    }
+
     // 진열대의 아이템을 바로 쓴다. 치장은 입거나 벗고, 음식은 먹이고, 보물상자는 여는 화면을 띄운다. 할 수 없으면 펫이 고개를 젓고 까닭은 이름표에 뜬다.
     func use(_ item: String) {
         guard let store, let thing = VillageGoods.owned(store).first(where: { $0.item == item }) else { return }
@@ -286,7 +347,10 @@ final class VillageHost: ObservableObject {
     // 주인공을 우클릭하면 바탕화면 펫과 같은 메뉴를, 이웃을 우클릭하면 바꿔 데리고 나오는 메뉴를 띄운다.
     func menu(for pick: VillageWorld.Pick, with event: NSEvent, in view: NSView) {
         guard let store else { return }
-        if let item = pick.item {
+        if pick.photo {
+            let menu = VillageMenu { [weak self] in self?.takePhoto() }
+            withExtendedLifetime(menu) { NSMenu.popUpContextMenu(menu.make(name: String(localized: "단체 사진"), title: String(localized: "모두 모으기"), enabled: true), with: event, for: view) }
+        } else if let item = pick.item {
             guard let thing = goods?.first(where: { $0.item == item }) else { return }
             let menu = VillageMenu { [weak self] in self?.use(item) }
             withExtendedLifetime(menu) { NSMenu.popUpContextMenu(menu.make(name: pick.name, title: thing.act.title, enabled: thing.block == nil), with: event, for: view) }

@@ -89,6 +89,8 @@ struct ContentView: View {
                 .overlay { if store.doorEgg != nil, store.hasRoom, !covered { VillageEggMark(margin: Self.margin).transition(.opacity) } }
                 // 큰 집 진열대의 아이템을 VoiceOver와 음성 명령과 키보드로도 쓴다. 그림은 마을이 그린다(VillageGoods).
                 .overlay { if !covered { VillageGoodsMarks() } }
+                // 광장의 사진기도 마찬가지다(VillagePhoto).
+                .overlay { if !covered { VillagePhotoMark() } }
                 // 처음에만 뜨는 조작 안내. 펫이 가운데 아래에 있으므로 겹치지 않게 오른쪽 아래의 링크 위에 둔다.
                 .overlay(alignment: .bottomTrailing) {
                     VillageHint(hasOthers: store.allPets.count > 1).villageCover("hint").villageCorner().padding(.trailing, Self.margin).padding(.bottom, 66)

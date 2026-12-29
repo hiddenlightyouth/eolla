@@ -10,7 +10,7 @@ nonisolated final class VillageActor: @unchecked Sendable {
 
     // 사는 곳. 새 종족은 걸음새를 보고 저절로 정해진다.
     enum Habit: Sendable { case land, sea }
-    enum Stance: Sendable { case stand, sit, sleep }
+    enum Stance: String, Sendable, Codable { case stand, sit, sleep }
 
     var folk: VillageFolk
     let gait: VillageBody.Gait
@@ -142,15 +142,15 @@ nonisolated final class VillageActor: @unchecked Sendable {
         node.addChildNode(body.root)
     }
 
-    // 자세를 바꾼다. 몸이 아직 없으면 불러 달라고 하고 지금 자세를 이어 간다.
+    // 자세를 바꾼다. 몸이 아직 없으면 불러 달라고 하고 지금 자세를 이어 간다. quietly면 출렁이지 않는다.
     @discardableResult
-    func turn(to next: Stance) -> Bool {
+    func turn(to next: Stance, quietly: Bool = false) -> Bool {
         guard next != stance else { return true }
         guard bodies[next] != nil else { wants?(next); return false }
         bodies[stance]?.root.isHidden = true
         stance = next
         bodies[next]?.root.isHidden = false
-        squash = max(squash, 0.16)
+        if !quietly { squash = max(squash, 0.16) }
         return true
     }
 
@@ -163,6 +163,15 @@ nonisolated final class VillageActor: @unchecked Sendable {
     func bounce(_ strength: Float = 1) {
         guard wet < 0.5, fall == 0 else { return }
         fall = 62 * strength * sqrt(trim)
+    }
+
+    // 정한 자리로 마저 미끄러져 들어간다. 다 왔으면 true다.
+    func slip(to spot: V2, dt: Float) -> Bool {
+        let gap = spot - V2(at.x, at.z), far = simd_length(gap), step = min(far, min(46, max(3, far * 5)) * dt)
+        guard far > 0.01 else { return true }
+        at.x += gap.x / far * step
+        at.z += gap.y / far * step
+        return far - step < 0.3
     }
 
     // 앞이나 위로 뛴다(사용자 요청, 2026-12-29). 몸이 클수록 높이 뛰고, 작은 펫도 제 키보다 높이 뛰어 낮은 턱과 벤치에 오른다. 종마다 다른 배율은 VillagePace에 있다. room은 머리 위로 트인 높이다. 발이 땅에 있거나 물에 떠 있을 때만 뛴다.
@@ -226,8 +235,11 @@ nonisolated final class VillageActor: @unchecked Sendable {
     private var level: Bool { gait.bird || gait == .egg }
     // 지금 자세의 머리 끝. 이름표와 하트가 뜨는 높이다.
     var crown: Float { (bodies[stance].map { $0.cast.height * scale } ?? height) * max(0.3, grown) }
-    // 밀려도 거의 움직이지 않는지. 앉거나 자는 펫과 알이다.
-    var planted: Bool { stance != .stand || gait == .egg }
+    // 단체 사진을 찍으려고 제자리에 섰는지와, 그 자리로 가다 길이 막혀 다른 펫 사이로 지나가는지(VillageMind.pose).
+    var posed = false
+    var ghost = false
+    // 밀려도 거의 움직이지 않는지. 앉거나 자는 펫과 알, 사진을 찍으려고 선 펫이다.
+    var planted: Bool { stance != .stand || gait == .egg || posed }
     var weight: Float { reach * girth * height }
     // 서로 닿지 않게 비워 둘 둘레. 물범과 바다거북은 길이보다 너비가 크다.
     var bulk: Float { max(reach, girth) }
@@ -322,7 +334,7 @@ nonisolated final class VillageActor: @unchecked Sendable {
     }
     // 어쩌다 막힌 칸 속에 있으면 가장 가까운 빈자리로 미끄러져 나온다.
     private func escape(_ dt: Float, _ grid: VillageGrid) {
-        guard grid.solid(at.x, at.z), blocked(at.x, at.z, grid), let spot = Self.opening(at.x, at.z, grid) else { return }
+        guard !posed, grid.solid(at.x, at.z), blocked(at.x, at.z, grid), let spot = Self.opening(at.x, at.z, grid) else { return }
         let gap = spot - V2(at.x, at.z), step = gap * min(1, 36 * dt / max(0.01, simd_length(gap)))
         at.x += step.x
         at.z += step.y
@@ -500,7 +512,7 @@ nonisolated final class VillageActor: @unchecked Sendable {
     // 두 몸이 가장 가까운 데의 사이(이쪽에서 저쪽으로)와 겹친 깊이. 닿지 않았으면 nil이다. 하나가 다른 하나의 머리 위로 뛰어넘는 동안에도 닿지 않는다.
     func bumps(_ other: VillageActor) -> (way: V2, deep: Float)? {
         let far = V2(other.at.x - at.x, other.at.z - at.z), room = (girth + other.girth) * 0.92
-        guard simd_length_squared(far) < pow(2 * (reach + other.reach) + room, 2), at.y < other.at.y + other.height * 0.7, other.at.y < at.y + height * 0.7 else { return nil }
+        guard !ghost, !other.ghost, simd_length_squared(far) < pow(2 * (reach + other.reach) + room, 2), at.y < other.at.y + other.height * 0.7, other.at.y < at.y + height * 0.7 else { return nil }
         let a = spine, b = other.spine
         // 한 점에서 가장 가까운 선분 위의 자리.
         func near(_ p: V2, _ line: (back: V2, front: V2)) -> V2 {

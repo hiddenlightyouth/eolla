@@ -219,6 +219,9 @@ nonisolated final class VillageGoods: @unchecked Sendable {
     }
     private var near = false
 
+    // 이름표를 모두 걷는다(VillageWorld.bare).
+    func bare() { for label in goods.map(\.label) + [empty] { label.node.isHidden = true } }
+
     // 지금 누를 수 있는 아이템: 화면에 놓인 도형(rect)과 이름표(label), 카메라에서의 거리. 방 밖에서는 없다.
     func picks(_ lens: VillageLens) -> [VillageWorld.Pick] {
         guard near else { return [] }
@@ -389,7 +392,7 @@ struct VillageItemPill: View {
 
     // 둘레가 잘리지 않게 한 점 넓게 그린다.
     private static let margin: CGFloat = 1
-    private static func drawn(_ view: some View, tone: PetPill.Tone, hovered: Bool = false, faded: Bool = false, plated: Bool) -> VillageLabel.Look? {
+    static func drawn(_ view: some View, tone: PetPill.Tone, hovered: Bool = false, faded: Bool = false, plated: Bool) -> VillageLabel.Look? {
         let renderer = ImageRenderer(content: view.background { PetPill(tone: tone, hovered: hovered, faded: faded) }.padding(margin).environment(\.petGround, plated ? .plate : .village))
         renderer.scale = 3
         guard let image = renderer.cgImage else { return nil }

@@ -8,7 +8,7 @@ nonisolated final class VillageMind: @unchecked Sendable {
     typealias V2 = SIMD2<Float>
     typealias V3 = SIMD3<Float>
 
-    enum Act { case idle, seek, stroll, sit, nap, meet, follow }
+    enum Act { case idle, seek, stroll, sit, nap, meet, follow, pose }
 
     // 마음이 알아야 하는 세상.
     struct Around {
@@ -158,15 +158,17 @@ nonisolated final class VillageMind: @unchecked Sendable {
         if around.night, !nocturnal, actor.wet < 0.5 { nap(around, 20, 400) } else if actor.wet < 0.5, chance(0.16) { sit(around, 3, 10) }
     }
 
-    // 주인공이었다가 돌아왔거나 누가 불러 깨웠다. 있던 자리에서 잠깐 쉬었다가 제 할 일을 한다.
-    func resume(_ now: Double) {
-        act = .idle
+    // 주인공이었다가 돌아왔거나 누가 불러 깨웠다. 있던 자리에서 잠깐 쉬었다가 제 할 일을 한다. 앉거나 자던 채로 이어지면 한동안 그대로 있는다.
+    func resume(_ now: Double, as stance: VillageActor.Stance = .stand) {
+        act = stance == .sit ? .sit : stance == .sleep ? .nap : .idle
         sniffing = false
         actor.bow = 0
         actor.bound = nil
         path = []
         friend = nil
-        until = now + Double(random.range(1.6, 4))
+        (seat, seated, home, farewell) = (nil, false, nil, false)
+        (actor.posed, actor.ghost) = (false, false)
+        until = now + Double(stance == .stand ? random.range(1.6, 4) : stance == .sit ? random.range(4, 14) : random.range(20, 200))
     }
 
     private func sit(_ around: Around, _ low: Float, _ high: Float) {
@@ -194,12 +196,16 @@ nonisolated final class VillageMind: @unchecked Sendable {
 
     // 찾은 길을 받는다.
     func receive(_ route: [V2]?, now: Double) {
-        guard act == .seek || act == .meet || act == .follow else { return }
+        guard act == .seek || act == .meet || act == .follow || act == .pose else { return }
         guard let route, !route.isEmpty else {
+            if act == .pose { (lost, until) = (true, now + 0.6); return }
+            // 있던 자리로 돌아갈 길이 없는 알은 그 자리에 있는다.
+            home = nil
             if act == .seek { act = .idle; until = now + 0.5 }
             return
         }
         path = route
+        lost = false
         nearest = (0, 0)
         stuck = 0
         leaveAt = hasty ? now : now + Double(random.range(0.2, 0.65))
@@ -207,6 +213,105 @@ nonisolated final class VillageMind: @unchecked Sendable {
         pauseAt = now + Double(random.range(4, 14))
         pauseUntil = 0
         if act == .seek { act = .stroll }
+    }
+
+    // MARK: 단체 사진
+
+    // 사진을 찍을 때 설 자리와 바라볼 쪽. sits면 앉아서 찍는다.
+    struct Seat { let at: V2; let yaw: Float; let sits: Bool }
+    private(set) var seat: Seat?
+    // 제자리에서 이쪽을 보고 있는지, 갈 길이 없는지(VillageWorld.hasten).
+    private(set) var seated = false
+    private(set) var lost = false
+    private var calledAt: Double = 0
+    private var sitAt: Double = 0
+    // 오다가 막힌 횟수.
+    private var snags = 0
+    // 알은 저 혼자 돌아다니지 않으므로 찍고 나면 있던 자리로 굴러간다.
+    private var home: V2?
+    // 막 흩어지는 참인지.
+    private var farewell = false
+
+    // 하던 일을 그만두고 그 자리로 달려간다.
+    func summon(_ next: Seat, _ around: Around) {
+        let from = home ?? here
+        resume(around.now)
+        if actor.gait == .egg { home = from }
+        (seat, lost, calledAt, stuck, snags) = (next, false, around.now, 0, 0)
+        walk(to: next.at, around, pace: 1)
+        act = .pose
+    }
+
+    // 다 찍었다. 저마다 조금씩 다른 때에 떠난다.
+    func dismiss(_ now: Double) {
+        guard seat != nil else { return }
+        let back = home
+        resume(now)
+        (home, farewell, until) = (back, true, now + Double(random.range(0.1, 1.6)))
+    }
+
+    // 부르면 달려오는 빠르기. 작거나 기어 다니는 몸도 이때는 서두른다.
+    var hurry: Float { max(actor.pace.run * 1.4, 50) }
+    // 가는 데까지 남은 길.
+    private var left: Float { path.indices.reduce(0) { $0 + simd_length(path[$1] - ($1 == 0 ? here : path[$1 - 1])) } }
+
+    private func pose(_ seat: Seat, _ around: Around) {
+        let far = simd_length(seat.at - here), late = Float(around.now - calledAt)
+        actor.glance = .zero
+        // 마지막 몇 걸음은 그 자리로 미끄러져 들어간다. 걸어서 맞추려 하면 둘레를 맴돈다. 코앞에서 사진기의 다리에 걸려 늦어도 그렇게 한다.
+        if seated || path.count < 2 && far < 6 || late > 6 && far < 60 && stuck > 0.4 {
+            path = []
+            actor.bound = nil
+            stand(around)
+            // 뛰어오른 동안에는 끌어 내리지 않는다.
+            if actor.aloft { sitAt = around.now + 0.8; actor.gaze = around.eye; return }
+            let there = actor.slip(to: seat.at, dt: around.dt), off = VillageActor.wrap(seat.yaw - actor.yaw)
+            if abs(off) > 0.01 { actor.face(seat.yaw, dt: around.dt, rate: 6) }
+            actor.gaze = around.eye
+            // 자리에 들어서는 동안에는 지나가는 이에게 밀려나지 않는다.
+            (actor.posed, actor.ghost) = (there, !there)
+            if !seated, there, abs(off) < 0.2 { (seated, sitAt) = (true, around.now + Double(random.range(0.1, 0.5))) }
+            if seated, seat.sits, actor.stance == .stand, around.now > sitAt { actor.turn(to: .sit) }
+            return
+        }
+        actor.gaze = nil
+        // 멀리서 부를수록 서둘러 온다. 다 같이 비슷한 때에 모인다.
+        pace = min(late > 3.6 ? hurry * 1.35 : hurry, max(actor.pace.walk * 1.3, left / max(0.8, 4 - late))) / actor.pace.walk
+        // 서로 막히면 그 사이로 지나간다. 다들 멈춰 선 채로 끝나지 않게 한다.
+        if stuck > 0.4 || late > 4.5 { actor.ghost = true }
+        if path.isEmpty {
+            stand(around)
+            if around.paths.clear(here, seat.at, swims: swims) { path = [seat.at]; return }
+            guard lost else { return }
+            // 길이 없다고 했으면 조금 있다가 다시 찾는다.
+            if around.now > until { (lost, until) = (false, around.now + 0.6); around.route(actor.folk.id, here, seat.at, swims) }
+            return
+        }
+        if stuck > 1.2 {
+            // 가로등이나 사진기에 막힌 것이면 길을 새로 찾는다. 그래도 막히면 비켜 물러섰다가 다시 찾는다.
+            (stuck, snags) = (0, snags + 1)
+            guard snags > 1 else { (path, lost, until) = ([], true, around.now); return }
+            let way = atan2(seat.at.x - here.x, seat.at.y - here.y)
+            path = [2.4, -2.4, .pi, 1.6, -1.6].lazy.map { self.here + V2(sin(way + $0), cos(way + $0)) * 14 }.first { around.paths.clear(self.here, $0, swims: self.swims) }.map { [$0] } ?? []
+            nearest = (0, 0)
+            if path.isEmpty { (lost, until) = (true, around.now) }
+        } else if advance(around), far > 6 { (path, lost, until) = ([], true, around.now) }
+    }
+
+    // 사진을 찍고 난 알은 있던 자리로 굴러간다. 그 밖에는 자리를 지킨다.
+    private func roll(_ around: Around) {
+        guard let home else { stand(around); return }
+        let far = simd_length(home - here)
+        switch act {
+        case .stroll:
+            if advance(around) || far < 2 { act = .idle; if far < 8 { self.home = nil } }
+        case .seek:
+            stand(around)
+            if around.now > until { act = .idle }
+        default:
+            stand(around)
+            if around.now > until { walk(to: home, around, pace: 1.2) }
+        }
     }
 
     // 다른 이가 와서 말을 걸었다.
@@ -300,15 +405,19 @@ nonisolated final class VillageMind: @unchecked Sendable {
     private func stand(_ around: Around) { actor.move(.zero, 0, swim: 0, dt: around.dt, grid: around.paths.grid, quick: false) }
 
     func tick(_ around: Around) {
-        // 쉬는 알은 자리를 지킨다.
-        if actor.gait == .egg { stand(around); return }
+        if let seat { pose(seat, around); return }
+        if actor.gait == .egg { roll(around); return }
         look(around)
         if makeWay(around) { return }
         if act != .seek, act != .stroll { actor.bound = nil }
         switch act {
         case .idle:
             stand(around)
-            if around.now > until { sniff(false); decide(around) } else { idle(around) }
+            if around.now > until {
+                sniff(false)
+                if farewell, let spot = roam(actor.habit == .sea ? around.paths.waters : around.paths.lands, around, low: 90, high: 340) { walk(to: spot, around, pace: random.range(1.1, 1.9)); hasty = true } else { decide(around) }
+                farewell = false
+            } else if !farewell { idle(around) }
         case .seek:
             stand(around)
             if around.now > until { rest(around, 1, 3) }
@@ -324,6 +433,7 @@ nonisolated final class VillageMind: @unchecked Sendable {
             if advance(around) { rest(around, 0.8, 3.6) }
         case .meet: meet(around)
         case .follow: follow(around)
+        case .pose: rest(around, 0.5, 2)
         }
     }
 
@@ -427,7 +537,7 @@ nonisolated final class VillageMind: @unchecked Sendable {
         }
         // 늘 같은 빠르기로 걷지 않는다.
         let ease: Float = last ? min(1, max(0.35, far / 12)) : 1, sway = 1 + 0.1 * sin(Float(around.now.truncatingRemainder(dividingBy: 600)) * 0.8 + Float(actor.folk.id.uuid.9))
-        actor.move(way * ease, actor.pace.walk * pace * sway, swim: actor.pace.swim * min(1.2, pace) * sway, dt: around.dt, grid: around.paths.grid, quick: false)
+        actor.move(way * ease, actor.pace.walk * pace * sway, swim: (act == .pose ? actor.pace.dash : actor.pace.swim * min(1.2, pace)) * sway, dt: around.dt, grid: around.paths.grid, quick: false)
         // 3초가 지나도록 이 마디에 더 다가가지 못하면 그만두고 다른 데로 간다. 막혔거나 둘레를 맴돌고 있는 것이다.
         if path.count != nearest.left || far < nearest.far - 1 { nearest = (path.count, far); stuck = 0 } else { stuck += around.dt }
         if stuck > 3 { path = [] }

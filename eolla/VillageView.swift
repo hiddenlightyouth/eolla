@@ -19,9 +19,11 @@ struct VillageView: View {
     var body: some View {
         ZStack {
             VillageHaze(look: VillageLook(store.weather), hour: host.hour)
+            // 지난번에 창을 닫을 때의 모습. 마을을 짓는 동안 보인다(VillageGlimpse).
+            if let glimpse = host.glimpse { Color.clear.overlay { Image(decorative: glimpse, scale: 1).resizable().scaledToFill() }.clipped().allowsHitTesting(false) }
             VillageStage(host: host, world: host.world, resting: paused || scenePhase == .background || !windowVisible, calm: store.reducedMotion, power: store.power)
                 .opacity(host.shown ? 1 : 0)
-                .animation(.easeOut(duration: 0.45), value: host.shown)
+                .animation(store.reducedMotion ? nil : .easeOut(duration: VillageHost.fade), value: host.shown)
                 .pointerStyle(host.pointed ? .link : nil)
         }
         .ignoresSafeArea()
@@ -31,6 +33,8 @@ struct VillageView: View {
         .accessibilityHint(store.isEggWaiting ? Text("클릭하면 알이 깨어나요") : Text("클릭하면 반겨 줘요"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { if let id = store.current?.id { host.tap(id) } }
+        // 사진기가 화면에 없어도 부를 수 있다.
+        .accessibilityAction(named: Text("단체 사진")) { host.takePhoto() }
         .onAppear { if windowVisible { host.open(store) } }
         .onChange(of: windowVisible) { _, visible in if visible { host.open(store) } }
         .onChange(of: ground, initial: true) { host.plated = ground == .plate }
@@ -53,7 +57,7 @@ private struct VillageCorner: ViewModifier {
     @Environment(\.petCalm) private var calm
 
     func body(content: Content) -> some View {
-        let away = host.strolling
+        let away = host.strolling || host.posing
         content.opacity(away ? 0 : 1).allowsHitTesting(!away)
             .animation(calm ? nil : .easeInOut(duration: away ? 0.16 : 0.32), value: away)
     }
@@ -79,7 +83,7 @@ struct VillageSunlight: ViewModifier {
     }
 }
 
-// 마을을 짓는 동안 보이는 하늘. 마을의 하늘과 같은 색이라 이어져 보인다.
+// 마을을 짓는 동안 지난번의 모습도 없으면 보이는 하늘. 마을의 하늘과 같은 색이라 이어져 보인다.
 private struct VillageHaze: View {
     let look: VillageLook
     let hour: Float?
@@ -190,6 +194,9 @@ final class VillageSCNView: SCNView {
         scene = nil
         world = nil
     }
+
+    // 창에 그리는 점의 수.
+    var points: CGSize { let scale = layer?.contentsScale ?? 2; return CGSize(width: bounds.width * scale, height: bounds.height * scale) }
 
     // MARK: 장면
 
@@ -464,7 +471,10 @@ final class VillageSCNView: SCNView {
         guard pressed != nil else { return }
         let dragged = dragging
         drop()
-        if !dragged, let pick = world?.pick(at: spot(event)) { if let item = pick.item { host.use(item) } else { host.tap(pick.id) } }
+        guard !dragged else { return }
+        // 찍는 동안 빈 데를 누르면 흩어진다. 키보드로 걷지 않아도 끝낼 수 있다. 사진기를 두 번 누른 것은 한 번으로 친다.
+        guard let pick = world?.pick(at: spot(event)), !(pick.photo && host.shooting) else { if host.shooting, event.clickCount == 1 { host.takePhoto() }; return }
+        if pick.photo { host.takePhoto() } else if let item = pick.item { host.use(item) } else { host.tap(pick.id) }
     }
 
     // 끌기를 끝낸다.

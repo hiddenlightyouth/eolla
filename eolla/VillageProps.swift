@@ -1,7 +1,7 @@
 import Foundation
 import simd
 
-// 마을 살림살이의 도형: 가로등, 벤치, 다리, 모닥불, 배, 파라솔(docs/feature-village.md).
+// 마을 살림살이의 도형: 가로등, 사진기, 벤치, 다리, 모닥불, 배, 파라솔(docs/feature-village.md).
 // 앞이 +z이고 원점은 바닥 가운데다. 가짓수를 적게 두고 하나하나를 몇 조각으로만 만든다.
 nonisolated enum VillageProps {
     typealias Paint = VillageMesh.Paint
@@ -25,6 +25,34 @@ nonisolated enum VillageProps {
         model.solid.box(at: V3(0, 35.5, 0), size: V3(7.6, 1.4, 7.6), paint: metal)
         model.solid.box(at: V3(0, 36.9, 0), size: V3(4, 1.4, 4), paint: metal)
         return model
+    }
+
+    // 광장의 사진기(VillagePhoto). 세 다리 위에 렌즈가 앞(+z)을 본다.
+    static func camera() -> VillageMesh {
+        var mesh = VillageMesh()
+        func skin(_ hex: Int) -> Paint { Paint(hex, .plain, .matter, grain: 0) }
+        let leg = Paint(beam, .plain), shell = skin(0xFFF3E2), hide = skin(0xEE9A86), dark = skin(0x59646C), glass = Paint(0xA9D8F2, .plain, .still, grain: 0)
+        for index in 0..<3 {
+            let turn = spin(Float(index) * 2 * .pi / 3 + .pi) * nod(-0.3)
+            mesh.box(at: V3(0, 12.6, 0) + turn.act(V3(0, -6.5, 0)), size: V3(1, 13.4, 1), paint: leg, turn: turn)
+        }
+        mesh.box(at: V3(0, 12.6, 0), size: V3(3, 1.2, 3), paint: dark)
+        mesh.box(at: V3(0, 13.6, 0), size: V3(11, 0.8, 4), paint: shell)
+        mesh.box(at: V3(0, 15.6, 0), size: V3(11, 3.2, 4), paint: hide)
+        mesh.box(at: V3(0, 17.9, 0), size: V3(11, 1.4, 4), paint: shell)
+        // 눈을 대는 창, 셔터, 돌리는 단추.
+        mesh.box(at: V3(0, 19.3, 0), size: V3(4, 1.4, 3.4), paint: shell)
+        mesh.box(at: V3(0, 19.2, -1.9), size: V3(2.2, 1, 0.6), paint: dark)
+        mesh.box(at: V3(3.9, 18.9, 0), size: V3(1.6, 0.6, 1.6), paint: hide)
+        mesh.box(at: V3(-3.9, 18.9, 0), size: V3(2, 0.6, 2), paint: dark)
+        // 앞에는 렌즈, 뒤에는 화면.
+        mesh.box(at: V3(0, 15.8, 2.7), size: V3(5, 5, 1.6), paint: dark)
+        mesh.box(at: V3(0, 15.8, 3.8), size: V3(4, 4, 0.8), paint: shell)
+        mesh.box(at: V3(0, 15.8, 4.3), size: V3(2.8, 2.8, 0.6), paint: glass)
+        mesh.box(at: V3(1, 15.6, -2.1), size: V3(6.6, 3.2, 0.4), paint: dark)
+        mesh.box(at: V3(1, 15.6, -2.4), size: V3(5.4, 2.2, 0.4), paint: glass)
+        for y in [16.4, 14.8] as [Float] { mesh.box(at: V3(-3.9, y, -2.1), size: V3(0.9, 0.9, 0.4), paint: shell) }
+        return mesh
     }
 
     // 벤치의 앉는 판과 등받이의 높이. 등받이는 앉는 판의 뒤에 서 있어, 걸어 다니는 칸으로 앉는 판이 두 줄, 등받이가 한 줄이다.

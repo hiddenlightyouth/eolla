@@ -299,6 +299,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func showHome(from source: String = "menu_bar") {
         PetAnalytics.shared.log("home_opened", ["source": source])
         if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+        // 창을 만드는 동안 마을도 짓기 시작한다. 창이 뜨면 바로 보인다.
+        VillageHost.shared.open(store)
         if let openHome { openHome() } else { homePending = true }
         NSApp.activate()
     }
@@ -322,6 +324,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationWillTerminate(_ notification: Notification) {
+        // 창을 연 채로 끄면 마을의 마지막 모습을 남긴다. 다음에 켰을 때 그 자리에서 이어진다.
+        VillageHost.shared.close()
+        VillageGlimpse.finish()
         store.stop()
         PetAnalytics.shared.stop()
     }

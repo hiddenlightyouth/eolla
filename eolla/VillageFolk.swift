@@ -124,6 +124,22 @@ nonisolated final class VillageCaster: @unchecked Sendable {
         shelf.withLockUnchecked { $0.ready[Self.key(modelID, color, rare)] }
     }
 
+    // 이 자세를 그릴 모델. 알은 선 몸뿐이고, 자세 모델이 없는 종은 앉은 모델로 선다.
+    @MainActor static func model(_ folk: VillageFolk, _ stance: VillageActor.Stance) -> String? {
+        let pose = folk.modelID + (folk.isEgg || stance == .sit ? "" : stance == .sleep ? "-sleep" : "-walk")
+        if folk.isEgg, stance != .stand { return nil }
+        return PetSceneController.hasModel(pose) ? pose : stance == .stand ? folk.modelID : nil
+    }
+    // 마을을 짓는 동안 식구의 몸을 미리 굽는다. 주인공부터 굽고, 앉거나 자던 펫은 그 몸도 굽는다.
+    @MainActor func warm(_ folks: [VillageFolk], first: UUID?, place: VillageWorld.Place?) {
+        for folk in folks.sorted(by: { $0.id == first && $1.id != first }) {
+            let stance = folk.id == place?.id ? place?.stance : place?.others[folk.id]?.stance
+            for stance in stance == nil || stance == .stand ? [.stand] : [.stand, stance!] {
+                if let model = Self.model(folk, stance) { load(model, color: folk.color, rare: folk.rare) { _ in } }
+            }
+        }
+    }
+
     // 다 구우면 done을 부른다. 이미 있으면 바로, 아니면 백그라운드에서 부른다. 모델을 풀고, 메인에서 털색을 정하고, 다시 백그라운드에서 굽는다.
     @MainActor func load(_ modelID: String, color: String, rare: Bool, done: @escaping @Sendable (VillageCast) -> Void) {
         let key = Self.key(modelID, color, rare)

@@ -447,6 +447,12 @@ nonisolated struct VillagePlan: Sendable {
         // 가로등. 광장 앞쪽과 남쪽 길 어귀에는 두지 않아 처음 화면이 트인다.
         for (u, v) in [(-8.6, -5.2), (8.6, -5.2), (-18.6, 5.2), (13, 3), (27.4, 9.4), (25.6, -8), (13.6, -15.6), (4.4, 19), (0.6, 27)] as [(Float, Float)] { lamp(u, v) }
 
+        // 광장의 사진기. 펫이 뚫고 지나가지 못하게 자리만 막는다. 도형은 따로 그린다(VillagePhoto).
+        let photo = VillagePhoto.stand
+        grid.block(photo.x, photo.z, halfX: 2, halfZ: 2, top: photo.y + VillagePhoto.tall)
+        occupy(photo.x / 8, photo.z / 8, 0.6, 0.6)
+        stain(photo.x, photo.z, 2.6, 2.6, reach: 6, amount: 0.26)
+
         // 새집. 큰 집 뒤뜰에 하나 있다.
         let perch = V2(-10.6, -21), perchGround = ground(perch.x, perch.y)
         place(VillageBuildings.birdHouse(), perch.x, perch.y)
@@ -537,7 +543,6 @@ nonisolated struct VillagePlan: Sendable {
             }
         }
         occupy(x / 8, 38, 2, 8)
-        lamp(5.75, 45.7)
         // 풀밭 끝에서 부두까지 모래 위로 비스듬히 내려가는 널길. 널 한 장이 걸어 다니는 칸 한 줄과 같다.
         var walk = VillageMesh()
         let brow: Float = 230, crest: Float = 16.8
