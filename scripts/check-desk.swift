@@ -16,6 +16,7 @@ struct DeskCheck {
         seats()
         hats()
         tails()
+        sides()
         opening()
         print("Passed: desk plans, typing motion, desk scenes")
     }
@@ -81,9 +82,10 @@ struct DeskCheck {
             return abs(at.x) < PetDesk.laptopWidth / 2 && at.y > 0.45 && at.z < 3.9 && simd_length(SIMD2(at.z - 3.8, at.y - 0.45)) < 3.7 * plan.lid - 0.12
         }
         precondition((plan.room > 0) == (plan.height > 0), "\(id) 책상에 장식품 자리가 없음")
-        // 노트북은 크게(어른은 머리보다 넓거나 14칸. 머리가 낮은 하프물범 어른은 코가 보일 만큼만), 그 옆은 장식품(3칸)을 놓아도 양옆이 비게 둔다(사용자 요청, 2026-12-26).
+        // 노트북은 크게(어른은 머리보다 넓거나 14칸), 그 옆은 장식품(3칸)을 놓아도 양옆이 비게 둔다(사용자 요청, 2026-12-26).
+        // 납작한 거북과 하프물범도 같은 단계의 고양이만 하게 둔다. 혼자 작아 보인 적이 있다(사용자 결정, 2026-12-28).
         let laptop = PetDesk.laptopWidth * plan.scale
-        precondition(laptop > (id == "seal-grown-harp" ? 9.4 : model.stage == "grown" ? 10.7 : model.stage == "little" ? 8.1 : 8.4), "\(id) 노트북이 작음 \(laptop)")
+        precondition(laptop > (model.stage == "baby" ? 8.4 : id.hasPrefix("turtle-") || id.hasSuffix("harp") ? (model.stage == "grown" ? 13.3 : 9.9) : model.stage == "grown" ? 10.7 : 8.1), "\(id) 노트북이 작음 \(laptop)")
         if plan.height > 0 {
             let half = PetDesk.laptopWidth / 2, k = plan.scale
             func spots(_ left: Float, _ right: Float, _ back: Float, _ front: Float) -> [SIMD3<Float>] {
@@ -515,6 +517,28 @@ struct DeskCheck {
             }
         }
         precondition(pets.isEmpty, "돌아앉으며 꼬리를 줄이지 않음 \(pets.map(\.model))")
+    }
+
+    // 책상은 펫이 보는 쪽에 있어야 한다. 거북은 몸을 뒤집지 않아서 왼쪽에서도 오른쪽으로 돌아앉아 화면 바깥을 봤다(EOLLA-398).
+    static func sides() {
+        defer { PetSceneController.debugFacing = nil }
+        for model in ["turtle-grown-hawksbill", "turtle-grown-tortoise", "turtle-little-coral", "seal-grown-spotted", "cat-grown-cheese"] {
+            for side in [CGFloat(1), -1] {
+                PetSceneController.debugFacing = side
+                let c = PetSceneController(), root = c.scene.rootNode
+                c.keyCounter = { 0 }
+                c.update(modelID: model, color: color(model), mood: .idle, reduced: true, work: .desk)
+                guard let desk = find(PetDesk.nodeName, in: root), let head = find("head", in: root), let armL = find("armL", in: root), let armR = find("armR", in: root) else { preconditionFailure("\(model) 책상이 없음") }
+                let wide = desk.convertPosition(SCNVector3(8, 0, 0), to: nil).x - desk.convertPosition(SCNVector3Zero, to: nil).x
+                precondition(wide * side > 0, "\(model) \(side > 0 ? "오른쪽" : "왼쪽")에서 책상의 넓은 쪽 \(wide)")
+                let ahead = head.convertVector(SCNVector3(0, 0, 1), to: nil).x
+                precondition(ahead * side > 0, "\(model) \(side > 0 ? "오른쪽" : "왼쪽")에서 고개 방향 \(ahead)")
+                // 거북은 등 위 나무와 산호가 튀지 않게 뒤집지 않는다(EOLLA-359).
+                let flipped = simd_determinant(head.simdWorldTransform) < 0
+                precondition(flipped == (side < 0 && !model.hasPrefix("turtle-")), "\(model) 거울상 \(flipped)")
+                precondition(simd_determinant(armL.simdWorldTransform) * simd_determinant(armR.simdWorldTransform) > 0, "\(model) 한쪽 팔만 뒤집힘")
+            }
+        }
     }
 
     // 다 편 책상은 plans()가 보고, 여기서는 펴는 동안을 본다. 어른 거북의 넓은 상은 돌아앉으며 펴질 때 오른쪽 끝이 6pt까지 잘렸다(2026-12-27).
