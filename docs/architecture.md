@@ -2,7 +2,9 @@
 
 코드의 현재 상태를 기록한 문서다. 기능을 추가하거나 동작을 바꾸면 같은 작업 안에서 이 문서도 갱신한다 ([문서 갱신 규칙](development-guide.md#문서-갱신-규칙)).
 
-> 마지막 갱신 2026-12-28. 책상을 펴면 거북만 반대쪽을 보던 것을 고쳤다(EOLLA-398). 거북은 거울상으로 뒤집지 않으므로 왼쪽을 볼 때 책상 노드(`PetDesk.side`)와 두 팔의 자리(`PetDeskPlan.flipped`)만 좌우를 바꾼다. 저장 형식과 리소스는 그대로다. 까닭과 잰 값은 [pet-development.md](pet-development.md)의 "2026-12-28 거북 책상 방향"에 있다.
+> 마지막 갱신 2026-12-29. 거북과 하프물범의 맥북을 같은 단계의 고양이만 하게 키웠다(`PetDeskPlan`, EOLLA-399). 저장 형식과 리소스는 그대로다. 까닭과 잰 값은 [pet-development.md](pet-development.md)의 "2026-12-28 거북과 하프물범의 맥북 크기"에 있다.
+
+> 이전 갱신 2026-12-28. 책상을 펴면 거북만 반대쪽을 보던 것을 고쳤다(EOLLA-398). 거북은 거울상으로 뒤집지 않으므로 왼쪽을 볼 때 책상 노드(`PetDesk.side`)와 두 팔의 자리(`PetDeskPlan.flipped`)만 좌우를 바꾼다. 저장 형식과 리소스는 그대로다. 까닭과 잰 값은 [pet-development.md](pet-development.md)의 "2026-12-28 거북 책상 방향"에 있다.
 
 > 이전 갱신 2026-12-28. 폴짝 뛰거나 들릴 때 모자 끝이 바탕화면 창 위에서 잘리던 것과, 인사하는 중에 책상을 켜고 끄면 몸이 바닥으로 떨어지던 것을 고쳤다(`PetSceneController.keepHatInside`, `animate(fresh:)`, EOLLA-397). 저장 형식과 리소스는 그대로다. 까닭과 잰 값은 [pet-development.md](pet-development.md)의 "2026-12-28 모자 잘림과 폴짝"에 있다.
 

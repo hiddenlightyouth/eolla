@@ -82,9 +82,10 @@ struct DeskCheck {
             return abs(at.x) < PetDesk.laptopWidth / 2 && at.y > 0.45 && at.z < 3.9 && simd_length(SIMD2(at.z - 3.8, at.y - 0.45)) < 3.7 * plan.lid - 0.12
         }
         precondition((plan.room > 0) == (plan.height > 0), "\(id) 책상에 장식품 자리가 없음")
-        // 노트북은 크게(어른은 머리보다 넓거나 14칸. 머리가 낮은 하프물범 어른은 코가 보일 만큼만), 그 옆은 장식품(3칸)을 놓아도 양옆이 비게 둔다(사용자 요청, 2026-12-26).
+        // 노트북은 크게(어른은 머리보다 넓거나 14칸), 그 옆은 장식품(3칸)을 놓아도 양옆이 비게 둔다(사용자 요청, 2026-12-26).
+        // 납작한 거북과 하프물범도 같은 단계의 고양이만 하게 둔다. 혼자 작아 보인 적이 있다(사용자 결정, 2026-12-28).
         let laptop = PetDesk.laptopWidth * plan.scale
-        precondition(laptop > (id == "seal-grown-harp" ? 9.4 : model.stage == "grown" ? 10.7 : model.stage == "little" ? 8.1 : 8.4), "\(id) 노트북이 작음 \(laptop)")
+        precondition(laptop > (model.stage == "baby" ? 8.4 : id.hasPrefix("turtle-") || id.hasSuffix("harp") ? (model.stage == "grown" ? 13.3 : 9.9) : model.stage == "grown" ? 10.7 : 8.1), "\(id) 노트북이 작음 \(laptop)")
         if plan.height > 0 {
             let half = PetDesk.laptopWidth / 2, k = plan.scale
             func spots(_ left: Float, _ right: Float, _ back: Float, _ front: Float) -> [SIMD3<Float>] {

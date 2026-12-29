@@ -193,9 +193,8 @@ struct PetDeskPlan: Equatable {
         }
         inset = manner == .slam ? 0 : 0.7
         if under {
-            // 머리가 작아도 노트북은 다른 종과 비슷한 크기로 둔다. 넓은 상 위에서 작아 보였다(사용자 의견, 2026-12-23).
-            // 머리가 넓은 꼬마 바다코끼리는 그래도 작아 보여 머리를 따라 키운다.
-            laptop = stage == "little" ? max(8.2, min(10, (head.hi.x - head.lo.x) * 0.92)) : 10.8
+            // 머리가 작아도 노트북은 같은 단계의 고양이만 하게 둔다. 납작한 몸 앞에서 작아 보였다(사용자 결정, 2026-12-28).
+            laptop = stage == "little" ? 10 : 13.8
             height = min(2.4, max(1.4, head.lo.y - floor - 0.4))
             inset = 0
             twist = 0
@@ -205,7 +204,9 @@ struct PetDeskPlan: Equatable {
         // 몸이 앞으로 기운 만큼(tilt) 앞에 놓인 것일수록 화면에서 낮게 보인다.
         func seen(_ y: Float, _ z: Float) -> Float { y * cos(Self.tilt) - z * sin(Self.tilt) }
         let eyeLow = eyes.lo.y.isFinite ? eyes.lo.y : (head.lo.y + head.hi.y) / 2
-        var limit: Float { seen(head.lo.y + (eyeLow - head.lo.y) * (under ? 0.45 : 0.5) + raise, head.hi.z) }
+        func face(_ part: Float) -> Float { seen(head.lo.y + (eyeLow - head.lo.y) * part + raise, head.hi.z) }
+        var cover: Float = under ? 0.9 : 0.5
+        var limit: Float { face(cover) }
         func lidTop() -> Float {
             let k = laptop / PetDesk.laptopWidth
             return seen(floor + height + 3.6 * k * lid / 0.86, near + inset + 5 * k)
@@ -215,8 +216,15 @@ struct PetDeskPlan: Equatable {
             // 턱을 상에서 띄워야 두 앞발이 얼굴 밑에서 자판을 치는 것이 보인다. 턱을 붙이면 상에 엎드려 상을 치는 것처럼 보였다(사용자 의견, 2026-12-23).
             raise = max(stage == "little" ? 1.6 : 2.2, floor + height + 0.4 - head.lo.y)
             while lidTop() > limit, height > 1.4 { height -= 0.1 }
-            while lidTop() > limit, raise < 3 { raise += 0.1 }
+            while lidTop() > face(0.45), raise < 3.4 { raise += 0.1 }
             while lidTop() > limit, near < head.hi.z + 3 { near += 0.2 }
+        }
+        // 얼굴이 낮은 어른 하프물범은 노트북을 줄였더니 혼자 작아 보였다. 줄이는 대신 고개를 조금 들고 볼까지 가린다(사용자 결정, 2026-12-28).
+        let peeks = !upright && !low && lidTop() > limit
+        if peeks {
+            laptop = (head.hi.x - head.lo.x) * 1.22
+            cover = 0.9
+            while lidTop() > face(0.5), raise < 1.2 { raise += 0.1 }
         }
         while lidTop() > limit, laptop > 4.8 { laptop -= 0.2 }
         while lidTop() > limit, near < head.hi.z + 4 { near += 0.2 }
@@ -293,7 +301,8 @@ struct PetDeskPlan: Equatable {
 
         // 옆으로 벌어진 앞지느러미(물범)는 노트북 양옆 상판을 찰싹 친다. 그만큼 상을 넓힌다.
         let slaps = !upright && !low
-        width = laptop + (under || slaps ? 5.6 : 2.4)
+        // 거북의 상은 더 넓히면 창 밖으로 나간다. 노트북이 커진 만큼 양옆을 줄인다.
+        width = under ? min(16.7, laptop + 5.6) : laptop + (peeks ? 4.3 : slaps ? 5.6 : 2.4)
         // 책상은 꼬리 쪽이 넓다. 나중에 장식품(너비 3칸, 높이 4칸까지)을 하나 놓을 자리이고, 비어 있어도 처음부터 넓게 둔다(사용자 결정, 2026-12-25).
         // 노트북에서 상 끝까지 어른은 9칸, 꼬마는 6칸쯤 비운다. 5칸쯤이던 때는 장식품을 놓으면 꽉 찼다(사용자 요청, 2026-12-26).
         // 노트북 옆을 치는 지느러미는 그만큼 자리를 더 비운다.
@@ -301,7 +310,8 @@ struct PetDeskPlan: Equatable {
         // 노트북만 돌려 놓는 상(under)은 앞으로 나온 모서리까지 받친다.
         depth = PetDesk.laptopDepth * scale + inset + (under ? laptop / 2 * sin(laptopTwist) + 1.3 : 1.9)
         leg = manner == .poke ? 0.7 : 0.9
-        origin = SIMD3(under ? 0 : -near * 0.2 - aside, floor, near)
+        // 어른 거북의 상은 창에 꽉 차서, 돌아앉으며 펴는 동안에도 오른쪽 끝이 잘리지 않게 왼쪽으로 조금 옮긴다.
+        origin = SIMD3(under ? (stage == "little" ? 0 : -0.8) : -near * 0.2 - aside, floor, near)
         guard arm != nil else { return }
 
         let surface = floor + height, k = scale, thick = upright ? (arm.map { $0.hi.x - $0.lo.x } ?? 0) / 2 : 0.6
@@ -323,8 +333,10 @@ struct PetDeskPlan: Equatable {
             // 어깨를 얼굴 옆으로 당겨 두 앞발로 자판을 친다. 제자리에 두면 상 양옆만 두드려 노트북을 치는 것으로 보이지 않았다(사용자 의견, 2026-12-23).
             limb = lying(pivot: pivot, tip: tip, side: -1, cells: model.cells, laptop: laptop, thick: thick)
         } else if slaps {
+            // 넓은 노트북 옆까지 짧은 지느러미가 닿게 어깨를 조금 앞으로 옮긴다.
+            if peeks { limb.shift = SIMD3(-0.5, 0, 1.3) }
             limb.press = place(-(laptop / 2 + 0.9), surface + 0.35, inset + 1.0 * k)
-            limb.hover = spread(from: pivot, side: -1, reach: reach, over: limb.press.y)
+            limb.hover = spread(from: pivot + limb.shift, side: -1, reach: reach, over: limb.press.y)
             limb.ready = limb.hover
             limb.hold = limb.press + SIMD3(0, 0.1, 0)
         } else {
@@ -346,7 +358,7 @@ struct PetDeskPlan: Equatable {
         } else if slaps {
             // 비스듬한 책상에서 오른쪽은 뚜껑 뒤로 숨으므로 더 바깥, 더 앞을 친다.
             other.press = place(laptop / 2 + 1.4, surface + 0.35, inset + 2.2 * k)
-            other.hover = spread(from: pivot * mirror, side: 1, reach: reach, over: other.press.y)
+            other.hover = spread(from: pivot * mirror + other.shift, side: 1, reach: reach, over: other.press.y)
             other.ready = other.hover
             other.hold = other.press + SIMD3(0, 0.1, 0)
         } else {
