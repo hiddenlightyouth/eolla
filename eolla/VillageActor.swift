@@ -183,7 +183,7 @@ nonisolated final class VillageActor: @unchecked Sendable {
     func alight(_ grid: VillageGrid) {
         guard !diving, !aloft, grid.solid(at.x, at.z), at.y >= grid.top(at.x, at.z) - 1 else { return }
         let here = at
-        guard let spot = Self.opening(at.x, at.z, grid) else { return }
+        guard let spot = Self.opening(at.x, at.z, grid, under: at.y + 5) ?? Self.opening(at.x, at.z, grid) else { return }
         at = V3(spot.x, max(grid.floor(spot.x, spot.y), (grid.water(spot.x, spot.y) ?? -99) - draught), spot.y)
         (speed, push, fall) = (0, 0, 0)
         yaw = simd_length(spot - V2(here.x, here.z)) > 0.5 ? atan2(spot.x - here.x, spot.y - here.z) : yaw
@@ -226,6 +226,9 @@ nonisolated final class VillageActor: @unchecked Sendable {
     private var level: Bool { gait.bird || gait == .egg }
     // 지금 자세의 머리 끝. 이름표와 하트가 뜨는 높이다.
     var crown: Float { (bodies[stance].map { $0.cast.height * scale } ?? height) * max(0.3, grown) }
+    // 밀려도 거의 움직이지 않는지. 앉거나 자는 펫과 알이다.
+    var planted: Bool { stance != .stand || gait == .egg }
+    var weight: Float { reach * girth * height }
     // 서로 닿지 않게 비워 둘 둘레. 물범과 바다거북은 길이보다 너비가 크다.
     var bulk: Float { max(reach, girth) }
     // 하트, 먼지, 물방울, 이름표의 틈처럼 몸을 따라 커지고 작아지는 것의 배율. 중형견이 1쯤이다.
@@ -303,14 +306,16 @@ nonisolated final class VillageActor: @unchecked Sendable {
     private func footing(_ x: Float, _ z: Float, _ grid: VillageGrid) -> Float {
         grid.solid(x, z) && at.y >= grid.top(x, z) - 1 ? grid.top(x, z) : grid.floor(x, z)
     }
-    // 가장 가까운 빈자리.
-    private static func opening(_ x: Float, _ z: Float, _ grid: VillageGrid) -> V2? {
+    // 가장 가까운 빈자리. under를 주면 그보다 높은 것(나무줄기, 벽) 너머는 고르지 않는다.
+    private static func opening(_ x: Float, _ z: Float, _ grid: VillageGrid, under: Float = .infinity) -> V2? {
         var best: (spot: V2, far: Float)?
         for i in -16...16 {
             for k in -16...16 {
                 let spot = V2(VillageTerrain.middle(VillageTerrain.post(x) + i), VillageTerrain.middle(VillageTerrain.post(z) + k)), far = simd_length(spot - V2(x, z)), floor = grid.floor(spot.x, spot.y)
                 guard far < best?.far ?? .infinity, simd_length(spot) < 350 else { continue }
-                if probes.allSatisfy({ !grid.solid(spot.x + $0.x, spot.y + $0.y) && abs(grid.floor(spot.x + $0.x, spot.y + $0.y) - floor) < 8.7 }) { best = (spot, far) }
+                guard probes.allSatisfy({ !grid.solid(spot.x + $0.x, spot.y + $0.y) && abs(grid.floor(spot.x + $0.x, spot.y + $0.y) - floor) < 8.7 }) else { continue }
+                if under < .infinity, stride(from: Float(0), to: far, by: 1).contains(where: { let p = V2(x, z) + (spot - V2(x, z)) * ($0 / far); return grid.solid(p.x, p.y) && grid.top(p.x, p.y) > under }) { continue }
+                best = (spot, far)
             }
         }
         return best?.spot
@@ -323,9 +328,7 @@ nonisolated final class VillageActor: @unchecked Sendable {
         at.z += step.y
     }
     private func free(_ x: Float, _ z: Float, _ grid: VillageGrid) -> Bool {
-        // 섬에서 너무 멀리 나가지 않는다. 막힌 자리에 이미 걸쳐 있으면 빠져나갈 수 있게 한다.
-        let out = x * x + z * z
-        if out > 356 * 356, out > at.x * at.x + at.z * at.z { return false }
+        // 막힌 자리에 이미 걸쳐 있으면 빠져나갈 수 있게 한다.
         for probe in Self.probes where blocked(x + probe.x, z + probe.y, grid) && !blocked(at.x + probe.x, at.z + probe.y, grid) { return false }
         // 앞으로 갈 때 머리가 벽 속으로 들어가지 않게 한다. 돌아서다 이미 닿았으면 더 파고들지 않고 옆이나 뒤로만 간다. 물러나는 것은 늘 된다(가는 기둥 너머로 코가 넘어가 있을 때도).
         let tip = forward * max(0, snout - 1), shift = V2(x - at.x, z - at.z), along = simd_dot(shift, forward), length = simd_length(shift)
@@ -358,8 +361,17 @@ nonisolated final class VillageActor: @unchecked Sendable {
         return aside
     }
 
+    // 먼바다로 나갈수록 물살이 세져 천천히 멈춘다. 벽에 부딪친 것처럼 뚝 서지 않는다. 등대섬(VillageIslet) 너머까지 헤엄쳐 갈 수 있다(사용자 의견, 2026-12-29).
+    static let offing: ClosedRange<Float> = 790...870
+    private func ebb(_ shift: V2) -> V2 {
+        let here = V2(at.x, at.z), out = simd_length(here), away = simd_dot(shift, here) / max(1, out)
+        guard out > Self.offing.lowerBound, away > 0 else { return shift }
+        return shift - here / out * away * Self.ease((out - Self.offing.lowerBound) / (Self.offing.upperBound - Self.offing.lowerBound))
+    }
+
     // 막히면 벽을 따라 미끄러진다. 모서리에 걸렸으면 걸음을 늦추고 비켜서며 지나가고, 거의 나아가지 못했으면 멈춰 선다.
     private func slide(_ shift: V2, _ grid: VillageGrid, _ dt: Float) {
+        let shift = ebb(shift)
         let step = [shift, V2(shift.x, 0), V2(0, shift.y)].first { free(at.x + $0.x, at.z + $0.y, grid) } ?? .zero
         at.x += step.x
         at.z += step.y
@@ -454,11 +466,54 @@ nonisolated final class VillageActor: @unchecked Sendable {
         if abs(aside) > 0.5 { nudge(side * aside * dt, grid) }
     }
 
-    // 다른 펫과 겹치면 살짝 밀려난다.
-    func nudge(_ shift: V2, _ grid: VillageGrid) {
-        guard !diving, free(at.x + shift.x, at.z + shift.y, grid) else { return }
+    // 벽에서 밀려난다.
+    private func nudge(_ shift: V2, _ grid: VillageGrid) {
+        guard free(at.x + shift.x, at.z + shift.y, grid) else { return }
         at.x += shift.x
         at.z += shift.y
+    }
+
+    // 다른 펫에게 밀려난다. 밀려난 만큼을 돌려준다. 막혔으면 벽을 따라 밀려나거나 그대로 있다.
+    @discardableResult
+    func budge(_ shift: V2, _ grid: VillageGrid) -> V2 {
+        guard !diving, let step = [shift, V2(shift.x, 0), V2(0, shift.y)].first(where: { free(at.x + $0.x, at.z + $0.y, grid) }) else { return .zero }
+        at.x += step.x
+        at.z += step.y
+        return step
+    }
+    // 걷다가 다른 펫(way 쪽)에 막히면 옆으로 비켜 돌아간다. 가까운 쪽이 막혔으면 반대쪽으로 간다.
+    func pass(_ other: VillageActor, _ way: V2, _ dt: Float, _ grid: VillageGrid) {
+        guard speed > 1, simd_dot(way, forward) > 0.3 else { return }
+        let far = V2(other.at.x - at.x, other.at.z - at.z), across = V2(forward.y, -forward.x)
+        // 몸의 가운데에서 보아 상대가 있는 쪽의 반대다. 코끝에서 재면 비켜서자마자 쪽이 바뀌어 제자리에서 떤다.
+        let step = V2(way.y, -way.x) * (simd_dot(far, across) > 0 ? -1 : 1) * max(16, speed * 0.6) * dt
+        if simd_length_squared(budge(step, grid)) < simd_length_squared(step) * 0.2 { budge(-step, grid) }
+    }
+    // 앞이 다른 펫에게 막히면 그만큼 느려진다.
+    func brake(_ shift: V2, _ dt: Float) { speed = max(0, speed + min(0, simd_dot(shift, forward)) / dt * 0.5) }
+
+    // 다른 펫과 부딪치는 몸. 앞뒤로 긴 알약 모양이다. 앉거나 누워 있어도 같다.
+    private var spine: (back: V2, front: V2) {
+        let here = V2(at.x, at.z)
+        return (here - forward * max(0, 2 * reach - snout - girth), here + forward * max(0, snout - girth))
+    }
+    // 두 몸이 가장 가까운 데의 사이(이쪽에서 저쪽으로)와 겹친 깊이. 닿지 않았으면 nil이다. 하나가 다른 하나의 머리 위로 뛰어넘는 동안에도 닿지 않는다.
+    func bumps(_ other: VillageActor) -> (way: V2, deep: Float)? {
+        let far = V2(other.at.x - at.x, other.at.z - at.z), room = (girth + other.girth) * 0.92
+        guard simd_length_squared(far) < pow(2 * (reach + other.reach) + room, 2), at.y < other.at.y + other.height * 0.7, other.at.y < at.y + height * 0.7 else { return nil }
+        let a = spine, b = other.spine
+        // 한 점에서 가장 가까운 선분 위의 자리.
+        func near(_ p: V2, _ line: (back: V2, front: V2)) -> V2 {
+            let along = line.front - line.back, long = simd_length_squared(along)
+            return long < 0.01 ? line.back : line.back + along * min(1, max(0, simd_dot(p - line.back, along) / long))
+        }
+        var gap = near(a.back, b) - a.back
+        for next in [near(a.front, b) - a.front, b.back - near(b.back, a), b.front - near(b.front, a)] where simd_length_squared(next) < simd_length_squared(gap) { gap = next }
+        let long = simd_length(gap)
+        guard long < room else { return nil }
+        // 몸이 엇갈려 겹쳤으면 가운데에서 가운데로 민다.
+        let away = simd_length(far)
+        return (long > 0.5 ? gap / long : away > 0.01 ? far / away : V2(1, 0), room - long)
     }
 
     // 발밑의 높이와 물에 뜬 정도를 맞춘다. 낮은 턱은 걸어 오르내리고, 높은 턱은 뛰어오르고, 끝에서는 떨어진다.

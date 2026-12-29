@@ -58,6 +58,8 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         var hour: Float?
         // 움직임 줄이기.
         var calm = false
+        // 투명도 줄이기나 대비 증가. 이름표의 판이 비치지 않는다.
+        var plated = false
         // 그림자 그림의 크기(0이면 그리지 않는다)와 가까이서 살아 움직일 펫의 수.
         var shadow = 2048
         var lively = 26
@@ -81,6 +83,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
     private let plan: VillagePlan
     private let paths: VillagePaths
     private let scenery: VillageScenery
+    private let veil: VillageVeil
     private let life: VillageLife
     private let sky = VillageSky()
     private let sun: VillageSun
@@ -99,6 +102,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         paths = VillagePaths(plan)
         scenery = VillageScenery(plan: plan, look: look)
         life = VillageLife(plan: plan, shade: scenery.shade)
+        veil = VillageVeil(plan.things, scenery: scenery, followers: [plan.mill: life.sails])
         nest = VillageNest(shade: scenery.shade)
         goods = VillageGoods()
         // 도형은 장면에 올렸으므로 여기에는 남기지 않는다.
@@ -123,7 +127,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         lens.zNear = 2
         lens.zFar = 6500
         camera.camera = lens
-        for child in [camera, sky.node, sky.clouds, scenery.node, life.node, people, goods.node, nest.node, nest.sign, sparks.node, sun.node, sun.around, studio.node] { scene.rootNode.addChildNode(child) }
+        for child in [camera, sky.node, sky.clouds, scenery.node, veil.node, life.node, people, goods.node, nest.node, nest.sign, sparks.node, sun.node, sun.around, studio.node] { scene.rootNode.addChildNode(child) }
         scene.fogStartDistance = 420
         scene.fogEndDistance = 2600
         scene.fogDensityExponent = 1
@@ -255,6 +259,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
     }
 
     private var calm = false
+    private var plated = false
     private var hero: VillageActor? { current.flatMap { residents[$0]?.actor } }
 
     // MARK: 받은 것 펼치기
@@ -264,6 +269,10 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
             calm = input.calm
             scenery.shade.breeze(calm ? 0 : 1)
             lightAge = 99
+        }
+        if input.plated != plated {
+            plated = input.plated
+            for resident in residents.values { resident.actor.tag.write(resident.folk.name, main: resident.folk.id == current, solid: plated) }
         }
         if input.hour != hourOverride { hourOverride = input.hour; lightAge = 99 }
         if input.look != look { weather(input.look) }
@@ -400,7 +409,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
             if let resident = residents[folk.id], resident.folk.looksLike(folk) {
                 resident.folk = folk
                 resident.actor.folk = folk
-                resident.actor.tag.write(folk.name, main: folk.id == current)
+                resident.actor.tag.write(folk.name, main: folk.id == current, solid: plated)
                 resident.actor.crack(folk.cracks)
             } else if old[folk.id].map({ $0.looksLike(folk) }) != true {
                 need(folk, .stand)
@@ -450,7 +459,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         guard stance == .stand else { return }
         let before = residents[id]?.actor, mine = id == current
         leave(id)
-        let actor = VillageActor(folk, cast: cast, blob: blob, tag: VillageTag(folk.name, main: mine, font: font))
+        let actor = VillageActor(folk, cast: cast, blob: blob, tag: VillageTag(folk.name, main: mine, solid: plated, font: font))
         actor.wants = { [weak self, weak actor] stance in
             guard let self, let folk = actor?.folk else { return }
             self.need(folk, stance)
@@ -492,13 +501,13 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         dish = nil
         undress()
         if let before, let resident = residents[before] {
-            resident.actor.tag.write(resident.folk.name, main: false)
+            resident.actor.tag.write(resident.folk.name, main: false, solid: plated)
             resident.actor.bow = 0
             resident.actor.shake = 0
             resident.mind.resume(clock)
         }
         guard let id, let resident = residents[id] else { return }
-        resident.actor.tag.write(resident.folk.name, main: true)
+        resident.actor.tag.write(resident.folk.name, main: true, solid: plated)
         resident.actor.happyUntil = clock + 1.4
         resident.actor.gaze = nil
         resident.actor.glance = .zero
@@ -829,18 +838,29 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         }
     }
 
-    // 겹친 펫을 살짝 떼어 놓는다. 주인공 앞에서는 이웃이 비켜 준다.
+    // 펫끼리는 뚫고 지나가지 못한다(사용자 의견, 2026-12-29). 부딪치면 서로 밀려나되 무거운 쪽이 덜 밀리고, 앉거나 자는 펫은 거의 그 자리에 있어 걷던 쪽이 돌아간다. 한쪽이 벽에 막혔으면 다른 쪽이 마저 물러난다.
     private func separate(_ dt: Float) {
         guard dt > 0 else { return }
         let list = order.compactMap { residents[$0]?.actor }, hero = hero
         for i in list.indices {
             for k in (i + 1)..<list.count {
-                let a = list[i], b = list[k], gap = V2(b.at.x - a.at.x, b.at.z - a.at.z), keep = (a.bulk + b.bulk) * 0.62 + 1, far = simd_length(gap)
-                // 뛰어넘는 동안에는 밀지 않는다.
-                guard far < keep, abs(a.at.y - b.at.y) < 12, !(a.aloft && a.at.y > b.at.y + b.height * 0.7), !(b.aloft && b.at.y > a.at.y + a.height * 0.7) else { continue }
-                let push = (far > 0.01 ? gap / far : V2(1, 0)) * (keep - far) * min(1, dt * 7), share: Float = a === hero ? 0.12 : b === hero ? 0.88 : 0.5
-                a.nudge(-push * share, paths.grid)
-                b.nudge(push * (1 - share), paths.grid)
+                let a = list[i], b = list[k]
+                guard let bump = a.bumps(b) else { continue }
+                // 겹친 채로 둘 다 앉거나 잠들었으면 천천히 떼어 놓는다.
+                let settled = a.planted && b.planted
+                // 달려와 부딪친 것은 바로 멈추고, 뛰어내려 깊이 겹친 것은 조금씩 밀어 튀지 않게 한다. 앉거나 누운 펫은 조금만 밀리고, 알은 데굴데굴 밀린다.
+                let push = bump.way * min(bump.deep, (settled ? 9 : 60 + (a.speed + b.speed) * 1.2) * dt)
+                // 가만히 서 있는 주인공도 지나가는 이웃에게 거의 밀리지 않는다. 손대지 않았는데 자리를 옮기지 않게 한다.
+                func stays(_ one: VillageActor) -> Float { one.folk.isEgg ? 0.4 : 0.08 }
+                func still(_ one: VillageActor) -> Bool { one === hero && idle > 0 && one.speed < 1 }
+                let part = !settled && a.planted ? stays(a) : !settled && b.planted ? 1 - stays(b) : still(a) ? 0.08 : still(b) ? 0.92 : min(0.85, max(0.15, b.weight / (a.weight + b.weight)))
+                let left = -push * part - a.budge(-push * part, paths.grid), right = push * (1 - part) - b.budge(push * (1 - part), paths.grid)
+                if simd_length_squared(left) > 0.0001 { b.budge(-left, paths.grid) }
+                if simd_length_squared(right) > 0.0001 { a.budge(-right, paths.grid) }
+                // 똑바로 마주친 채 서로 밀고 있지 않게, 가던 쪽 옆으로 비켜 간다.
+                a.pass(b, bump.way, dt, paths.grid)
+                b.pass(a, -bump.way, dt, paths.grid)
+                if a === hero { a.brake(-push, dt) } else if b === hero { b.brake(push, dt) }
             }
         }
     }
@@ -875,13 +895,12 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
     private var spotBefore: V3?
     private var wantBefore: V3?
     private var wantSpeed = V3.zero
-    // 언덕에 가리지 않게 더 내려다보는 각도와, 카메라까지의 실제 거리, 앞이 트인 지 지난 시간, 나무에 가린 지 지난 시간, 카메라가 그 밑으로 내려가지 않는 높이.
+    // 언덕에 가리지 않게 더 내려다보는 각도와, 카메라까지의 실제 거리, 앞이 트인 지 지난 시간, 카메라가 그 밑으로 내려가지 않는 높이.
     private var over: Float = 0
     private var overSpeed: Float = 0
     private var reach: Float = 70
     private var reachSpeed: Float = 0
     private var freed: Float = 0
-    private var covered: Float = 0
     // 펫을 보는 눈길보다 고개를 얼마나 드는지. 그만큼 펫이 화면 아래쪽에 놓인다.
     private var lift = VillageWorld.lifts
     private var liftSpeed: Float = 0
@@ -938,8 +957,8 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
     }
     // 언덕을 살필 눈길이 시작하는 자리. 턱에 올라서는 순간이나 물속에서는 따라가는 자리가 땅이나 물에 잠겨 있다. 거기서부터 보면 바로 막힌 줄 알고 카메라가 펫에게 달려든다.
     private func above(_ p: V3) -> V3 { V3(p.x, max(p.y, max(paths.grid.floor(p.x, p.z), paths.grid.water(p.x, p.z) ?? -40) + 3), p.z) }
-    // 땅이나 물에 닿을 만큼 낮은지. 펫에게서 멀수록 조금 더 띄운다.
-    private func hill(_ p: V3, _ t: Float) -> Bool { max(paths.grid.floor(p.x, p.z), paths.grid.water(p.x, p.z) ?? -40) + min(5, 1 + t * 0.06) > p.y }
+    // 땅이나 물이나 분수에 닿을 만큼 낮은지. 펫에게서 멀수록 조금 더 띄운다.
+    private func hill(_ p: V3, _ t: Float) -> Bool { paths.grid.rise(p.x, p.z) + min(5, 1 + t * 0.06) > p.y }
 
     // 막힌 데까지의 거리. 안 막히면 length 그대로다. 땅의 칸 크기만큼 뚝뚝 끊기지 않게 닿은 자리를 다시 좁혀 본다.
     private func open(_ from: V3, _ way: V3, _ length: Float, _ blocked: (V3, Float) -> Bool) -> Float {
@@ -963,12 +982,6 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
             best = min(best, free + (full - free) * VillageActor.ease(abs(side) / 0.27))
         }
         return best
-    }
-
-    // 나무나 분수가 펫을 다 가릴 때, 그 앞에 설 수 있는 거리. 안 가리면 full 그대로다.
-    private func front(_ hero: VillageActor, _ eye: V3, _ full: Float) -> Float {
-        let hits = spots(hero).map { shut(from: $0, eye) }
-        return hits.contains(nil) ? full : hits.compactMap { $0 }.sorted()[1] - 8
     }
 
     // 뒤가 언덕일 때 볼 자리. 비탈이면 그 위로 조금 더 내려다보고, 가파르면 그만큼 다가선다. 덜 들고 덜 다가서는 쪽을 고른다.
@@ -1062,12 +1075,9 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
             ground = (max(ground.over, soon.over), min(ground.far, soon.far))
             free = min(free, arm(next, level + over, full))
         }
-        // 나무나 분수가 한동안 가리면 그 앞으로 다가선다. 그 앞이 너무 가까우면 제자리에서 그 둘레만 비쳐 보이게 둔다(peek).
-        let front = front(hero, from + ray(turn, level + over) * full, full)
-        covered = front < full && front > least ? covered + dt : 0
         // 큰 집 안에서는 벽과 천장 앞에서 멈추고, 벽이 바로 뒤에 있으면 그 벽 너머까지만 물러난다. 지붕 밑은 벗어나지 않는다.
         let room = home(from, level + over)
-        let far = min(ground.far, max(least, free), covered > 0.35 ? front : full, max(room.wall, least), room.roof)
+        let far = min(ground.far, max(least, free), max(room.wall, least), room.roof)
         if cut { (over, overSpeed, reach, reachSpeed, freed, held) = (ground.over, 0, min(far, max(least, arm(from, level + ground.over, full))), 0, 0, indoors) } else {
             over = VillageActor.chase(over, ground.over, &overSpeed, ground.over > over ? 0.4 : 0.9, dt)
             // 다가설 때는 얼른, 물러날 때는 트인 것을 확인하고 천천히 간다. 손으로 확대할 때는 바로 따라온다.
@@ -1105,7 +1115,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         // 카메라 밑의 땅과 물. 가는 쪽까지 넓게 보고 미리 떠올라, 턱을 지날 때 튀지 않는다.
         let grid = paths.grid, flow = dt > 0 && !cut ? V2(eye.x - eyeBefore.x, eye.z - eyeBefore.y) / dt : .zero
         eyeBefore = V2(eye.x, eye.z)
-        func ground(_ x: Float, _ z: Float) -> Float { max(grid.floor(x, z), grid.water(x, z) ?? -40) }
+        func ground(_ x: Float, _ z: Float) -> Float { grid.rise(x, z) }
         var low: Float = -40
         for step in [0.1, 0.2, 0.3] as [Float] { low = max(low, ground(eye.x + flow.x * step, eye.z + flow.y * step)) }
         for spot in [.zero, V2(6, 0), V2(-6, 0), V2(0, 6), V2(0, -6), V2(12, 0), V2(-12, 0), V2(0, 12), V2(0, -12)] as [V2] { low = max(low, ground(eye.x + spot.x, eye.z + spot.y)) }
@@ -1132,49 +1142,43 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         sun.aim(focus + ahead * (120 - max(0, far - 190) * 0.5))
     }
 
-    // 카메라 앞에서 비워 보일 것과, 주인공이 가려졌는지, 카메라가 들어선 집.
-    private var clearing = VillageClearing()
+    // 카메라 앞에서 비켜날 물건을 고르는 데 쓰는 것: 주인공이 가려졌는지와 이어진 시간, 카메라가 큰 집의 벽에 막혔는지, 주인공을 가린 물건과 카메라 코앞을 덮은 물건.
+    private var clearing: VillageClearing { veil.clearing }
     private var veiled = false
     private var dimmed: Float = 0
-    private var hole: Float = 0
-    private var inside: Int?
+    private var backed = false
+    private var near = Set<UInt8>()
 
-    // 주인공이 안 보일 때만 길을 튼다. 풍차를 등지고 서서 카메라가 벽 안에 들어서면 풍차가 비켜나고, 나무나 분수가 몸을 거의 다 가리면 그 둘레만 비쳐 보인다. 큰 집은 카메라가 벽 너머로 밀려났을 때 그 벽만 비켜난다(part).
+    // 펫과 카메라 사이를 막은 것은 통째로 비켜난다. 펫의 몸을 거의 다 가렸거나 카메라 코앞을 덮은 나무, 바위, 풍차, 가로등이고, 큰 집은 막는 벽만이다(part). 그 뒤의 그림자와 이름표는 그대로다.
     private func peek(_ dt: Float) {
-        guard let hero else { clearing = VillageClearing(); return }
+        guard let hero else { veil.step(dt, leaving: [], hero: V3(0, -999, 0), eye: eye, calm: calm); return }
         let way = simd_normalize(eye - focus), far = simd_length(eye - focus), free = open(focus, way, far + 12) { p, _ in wall(p) }
-        if free < far + 2 {
-            let hit = focus + way * (free + 3)
-            if let next = plan.bulks.firstIndex(where: { simd_reduce_max(simd_abs(hit - $0.middle) - $0.half) < 0 }), next != inside {
-                inside = next
-                if next != house { (clearing.middle, clearing.half, clearing.gone) = (plan.bulks[next].middle, plan.bulks[next].half, 0) }
-            }
-        } else if free > far + 5 { inside = nil }
-        func ease(_ now: Float, _ open: Bool) -> Float { dt == 0 || calm ? (open ? 1 : 0) : min(1, max(0, now + (open ? dt / 0.16 : -dt / 0.3))) }
-        clearing.gone = ease(clearing.gone, inside != nil && inside != house)
-        part(hero.at, ease)
-        // 다 가려지거나 한쪽만 겨우 보이는 채로 이어지면 열고, 반이 드러나면 닫는다. 앞을 지나는 기둥이나 낮은 울타리에는 열리지 않는다.
-        let count = spots(hero).count { shut(from: $0, eye) != nil }
+        if free < far + 2 { if VillageHome.covers(focus + way * (free + 3)) { backed = true } } else if free > far + 5 { backed = false }
+        var leaving = part(hero.at)
+        let close = min(24, reach * 0.34), things = plan.things.dropFirst(VillageHome.Piece.stand.rawValue).filter { $0.touches(simd_min(eye, hero.at) - 24, simd_max(eye, hero.at) + 24) && !$0.hides(hero.at - V3(0, 2, 0)) }
+        // 다 가려지거나 한쪽만 겨우 보이는 채로 이어지면 비키고, 반이 드러나면 돌아온다. 앞을 지나는 기둥이나 낮은 덤불에는 비키지 않는다.
+        let blocks = spots(hero).map { blockers($0, eye, among: things) }, count = blocks.count { !$0.isEmpty }
         dimmed = count > 2 ? dimmed + dt : 0
         veiled = veiled ? count > 2 : count > 3 || dimmed > 0.15
-        hole = ease(hole, veiled)
-        clearing.hero = hero.at + V3(0, hero.height * 0.5, 0)
-        clearing.hole = -6 + (min(14, max(3, hero.height * 0.5)) + 6) * VillageActor.ease(hole)
-        clearing.near = near
-        clearing.watcher = SIMD4(eye, indoors ? 1 : 0)
+        if veiled { for ids in blocks { leaving.formUnion(ids) } }
+        // 카메라 코앞에서 화면을 덮는 잎과 기둥. 화면을 고르게 나눈 열다섯 눈길 가운데 셋을 막으면 비키고, 하나도 막지 않을 때 돌아온다.
+        let tall = tan(Self.fov / 2), wide = tall * aspect
+        var shades: [UInt8: Int] = [:]
+        for x in -2...2 { for y in -1...1 {
+            let ray = simd_normalize(facing.act(V3(Float(x) * 0.4 * wide, Float(y) * 0.66 * tall, -1)))
+            for id in blockers(eye, eye + ray * (close * (near.isEmpty ? 1 : 1.25)), among: things) { shades[id, default: 0] += 1 }
+        } }
+        near = Set(shades.compactMap { $1 > (near.contains($0) ? 0 : 2) ? $0 : nil })
+        leaving.formUnion(near)
+        veil.step(dt, leaving: leaving, hero: hero.at + V3(0, hero.height * 0.5, 0), eye: eye, calm: calm)
     }
 
     // 큰 집의 벽 가운데 주인공과 카메라 사이를 막는 것과, 카메라가 들어선 진열대만 비켜난다. 지붕은 늘 그대로다(사용자 의견, 2026-12-29).
-    private let house = 0
-    private func part(_ at: V3, _ ease: (Float, Bool) -> Float) {
-        let on = indoors || inside == house, from = V3(at.x, focus.y, at.z)
-        func shut(_ piece: VillageHome.Piece, _ now: Float) -> Bool { on && VillageHome.parts(piece, eye: eye, hero: from, slack: now > 0 ? 3 : 0) }
-        for (index, piece) in [VillageHome.Piece.north, .south, .west, .east].enumerated() { clearing.walls[index] = ease(clearing.walls[index], shut(piece, clearing.walls[index])) }
-        clearing.stand = ease(clearing.stand, shut(.stand, clearing.stand))
+    private func part(_ at: V3) -> Set<UInt8> {
+        guard indoors || backed else { return [] }
+        let from = V3(at.x, focus.y, at.z)
+        return Set([VillageHome.Piece.north, .south, .west, .east, .stand].filter { VillageHome.parts($0, eye: eye, hero: from, slack: clearing.gone($0) > 0 ? 3 : 0) }.map { UInt8($0.rawValue) })
     }
-
-    // 카메라 코앞으로 치는 거리. 작은 펫은 가까이서 보므로 짧다.
-    private var near: Float { min(24, reach * 0.34) }
 
     // 보여야 할 몸의 네 자리: 머리, 가운데, 등의 양쪽. 다리가 꽃이나 울타리에 묻히는 것은 괜찮다.
     private func spots(_ hero: VillageActor) -> [V3] {
@@ -1182,16 +1186,16 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         return [hero.at + tall * 0.86, hero.at + tall * 0.6, hero.at + tall * 0.75 + side, hero.at + tall * 0.75 - side]
     }
 
-    // 몸의 한 자리에서 카메라 쪽으로 처음 막히는 거리. 비켜난 집과 카메라 코앞의 것은 이미 비쳐 보이므로 세지 않는다.
-    private func shut(from spot: V3, _ eye: V3) -> Float? {
-        let gap = eye - spot, far = simd_length(gap), way = gap / max(0.01, far)
-        for t in stride(from: near * 0.34, to: far - near * 0.67, by: 3) {
-            let p = spot + way * t
-            guard paths.grid.hides(p, shell: !indoors) else { continue }
-            if let inside, simd_reduce_max(simd_abs(p - plan.bulks[inside].middle) - plan.bulks[inside].half) < 0 { continue }
-            return t
+    // 두 자리 사이를 막은 물건들.
+    private func blockers(_ from: V3, _ to: V3, among things: [VillageThing]) -> Set<UInt8> {
+        let gap = to - from, far = simd_length(gap), way = gap / max(0.01, far)
+        var ids = Set<UInt8>()
+        for t in stride(from: Float(2), to: far, by: 3) {
+            let p = from + way * t
+            guard paths.grid.hides(p, shell: false) else { continue }
+            for thing in things where thing.hides(p) { ids.insert(thing.id) }
         }
-        return nil
+        return ids
     }
 
     // 카메라에서 그 자리까지 집이나 언덕에 막히지 않는지. 카메라가 풍차나 벌집 안에 들어와 있으면 비쳐 보이므로 세지 않는다. 큰 집은 비켜난 벽과 열린 문으로 안팎이 보인다.
@@ -1274,8 +1278,8 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         for resident in list.sorted(by: { rank($0) < rank($1) }) {
             let actor = resident.actor, head = actor.at + V3(0, actor.crown + (actor === hero ? rise * actor.scale : 0) + 3.2 * min(1, actor.trim), 0), marked = resident.folk.id == hovered, kept = marked || actor === hero
             let rect = resident.visible ? seat(back.act(head - eye), actor.tag.size(simd_length(head - eye), marked: marked), input) : .null
-            // 그림의 둘레는 비어 있어 조금 겹쳐도 글자는 떨어져 있다. 한번 거둔 이름은 넉넉히 떨어진 뒤에 다시 띄워 깜빡이지 않게 한다.
-            let room = rect.insetBy(dx: rect.width * (resident.crowded ? 0.04 : 0.2), dy: rect.height * (resident.crowded ? 0.04 : 0.3))
+            // 판끼리 닿기 전에 거두고, 한번 거둔 이름은 넉넉히 떨어진 뒤에 다시 띄워 깜빡이지 않게 한다.
+            let room = rect.insetBy(dx: resident.crowded ? -8 : -1, dy: resident.crowded ? -6 : -1)
             resident.crowded = !kept && taken.contains { $0.intersects(room) }
             // 집 안에서는 벽 너머 바깥 펫의 이름을 거둔다.
             let covered = !kept && (resident.crowded || indoors && !VillageHome.inside(actor.at) || input.covers.contains { $0.intersects(rect) })

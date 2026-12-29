@@ -27,6 +27,8 @@ nonisolated struct VillagePaths: Sendable {
     private static let size = VillageTerrain.size
     private static func spot(_ index: Int) -> V2 { V2(VillageTerrain.center(index % size), VillageTerrain.center(index / size)) * VillageTerrain.block }
     private static func index(_ at: V2) -> Int { VillageTerrain.index(VillageTerrain.column(at.x / VillageTerrain.block), VillageTerrain.column(at.y / VillageTerrain.block)) }
+    // 길을 찾는 데까지의 거리. 그 너머는 먼바다다.
+    static let rim: Float = 352
     // 한 번에 오르내릴 수 있는 높이.
     private static let step: Float = 8.6
 
@@ -37,8 +39,8 @@ nonisolated struct VillagePaths: Sendable {
         level = Array(repeating: -32, count: size * size)
         for at in 0..<size * size {
             let center = Self.spot(at)
-            // 섬에서 너무 멀리 나가지 않는다.
-            guard simd_length(center) < 352 else { continue }
+            // 이웃은 섬에서 너무 멀리 나가지 않는다.
+            guard simd_length(center) < Self.rim else { continue }
             var open = true, floor: Float = 0, low = Float.infinity, high = -Float.infinity, wet = 0, surface: Float = -32
             for (x, z) in [(-2, -2), (2, -2), (-2, 2), (2, 2)] as [(Float, Float)] {
                 let p = center + V2(x, z)
@@ -137,6 +139,16 @@ nonisolated struct VillagePaths: Sendable {
     // whim은 길마다 다른 변덕이다. 어떤 데는 조금 꺼리고 돌아가, 다들 같은 길로 줄지어 다니지 않는다.
     // room은 몸 너비의 반이다. 덩치가 크면 옆구리가 닿을 데를 더 멀리 돌아가고, 다른 길이 없을 때만 지난다.
     func route(from a: V2, to b: V2, swims: Bool, whim: Int = 0, room: Float = 0) -> [V2]? {
+        // 먼바다에서는 섬 가까이까지 곧장 헤엄쳐 온 뒤에 길을 찾는다. 등대섬이 가로막으면 돌아온다.
+        if simd_length(a) > Self.rim {
+            // 배처럼 막힌 데를 피해 들어올 자리를 고른다.
+            let gate = (0..<12).lazy.map { step in
+                let angle = atan2(a.x, a.y) + Float((step + 1) / 2) * (step % 2 == 0 ? 0.08 : -0.08)
+                return V2(sin(angle), cos(angle)) * (Self.rim - 12)
+            }.first { ground[Self.index($0)] == .water && roomy($0, 16) }
+            guard let gate, let rest = route(from: gate, to: b, swims: true, whim: whim, room: room) else { return nil }
+            return VillageIslet.around(from: a, to: gate) + [gate] + rest
+        }
         if clear(a, b, swims: swims, room: room) { return [b] }
         let size = Self.size, start = Self.index(a), goal = Self.index(b)
         func passable(_ at: Int) -> Bool { ground[at] == .land || (swims && ground[at] != .blocked) }

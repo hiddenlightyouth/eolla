@@ -392,6 +392,7 @@ nonisolated struct VillageWater: Sendable {
     private(set) var normals: [SIMD3<Float>] = []
     // 무늬 자리(xy). 폭포의 앞면은 아래로 흐른다.
     private(set) var coords: [SIMD2<Float>] = []
+    // 바다는 등대섬 둘레의 깊이와 물가까지의 거리(마지막 값)만 적는다. 마을 둘레는 그림(VillageCanvas.field)에 있다.
     // 깊이(0에서 1), 뭍에 닿은 변(왼쪽 1, 오른쪽 2, 북쪽 4, 남쪽 8), 떨어지는 물인지(1), 뭍에 닿은 귀퉁이(떨어지는 물은 떨어지는 높이).
     // 물가까지의 거리는 셰이더가 칸 안의 자리(within)에서 센다. 꼭짓점에 적어 두면 뭍이 꺾이는 칸의 세모가 통째로 거품이 된다.
     private(set) var traits: [SIMD4<Float>] = []
@@ -402,13 +403,22 @@ nonisolated struct VillageWater: Sendable {
     // 바다. 섬이 가리는 자리까지 한 장으로 깐다.
     static func sea() -> VillageWater {
         var water = VillageWater()
-        // 가까운 데는 잘게 나눠 안개와 빛이 고르게 이어지고, 먼바다는 크게 깐다.
-        let near = VillageTerrain.half * 1.5, far: Float = 5200, step = near / 4
-        for z in stride(from: -near, to: near, by: step) {
-            for x in stride(from: -near, to: near, by: step) { water.flat(x, z, x + step, z + step, VillageTerrain.sea, SIMD4(repeating: 0)) }
+        // 헤엄쳐 다니는 데는 잘게 나눠 안개와 빛이 고르게 이어지고, 먼바다는 크게 깐다. 등대섬 둘레는 물빛과 거품이 물가를 따라가게 칸마다 나눈다.
+        // 금은 바다 끝에서 끝까지 이어진다. 한쪽만 잘게 나누면 맞닿은 데가 벌어져 점점이 비친다.
+        func lines(_ middle: Float) -> [Float] {
+            let step: Float = 144, near = step * 11, fine = stride(from: middle - 2 - VillageIslet.rim, through: middle + 2 + VillageIslet.rim, by: VillageGrid.cell)
+            return ([-5200, -3400, -2300, 2300, 3400, 5200] + stride(from: -near, through: near, by: step).filter { abs($0 - middle) > VillageIslet.rim + 8 } + fine).sorted()
         }
-        for (a, b) in [(SIMD2<Float>(-far, -far), SIMD2<Float>(far, -near)), (SIMD2(-far, near), SIMD2(far, far)), (SIMD2(-far, -near), SIMD2(-near, near)), (SIMD2(near, -near), SIMD2(far, near))] {
-            water.flat(a.x, a.y, b.x, b.y, VillageTerrain.sea, SIMD4(repeating: 0))
+        let xs = lines(VillageIslet.top.x), zs = lines(VillageIslet.top.z)
+        func trait(_ x: Float, _ z: Float) -> SIMD4<Float> { let shallow = VillageIslet.water(x, z); return SIMD4(shallow.x, 0, 0, shallow.y) }
+        var above = xs.map { trait($0, zs[0]) }
+        for (z0, z1) in zip(zs, zs.dropFirst()) {
+            let below = xs.map { trait($0, z1) }
+            for at in 0..<xs.count - 1 {
+                let (x0, x1) = (xs[at], xs[at + 1]), y = VillageTerrain.sea
+                water.quad((SIMD3(x0, y, z1), SIMD3(x1, y, z1), SIMD3(x1, y, z0), SIMD3(x0, y, z0)), SIMD3(0, 1, 0), (SIMD2(x0, z1), SIMD2(x1, z1), SIMD2(x1, z0), SIMD2(x0, z0)), (below[at], below[at + 1], above[at + 1], above[at]))
+            }
+            above = below
         }
         return water
     }
@@ -464,10 +474,6 @@ nonisolated struct VillageWater: Sendable {
             }
         }
         return water
-    }
-
-    private mutating func flat(_ x0: Float, _ z0: Float, _ x1: Float, _ z1: Float, _ y: Float, _ trait: SIMD4<Float>) {
-        quad((SIMD3(x0, y, z1), SIMD3(x1, y, z1), SIMD3(x1, y, z0), SIMD3(x0, y, z0)), SIMD3(0, 1, 0), (SIMD2(x0, z1), SIMD2(x1, z1), SIMD2(x1, z0), SIMD2(x0, z0)), (trait, trait, trait, trait))
     }
 
     private mutating func quad(_ corners: (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>, SIMD3<Float>), _ normal: SIMD3<Float>, _ uv: (SIMD2<Float>, SIMD2<Float>, SIMD2<Float>, SIMD2<Float>),

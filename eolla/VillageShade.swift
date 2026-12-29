@@ -18,13 +18,19 @@ nonisolated final class VillageShade: @unchecked Sendable {
     let glow = SCNMaterial()
     let sea = SCNMaterial()
     let fresh = SCNMaterial()
-    private var all: [SCNMaterial] { [ground, wall, solid, plant, glow, sea, fresh] }
+    // 카메라를 가려 옅어지는 물건(VillageVeil)을 따로 그리는 것. solid와 glow의 반투명한 짝이고, depth는 깊이만 적는다.
+    let pale = SCNMaterial()
+    let paleGlow = SCNMaterial()
+    let depth = SCNMaterial()
+    private var all: [SCNMaterial] { [ground, wall, solid, plant, glow, sea, fresh, pale, paleGlow, depth] }
 
     // MARK: 셰이더
 
     // 바람. 넓게 지나가는 바람결 위에 잔떨림을 얹는다. 주인공이 지나가는 자리의 풀은 옆으로 눕는다.
-    private static let wind = """
+    // veils면 카메라를 가려 비켜난 물건(번호는 세 번째 무늬 자리)을 한 점으로 접어 그리지 않는다. 그림자를 그릴 때(눈이 해에 있을 때)는 그대로 둔다.
+    private static func wind(veils: Bool = false) -> String { """
     #pragma arguments
+    \(veils ? "float4 goneA;\nfloat4 goneB;\nfloat4 goneC;\nfloat3 watcher;" : "")
     float clock;
     float breeze;
     float3 hero;
@@ -32,13 +38,10 @@ nonisolated final class VillageShade: @unchecked Sendable {
     float leafy;
     float drowned;
     float upright;
-    float piece;
     float3 place;
     #pragma body
     float swing = _geometry.texcoords[1].x;
     out.place = _geometry.position.xyz;
-    // 큰 집의 도형에는 흔들림 자리에 조각의 번호가 음수로 적혀 있다(VillageMesh.mark).
-    out.piece = max(0.0, -swing);
     out.leafy = _geometry.texcoords[1].y;
     out.drowned = 0.0;
     out.upright = _geometry.normal.y > 0.99 ? 1.0 : 0.0;
@@ -53,8 +56,12 @@ nonisolated final class VillageShade: @unchecked Sendable {
         _geometry.position.xz += push * swing;
         _geometry.position.y -= dot(push, push) * swing * 0.1;
     }
+    \(veils ? """
+    float4 thing = float4(floor(_geometry.texcoords[2].x * 255.0 + 0.5));
+    if (thing.x > 0.5 && (any(goneA == thing) || any(goneB == thing) || any(goneC == thing)) && distance(scn_frame.inverseViewTransform[3].xyz, watcher) < 1.0) _geometry.position = float4(0.0, -4000.0, 0.0, 1.0);
+    """ : "")
 
-    """
+    """ }
     private static let bed = """
     #pragma varyings
     float leafy;
@@ -141,12 +148,11 @@ nonisolated final class VillageShade: @unchecked Sendable {
     _lightingContribution.diffuse += _light.intensity.rgb * villageLit;
 
     """ }
-    // 해 쪽의 먼 풍경은 햇빛에 물든다. 주인공을 가린 것은 그 둘레만 점점이 비치고, 카메라가 들어선 큰 물건은 통째로, 큰 집은 막는 벽만 비켜난다(VillageClearing).
+    // 해 쪽의 먼 풍경은 햇빛에 물든다.
     // 표면 셰이더와 한 함수 안에 들어가므로 이름이 겹치면 안 된다. 물은 sunWay를 표면 셰이더에서 이미 받는다.
-    private static func fragment(cut: Bool = false, wet: Bool = false) -> String {
+    private static func fragment(wet: Bool = false) -> String {
         "#pragma arguments\n" + (wet ? "" : "float3 sunWay;\n") + """
         float3 sunHaze;
-        \(cut ? "float3 hero;\nfloat4 watcher;\nfloat cutting;\nfloat3 house;\nfloat3 houseHalf;\nfloat gone;\nfloat nearby;\nfloat4 walls;\nfloat stand;\n#pragma varyings\nfloat piece;" : "")
         #pragma body
         float3 hazeEye = scn_frame.inverseViewTransform[3].xyz;
         float3 hazeSpot = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).xyz;
@@ -156,25 +162,7 @@ nonisolated final class VillageShade: @unchecked Sendable {
         float hazeGlare = pow(max(0.0, dot(hazeRay, normalize(sunWay * float3(1.0, 0.35, 1.0)))), 5.0) * smoothstep(60.0, 900.0, hazeFar);
         _output.color.rgb = mix(_output.color.rgb, sunHaze * _output.color.a, hazeGlare * 0.5);
 
-        """ + (cut ? """
-        float3 cutLine = hero - hazeEye;
-        float cutReach = length(cutLine);
-        float cutAlong = dot(hazeSpot - hazeEye, cutLine / cutReach);
-        float cutOff = length(hazeSpot - hazeEye - cutLine / cutReach * cutAlong);
-        float cutFade = (1.0 - smoothstep(cutting, cutting + 6.0, cutOff)) * (1.0 - smoothstep(cutReach - nearby * 0.67, cutReach - nearby * 0.29, cutAlong));
-        // 카메라 코앞의 기둥과 잎도 비운다. 큰 집은 비우지 않는다.
-        int cutPiece = int(in.piece + 0.5);
-        float cutNear = cutPiece > 0 ? 0.0 : 1.0 - smoothstep(nearby * 0.375, nearby, hazeFar);
-        float3 cutRoom = abs(hazeSpot - house) - houseHalf;
-        float cutHouse = gone * step(max(cutRoom.x, max(cutRoom.y, cutRoom.z)), 0.0);
-        // 큰 집은 막는 벽과 살림만 비운다. 차례는 VillageHome.Piece와 같다.
-        cutHouse = max(cutHouse, cutPiece == 0 || cutPiece > 5 ? 0.0 : cutPiece == 5 ? stand : walls[clamp(cutPiece - 1, 0, 3)]);
-        uint2 cutPixel = uint2(in.fragmentPosition.xy) % 4;
-        const float cutBayer[16] = { 0.03, 0.53, 0.16, 0.66, 0.78, 0.28, 0.91, 0.41, 0.22, 0.72, 0.09, 0.59, 0.97, 0.47, 0.84, 0.34 };
-        // 큰 집 안에서는 그림자를 그릴 때(눈이 해에 있을 때) 비우지 않는다. 벽이 비켜나도 방 안의 펫에게 해가 들지 않는다.
-        if (max(cutFade, max(cutNear, cutHouse)) > cutBayer[cutPixel.y * 4 + cutPixel.x] && (watcher.w < 0.5 || distance(hazeEye, watcher.xyz) < 1.0)) discard_fragment();
-
-        """ : "")
+        """
     }
 
     // 물. 무늬는 두 칸짜리 네모로 끊어 블록 세상과 어울리게 한다.
@@ -226,7 +214,7 @@ nonisolated final class VillageShade: @unchecked Sendable {
     float4 here = field.sample(villageSampler, spot);
     float rim = max(abs(spot.x - 0.5), abs(spot.y - 0.5)), outside = step(0.499, rim);
     // 깊이를 적은 그림이 끝나는 곳에서 얕은 물빛이 곧은 금으로 끊기지 않게, 끝으로 갈수록 깊은 바다로 넘긴다.
-    float depth = mix(in.pool.x, max(here.g, smoothstep(0.452, 0.498, rim)), open);
+    float depth = min(in.pool.x, mix(1.0, max(here.g, smoothstep(0.452, 0.498, rim)), open));
     // 민물의 물가. 칸(네 칸짜리 기둥)마다 뭍에 닿은 변과 귀퉁이를 적어 두었다(VillageWater.fresh).
     float2 bankAt = in.within;
     int sides = int(in.pool.y + 0.5), nooks = int(in.pool.w + 0.5);
@@ -239,7 +227,7 @@ nonisolated final class VillageShade: @unchecked Sendable {
     if (nooks & 2) bank = min(bank, length(bankAt - float2(4.0, 0.0)));
     if (nooks & 4) bank = min(bank, length(bankAt - float2(0.0, 4.0)));
     if (nooks & 8) bank = min(bank, length(bankAt - 4.0));
-    float shore = mix(bank * 3.5, max(here.b, outside) * 64.0, open);
+    float shore = mix(bank * 3.5, min(in.pool.w, max(here.b, outside)) * 64.0, open);
     float near = 1.0 - smoothstep(180.0, 760.0, villageFar);
     float2 cell = floor(in.flow / 1.5) * 1.5;
     float3 color;
@@ -291,7 +279,7 @@ nonisolated final class VillageShade: @unchecked Sendable {
     // MARK: 재질
 
     init(canvas: (any MTLTexture)?, atlas: (any MTLTexture)?, field: (any MTLTexture)?) {
-        for material in [ground, wall, solid, plant, glow] {
+        for material in [ground, wall, solid, plant, glow, pale, paleGlow] {
             material.lightingModel = .lambert
             material.diffuse.contents = material === ground ? canvas : atlas
             material.diffuse.magnificationFilter = .nearest
@@ -301,11 +289,18 @@ nonisolated final class VillageShade: @unchecked Sendable {
         }
         plant.isDoubleSided = true
         ground.shaderModifiers = [.geometry: Self.bed, .surface: Self.surface(), .fragment: Self.fragment()]
-        // 언덕은 카메라가 피하므로 비치지 않게 둔다. 집과 나무만 비친다.
-        wall.shaderModifiers = [.geometry: Self.wind, .surface: Self.surface(), .lightingModel: Self.light(), .fragment: Self.fragment()]
-        solid.shaderModifiers = [.geometry: Self.wind, .surface: Self.surface(homely: true), .lightingModel: Self.light(homely: true), .fragment: Self.fragment(cut: true)]
-        plant.shaderModifiers = [.geometry: Self.wind, .surface: Self.surface(thin: true), .lightingModel: Self.light(), .fragment: Self.fragment()]
-        glow.shaderModifiers = [.geometry: Self.wind, .surface: Self.surface(lit: true, homely: true), .fragment: Self.fragment(cut: true)]
+        // 언덕은 카메라가 피하므로 늘 그대로 둔다. 집과 나무만 비켜난다.
+        wall.shaderModifiers = [.geometry: Self.wind(), .surface: Self.surface(), .lightingModel: Self.light(), .fragment: Self.fragment()]
+        for material in [solid, pale] { material.shaderModifiers = [.geometry: Self.wind(veils: material === solid), .surface: Self.surface(homely: true), .lightingModel: Self.light(homely: true), .fragment: Self.fragment()] }
+        plant.shaderModifiers = [.geometry: Self.wind(), .surface: Self.surface(thin: true), .lightingModel: Self.light(), .fragment: Self.fragment()]
+        for material in [glow, paleGlow] { material.shaderModifiers = [.geometry: Self.wind(veils: material === glow), .surface: Self.surface(lit: true, homely: true), .fragment: Self.fragment()] }
+        depth.lightingModel = .constant
+        depth.colorBufferWriteMask = []
+        depth.shaderModifiers = [.geometry: Self.wind()]
+        for material in [pale, paleGlow] {
+            material.blendMode = .alpha
+            material.writesToDepthBuffer = false
+        }
         for material in [sea, fresh] {
             material.lightingModel = .lambert
             material.diffuse.contents = NSColor.white
@@ -318,8 +313,8 @@ nonisolated final class VillageShade: @unchecked Sendable {
         let map = SCNMaterialProperty(contents: field as Any)
         for material in all {
             material.setValue(map, forKey: "field")
-            for key in ["clock", "breeze", "lamps", "open", "cutting", "gone", "stand", "nearby", "veil"] { material.setValue(NSNumber(value: Float(0)), forKey: key) }
-            for key in ["hero", "house", "houseHalf", "flatGlow", "skyGlow", "earthGlow", "lampTint", "sunTint", "sunHaze", "sunWay", "horizon", "zenith", "roomGlow"] { material.setValue(NSValue(scnVector3: SCNVector3(0, 1, 0)), forKey: key) }
+            for key in ["clock", "breeze", "lamps", "open", "veil"] { material.setValue(NSNumber(value: Float(0)), forKey: key) }
+            for key in ["hero", "watcher", "flatGlow", "skyGlow", "earthGlow", "lampTint", "sunTint", "sunHaze", "sunWay", "horizon", "zenith", "roomGlow"] { material.setValue(NSValue(scnVector3: SCNVector3(0, 1, 0)), forKey: key) }
         }
         clear(VillageClearing())
         sea.setValue(NSNumber(value: Float(1)), forKey: "open")
@@ -339,7 +334,7 @@ nonisolated final class VillageShade: @unchecked Sendable {
         // 땅에서 되비치는 빛은 따뜻한 풀빛이다.
         set((dome * V3(0.8, 0.78, 0.66) + beam * V3(0.13, 0.12, 0.07)) * hush, "earthGlow")
         set(V3(1, 0.60, 0.24) * 1.05, "lampTint")
-        set(0.24 * (1 - light.veil) * (1 - 0.5 * light.stars), "veil", [ground, wall, solid, plant])
+        set(0.24 * (1 - light.veil) * (1 - 0.5 * light.stars), "veil", [ground, wall, solid, plant, pale])
         set(beam, "sunTint")
         // 하늘의 지평선이 물드는 만큼만(VillageSky) 물들인다. 해가 약할 때와 달밤에 그대로 두면 바다 끝만 허옇게 떠 하늘과 금이 간다.
         set(VillageColor.mix(horizon, VillageColor.linear(light.beam), (0.5 - 0.42 * light.stars) * min(1, light.power * 1.3)), "sunHaze")
@@ -352,7 +347,7 @@ nonisolated final class VillageShade: @unchecked Sendable {
     }
 
     // 바람의 세기. 움직임을 줄이면 0이다.
-    func breeze(_ amount: Float) { set(amount, "breeze", [wall, solid, plant, glow]) }
+    func breeze(_ amount: Float) { set(amount, "breeze", [wall, solid, plant, glow, pale, paleGlow, depth]) }
 
     // 프레임마다 바꾸는 값.
     func step(_ clock: Double, _ clearing: VillageClearing) {
@@ -361,33 +356,13 @@ nonisolated final class VillageShade: @unchecked Sendable {
     }
 
     private func clear(_ clearing: VillageClearing) {
+        let hero = NSValue(scnVector3: SCNVector3(clearing.hero)), eye = NSValue(scnVector3: SCNVector3(clearing.eye))
+        for material in [solid, plant, glow, pale, paleGlow, depth] { material.setValue(hero, forKey: "hero") }
+        // 한꺼번에 비켜나는 것은 열둘까지다. 더 있으면 덜 비켜난 것은 그대로 둔다.
+        let gone = clearing.gone.sorted { $0.value > $1.value || $0.value == $1.value && $0.key < $1.key }.prefix(12).map { Float($0.key) } + Array(repeating: 0, count: 12)
         for material in [solid, glow] {
-            for (key, value) in [("hero", clearing.hero), ("house", clearing.middle), ("houseHalf", clearing.half)] { material.setValue(NSValue(scnVector3: SCNVector3(value)), forKey: key) }
-        }
-        set(clearing.hole, "cutting", [solid, glow])
-        set(clearing.gone, "gone", [solid, glow])
-        set(clearing.stand, "stand", [solid, glow])
-        set(clearing.near, "nearby", [solid, glow])
-        let walls = NSValue(scnVector4: SCNVector4(clearing.walls)), watcher = NSValue(scnVector4: SCNVector4(clearing.watcher))
-        for material in [solid, glow] {
-            material.setValue(walls, forKey: "walls")
-            material.setValue(watcher, forKey: "watcher")
+            material.setValue(eye, forKey: "watcher")
+            for (index, key) in ["goneA", "goneB", "goneC"].enumerated() { material.setValue(NSValue(scnVector4: SCNVector4(gone[index * 4], gone[index * 4 + 1], gone[index * 4 + 2], gone[index * 4 + 3])), forKey: key) }
         }
     }
-}
-
-// 카메라 앞에서 비워 보일 것. 주인공을 가린 것에는 hero 둘레만큼 구멍을 내고(hole은 반지름, -6이면 닫힌다), 카메라가 들어선 풍차와 벌집은 통째로 비킨다(gone은 0에서 1).
-nonisolated struct VillageClearing: Sendable {
-    var hero = SIMD3<Float>(0, -999, 0)
-    // 카메라의 자리와, 주인공이 큰 집 안에 있는지(w가 1).
-    var watcher = SIMD4<Float>.zero
-    var hole: Float = -6
-    var middle = SIMD3<Float>(0, -999, 0)
-    var half = SIMD3<Float>(repeating: 1)
-    var gone: Float = 0
-    // 카메라 코앞으로 치는 거리. 작은 펫을 가까이서 볼수록 짧다.
-    var near: Float = 24
-    // 큰 집의 조각마다 비켜난 정도(0에서 1). walls는 북, 남, 서, 동 차례이고 stand는 진열대와 책상이다(VillageHome.Piece). 지붕은 비켜나지 않는다.
-    var walls = SIMD4<Float>.zero
-    var stand: Float = 0
 }

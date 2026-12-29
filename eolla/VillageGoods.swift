@@ -111,12 +111,12 @@ nonisolated final class VillageGoods: @unchecked Sendable {
 
     // 진열대에 올릴 아이템 하나. node는 이 장면만 쓰는 도형이고 low와 high는 그 크기다. id는 놓을 때마다 새로 짓고, 마을에서 가리킨 것을 가려내는 데 쓴다(VillageWorld.Pick).
     struct Good { let item: String; let node: SCNNode; let low: V3; let high: V3; let id = UUID() }
-    // 이름표에 쓸 그림. 아이템마다 하나씩이고, 입거나 써서 모습이 바뀌면 이것만 바꾼다.
-    struct Sign: Sendable { let item: String; let name: String; let idle: VillageLabel.Look; let hover: VillageLabel.Look }
+    // 이름표에 쓸 그림. 아이템마다 하나씩이고, 입거나 써서 모습이 바뀌면 이것만 바꾼다. worn이면 펫이 입고 있어 진열대에는 이름표만 남는다.
+    struct Sign: Sendable { let item: String; let name: String; let worn: Bool; let idle: VillageLabel.Look; let hover: VillageLabel.Look }
     struct Laptop { let node: SCNNode; let lines: [SCNNode] }
 
-    // 진열대에 놓인 것 하나. size는 놓인 크기다.
-    private struct Seat { let id: UUID; let item: String; let node: SCNNode; let at: V3; let size: V3; let scale: Float; let label: VillageLabel; let sign: (at: V3, up: Bool); var swell: Float = 0 }
+    // 진열대에 놓인 것 하나. size는 놓인 크기, swell은 커서를 올려 커진 정도, there는 진열대에 있는 정도다(펫이 입고 있으면 0).
+    private struct Seat { let id: UUID; let item: String; let node: SCNNode; let at: V3; let size: V3; let scale: Float; let label: VillageLabel; let sign: (at: V3, up: Bool); var swell: Float = 0; var there: Float = 1 }
 
     let node = SCNNode()
     private var goods: [Seat] = []
@@ -202,13 +202,14 @@ nonisolated final class VillageGoods: @unchecked Sendable {
         }
         var taken: [CGRect] = []
         empty.place(at: VillageHome.seat(0, of: 1) + V3(0, 2, 0), foot: VillageHome.seat(0, of: 1), up: true, lens: lens, shown: near && goods.isEmpty, hovered: false, taken: &taken, covers: covers, dt: rate)
-        // 가리킨 아이템은 조금 커진다.
+        // 가리킨 아이템은 조금 커진다. 펫이 입은 것은 진열대에서 빠졌다가 벗으면 돌아온다. 이름표에 따로 표시하지 않아도 어디 있는지 보인다(사용자 의견, 2026-12-29).
+        func ease(_ now: Float, _ goal: Float) -> Float { rate == 0 || abs(goal - now) < 0.01 ? goal : now + (goal - now) * (1 - exp(-rate / 0.07)) }
         for index in goods.indices {
-            let goal: Float = near && goods[index].id == hover ? 1 : 0, swell = goods[index].swell
-            guard swell != goal else { continue }
-            let next = rate == 0 || abs(goal - swell) < 0.01 ? goal : swell + (goal - swell) * (1 - exp(-rate / 0.07))
-            goods[index].swell = next
-            goods[index].node.simdScale = V3(repeating: goods[index].scale * (1 + 0.1 * next))
+            let good = goods[index], swell = ease(good.swell, near && good.id == hover ? 1 : 0), there = ease(good.there, signs[good.item]?.worn == true ? 0 : 1)
+            guard swell != good.swell || there != good.there else { continue }
+            (goods[index].swell, goods[index].there) = (swell, there)
+            good.node.simdScale = V3(repeating: good.scale * (1 + 0.1 * swell) * max(0.01, there))
+            good.node.isHidden = there == 0
         }
         guard !calm, !gone, clock > typeAt, !lines.isEmpty else { return }
         // 화면의 코드 줄이 이따금 길어진다.
@@ -225,7 +226,7 @@ nonisolated final class VillageGoods: @unchecked Sendable {
         return goods.compactMap { good in
             let (spot, depth) = lens.spot(good.at + V3(0, good.size.y / 2, 0)), scale = 1 / (max(1, depth) * lens.unit)
             let half = V2(max(good.size.x * scale / 2, 9), max(good.size.y * scale / 2, 9))
-            let body = depth > 8 ? CGRect(x: CGFloat(spot.x - half.x), y: CGFloat(spot.y - half.y), width: CGFloat(half.x * 2), height: CGFloat(half.y * 2)) : .null
+            let body = depth > 8 && good.there > 0.5 ? CGRect(x: CGFloat(spot.x - half.x), y: CGFloat(spot.y - half.y), width: CGFloat(half.x * 2), height: CGFloat(half.y * 2)) : .null
             guard body.intersects(screen) || good.label.rect.intersects(screen) else { return nil }
             return VillageWorld.Pick(id: good.id, name: signs[good.item]?.name ?? "", rect: body, label: good.label.rect, far: simd_length(good.at - lens.eye), main: false, egg: false, item: good.item)
         }
@@ -342,7 +343,7 @@ nonisolated final class VillageGoods: @unchecked Sendable {
 
 // MARK: 이름표의 그림과 버튼
 
-// 이름표 하나. 입고 있으면 금빛 판에 표시가 붙고, 소모 아이템은 남은 수를 적는다. 커서를 올리면 누르면 할 일이나 할 수 없는 까닭을 보인다.
+// 이름표 하나. 모두 같은 흰 알약이다. 입고 있는 것은 진열대에서 빠지므로 글씨만 조금 옅게 쓰고, 소모 아이템은 남은 수를 적는다. 커서를 올리면 누르면 할 일이나 할 수 없는 까닭을 보인다.
 struct VillageItemPill: View {
     let thing: VillageGoods.Owned
     var hovered = false
@@ -354,16 +355,17 @@ struct VillageItemPill: View {
         PetWhole {
             HStack(spacing: 5) {
                 if hovered { Text(verbatim: thing.block ?? thing.act.title) } else {
-                    if thing.worn { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) }
                     Text(verbatim: Self.short(thing.name))
-                    if !thing.outfit, thing.count > 1 { Text(verbatim: "\(thing.count)").foregroundStyle(PetPill.color(ground == .plate ? PetPill.deepInk : 0x6B645E)) }
+                    if !thing.outfit, thing.count > 1 { Text(verbatim: "\(thing.count)").foregroundStyle(PetPill.color(ground == .plate ? PetPill.deepInk : Self.soft)) }
                 }
             }
             .petFont(12.5, .medium).monospacedDigit().lineLimit(1).fixedSize()
         }
-        .foregroundStyle(PetPill.color(ground == .plate ? PetPill.deepInk : PetPill.ink))
+        .foregroundStyle(PetPill.color(ground == .plate ? PetPill.deepInk : thing.worn && !hovered ? Self.soft : PetPill.ink))
         .padding(.horizontal, 11).frame(height: Self.height)
     }
+    // 옅은 글씨. 흰 알약에서 대비가 5.8이다.
+    private static let soft: UInt32 = 0x6B645E
 
     // 긴 이름은 옆 아이템을 덮지 않게 줄인다.
     private static func short(_ name: String) -> String {
@@ -380,10 +382,9 @@ struct VillageItemPill: View {
 
     // 메인 스레드에서 한 번 그려 둔다. 커서를 올렸을 때 판이 줄어들면 가장자리에 둔 커서가 들락날락하므로 이름보다 좁게 그리지 않는다.
     static func drawn(_ thing: VillageGoods.Owned, plated: Bool) -> VillageGoods.Sign? {
-        let tone = thing.worn ? PetPill.Tone.honey : .milk
-        guard let idle = drawn(VillageItemPill(thing: thing), tone: tone, plated: plated),
-              let hover = drawn(VillageItemPill(thing: thing, hovered: true).frame(minWidth: CGFloat(idle.size.x) - margin * 2), tone: tone, hovered: true, faded: thing.block != nil, plated: plated) else { return nil }
-        return VillageGoods.Sign(item: thing.item, name: thing.name, idle: idle, hover: hover)
+        guard let idle = drawn(VillageItemPill(thing: thing), tone: .milk, plated: plated),
+              let hover = drawn(VillageItemPill(thing: thing, hovered: true).frame(minWidth: CGFloat(idle.size.x) - margin * 2), tone: .milk, hovered: true, faded: thing.block != nil, plated: plated) else { return nil }
+        return VillageGoods.Sign(item: thing.item, name: thing.name, worn: thing.worn, idle: idle, hover: hover)
     }
 
     // 둘레가 잘리지 않게 한 점 넓게 그린다.
@@ -447,8 +448,8 @@ struct VillageChestLayer: View {
     VStack(spacing: 12) {
         ForEach([VillageGoods.Owned(item: "a", name: "산타 모자", outfit: true), .init(item: "b", name: "털모자", outfit: true, worn: true, act: .takeOff), .init(item: "c", name: "슈퍼푸드", outfit: false, count: 3, act: .feed)], id: \.item) { thing in
             HStack {
-                VillageItemPill(thing: thing).background { PetPill(tone: thing.worn ? .honey : .milk) }
-                VillageItemPill(thing: thing, hovered: true).background { PetPill(tone: thing.worn ? .honey : .milk, hovered: true) }
+                VillageItemPill(thing: thing).background { PetPill(tone: .milk) }
+                VillageItemPill(thing: thing, hovered: true).background { PetPill(tone: .milk, hovered: true) }
             }
         }
     }

@@ -14,10 +14,10 @@ nonisolated final class VillageTag: @unchecked Sendable {
     // 같은 이름을 무엇에도 가리지 않게 옅게 한 번 더 그린다. 가리지 않은 데에서는 또렷한 이름이 그 위를 덮고, 가린 데에서는 이것만 남아 펫이 어디 있는지 알려 준다.
     private let ghost = SCNNode()
     private let faint = SCNMaterial()
-    private var written: (name: String, main: Bool)?
+    private var written: (name: String, main: Bool, solid: Bool)?
 
-    // 글꼴은 메인 스레드에서 한 번 만들어 넘긴다. main이면 지금 데리고 있는 펫이다. 글자가 금빛이다.
-    init(_ name: String, main: Bool, font: CTFont) {
+    // 글꼴은 메인 스레드에서 한 번 만들어 넘긴다. main이면 지금 데리고 있는 펫이다. 모습은 모두 같다.
+    init(_ name: String, main: Bool, solid: Bool = false, font: CTFont) {
         self.font = font
         for (child, paint) in [(node, material), (ghost, faint)] {
             let plane = SCNPlane(width: 1, height: 1)
@@ -33,20 +33,22 @@ nonisolated final class VillageTag: @unchecked Sendable {
             child.castsShadow = false
         }
         faint.readsFromDepthBuffer = false
-        faint.transparency = 0.72
         ghost.renderingOrder = 59
         node.addChildNode(ghost)
         node.opacity = 0
         node.isHidden = true
-        write(name, main: main)
+        write(name, main: main, solid: solid)
     }
 
-    // 이름이 바뀌었거나 데리고 다니는 펫이 바뀌면 다시 쓴다.
-    func write(_ name: String, main: Bool) {
-        if let written, written == (name, main) { return }
-        written = (name, main)
-        let (image, size) = Self.draw(name, main: main, font: font)
-        for paint in [material, faint] { paint.diffuse.contents = image }
+    // 이름이나 데리고 다니는 펫이 바뀌면 다시 쓴다. solid면 비치지 않는 판이다(투명도 줄이기, 대비 증가).
+    func write(_ name: String, main: Bool, solid: Bool = false) {
+        if let written, written == (name, main, solid) { return }
+        written = (name, main, solid)
+        // 가리지 않은 이웃의 이름은 비쳐 보이는 판(ghost) 위에 한 번 더 놓인다. 둘을 겹친 짙기가 데리고 있는 펫의 판과 같게 한다.
+        let deep = solid ? 1 : Self.deep, over = main || solid ? deep : 1 - (1 - deep) / (1 - Self.thin)
+        let (image, size) = Self.draw(name, plate: over, ink: 1, font: font)
+        material.diffuse.contents = image
+        if !main { faint.diffuse.contents = Self.draw(name, plate: solid ? 1 : Self.thin, ink: solid ? 1 : 0.88, font: font).0 }
         ratio = Float(size.width / max(1, size.height))
         // 깃발이나 가로등이 앞을 지나도 내 펫의 이름은 잘리지 않는다.
         material.readsFromDepthBuffer = !main
@@ -54,43 +56,31 @@ nonisolated final class VillageTag: @unchecked Sendable {
         ghost.isHidden = main
     }
 
-    // 상자 없이 글자에 짙은 외곽선만 두른다. 화면의 글(petOutline)과 같은 모양이다.
-    private static func draw(_ name: String, main: Bool, font: CTFont) -> (CGImage?, CGSize) {
-        let scale: CGFloat = 3, edge: CGFloat = 1, margin: CGFloat = 5, limit: CGFloat = 190
-        let ink = CGColor(srgbRed: 0.20, green: 0.14, blue: 0.105, alpha: 1)
-        // 지금 데리고 있는 펫은 금빛이다.
-        let fill = main ? CGColor(srgbRed: 1, green: 0.86, blue: 0.48, alpha: 1) : CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
-        func line(_ more: [CFString: Any]) -> CTLine {
-            let style = [kCTFontAttributeName: font as Any].merging(more) { $1 }
-            func make(_ text: String) -> CTLine { CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, style as CFDictionary)) }
-            let full = make(name)
-            return CTLineGetTypographicBounds(full, nil, nil, nil) > limit ? CTLineCreateTruncatedLine(full, limit, .end, make("…")) ?? full : full
-        }
-        let text = line([kCTForegroundColorAttributeName: fill])
-        // 선 굵기는 글자 크기의 백분율이고, 양수면 테두리만 그린다. 선의 반은 글자 안쪽에 있어 두 배로 준다.
-        let around = line([kCTStrokeColorAttributeName: ink, kCTStrokeWidthAttributeName: edge * 2 / CTFontGetSize(font) * 100])
-        var ascent: CGFloat = 0, descent: CGFloat = 0
-        let width = CGFloat(CTLineGetTypographicBounds(text, &ascent, &descent, nil))
-        let size = CGSize(width: ceil(width) + margin * 2, height: ceil(ascent + descent) + margin * 2)
+    // 블록 게임의 이름표처럼 글자에 바짝 붙는 반투명한 판에 흰 글자를 얹는다. 검은 네모 대신 마을의 나무와 어울리는 짙은 밤색이고, 네 모서리를 한 칸씩 깎아 블록처럼 보이게 한다(사용자 의견, 2026-12-29).
+    // 외곽선과 그림자는 없다. plate는 판의, ink는 글자의 짙기다.
+    private static func draw(_ name: String, plate: CGFloat, ink: CGFloat, font: CTFont) -> (CGImage?, CGSize) {
+        let scale: CGFloat = 4, limit: CGFloat = 170, side: CGFloat = 7, notch: CGFloat = 2
+        func make(_ text: String) -> CTLine { CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, [kCTFontAttributeName: font, kCTForegroundColorAttributeName: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: ink)] as CFDictionary)) }
+        let full = make(name), text = CTLineGetTypographicBounds(full, nil, nil, nil) > limit ? CTLineCreateTruncatedLine(full, limit, .end, make("…")) ?? full : full
+        let size = CGSize(width: ceil(CGFloat(CTLineGetTypographicBounds(text, nil, nil, nil))) + side * 2, height: tall)
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return (nil, size) }
         context.scaleBy(x: scale, y: scale)
-        context.setLineJoin(.round)
-        let start = CGPoint(x: margin, y: margin + descent)
-        context.setAlpha(0.88)
-        context.beginTransparencyLayer(auxiliaryInfo: nil)
-        context.textPosition = start
-        CTLineDraw(around, context)
-        context.endTransparencyLayer()
-        context.setAlpha(1)
-        context.textPosition = start
+        context.setFillColor(CGColor(srgbRed: 0.16, green: 0.125, blue: 0.105, alpha: plate))
+        let body = CGRect(origin: .zero, size: size).insetBy(dx: notch, dy: 0), wing = CGSize(width: notch, height: tall - notch * 2)
+        context.fill([body, CGRect(origin: CGPoint(x: 0, y: notch), size: wing), CGRect(origin: CGPoint(x: body.maxX, y: notch), size: wing)])
+        // 한글과 영문 대문자의 가운데가 판의 가운데에 온다.
+        context.textPosition = CGPoint(x: side, y: (tall - CTFontGetCapHeight(font)) / 2)
         CTLineDraw(text, context)
         return (context.makeImage(), size)
     }
+    private static let tall: CGFloat = 23
+    // 판의 짙기와, 가린 데에서 비쳐 보이는 판의 짙기. 새하얀 구름 앞에서도 글자의 대비가 4.5를 넘는다.
+    private static let deep: CGFloat = 0.84, thin: CGFloat = 0.7
 
-    // 화면에 보이는 크기(pt). 가까우면 높이 27, 멀면 19다. 가리킨 펫은 조금 크다.
+    // 화면에 보이는 크기(pt). 가까우면 높이 23, 멀면 16.5다. 가리킨 펫은 조금 크다.
     func size(_ far: Float, marked: Bool) -> SIMD2<Float> {
-        let tall = (27 - 8 * min(1, max(0, (far - 130) / 280))) * (marked ? 1.14 : 1)
+        let tall = (23 - 6.5 * min(1, max(0, (far - 130) / 280))) * (marked ? 1.14 : 1)
         return SIMD2(tall * ratio, tall)
     }
 

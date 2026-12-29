@@ -28,7 +28,7 @@ nonisolated enum VillageHome {
         """
     }
 
-    // 번호는 꼭짓점에 적어 셰이더가 알아본다(VillageMesh.mark). 네 벽과 북쪽 벽에 붙은 살림(stand)은 카메라를 막을 때 비켜나고, 지붕과 마루는 늘 그대로다.
+    // 번호는 꼭짓점에 적어 셰이더가 알아본다(VillageThing). 네 벽과 북쪽 벽에 붙은 살림(stand)은 카메라를 막을 때 비켜나고, 지붕과 마루는 늘 그대로다.
     enum Piece: Int, CaseIterable, Sendable { case north = 1, south, west, east, stand, top, floor }
 
     // 방 안인지. 문턱은 들지 않는다.

@@ -18,7 +18,8 @@ nonisolated final class VillageLife: @unchecked Sendable {
     private var random = VillageRandom(4242)
     private var critters: [Critter] = []
     private var fishes: [Fish] = []
-    private let sails = SCNNode()
+    // 풍차의 날개. 풍차가 카메라를 가려 비켜날 때 같이 옅어진다(VillageVeil).
+    let sails = SCNNode()
     private let boat = SCNNode()
     private let whale = SCNNode()
     private let fluke = SCNNode()
@@ -452,8 +453,9 @@ nonisolated final class VillageLife: @unchecked Sendable {
         // 바람이 세면 풍차가 빨리 돈다.
         turned += shown.wind * dt
         sails.simdOrientation = simd_quatf(angle: -turned, axis: V3(0, 0, 1))
-        boat.simdPosition = VillagePlan.boat + V3(0, sin(clock * 0.9) * 0.7, 0)
-        boat.simdOrientation = simd_quatf(angle: -0.32 + sin(clock * 0.23) * 0.06, axis: V3(0, 1, 0)) * simd_quatf(angle: sin(clock * 0.8 + 1) * 0.03, axis: V3(1, 0, 0)) * simd_quatf(angle: sin(clock * 0.67) * 0.05, axis: V3(0, 0, 1))
+        // 펫이 배에 올라서므로 조금만 흔들린다.
+        boat.simdPosition = VillagePlan.boat + V3(0, sin(clock * 0.9) * 0.4, 0)
+        boat.simdOrientation = simd_quatf(angle: VillagePlan.bow + sin(clock * 0.23) * 0.02, axis: V3(0, 1, 0)) * simd_quatf(angle: sin(clock * 0.8 + 1) * 0.02, axis: V3(1, 0, 0)) * simd_quatf(angle: sin(clock * 0.67) * 0.03, axis: V3(0, 0, 1))
     }
     private var turned: Float = 0.4
 
@@ -462,13 +464,20 @@ nonisolated final class VillageLife: @unchecked Sendable {
         dive.time += dt
         if dive.time > 15 {
             dive.time = -random.range(30, 70)
-            let a = random.unit() * 2 * .pi, r = random.range(500, 620)
-            dive.at = V2(cos(a) * r, sin(a) * r)
-            dive.way = a + .pi / 2 + random.range(-0.4, 0.4)
+            // 먼바다까지 헤엄쳐 온 펫과 등대섬에 부딪치지 않게 떨어진 데를 고른다.
+            for _ in 0..<12 {
+                let a = random.unit() * 2 * .pi, r = random.range(500, 620)
+                dive.at = V2(cos(a) * r, sin(a) * r)
+                dive.way = a + .pi / 2 + random.range(-0.4, 0.4)
+                let middle = dive.at + V2(cos(dive.way), sin(dive.way)) * 60
+                if simd_length(middle - V2(eye.x, eye.z)) > 260, simd_length(middle - V2(VillageIslet.top.x, VillageIslet.top.z)) > 220 { break }
+            }
         }
         let hidden = dive.time < 0
         if whale.isHidden != hidden { whale.isHidden = hidden }
         guard !hidden else { return }
+        // 펫이 다가오면 얼른 들어간다.
+        if dive.time < 9, simd_length(dive.at + V2(cos(dive.way), sin(dive.way)) * dive.time * 9 - V2(eye.x, eye.z)) < 150 { dive.time = 10 }
         let t = dive.time, rise = VillageActor.ease(t / 3) * (1 - VillageActor.ease((t - 10) / 4)), way = V2(cos(dive.way), sin(dive.way)), at = dive.at + way * t * 9
         whale.simdPosition = V3(at.x, VillageTerrain.sea - 44 + rise * 27 + sin(t * 1.1) * 1.6, at.y)
         whale.simdOrientation = simd_quatf(angle: atan2(way.x, way.y), axis: V3(0, 1, 0)) * simd_quatf(angle: 0.16 * cos(t / 14 * .pi) * -1, axis: V3(1, 0, 0))

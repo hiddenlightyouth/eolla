@@ -115,10 +115,10 @@ nonisolated enum VillageLook: Sendable, CaseIterable {
     }
 }
 
-// 꼭짓점 하나. 마을은 꼭짓점이 백만 개에 가까워 쌓는 동안에도 값을 줄여 적는다(40바이트).
+// 꼭짓점 하나. 마을은 꼭짓점이 백만 개에 가까워 쌓는 동안에도 값을 줄여 적는다(44바이트).
 nonisolated struct VillageVertex: Sendable {
-    // 자리, 방향, 무늬 자리, 흔들림. 그래픽 장치에 이대로 올린다(VillageBuffer).
-    struct Frame: Sendable { var place: (Float, Float, Float); var normal: SIMD4<Int8>; var coord: (Float, Float); var bend: (UInt16, UInt16) }
+    // 자리, 방향, 무늬 자리, 흔들림, 비켜날 때 함께 움직이는 물건의 번호(VillageThing, 첫 바이트). 그래픽 장치에 이대로 올린다(VillageBuffer).
+    struct Frame: Sendable { var place: (Float, Float, Float); var normal: SIMD4<Int8>; var coord: (Float, Float); var bend: (UInt16, UInt16); var mark = SIMD4<UInt8>.zero }
     // 색을 칠할 때 쓰는 값(VillageCoat). shade는 맑은 날의 색과 그 자리가 받는 빛(구석이면 어둡다)이고 0에서 2까지를 두 바이트로 적는다. 따로 두어야 눈이 덮어도 구석의 그늘이 남는다.
     // trait은 날씨에 따라 바뀌는 방식(VillageTone), 위를 보는지, 트인 정도, 면마다 다른 값이다.
     struct Coat: Sendable { var shade: (UInt16, UInt16, UInt16, UInt16); var trait: SIMD4<UInt8> }
@@ -126,7 +126,7 @@ nonisolated struct VillageVertex: Sendable {
     private(set) var frame: Frame
     private(set) var coat: Coat
 
-    // bend는 바람에 흔들리는 정도(x)와 빛이 비쳐 드는 잎인지(y)다. 땅에서는 물에 잠긴 정도(x)고, 큰 집에서는 조각의 번호(x, 음수)다.
+    // bend는 바람에 흔들리는 정도(x)와 빛이 비쳐 드는 잎인지(y)다. 땅에서는 물에 잠긴 정도(x)다.
     init(_ place: SIMD3<Float>, normal: SIMD3<Float>, shade: SIMD4<Float>, coord: SIMD2<Float>, bend: SIMD2<Float> = .zero, tone: VillageTone, up: Bool, open: Float, seed: Float) {
         frame = Frame(place: (place.x, place.y, place.z), normal: VillageBuffer.small(normal), coord: (coord.x, coord.y), bend: (VillageBuffer.half(bend.x), VillageBuffer.half(bend.y)))
         coat = Coat(shade: Self.pack(shade), trait: SIMD4(tone.rawValue, up ? 1 : 0, Self.byte(open), Self.byte(seed)))
@@ -145,6 +145,7 @@ nonisolated struct VillageVertex: Sendable {
         set { coat.shade = Self.pack(newValue) }
     }
 
+    mutating func mark(_ id: UInt8) { frame.mark.x = id }
     mutating func bend(_ value: SIMD2<Float>) { frame.bend = (VillageBuffer.half(value.x), VillageBuffer.half(value.y)) }
     mutating func close(_ open: Float) { coat.trait.z = Self.byte(Float(coat.trait.z) / 255 * open) }
 
@@ -168,15 +169,25 @@ nonisolated struct VillageMesh: Sendable {
     var triangles: Int { indices.count / 3 }
 
     // 세모마다 차지한 네모의 낮은 귀퉁이와 높은 귀퉁이.
-    func faces(_ body: (_ low: SIMD3<Float>, _ high: SIMD3<Float>) -> Void) {
+    func faces(_ range: Range<Int>? = nil, _ body: (_ low: SIMD3<Float>, _ high: SIMD3<Float>) -> Void) {
+        corners(range) { a, b, c in body(simd_min(simd_min(a, b), c), simd_max(simd_max(a, b), c)) }
+    }
+    func corners(_ range: Range<Int>? = nil, _ body: (_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>) -> Void) {
+        let range = range ?? 0..<indices.count
         vertices.withUnsafeBufferPointer { vertices in
             indices.withUnsafeBufferPointer { indices in
-                for at in stride(from: 0, to: indices.count - 2, by: 3) {
-                    let a = vertices[Int(indices[at])].place, b = vertices[Int(indices[at + 1])].place, c = vertices[Int(indices[at + 2])].place
-                    body(simd_min(simd_min(a, b), c), simd_max(simd_max(a, b), c))
+                for at in stride(from: range.lowerBound, to: range.upperBound - 2, by: 3) {
+                    body(vertices[Int(indices[at])].place, vertices[Int(indices[at + 1])].place, vertices[Int(indices[at + 2])].place)
                 }
             }
         }
+    }
+    // 세모를 위에서 내려다본 자리(x, z)의 높이. 세모 밖이거나 곧추선 면이면 nil.
+    static func height(of a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, at spot: SIMD2<Float>) -> Float? {
+        let u = SIMD2(b.x - a.x, b.z - a.z), v = SIMD2(c.x - a.x, c.z - a.z), p = spot - SIMD2(a.x, a.z), area = simd_cross(u, v).z
+        guard abs(area) > 1e-4 else { return nil }
+        let s = simd_cross(p, v).z / area, t = simd_cross(u, p).z / area
+        return s > -1e-3 && t > -1e-3 && s + t < 1.001 ? a.y + (b.y - a.y) * s + (c.y - a.y) * t : nil
     }
 
     // 면 하나를 칠하는 방법.
@@ -246,9 +257,6 @@ nonisolated struct VillageMesh: Sendable {
         for index in vertices.indices { vertices[index].bend(SIMD2(amount * pow(max(0, min(1.4, (vertices[index].place.y - low) / height)), 1.3), leaf)) }
     }
 
-    // 큰 집의 어느 조각인지 적는다(VillageHome.Piece). 흔들리지 않는 도형이라 흔들림 자리에 음수로 싣는다. 셰이더가 읽고 카메라를 막는 조각만 비운다.
-    mutating func mark(_ piece: VillageHome.Piece) { for index in vertices.indices { vertices[index].bend(SIMD2(-Float(piece.rawValue), 0)) } }
-
     // 상자 하나. at은 가운데, turn은 가운데를 축으로 돌리는 회전이다. 가려질 면은 skip으로 뺀다(축 순서 x, y, z의 양수와 음수: 1, 2, 4, 8, 16, 32).
     mutating func box(at: SIMD3<Float>, size: SIMD3<Float>, paint: Paint, turn: simd_quatf? = nil, skip: Int = 0, seed: Float? = nil, foot: Float = 1, open: Float = 1) {
         let half = size / 2
@@ -284,8 +292,8 @@ nonisolated struct VillageMesh: Sendable {
         }
     }
 
-    // 다른 도형을 옮기고 돌려(turns: 90도씩) 붙인다. 같은 나무와 집을 여러 번 만들지 않게 한다.
-    mutating func stamp(_ other: VillageMesh, at offset: SIMD3<Float>, turns: Int = 0, scale: Float = 1, tint: SIMD3<Float> = SIMD3(repeating: 1), open: Float = 1) {
+    // 다른 도형을 옮기고 돌려(turns: 90도씩) 붙인다. 같은 나무와 집을 여러 번 만들지 않게 한다. mark는 이 물건의 번호다(VillageThing).
+    mutating func stamp(_ other: VillageMesh, at offset: SIMD3<Float>, turns: Int = 0, scale: Float = 1, tint: SIMD3<Float> = SIMD3(repeating: 1), open: Float = 1, mark: UInt8 = 0) {
         let base = UInt32(vertices.count)
         let spin: (SIMD3<Float>) -> SIMD3<Float> = switch ((turns % 4) + 4) % 4 {
         case 1: { SIMD3($0.z, $0.y, -$0.x) }
@@ -299,6 +307,7 @@ nonisolated struct VillageMesh: Sendable {
             new.normal = spin(old.normal)
             new.shade = old.shade * SIMD4(tint, 1)
             new.close(open)
+            if mark > 0 { new.mark(mark) }
             return new
         })
         indices.append(contentsOf: other.indices.lazy.map { $0 + base })

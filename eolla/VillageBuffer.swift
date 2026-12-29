@@ -13,7 +13,7 @@ nonisolated enum VillageBuffer {
     // 펫의 꼭짓점. 무늬와 흔들림 없이 색을 같이 담는다.
     private struct Skin { let place: (Float, Float, Float); let normal: SIMD4<Int8>; let color: SIMD4<UInt16>.Packed }
 
-    private static func fill<T>(_ count: Int, _ write: (UnsafeMutablePointer<T>) -> Void) -> (any MTLBuffer)? {
+    fileprivate static func fill<T>(_ count: Int, _ write: (UnsafeMutablePointer<T>) -> Void) -> (any MTLBuffer)? {
         guard count > 0, let device, let buffer = device.makeBuffer(length: count * MemoryLayout<T>.stride, options: device.hasUnifiedMemory ? .storageModeShared : .storageModeManaged) else { return nil }
         write(buffer.contents().bindMemory(to: T.self, capacity: count))
         if buffer.storageMode == .managed { buffer.didModifyRange(0..<buffer.length) }
@@ -26,6 +26,7 @@ nonisolated enum VillageBuffer {
     struct Shape: @unchecked Sendable {
         let sources: [SCNGeometrySource]
         let element: SCNGeometryElement
+        fileprivate let numbers: (buffer: any MTLBuffer, wide: Int)?
         let low: SIMD3<Float>
         let high: SIMD3<Float>
 
@@ -36,12 +37,22 @@ nonisolated enum VillageBuffer {
             geometry.firstMaterial = material
             return geometry
         }
+
+        // 도형의 한 토막(번호의 자리)만 그리는 도형. 꼭짓점은 같이 쓰고 번호만 새로 담는다. 비켜나는 물건(VillageVeil)에 쓴다.
+        func part(_ range: Range<Int>, of whole: SCNGeometry, _ material: SCNMaterial) -> SCNGeometry? {
+            guard let numbers, range.upperBound * numbers.wide <= numbers.buffer.length, let copy: any MTLBuffer = VillageBuffer.fill(range.count * numbers.wide, { (out: UnsafeMutablePointer<UInt8>) in
+                memcpy(out, numbers.buffer.contents() + range.lowerBound * numbers.wide, range.count * numbers.wide)
+            }) else { return nil }
+            let geometry = SCNGeometry(sources: whole.sources, elements: [SCNGeometryElement(buffer: copy, primitiveType: .triangles, primitiveCount: range.count / 3, bytesPerIndex: numbers.wide)])
+            geometry.firstMaterial = material
+            return geometry
+        }
     }
 
     // 마을의 도형. 날씨가 바뀌어도 이 버퍼는 그대로 쓴다.
     static func shape(_ vertices: [VillageVertex], _ indices: [UInt32]) -> Shape {
         let buffer = fill(vertices.count) { (out: UnsafeMutablePointer<VillageVertex.Frame>) in for index in vertices.indices { out[index] = vertices[index].frame } }
-        return shape(buffer, [(.vertex, .float3, 0), (.normal, .char4Normalized, 12), (.texcoord, .float2, 16), (.texcoord, .half2, 24)], stride: MemoryLayout<VillageVertex.Frame>.stride,
+        return shape(buffer, [(.vertex, .float3, 0), (.normal, .char4Normalized, 12), (.texcoord, .float2, 16), (.texcoord, .half2, 24), (.texcoord, .uchar4Normalized, 28)], stride: MemoryLayout<VillageVertex.Frame>.stride,
                      indices, count: vertices.count) { vertices[$0].place }
     }
 
@@ -62,16 +73,17 @@ nonisolated enum VillageBuffer {
         for index in 0..<count { let point = place(index); low = simd_min(low, point); high = simd_max(high, point) }
         if count == 0 { (low, high) = (.zero, .zero) }
         let sources = buffer.map { buffer in parts.map { SCNGeometrySource(buffer: buffer, vertexFormat: $0.1, semantic: $0.0, vertexCount: count, dataOffset: $0.2, dataStride: stride) } }
-        return Shape(sources: sources ?? [], element: element(indices, vertices: count), low: low, high: high)
+        let numbers = numbers(indices, vertices: count)
+        let element = numbers.map { SCNGeometryElement(buffer: $0.buffer, primitiveType: .triangles, primitiveCount: indices.count / 3, bytesPerIndex: $0.wide) } ?? SCNGeometryElement(indices: [UInt16](), primitiveType: .triangles)
+        return Shape(sources: sources ?? [], element: element, numbers: numbers, low: low, high: high)
     }
 
     // 꼭짓점이 6만 개가 안 되는 도형은 번호를 두 바이트로 적는다.
-    private static func element(_ indices: [UInt32], vertices: Int) -> SCNGeometryElement {
+    private static func numbers(_ indices: [UInt32], vertices: Int) -> (buffer: any MTLBuffer, wide: Int)? {
         let short = vertices < 65_535
         let buffer = short ? fill(indices.count) { (out: UnsafeMutablePointer<UInt16>) in for index in indices.indices { out[index] = UInt16(truncatingIfNeeded: indices[index]) } }
             : fill(indices.count) { (out: UnsafeMutablePointer<UInt32>) in for index in indices.indices { out[index] = indices[index] } }
-        guard let buffer else { return SCNGeometryElement(indices: [UInt16](), primitiveType: .triangles) }
-        return SCNGeometryElement(buffer: buffer, primitiveType: .triangles, primitiveCount: indices.count / 3, bytesPerIndex: short ? 2 : 4)
+        return buffer.map { ($0, short ? 2 : 4) }
     }
 
     // 꼭짓점마다의 색(0에서 1). color가 번호마다 색을 정한다.

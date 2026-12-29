@@ -46,6 +46,7 @@ final class VillageHost: ObservableObject {
         var egg: VillageFolk?
         var look: VillageLook
         var calm: Bool
+        var plated: Bool
         var hour: Float?
     }
     private struct Clothes: Equatable {
@@ -130,7 +131,7 @@ final class VillageHost: ObservableObject {
     func sync() {
         guard let world, let store else { return }
         let id = store.current?.id
-        let next = Told(folks: store.allPets.map { VillageFolk($0, hatching: store.hatching && $0.id == id) }, current: id, egg: store.hasRoom ? store.doorEgg.map { VillageFolk($0) } : nil, look: VillageLook(store.weather), calm: store.reducedMotion, hour: hour)
+        let next = Told(folks: store.allPets.map { VillageFolk($0, hatching: store.hatching && $0.id == id) }, current: id, egg: store.hasRoom ? store.doorEgg.map { VillageFolk($0) } : nil, look: VillageLook(store.weather), calm: store.reducedMotion, plated: plated, hour: hour)
         if next != told {
             let folks = next.folks != told?.folks ? next.folks : nil
             told = next
@@ -140,6 +141,7 @@ final class VillageHost: ObservableObject {
                 box.egg = next.egg
                 box.look = next.look
                 box.calm = next.calm
+                box.plated = next.plated
                 box.hour = next.hour
             }
             onChange?()

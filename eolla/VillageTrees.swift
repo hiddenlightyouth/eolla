@@ -48,16 +48,26 @@ nonisolated enum VillageTrees {
         var mesh = VillageMesh()
         mesh.stamp(b.mesh(), at: V3(0, low.y, 0))
         // 겉에 비어져 나온 작은 잎 뭉치.
-        var random = VillageRandom(UInt64(seed) &* 7919 &+ 13)
+        var random = VillageRandom(UInt64(seed) &* 7919 &+ 13), stuck: [(at: V3, size: V3)] = []
         let ways: [SIMD3<Int>] = [SIMD3(1, 0, 0), SIMD3(-1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, 0, 1), SIMD3(0, 0, -1), SIMD3(0, -1, 0)]
         for y in 0..<h {
             for z in 0..<d {
                 for x in 0..<w where b[x, y, z] > 0 {
                     guard let way = ways.first(where: { b[x + $0.x, y + $0.y, z + $0.z] == 0 && random.unit() < puffs }) else { continue }
-                    let p = center(x, y, z), out = V3(Float(way.x), Float(way.y), Float(way.z)), size = unit * V3(0.62 + random.unit() * 0.4, 0.5 + random.unit() * 0.36, 0.62 + random.unit() * 0.4)
+                    let p = center(x, y, z), out = V3(Float(way.x), Float(way.y), Float(way.z))
+                    var size = unit * V3(0.62 + random.unit() * 0.4, 0.5 + random.unit() * 0.36, 0.62 + random.unit() * 0.4)
                     let shift = V3(random.range(-0.4, 0.4), random.range(-0.35, 0.35), random.range(-0.4, 0.4)) * unit * (V3(repeating: 1) - simd_abs(out))
-                    let tone = tones[min(tones.count - 1, pick(p, x, y, z) + (way.y < 0 ? 0 : 1))]
-                    mesh.box(at: p + out * unit * 0.62 + shift, size: size, paint: Paint(tone, tile, .green, grain: 0.012), foot: 0.94)
+                    let tone = tones[min(tones.count - 1, pick(p, x, y, z) + (way.y < 0 ? 0 : 1))], at = p + out * unit * 0.62 + shift
+                    // 뭉치의 면이 옆 블록이나 앞서 붙인 뭉치의 면과 거의 한 평면이면 두 색이 번갈아 비치므로 조금 키운다.
+                    func level(_ axis: Int) -> Bool {
+                        [Float(-0.5), 0.5].contains { side in
+                            let face = at[axis] + size[axis] * side, line = (face - p[axis]) / unit + 0.5
+                            return abs(line - line.rounded()) * unit < 0.09 || stuck.contains { simd_reduce_max(simd_abs($0.at - at) - ($0.size + size) / 2) < 0 && abs($0.at[axis] + $0.size[axis] * side - face) < 0.06 }
+                        }
+                    }
+                    for axis in 0..<3 { for _ in 0..<4 where level(axis) { size[axis] += 0.24 } }
+                    stuck.append((at, size))
+                    mesh.box(at: at, size: size, paint: Paint(tone, tile, .green, grain: 0.012), foot: 0.94)
                 }
             }
         }
@@ -91,7 +101,7 @@ nonisolated enum VillageTrees {
         switch kind {
         case .round:
             let tall = 20 + random.unit() * 8
-            trunk(tall + 8, 6.4, 0xAA8060)
+            trunk(tall + 8, 6.8, 0xAA8060)
             limb(V3(0, tall - 3, 0), 0.8 + Float(seed), 13, 0xAA8060)
             var lumps: [(at: V3, size: V3)] = [(V3(0, tall + 17, 0), V3(19, 16, 19))]
             for index in 0..<4 {
@@ -109,16 +119,17 @@ nonisolated enum VillageTrees {
             }
             mesh.stamp(crown(lumps, unit: 4, tones: tones(kind), tile: .leaf, seed: seed + 11, puffs: 0.07), at: .zero)
         case .pine:
-            trunk(20, 6, 0x9C7355)
+            // 잎이 펫의 머리에 닿지 않게 줄기를 길게 둔다. 다른 나무처럼 그 밑으로 걸어 다닌다.
+            trunk(28, 6, 0x9C7355)
             // 치마처럼 겹친 여섯 층. 위로 갈수록 좁아져 뾰족하게 끝난다.
             let tiers = 6
             var lumps: [(at: V3, size: V3)] = []
             for index in 0..<tiers {
-                let t = Float(index) / Float(tiers - 1), radius = 19 - 15.4 * pow(t, 0.9), y = 15 + Float(index) * 9.4
+                let t = Float(index) / Float(tiers - 1), radius = 19 - 15.4 * pow(t, 0.9), y = 23 + Float(index) * 9.4
                 lumps.append((V3(0, y, 0), V3(radius, 6.4 - t * 0.8, radius))); lumps.append((V3(0, y + 4.4, 0), V3(radius * 0.72, 4.6, radius * 0.72)))
             }
             mesh.stamp(crown(lumps, unit: 3.4, tones: tones(kind), tile: .leaf, seed: seed + 23, puffs: 0.03, dim: 0.72, sway: 0.35), at: .zero)
-            for (y, size) in [(68, 3.2), (71.4, 1.9)] as [(Float, Float)] { mesh.box(at: V3(0, y, 0), size: V3(size, 4, size), paint: Paint(0x80BE85, .leaf, .green)) }
+            for (y, size) in [(76, 3.2), (79.4, 1.9)] as [(Float, Float)] { mesh.box(at: V3(0, y, 0), size: V3(size, 4, size), paint: Paint(0x80BE85, .leaf, .green)) }
         case .cherry:
             let tall = 19 + random.unit() * 4
             trunk(tall + 5, 6.6, 0x9F7669)
@@ -183,7 +194,7 @@ nonisolated enum VillageTrees {
 
     // 광장 북쪽의 마을 나무. 굵은 줄기와 넓은 나무갓에 그네 하나와 등불 셋이 달려 있다.
     static let lanterns: [V3] = [V3(-26, 52, 30), V3(8, 60, 42), V3(-44, 62, 10)]
-    static func great() -> VillageModel {
+    static func great() -> (trunk: VillageModel, leaves: VillageMesh) {
         var model = VillageModel()
         let bark = Paint(0xAA8060, .bark), deep = Paint(0x9C7355, .bark)
         // 네 겹으로 둥글린 줄기.
@@ -202,7 +213,7 @@ nonisolated enum VillageTrees {
             let a = Float(index) * .pi / 4 + 0.35, r = 38 + VillageNoise.hash(index, 7) * 12
             lumps.append((V3(cos(a) * r, 84 + VillageNoise.hash(index, 8) * 16, sin(a) * r), V3(24 + VillageNoise.hash(index, 9) * 7, 17 + VillageNoise.hash(index, 10) * 6, 24 + VillageNoise.hash(index, 11) * 7)))
         }
-        model.solid.stamp(crown(lumps, unit: 5, tones: [0x60AC56, 0x6BB559, 0x78BF5E, 0x87C865, 0x97D16D], tile: .leaf, seed: 17, puffs: 0.05, dim: 0.72, sway: 0.5), at: .zero)
+        let leaves = crown(lumps, unit: 5, tones: [0x60AC56, 0x6BB559, 0x78BF5E, 0x87C865, 0x97D16D], tile: .leaf, seed: 17, puffs: 0.05, dim: 0.72, sway: 0.5)
         for at in lanterns {
             model.solid.box(at: V3(at.x, (at.y + 82) / 2, at.z), size: V3(0.7, 82 - at.y, 0.7), paint: Paint(0x9C7355, .plain, .still))
             lantern(&model, at: at)
@@ -211,7 +222,7 @@ nonisolated enum VillageTrees {
         let swing = V3(30, 0, 20)
         for x in [-6, 6] as [Float] { model.solid.box(at: swing + V3(x, 42, 0), size: V3(0.8, 68, 0.8), paint: Paint(0xD9BE95, .plain, .still)) }
         model.solid.box(at: swing + V3(0, 8.4, 0), size: V3(15, 1.6, 6), paint: Paint(0xD8AE7C, .plain))
-        return model
+        return (model, leaves)
     }
 
     // 매다는 등. at은 등의 가운데다.
@@ -304,7 +315,7 @@ nonisolated enum VillageTrees {
     static func stump() -> VillageMesh {
         var mesh = VillageMesh()
         let bark = Paint(0xAA8060, .plain)
-        mesh.box(at: V3(0, 3.4, 0), size: V3(8, 6.8, 6), paint: bark); mesh.box(at: V3(0, 3.4, 0), size: V3(6, 6.8, 8), paint: bark)
+        mesh.box(at: V3(0, 3.4, 0), size: V3(8, 6.8, 6), paint: bark); mesh.box(at: V3(0, 3.3, 0), size: V3(6, 6.6, 8), paint: bark)
         mesh.box(at: V3(0, 6.9, 0), size: V3(5.6, 0.5, 5.6), paint: Paint(0xE8CBA0, .plain))
         return mesh
     }

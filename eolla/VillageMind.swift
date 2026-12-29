@@ -62,7 +62,8 @@ nonisolated final class VillageMind: @unchecked Sendable {
         random = VillageRandom(UInt64(id.0) << 24 | UInt64(id.5) << 16 | UInt64(id.10) << 8 | UInt64(id.15))
     }
 
-    private var swims: Bool { actor.habit == .sea }
+    // 물에 들어와 있으면 땅에 사는 펫도 헤엄쳐 나온다.
+    private var swims: Bool { actor.habit == .sea || actor.wet > 0.5 || simd_length(here) > VillagePaths.rim }
     private var here: V2 { V2(actor.at.x, actor.at.z) }
     private var kind: String { actor.folk.family }
     // 밤에 깨어 있는 종. 올빼미는 밤에 활동하고, 고양이는 셋 중 하나쯤 깨어 있다.
@@ -222,10 +223,16 @@ nonisolated final class VillageMind: @unchecked Sendable {
     // MARK: 정하기
 
     private func decide(_ around: Around) {
+        // 직접 움직이던 펫을 바다에 두고 다른 펫에게 건너갔으면 마을로 헤엄쳐 돌아온다.
+        let land = actor.habit == .land
+        if land && actor.wet > 0.5 || simd_length(here) > VillagePaths.rim {
+            let spots = land ? around.paths.shores : around.paths.waters
+            if let spot = spots.min(by: { simd_length($0 - here) < simd_length($1 - here) }) { walk(to: spot, around, pace: 1.2); return }
+        }
         if around.night, !nocturnal {
             // 잘 시간. 물에 있으면 뭍으로 올라오고, 자다 깬 펫은 다른 자리로 옮겨 다시 잔다.
             if actor.wet > 0.5 { if let spot = pick(around.paths.shores, near: here, low: 0, high: 260, tries: 60) { walk(to: spot, around, pace: 0.8) } else { rest(around, 6, 14) }; return }
-            if restless || crowded(around), let spot = roam(swims ? around.paths.shores : around.paths.lawns, around, low: 60, high: 260) {
+            if restless || crowded(around), let spot = roam(!land ? around.paths.shores : around.paths.lawns, around, low: 60, high: 260) {
                 restless = false
                 walk(to: spot, around, pace: 0.7)
                 return
@@ -235,7 +242,7 @@ nonisolated final class VillageMind: @unchecked Sendable {
             return
         }
         restless = false
-        if swims { decideSea(around); return }
+        if !land { decideSea(around); return }
         // 비탈이나 남의 곁에는 눌러앉지 않는다.
         let roll = random.unit(), wet = around.look == .rain, close = crowded(around) || !around.paths.flat(here)
         if wet ? chance(0.7) : around.look == .hot && roll < 0.4 {

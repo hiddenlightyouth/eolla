@@ -27,7 +27,7 @@ nonisolated enum VillageBuildings {
     // MARK: 문과 창
 
     // 문. at은 문의 아래 가운데다. 위에 작은 처마가 있고 옆에 밤에 켜지는 등이 걸린다. lamp는 등이 걸리는 쪽이고 0이면 없다.
-    private static func door(_ model: inout VillageModel, at: V3, wide: Float = 13, tall: Float = 20, paint: Int, eave: Int? = nil, lamp: Float = 1) {
+    static func door(_ model: inout VillageModel, at: V3, wide: Float = 13, tall: Float = 20, paint: Int, eave: Int? = nil, lamp: Float = 1) {
         model.solid.box(at: at + V3(0, tall / 2 + 0.8, 0.3), size: V3(wide + 3.6, tall + 1.6, 1.8), paint: Paint(timber, .plain, .still))
         model.solid.box(at: at + V3(0, tall / 2, 0.8), size: V3(wide, tall, 2), paint: Paint(paint, .plain, .still))
         model.solid.box(at: at + V3(wide / 2 - 2.6, tall * 0.44, 2.3), size: V3(1.5, 1.5, 1.2), paint: Paint(0xF7D778, .plain, .still))
@@ -43,8 +43,9 @@ nonisolated enum VillageBuildings {
         func put(_ x: Float, _ y: Float, _ z: Float) -> V3 { at + face.act(V3(x, size.y / 2 + y, z)) }
         model.solid.box(at: put(0, 0, 0.2), size: V3(size.x + 3, size.y + 3, 1.7), paint: wood, turn: face)
         model.glow.box(at: put(0, 0, 0.7), size: V3(size.x, size.y, 1.5), paint: Paint(glass, .plain, .still, grain: 0), turn: face)
-        model.solid.box(at: put(0, 0, 0.9), size: V3(1, size.y, 1.5), paint: wood, turn: face)
-        model.solid.box(at: put(0, 0, 0.9), size: V3(size.x, 1, 1.5), paint: wood, turn: face)
+        // 창살의 끝은 유리의 옆면보다 조금 안쪽이다. 한 평면에 놓이면 두 색이 번갈아 비친다.
+        model.solid.box(at: put(0, 0, 0.9), size: V3(1, size.y - 0.3, 1.5), paint: wood, turn: face)
+        model.solid.box(at: put(0, 0, 0.9), size: V3(size.x - 0.3, 1, 1.5), paint: wood, turn: face)
     }
 
     static func chimney(_ model: inout VillageModel, at: V3) {
@@ -80,7 +81,7 @@ nonisolated enum VillageBuildings {
         model.solid.box(at: V3(0, 30, 0), size: V3(18, 2, 15), paint: wood)
         model.solid.box(at: V3(0, 37, 0), size: V3(13, 12, 11), paint: Paint(cream, .plain))
         model.solid.box(at: V3(0, 37.6, 5.5), size: V3(4.6, 4.6, 0.6), paint: Paint(0x7A5A45, .plain, .still))
-        for (index, width) in [18, 14, 10, 6, 2.4].enumerated() as EnumeratedSequence<[Float]> { model.solid.box(at: V3(0, 43.6 + Float(index) * 2.2, 0), size: V3(width, 2.4, 15), paint: roof) }
+        for (index, width) in [18, 14, 10, 6, 2.4].enumerated() as EnumeratedSequence<[Float]> { model.solid.box(at: V3(0, 43.6 + Float(index) * 2.2, 0), size: V3(width, 2.2, 15), paint: roof) }
         return model
     }
 

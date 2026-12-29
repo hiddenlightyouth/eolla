@@ -13,6 +13,8 @@ nonisolated final class VillageScenery: @unchecked Sendable {
     // 색을 다시 칠할 도형들. 자리와 방향과 무늬는 처음 만든 것을 계속 쓴다.
     private struct Painted { let coat: VillageCoat; let shape: VillageBuffer.Shape; let node: SCNNode; let material: SCNMaterial }
     private var painted: [Painted] = []
+    // 비켜날 물건이 담긴 도형의 차례(VillageVeil).
+    private var sheets: [VillageThing.Sheet: Int] = [:]
     private(set) var look = VillageLook.clear
 
     init(plan: VillagePlan, look: VillageLook = .clear) {
@@ -27,11 +29,12 @@ nonisolated final class VillageScenery: @unchecked Sendable {
                 add(plan.terrain.sides(cx, cz, canvas: plan.canvas), shade.wall, shadow: false)
             }
         }
-        for mesh in plan.props { add(mesh, shade.solid, shadow: true) }
-        add(plan.home, shade.solid, shadow: true)
+        for (index, mesh) in plan.props.enumerated() { add(mesh, shade.solid, shadow: true, as: .props(index)) }
+        add(plan.home, shade.solid, shadow: true, as: .home)
         for mesh in plan.plants { add(mesh, shade.plant, shadow: false) }
-        add(plan.glow, shade.glow, shadow: false)
+        add(plan.glow, shade.glow, shadow: false, as: .glow)
         add(plan.isles, shade.wall, shadow: false)
+        add(plan.islet, shade.wall, shadow: true)
         water(.sea(), shade.sea)
         var fresh = VillageWater.fresh(plan.terrain)
         for basin in VillageBuildings.basins { fresh.basin(VillagePlan.fountain + SIMD3(0, basin.level, 0), radius: basin.radius) }
@@ -39,13 +42,20 @@ nonisolated final class VillageScenery: @unchecked Sendable {
         halos(plan.halos)
     }
 
-    private func add(_ mesh: VillageMesh, _ material: SCNMaterial, shadow: Bool) {
+    private func add(_ mesh: VillageMesh, _ material: SCNMaterial, shadow: Bool, as sheet: VillageThing.Sheet? = nil) {
         guard !mesh.isEmpty else { return }
+        if let sheet { sheets[sheet] = painted.count }
         let shape = mesh.shape, coat = mesh.coat
         let child = SCNNode(geometry: shape.geometry(coat.colors(look), material))
         child.castsShadow = shadow
         node.addChildNode(child)
         painted.append(Painted(coat: coat, shape: shape, node: child, material: material))
+    }
+
+    // 도형 덩어리에서 물건 하나만 떼어 다른 재질로 그리는 도형.
+    func part(_ part: VillageThing.Part, _ material: SCNMaterial) -> SCNGeometry? {
+        guard let item = sheets[part.sheet].map({ painted[$0] }), let whole = item.node.geometry else { return nil }
+        return item.shape.part(part.range, of: whole, material)
     }
 
     // 날씨에 맞춘 땅 그림과 도형들. 화면 밖에서 만들어 두었다가 swap으로 한꺼번에 바꾼다.

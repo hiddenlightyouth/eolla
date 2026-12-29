@@ -1,7 +1,7 @@
 import Foundation
 import simd
 
-// 마을 살림살이의 도형: 가로등, 벤치, 다리, 모닥불, 배, 파라솔, 등대(docs/feature-village.md).
+// 마을 살림살이의 도형: 가로등, 벤치, 다리, 모닥불, 배, 파라솔(docs/feature-village.md).
 // 앞이 +z이고 원점은 바닥 가운데다. 가짓수를 적게 두고 하나하나를 몇 조각으로만 만든다.
 nonisolated enum VillageProps {
     typealias Paint = VillageMesh.Paint
@@ -39,7 +39,8 @@ nonisolated enum VillageProps {
     }
 
     // 시냇물을 건너는 나무다리. 가운데가 볼록하다. 길이는 x축 방향이다. 널 한 장이 걸어 다니는 칸 하나와 같아야 발이 널에 묻히거나 뜨지 않는다.
-    static let bridgeLong: Float = 40, bridgeWide: Float = 16
+    // 양쪽 끝의 한 칸씩은 난간의 자리다. 난간이 선 칸만 막혀야 펫의 옆구리가 난간에 묻히지도, 난간에 닿기 전에 멈추지도 않는다.
+    static let bridgeLong: Float = 40, bridgeWide: Float = 24
     static func rise(_ x: Float) -> Float { (3 * (1 - pow(min(1, abs(x) / (bridgeLong / 2)), 2)) * 2).rounded() / 2 }
     static func bridge() -> VillageMesh {
         var mesh = VillageMesh()
@@ -55,7 +56,7 @@ nonisolated enum VillageProps {
 
     static func campfire() -> VillageModel {
         var model = VillageModel()
-        for index in 0..<9 { let turn = spin(Float(index) * 2 * .pi / 9); model.solid.box(at: turn.act(V3(0, 1.3, 7.4)), size: V3(4, 2.6, 3), paint: Paint(0xC6C8C4, .stone), turn: turn) }
+        for index in 0..<9 { let turn = spin(Float(index) * 2 * .pi / 9); model.solid.box(at: turn.act(V3(0, 1.3 + Float(index % 3) * 0.1, 7.4)), size: V3(4, 2.6 + Float(index % 3) * 0.2, 3), paint: Paint(0xC6C8C4, .stone), turn: turn) }
         for index in 0..<3 { let turn = spin(Float(index) * 1.05); model.solid.box(at: V3(0, 2.4 + Float(index) * 0.7, 0), size: V3(2.2, 2.2, 12), paint: Paint(0x9C7355, .plain), turn: turn * nod(0.2)) }
         for (at, size, hex) in [(V3(0, 5, 0), V3(4, 5, 4), 0xFF9E4A), (V3(0.6, 8, 0.4), V3(2.8, 4, 2.8), 0xFFC25C), (V3(-0.4, 10.6, 0), V3(1.6, 3, 1.6), 0xFFE58A)] as [(V3, V3, Int)] { model.glow.box(at: at, size: size, paint: Paint(hex, .plain, .still, grain: 0), turn: spin(0.6)) }
         model.glow.sway(0.8, from: 3, over: 9, leaf: 1)
@@ -65,6 +66,13 @@ nonisolated enum VillageProps {
 
     // MARK: 물가
 
+    // 배의 그 자리(가운데에서)에서 발을 딛는 높이. 배 밖이면 nil이다. 뱃전, 걸터앉는 널, 바닥의 세 높이다.
+    static func deck(_ at: SIMD2<Float>) -> Float? {
+        let side = abs(at.x), ahead = at.y - 14
+        guard side < (ahead < 0 ? 9.4 : 8.6 - ahead * 0.75), at.y > -16.4, ahead < 8.6 else { return nil }
+        if side > 5.6 || at.y < -12.6 || ahead > -1 { return 7.5 }
+        return abs(at.y + 6) < 2.6 || abs(at.y - 5) < 2.6 ? 5.6 : 2
+    }
     static func boat() -> VillageMesh {
         var mesh = VillageMesh()
         let hull = Paint(0xF2A596, .plain), inside = Paint(wood, .plain), rail = Paint(0xFFF7E9, .plain, .matter, grain: 0)
@@ -87,24 +95,6 @@ nonisolated enum VillageProps {
         }
         // 깔개는 얇아야 앉은 펫이 묻히지 않는다.
         model.solid.box(at: V3(15, 0, 0.2), size: V3(12, 0.2, 24), paint: Paint(0xA9D3EA, .plain, .still, grain: 0))
-        return model
-    }
-
-    // 바다 멀리 보이는 등대섬. 불빛은 밤에 켜진다.
-    static func lighthouse() -> VillageModel {
-        let n = 15, c = Float(n - 1) / 2
-        var b = VillageBlocks(n, 6, n, unit: 6)
-        let rock = b.paint(Paint(0xC3C8C4, .plain)), grass = b.paint(Paint(0x93CC6B, .plain, .green))
-        for y in 0..<6 { for z in 0..<n { for x in 0..<n where simd_length(SIMD2(Float(x) - c, Float(z) - c)) + VillageNoise.smooth(Float(x) / 2, Float(z + y) / 2, 5) * 2.4 < 8.4 - Float(y) * 0.9 { b[x, y, z] = y == 5 ? grass : rock } } }
-        var tower = VillageBlocks(9, 24, 9, unit: 4)
-        let white = tower.paint(Paint(0xFFFAF0, .plain, .matter, grain: 0)), red = tower.paint(Paint(0xF2A596, .plain, .matter, grain: 0)), deck = tower.paint(Paint(0x7C919A, .plain))
-        for y in 0..<24 {
-            let radius: Float = y < 18 ? 4.3 - Float(y) * 0.075 : y == 18 ? 4.4 : y < 21 ? 0 : 3.6 - Float(y - 21) * 1.1
-            for z in 0..<9 { for x in 0..<9 where simd_length(SIMD2(Float(x) - 4, Float(z) - 4)) < radius { tower[x, y, z] = y == 18 ? deck : y > 18 || (y / 6) % 2 == 1 ? red : white } }
-        }
-        var model = VillageModel(solid: b.mesh())
-        model.solid.stamp(tower.mesh(), at: V3(0, 32, 0))
-        model.glow.box(at: V3(0, 32 + 80, 0), size: V3(15, 9, 15), paint: Paint(0xFFE9B0, .plain, .still, grain: 0))
         return model
     }
 }
