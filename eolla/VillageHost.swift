@@ -18,6 +18,10 @@ final class VillageHost: ObservableObject {
     @Published var hour: Float? { didSet { sync() } }
     // 걷는 동안인지. 네 모서리의 글과 버튼을 비워 마을만 보이게 한다(villageCorner, 사용자 요청 2026-12-28).
     @Published private(set) var strolling = false
+    // 큰 집의 진열대에서 여는 중인 보물상자와, 열 수 없어 띄운 안내(VillageChestLayer).
+    struct Chest { let item: PetConsumable; let grant: String; let name: String }
+    @Published var chest: Chest?
+    @Published var chestBlock: PetChestBlock?
 
     private weak var store: PetStore?
     // 마을을 그리는 뷰의 틀. 창을 닫을 때 뷰까지 버리게 한다.
@@ -56,8 +60,9 @@ final class VillageHost: ObservableObject {
     // 새 알의 팻말을 그린 모습. 투명도 줄이기나 대비 증가를 켜면 색이 달라진다(PetGround.plate).
     var plated = false { didSet { if plated != oldValue { sync() } } }
     private var signed: Bool?
-    // 큰 집의 진열대에 마지막으로 올린 아이템.
-    private var goods: [VillageGoods.Owned]?
+    // 큰 집의 진열대에 마지막으로 올린 아이템과, 그 이름표의 그림. 바뀐 것만 다시 그린다.
+    private(set) var goods: [VillageGoods.Owned]?
+    private var signs: (plated: Bool, drawn: [String: (thing: VillageGoods.Owned, sign: VillageGoods.Sign)]) = (false, [:])
     private var meal: Int?
     // 멈춰 선 뒤 모서리가 돌아올 때까지의 기다림.
     private var pause: DispatchWorkItem?
@@ -113,6 +118,7 @@ final class VillageHost: ObservableObject {
         world = nil
         shown = false
         pointed = false
+        (chest, chestBlock) = (nil, nil)
         frame?.show(nil)
         // 뷰를 버리며 키를 놓았다. 다시 열 때는 처음부터 모서리가 보인다.
         pause?.cancel()
@@ -211,12 +217,18 @@ final class VillageHost: ObservableObject {
         onChange?()
     }
 
-    // 큰 집의 진열대를 내 아이템과 맞춘다. 받거나 쓰거나 숨기면 바로 바뀐다.
+    // 큰 집의 진열대를 내 아이템과 맞춘다. 받거나 쓰거나 숨기면 바로 바뀐다. 입고 벗은 것처럼 놓인 것이 그대로면 이름표만 바꾼다.
     private func furnish(_ world: VillageWorld, _ store: PetStore) {
         let next = VillageGoods.owned(store)
-        guard next != goods else { return }
+        guard next != goods || signs.plated != plated else { return }
+        if next.map(\.item) != goods?.map(\.item) { world.post(.furnish(VillageGoods.make(next, definition: store.consumableDefinition))) }
         goods = next
-        world.post(.furnish(VillageGoods.make(next, definition: store.consumableDefinition), none: String(localized: "아이템이 없어요")))
+        if signs.plated != plated { signs = (plated, [:]) }
+        signs.drawn = Dictionary(next.compactMap { thing in
+            if let old = signs.drawn[thing.item], old.thing == thing { return (thing.item, old) }
+            return VillageItemPill.drawn(thing, plated: plated).map { (thing.item, (thing, $0)) }
+        }, uniquingKeysWith: { $1 })
+        world.post(.label(signs.drawn.values.map(\.sign), none: next.isEmpty ? VillageItemPill.none(plated: plated) : nil))
         onChange?()
     }
 
@@ -241,10 +253,43 @@ final class VillageHost: ObservableObject {
         onChange?()
     }
 
+    // 진열대의 아이템을 바로 쓴다. 치장은 입거나 벗고, 음식은 먹이고, 보물상자는 여는 화면을 띄운다. 할 수 없으면 펫이 고개를 젓고 까닭은 이름표에 뜬다.
+    func use(_ item: String) {
+        guard let store, let thing = VillageGoods.owned(store).first(where: { $0.item == item }) else { return }
+        if let block = thing.block {
+            world?.post(.refuse)
+            AccessibilityNotification.Announcement(block).post()
+        } else {
+            switch thing.act {
+            case .wear:
+                store.toggleWear(record: thing.record, source: "village")
+                if let id = store.current?.id { world?.post(.greet(id)) }
+                AccessibilityNotification.Announcement(String(localized: "\(thing.name) 입었어요")).post()
+            case .takeOff:
+                store.toggleWear(record: thing.record, source: "village")
+                AccessibilityNotification.Announcement(String(localized: "\(thing.name) 벗었어요")).post()
+            case .feed:
+                if store.useConsumable(item, grantID: thing.record, source: "village") { AccessibilityNotification.Announcement(String(localized: "\(thing.name) 하나를 먹였어요")).post() }
+            case .open:
+                guard let definition = store.consumableDefinition(item) else { break }
+                if let block = store.chestBlock(item, grantID: thing.record) {
+                    store.trackChestBlocked(item, block)
+                    chestBlock = block
+                } else { chest = Chest(item: definition, grant: thing.record, name: thing.name) }
+            }
+        }
+        sync()
+        onChange?()
+    }
+
     // 주인공을 우클릭하면 바탕화면 펫과 같은 메뉴를, 이웃을 우클릭하면 바꿔 데리고 나오는 메뉴를 띄운다.
     func menu(for pick: VillageWorld.Pick, with event: NSEvent, in view: NSView) {
         guard let store else { return }
-        if pick.fresh {
+        if let item = pick.item {
+            guard let thing = goods?.first(where: { $0.item == item }) else { return }
+            let menu = VillageMenu { [weak self] in self?.use(item) }
+            withExtendedLifetime(menu) { NSMenu.popUpContextMenu(menu.make(name: pick.name, title: thing.act.title, enabled: thing.block == nil), with: event, for: view) }
+        } else if pick.fresh {
             let menu = VillageMenu { [weak self] in self?.takeEgg() }
             withExtendedLifetime(menu) { NSMenu.popUpContextMenu(menu.make(name: String(localized: "새 알이 도착했어요"), title: String(localized: "알 받기"), enabled: true), with: event, for: view) }
         } else if pick.id == store.current?.id {

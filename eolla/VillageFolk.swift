@@ -71,6 +71,11 @@ nonisolated struct VillagePace: Sendable {
     var run: Float = 44
     var swim: Float = 16
     var dash: Float = 24
+    // Shift를 누르면 달리기와 빠른 헤엄이 이만큼 더 빨라진다(사용자 요청, 2026-12-29).
+    static let sprint: Float = 1.55
+    // 뛰어오르는 높이의 배율. 고양이와 참새는 땅에서 높이 뛰고, 거북과 물범은 땅에서는 들썩일 뿐이지만 물범은 물 위로 솟구친다.
+    var leap: Float = 1
+    var breach: Float = 0.6
 
     // scale은 몸의 크기(VillageSize)다. 큰 몸은 걸음이 넓어 조금 빠르고, 작은 몸은 조금 느린 대신 발을 재게 놀린다.
     init(_ gait: VillageBody.Gait, kind: String, stage: String, scale: Float = 1) {
@@ -78,13 +83,13 @@ nonisolated struct VillagePace: Sendable {
         case .paws:
             switch kind {
             case "dog": (walk, run) = (20, 54)
-            case "turtle": (walk, run, swim, dash) = (10, 22, 12, 20)
-            case "cat": (walk, run) = (18, 52)
+            case "turtle": (walk, run, swim, dash, leap) = (10, 22, 12, 20, 0.5)
+            case "cat": (walk, run, leap) = (18, 52, 1.2)
             default: (walk, run) = (16, 45)
             }
-        case .crawl: (walk, run, swim, dash) = (12, 21, 26, 52)
-        case .paddle: (walk, run, swim, dash) = (9, 15, 21, 42)
-        case .hop: (walk, run, swim, dash) = (14, 38, 10, 17)
+        case .crawl: (walk, run, swim, dash, leap, breach) = (12, 21, 26, 52, 0.35, 0.9)
+        case .paddle: (walk, run, swim, dash, leap, breach) = (9, 15, 21, 42, 0.25, 0.7)
+        case .hop: (walk, run, swim, dash, leap) = (14, 38, 10, 17, 1.2)
         case .strut: (walk, run, swim, dash) = (14, 42, 10, 17)
         case .gull: (walk, run, swim, dash) = (14, 38, 16, 28)
         case .toddle: (walk, run, swim, dash) = (11, 31, 10, 16)

@@ -265,7 +265,7 @@ struct VillageEggSign: View {
 }
 
 // 폭과 높이를 짝수로 올린다. 팻말의 크기가 소수이면 화면의 점과 어긋나 글이 번진다.
-private struct PetWhole: Layout {
+struct PetWhole: Layout {
     private func whole(_ value: CGFloat) -> CGFloat { (value / 2).rounded(.up) * 2 }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let size = subviews.first?.sizeThatFits(proposal) ?? .zero

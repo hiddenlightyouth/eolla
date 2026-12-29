@@ -46,6 +46,12 @@ nonisolated final class VillageActor: @unchecked Sendable {
     private var steered = false
     // 뛰거나 떨어지는 빠르기. 0이면 발이 땅에 있다.
     private var fall: Float = 0
+    // 스페이스로 뛰어올라 아직 땅이나 물에 닿지 않았는지(leap)와, 뛴 자리의 높이, 거기서 올라온 높이. 카메라는 hop을 덜 따라가서 뛸 때마다 화면이 출렁이지 않는다(VillageWorld.chase).
+    private(set) var aloft = false
+    private var sill: Float = 0
+    private(set) var hop: Float = 0
+    // Shift를 누르고 달리는 정도(0에서 1). 발을 더 재게 놀린다.
+    private var sprint: Float = 0
     private var slope: Float = 0
     private(set) var wet: Float = 0
     private(set) var bank: Float = 0
@@ -157,6 +163,31 @@ nonisolated final class VillageActor: @unchecked Sendable {
     func bounce(_ strength: Float = 1) {
         guard wet < 0.5, fall == 0 else { return }
         fall = 62 * strength * sqrt(trim)
+    }
+
+    // 앞이나 위로 뛴다(사용자 요청, 2026-12-29). 몸이 클수록 높이 뛰고, 작은 펫도 제 키보다 높이 뛰어 낮은 턱과 벤치에 오른다. 종마다 다른 배율은 VillagePace에 있다. room은 머리 위로 트인 높이다. 발이 땅에 있거나 물에 떠 있을 때만 뛴다.
+    func leap(room: Float = .infinity) -> Bool {
+        guard !aloft, !diving, grown >= 1, stance == .stand, wet > 0.5 || fall == 0 else { return false }
+        // 물에서는 누구나 분수의 턱을 넘을 만큼은 솟는다.
+        let high = min(room, wet > 0.5 ? max(7, (5.4 + 0.52 * height) * pace.breach) : (5.4 + 0.52 * height) * pace.leap)
+        guard high > 1 else { return false }
+        (aloft, sill, fall) = (true, at.y, sqrt(2 * Self.pull * high))
+        // 뛰는 순간 몸이 위로 늘어난다.
+        squash = min(squash, -0.1)
+        return true
+    }
+    // 떨어지는 빠르기가 늘어나는 정도(초당 칸).
+    private static let pull: Float = 310
+
+    // 직접 움직이던 펫이 의자나 분수에 올라선 채 이웃이 되면 가까운 빈자리로 뛰어내린다. 길은 땅에서만 찾는다(VillagePaths).
+    func alight(_ grid: VillageGrid) {
+        guard !diving, !aloft, grid.solid(at.x, at.z), at.y >= grid.top(at.x, at.z) - 1 else { return }
+        let here = at
+        guard let spot = Self.opening(at.x, at.z, grid) else { return }
+        at = V3(spot.x, max(grid.floor(spot.x, spot.y), (grid.water(spot.x, spot.y) ?? -99) - draught), spot.y)
+        (speed, push, fall) = (0, 0, 0)
+        yaw = simd_length(spot - V2(here.x, here.z)) > 0.5 ? atan2(spot.x - here.x, spot.y - here.z) : yaw
+        dive(from: here, after: 0.5)
     }
 
     // 높은 곳(from)에서 지금 선 자리로 뛰어내린다. wait초 뒤에 뛰고, 닿을 때까지 다른 걸음은 받지 않는다.
@@ -298,7 +329,8 @@ nonisolated final class VillageActor: @unchecked Sendable {
         for probe in Self.probes where blocked(x + probe.x, z + probe.y, grid) && !blocked(at.x + probe.x, at.z + probe.y, grid) { return false }
         // 앞으로 갈 때 머리가 벽 속으로 들어가지 않게 한다. 돌아서다 이미 닿았으면 더 파고들지 않고 옆이나 뒤로만 간다. 물러나는 것은 늘 된다(가는 기둥 너머로 코가 넘어가 있을 때도).
         let tip = forward * max(0, snout - 1), shift = V2(x - at.x, z - at.z), along = simd_dot(shift, forward), length = simd_length(shift)
-        guard grid.solid(x + tip.x, z + tip.y), at.y < grid.top(x + tip.x, z + tip.y) - 1, !grid.solid(at.x, at.z) else { return true }
+        // 뛰는 동안에는 벤치의 등받이처럼 머리보다 낮은 것 위로 고개가 넘어간다.
+        guard grid.solid(x + tip.x, z + tip.y), aloft ? at.y + height < grid.hurdle(x + tip.x, z + tip.y) - 1 : at.y < grid.top(x + tip.x, z + tip.y) - 1, !grid.solid(at.x, at.z) else { return true }
         return along < length * -0.5 || grid.solid(at.x + tip.x, at.z + tip.y) && along <= length * 0.5
     }
 
@@ -331,7 +363,8 @@ nonisolated final class VillageActor: @unchecked Sendable {
         let step = [shift, V2(shift.x, 0), V2(0, shift.y)].first { free(at.x + $0.x, at.z + $0.y, grid) } ?? .zero
         at.x += step.x
         at.z += step.y
-        if simd_length(step) < simd_length(shift) * 0.3 {
+        // 뛰어오르는 동안에는 발이 턱을 넘는 순간 바로 나아가게 빠르기를 지킨다.
+        if simd_length(step) < simd_length(shift) * 0.3, !aloft {
             if let aside = (boxed ? gap(simd_normalize(shift), grid) : nil) ?? snag(shift, grid) {
                 let part = min(1, 18 * dt / simd_length(aside))
                 at.x += aside.x * part
@@ -354,12 +387,17 @@ nonisolated final class VillageActor: @unchecked Sendable {
 
     // 앞이 막혔을 때 갈 쪽. 조금 비켜 가면 다시 앞이 트이는 분수나 나무는 둥글게 돌아가고, 넓은 벽을 비스듬히 만나면 벽을 따라간다. 넓은 벽 앞에서는 그대로 멈춘다.
     private func detour(_ dir: V2, _ dt: Float, _ grid: VillageGrid) -> V2 {
+        // 뛰어올랐으면 돌아가지 않고 그대로 넘는다.
+        if aloft { (veer, boxed) = (0, false); return dir }
         let here = V2(at.x, at.z), nose = max(5, snout + 1.5) + speed * 0.08
+        // 뛰어올라 선 벤치나 분수에서는 비켜 가느라 떨어지지 않는다. 벽을 마주 보고 키를 누르고 있어도 그 위에 서 있다.
+        let ledge = grid.solid(at.x, at.z) && at.y >= grid.top(at.x, at.z) - 1 ? at.y - 2 : -.infinity
         // 비탈은 막힌 것이 아니다. 한 걸음씩 올라가며 그 자리에서 다음 걸음을 본다.
         func clear(_ from: V2, _ way: V2, _ length: Float) -> Bool {
             var foot = from == here ? at.y : footing(from.x, from.y, grid)
             for step in stride(from: Float(3), through: length, by: 3) {
                 let p = from + way * step
+                if way != dir, footing(p.x, p.y, grid) < ledge { return false }
                 for probe in Self.probes where blocked(p.x + probe.x, p.y + probe.y, grid, from: foot) { return false }
                 foot = max(foot, footing(p.x, p.y, grid))
             }
@@ -402,7 +440,8 @@ nonisolated final class VillageActor: @unchecked Sendable {
     // 덩치 큰 몸이 벽을 스치면 옆구리가 파묻히지 않게 반대쪽으로 비켜선다. 양쪽이 다 막힌 좁은 데서는 그대로 지나간다.
     // 직접 움직이는 펫만 한다. 이웃은 길을 넓게 고르고(VillagePaths.route), 밀리면 가려던 마디에 닿지 못해 맴돈다.
     private func shoulder(_ dt: Float, _ grid: VillageGrid) {
-        guard girth > 7, wet < 0.5 else { return }
+        // 벤치 위에서는 비켜서다 떨어지므로 그대로 있는다.
+        guard girth > 7, wet < 0.5, !grid.solid(at.x, at.z) else { return }
         let side = V2(forward.y, -forward.x), middle = V2(at.x, at.z) + forward * (snout - reach)
         func touches(_ sign: Float) -> Bool {
             [Float(-0.45), 0, 0.45].contains { along in
@@ -428,8 +467,10 @@ nonisolated final class VillageActor: @unchecked Sendable {
         let here = footing(at.x, at.z, grid), nose = forward * reach * 0.6
         var support = here, lean: Float = 0, deep: Float = 0
         // 걸어가는 앞의 턱. 서 있을 때는 이미 걸친 턱만 딛는다.
-        let p = V2(at.x, at.z) + nose, front = grid.floor(p.x, p.y)
-        if front > support, front - at.y <= (speed > 2 ? 8.7 : 0.6), !grid.solid(p.x, p.y) { support = front }
+        // 의자나 분수의 턱처럼 뛰어오른 물건은 앞발만 닿아도 딛고 올라선다. 몸까지 올라서지 못하고 멈추면 허공에 떠 있지 않게 도로 내려온다.
+        let p = V2(at.x, at.z) + nose, perch = grid.solid(p.x, p.y), front = perch ? grid.top(p.x, p.y) : grid.floor(p.x, p.y)
+        let climbs = !perch || aloft || speed > 2 && free(at.x + forward.x, at.z + forward.y, grid)
+        if climbs, front > support, front - at.y <= (perch ? 1 : speed > 2 ? 8.7 : 0.6) { support = front }
         var goal = support
         if let water = grid.water(at.x, at.z), water - here > draught {
             goal = water - draught
@@ -459,7 +500,7 @@ nonisolated final class VillageActor: @unchecked Sendable {
             if abs(fall) < 0.4, abs(goal - at.y) < 0.06 { (at.y, fall) = (goal, 0) }
         } else if fall != 0 || at.y - support > 5.5 {
             let before = at.y
-            fall -= 310 * dt
+            fall -= Self.pull * dt
             at.y += fall * dt
             if at.y <= support, fall <= 0, deep == 0 {
                 if fall < -40 { squash = max(squash, min(0.26, -fall / 620)) }
@@ -468,11 +509,13 @@ nonisolated final class VillageActor: @unchecked Sendable {
                 fall = 0
             }
         } else if support - at.y > 5.5 {
-            fall = sqrt(2 * 310 * (support - at.y + 3.4))
+            fall = sqrt(2 * Self.pull * (support - at.y + 3.4))
         } else {
             at.y = Self.approach(at.y, goal, dt, 0.065)
             if abs(goal - at.y) < 0.02 { at.y = goal }
         }
+        if aloft, fall <= 0, deep > 0 ? at.y < goal + 1.5 : fall == 0 { aloft = false }
+        hop = aloft ? max(0, at.y - sill) : Self.approach(hop, 0, dt, 0.09)
         // 비탈에서는 몸을 앞뒤로 기울이고, 뛰어오를 때는 코를 들었다가 내려오며 숙인다.
         let tilt = fall != 0 && wet < 0.3 ? fall * 0.004 : wet < 0.5 ? atan2(lean, max(4, simd_length(nose))) * 0.9 : 0
         slope = Self.approach(slope, level ? 0 : min(0.42, max(-0.42, tilt)), dt, 0.085)
@@ -486,6 +529,7 @@ nonisolated final class VillageActor: @unchecked Sendable {
         at = V3(point.x, floor, point.z)
         self.yaw = yaw
         (speed, push, spun, fall, wet, slope, bank) = (0, 0, 0, 0, 0, 0, 0)
+        (aloft, hop) = (false, 0)
         (was, drift) = (V2(point.x, point.z), .zero)
         if let water = grid.water(point.x, point.z), water - floor > draught {
             at.y = water - draught
@@ -493,10 +537,12 @@ nonisolated final class VillageActor: @unchecked Sendable {
         }
     }
 
-    // 키보드로 움직인다. 톡 누르면 걷고, 누르고 있으면 곧 달린다.
-    func drive(_ way: V2, hold: Float, dt: Float, grid: VillageGrid) {
-        let hurry = Self.ease((hold - 0.15) / 0.6)
-        move(way, pace.walk + (pace.run - pace.walk) * hurry, swim: pace.swim + (pace.dash - pace.swim) * hurry, dt: dt, grid: grid, quick: true)
+    // 키보드로 움직인다. 톡 누르면 걷고, 누르고 있으면 곧 달린다. fast면(Shift) 처음부터 그보다 훨씬 빨리 달린다.
+    func drive(_ way: V2, hold: Float, fast: Bool = false, dt: Float, grid: VillageGrid) {
+        // 서 있다가 앞으로 뛰어도 힘껏 나아간다.
+        let hurry = fast || aloft ? 1 : Self.ease((hold - 0.15) / 0.6), run = pace.run * (fast ? VillagePace.sprint : 1), dash = pace.dash * (fast ? VillagePace.sprint : 1)
+        sprint = Self.approach(sprint, fast && way != .zero ? 1 : 0, dt, 0.12)
+        move(way, pace.walk + (run - pace.walk) * hurry, swim: pace.swim + (dash - pace.swim) * hurry, dt: dt, grid: grid, quick: true)
     }
 
     // MARK: 그리기
@@ -577,6 +623,7 @@ nonisolated final class VillageActor: @unchecked Sendable {
         cue.surge = surge
         cue.leap = fall != 0 && wet < 0.3 ? fall : nil
         cue.wet = wet
+        cue.sprint = sprint
         cue.roll = bank
         cue.happy = now < happyUntil ? 1 : 0
         cue.asleep = stance == .sleep

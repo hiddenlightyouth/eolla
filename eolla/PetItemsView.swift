@@ -81,15 +81,7 @@ struct PetItemsView: View {
             case .consumable(_, let count, _): Text("‘\(card.name)’ \(count)개를 모두 지우면 되돌릴 수 없어요.")
             }
         }
-        // 보물상자를 열 수 없을 때. 자라는 펫이 셋이면 하나라도 다 키우라고 알린다(사용자 문구, 2026-12-05).
-        .alert(Text("보물상자를 열 수 없어요"), isPresented: Binding(get: { chestBlock != nil }, set: { if !$0 { chestBlock = nil } }), presenting: chestBlock) { block in
-            if block == .updateRequired {
-                Button("업데이트") { AppUpdate.shared.openStore(from: "chest") }
-            }
-            Button("확인", role: .cancel) {}
-        } message: { block in
-            Text(verbatim: block.message)
-        }
+        .petChestAlert($chestBlock)
         .sheet(item: $oddsCard) { card in
             if let chest = card.chest { PetChestOddsSheet(name: card.name, chest: chest) { oddsCard = nil } }
         }

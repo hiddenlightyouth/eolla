@@ -325,10 +325,11 @@ final class VillageSCNView: SCNView {
 
     // MARK: 키보드
 
-    private enum Way { case up, left, down, right, lookLeft, lookRight }
-    // 자판 배열과 입력 언어에 상관없이 같은 자리의 키다. W, A, S, D와 방향키로 움직이고 Q와 E로 시선을 돌린다.
-    private static let keys: [UInt16: Way] = [13: .up, 0: .left, 1: .down, 2: .right, 126: .up, 123: .left, 125: .down, 124: .right, 12: .lookLeft, 14: .lookRight]
+    private enum Way { case up, left, down, right, lookLeft, lookRight, jump }
+    // 자판 배열과 입력 언어에 상관없이 같은 자리의 키다. W, A, S, D와 방향키로 움직이고 Q와 E로 시선을 돌린다. 스페이스로 뛰고, Shift를 누르고 있으면 더 빨리 달린다.
+    private static let keys: [UInt16: Way] = [13: .up, 0: .left, 1: .down, 2: .right, 126: .up, 123: .left, 125: .down, 124: .right, 12: .lookLeft, 14: .lookRight, 49: .jump]
     private var held: Set<UInt16> = []
+    private var fast = false
     private var monitor: Any?
 
     private func listen(_ on: Bool) {
@@ -349,6 +350,7 @@ final class VillageSCNView: SCNView {
         if event.type == .flagsChanged {
             // Command를 누르고 있으면 다른 키를 뗀 것이 오지 않는다.
             if shortcut { release() }
+            hurry(event)
             return false
         }
         guard let way = Self.keys[event.keyCode] else { return false }
@@ -358,17 +360,35 @@ final class VillageSCNView: SCNView {
             return true
         }
         guard let window, event.window === window, window.isKeyWindow, window.attachedSheet == nil, !shortcut, !(window.firstResponder is NSText) else { return false }
+        // 키보드로 버튼을 고르고 있으면 스페이스는 그 버튼의 것이다. 걷는 동안에는 버튼이 모두 사라져 있다.
+        if way == .jump, NSApp.isFullKeyboardAccessEnabled, window.firstResponder !== window, !host.strolling { return false }
+        hurry(event)
         if held.insert(event.keyCode).inserted {
-            if way == .lookLeft || way == .lookRight { VillageGuide.shared.did(.look) } else { host.walk() }
+            switch way {
+            case .lookLeft, .lookRight: VillageGuide.shared.did(.look)
+            case .jump:
+                VillageGuide.shared.did(.jump)
+                world?.tell { $0.leap = true }
+            default: host.walk()
+            }
             steer()
         }
         return true
     }
 
     private func release() {
-        guard !held.isEmpty else { return }
+        guard !held.isEmpty || fast else { return }
         held = []
+        fast = false
         steer()
+    }
+
+    // Shift를 눌렀는지 본다.
+    private func hurry(_ event: NSEvent) {
+        let next = event.modifierFlags.contains(.shift) && window?.isKeyWindow == true
+        guard next != fast else { return }
+        fast = next
+        if !held.isEmpty { steer() }
     }
 
     private func steer() {
@@ -381,10 +401,12 @@ final class VillageSCNView: SCNView {
             case .right: way.x = min(1, way.x + 1)
             case .lookLeft: spin -= 1
             case .lookRight: spin += 1
-            case nil: break
+            case .jump, nil: break
             }
         }
-        world?.tell { ($0.way, $0.spin) = (way, spin) }
+        let jump = held.contains { Self.keys[$0] == .jump }
+        world?.tell { [fast] in ($0.way, $0.spin, $0.fast, $0.jump) = (way, spin, fast, jump) }
+        if fast, way != .zero { VillageGuide.shared.did(.run) }
         host.stroll(way != .zero)
         stir()
     }
@@ -442,7 +464,7 @@ final class VillageSCNView: SCNView {
         guard pressed != nil else { return }
         let dragged = dragging
         drop()
-        if !dragged, let pick = world?.pick(at: spot(event)) { host.tap(pick.id) }
+        if !dragged, let pick = world?.pick(at: spot(event)) { if let item = pick.item { host.use(item) } else { host.tap(pick.id) } }
     }
 
     // 끌기를 끝낸다.
@@ -530,10 +552,10 @@ final class VillageSCNView: SCNView {
 
 // MARK: 조작 안내
 
-// 마을에서 해 본 것. 걷기, 둘러보기, 펫 바꾸기를 해 보면 안내가 사라지고 다시 나오지 않는다. 이 Mac에만 남긴다.
+// 마을에서 해 본 것. 걷기, 달리기, 뛰기, 둘러보기, 펫 바꾸기를 해 보면 안내가 사라지고 다시 나오지 않는다. 이 Mac에만 남긴다.
 @MainActor
 final class VillageGuide: ObservableObject {
-    enum Step: String, CaseIterable { case walk, look, swap }
+    enum Step: String, CaseIterable { case walk, run, jump, look, swap }
     static let shared = VillageGuide()
     private static let key = "eolla.village.tried"
     @Published private(set) var tried: Set<Step>
@@ -560,7 +582,15 @@ struct VillageHint: View {
     @ObservedObject private var guide = VillageGuide.shared
 
     private var steps: [VillageGuide.Step] {
-        VillageGuide.Step.allCases.filter { !guide.tried.contains($0) && ($0 != .swap || hasOthers) }
+        VillageGuide.Step.allCases.filter { step in
+            guard !guide.tried.contains(step) else { return false }
+            // 한꺼번에 다 늘어놓지 않는다. 달리기와 점프는 걸어 본 뒤에 알려 준다.
+            return switch step {
+            case .run, .jump: guide.tried.contains(.walk)
+            case .swap: hasOthers
+            case .walk, .look: true
+            }
+        }
     }
 
     var body: some View {
@@ -593,6 +623,16 @@ struct VillageHint: View {
                 line("움직이기")
                 caps("W", "A", "S", "D")
             }
+        case .run:
+            HStack(spacing: 8) {
+                line("달리기")
+                caps("Shift")
+            }
+        case .jump:
+            HStack(spacing: 8) {
+                line("점프")
+                caps("Space")
+            }
         case .look:
             HStack(spacing: 8) {
                 line("끌어서 둘러보기")
@@ -615,7 +655,7 @@ struct VillageHint: View {
     // 버튼과 같은 모양의 작은 키.
     private func cap(_ letter: String) -> some View {
         Text(verbatim: letter).petFont(12, .medium).foregroundStyle(PetPill.color(PetPill.ink))
-            .frame(width: 22, height: 22)
+            .padding(.horizontal, letter.count > 1 ? 8 : 0).frame(minWidth: 22, minHeight: 22, maxHeight: 22)
             .background { PetPill(radius: 7) }
     }
 }

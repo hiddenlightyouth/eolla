@@ -16,6 +16,8 @@ nonisolated struct VillageGrid: Sendable {
     private(set) var mass: [Float]
     // 펫을 가릴 만한 것이 찬 칸. 기둥마다 네 칸 높이씩 64층을 비트로 적는다.
     private var thick: [UInt64]
+    // 올라서지는 못하지만 뛰는 동안 고개는 그 위로 넘어가는 낮은 것(벤치의 등받이)의 진짜 높이.
+    private(set) var rails: [Int: Float] = [:]
     // 큰 집의 벽과 지붕이 찬 칸. 주인공이 집 안에 있으면 카메라를 막는 벽이 비켜나므로 세지 않는다.
     private var husk: [UInt64]
 
@@ -38,14 +40,44 @@ nonisolated struct VillageGrid: Sendable {
     func water(_ x: Float, _ z: Float) -> Float? { Self.index(x, z).flatMap { water[$0] > Self.dry ? water[$0] : nil } ?? (Self.index(x, z) == nil ? VillageTerrain.sea : nil) }
     func solid(_ x: Float, _ z: Float) -> Bool { Self.index(x, z).map { solid[$0] } ?? true }
     func top(_ x: Float, _ z: Float) -> Float { Self.index(x, z).map { top[$0] } ?? -32 }
+    // 뛰는 동안 고개가 넘어가려면 넘어야 하는 높이.
+    func hurdle(_ x: Float, _ z: Float) -> Float { Self.index(x, z).map { rails[$0] ?? top[$0] } ?? -32 }
     func mass(_ x: Float, _ z: Float) -> Float { Self.index(x, z).map { mass[$0] } ?? -32 }
 
     // 네모난 자리를 막는다. height는 그 위로 솟은 높이, wall이 아니면 지나갈 수는 있고(나무갓 아래) 높이만 적는다. round면 분수나 둥근 집처럼 모서리가 없는 자리다.
-    mutating func block(_ x: Float, _ z: Float, halfX: Float, halfZ: Float, top height: Float, wall: Bool = true, round: Bool = false) {
+    // rail은 올라서지 못하게 height를 높이 적은 낮은 것의 진짜 높이다.
+    mutating func block(_ x: Float, _ z: Float, halfX: Float, halfZ: Float, top height: Float, wall: Bool = true, round: Bool = false, rail: Float? = nil) {
         each(x, z, halfX, halfZ) { at in
             if round, Self.corner(at, x, z, halfX, halfZ) { return }
+            if let rail { rails[at] = rail }
             if wall { solid[at] = true }
             top[at] = max(top[at], height)
+        }
+    }
+
+    // 뛰어오를 수 있는 물건(바위, 덤불)은 칸마다 눈에 보이는 가장 높은 면을 딛는 높이로 적고, 아무것도 없는 모서리는 다시 터 준다. 허공에 서거나 속에 묻히지 않는다. block으로 막은 뒤에 같은 높이(over)로 부른다.
+    mutating func shape(_ mesh: VillageMesh, at spot: SIMD3<Float>, turns: Int = 0, scale: Float = 1, halfX: Float, halfZ: Float, over: Float) {
+        var heights: [Int: Float] = [:]
+        for face in stride(from: 0, to: mesh.indices.count, by: 3) {
+            let corners = (0..<3).map { mesh.vertices[Int(mesh.indices[face + $0])] }
+            guard corners[0].normal.y > 0.5 else { continue }
+            let points = corners.map { VillagePlan.turned($0.place * scale, turns) + spot }, low = simd_min(simd_min(points[0], points[1]), points[2]), high = simd_max(simd_max(points[0], points[1]), points[2]), middle = (low + high) / 2
+            // 칸의 가운데에서 1.3칸 안을 덮는 면만 센다.
+            each(middle.x, middle.z, (high.x - low.x) / 2 + 1.3, (high.z - low.z) / 2 + 1.3) { at in heights[at] = max(heights[at] ?? -99, high.y) }
+        }
+        each(spot.x, spot.z, halfX, halfZ) { at in
+            guard solid[at], top[at] == over else { return }
+            if let height = heights[at], height > floor[at] + 0.5 { top[at] = height } else { (solid[at], top[at]) = (false, floor[at]) }
+        }
+    }
+
+    // 분수. 둘레의 턱은 딛고 올라설 수 있고 그 안에는 물이 차 있다. 새 알의 둥지가 놓이는 가운데 접시에는 오르지 못한다.
+    mutating func basin(_ spot: SIMD3<Float>, rim: ClosedRange<Float>, tall: Float, deep: Float, level: Float, dish: Float) {
+        each(spot.x, spot.z, rim.upperBound, rim.upperBound) { at in
+            let far = simd_length(SIMD2(VillageTerrain.middle(at % Self.size) - spot.x, VillageTerrain.middle(at / Self.size) - spot.z))
+            guard solid[at], far > dish else { return }
+            top[at] = spot.y + (far > rim.lowerBound ? tall : deep)
+            if far <= rim.lowerBound { water[at] = spot.y + level }
         }
     }
 
@@ -266,17 +298,16 @@ nonisolated struct VillagePlan: Sendable {
         home.stamp(shell, at: at)
         home.stamp(open, at: at)
         home.stamp(wall, at: at)
-        // 벽에 붙은 살림은 그 벽과 함께 비켜나므로 벽과 같이 센다.
-        var (husk, loose) = (VillageMesh(), VillageMesh())
+        // 벽에 붙은 살림은 그 벽과 함께 비켜나므로 벽과 같이 센다. 마루와 깔개와 방석은 낮아서 펫을 가리지 않으므로 세지 않는다.
+        var husk = VillageMesh()
         husk.stamp(shell, at: at)
         husk.stamp(wall, at: at)
-        loose.stamp(open, at: at)
         grid.fill(husk, shell: true)
-        grid.fill(loose)
 
         let tall = VillageHome.ridge + 12
         bulks.append((at + V3(0, tall / 2 - 0.3, 0), V3(outer.x + 8, tall / 2, outer.y + 14)))
         grid.pave(at.x, at.z, halfX: outer.x, halfZ: outer.y, at: at.y + VillageHome.deck)
+        for part in VillageHome.cushion { grid.pave(at.x + part.at.x, at.z + part.at.y, halfX: part.half.x, halfZ: part.half.y, at: at.y + VillageHome.deck + VillageHome.plump) }
         grid.pave(at.x, at.z + outer.y + 6, halfX: VillageHome.door.x + 4, halfZ: 6, at: at.y + 1)
         // 집 둘레는 지나가되, 새와 나비는 지붕 위로 난다.
         grid.block(at.x, at.z, halfX: outer.x, halfZ: outer.y, top: at.y + VillageHome.ridge, wall: false)
@@ -330,12 +361,17 @@ nonisolated struct VillagePlan: Sendable {
 
         // 광장의 분수와 벤치.
         place(VillageBuildings.fountain(), Self.fountain.x / 8, Self.fountain.z / 8, y: Self.fountain.y)
-        grid.block(0, -8, halfX: 28, halfZ: 28, top: 16 + 16, round: true)
+        grid.block(0, -8, halfX: 28, halfZ: 28, top: 16 + 60, round: true)
+        grid.basin(Self.fountain, rim: 20.7...28, tall: 9, deep: 3, level: VillageBuildings.basins[0].level, dish: 12)
         stain(0, -8, 21, 21, reach: 14, amount: 0.3)
-        // 벤치는 큰 집의 앞창 밑에 있어 앞벽과 함께 비켜난다.
+        // 벤치에는 뛰어올라 앉을 수 있다. 등받이까지 막으면 고양이만 한 펫도 머리가 걸려 오르지 못하므로 앉는 판의 높이만 적는다. 큰 집의 앞창 밑에 있어 앞벽과 함께 비켜난다.
         var bench = VillageProps.bench()
         bench.mark(.south)
-        for u in [-6.8, 6.8] as [Float] { set(VillageModel(solid: bench), u, -8, half: V2(13, 5), top: 12) }
+        for u in [-6.8, 6.8] as [Float] {
+            set(VillageModel(solid: bench), u, -8, half: V2(13, 5), top: VillageProps.seat)
+            // 등받이에는 올라서지 못한다. 벽에 붙어 있어 몸이 벽에 박힌다.
+            grid.block(u * 8, -70, halfX: 13, halfZ: 2, top: ground(u, -8) + 60, rail: ground(u, -8) + VillageProps.back)
+        }
 
         // 가로등. 광장 앞쪽과 남쪽 길 어귀에는 두지 않아 처음 화면이 트인다.
         for (u, v) in [(-8.6, -5.2), (8.6, -5.2), (-18.6, 5.2), (13, 3), (27.4, 9.4), (25.6, -8), (13.6, -15.6), (4.4, 19), (0.6, 27)] as [(Float, Float)] { lamp(u, v) }
@@ -359,6 +395,8 @@ nonisolated struct VillagePlan: Sendable {
         let mill = VillageTerrain.mill, millGround = ground(mill.x - 0.5, mill.y + 5.5)
         for k in -5...4 { for i in -5...4 where simd_length(V2(Float(i) + 0.5, Float(k) + 0.5)) < 4.9 { lay(.grass, mill.x + Float(i) + 0.5, mill.y + Float(k) + 0.5, level: millGround) } }
         heavy(VillageBuildings.mill(), mill.x, mill.y, y: millGround, half: 24, top: 108, round: true, spread: V2(34, 10))
+        // 문 앞의 디딤돌.
+        grid.pave(mill.x * 8, mill.y * 8 + 28, halfX: 9.5, halfZ: 5, at: millGround + 1.8)
         occupy(mill.x, mill.y, 4.4, 4)
         stain(mill.x * 8, mill.y * 8, 20, 20, reach: 14, amount: 0.4)
         terrain.shelter(mill.x, mill.y, radius: 4.4, amount: 0.3)
@@ -369,6 +407,7 @@ nonisolated struct VillagePlan: Sendable {
             let y = ground(spot.0, spot.1)
             place(VillageTrees.rock(index, size: spot.2), spot.0, spot.1, turns: index, y: y - 1)
             grid.block(spot.0 * 8, spot.1 * 8, halfX: spot.2 * 0.42, halfZ: spot.2 * 0.42, top: y + spot.2 * 0.62)
+            grid.shape(VillageTrees.rock(index, size: spot.2), at: V3(spot.0 * 8, y - 1, spot.1 * 8), turns: index, halfX: spot.2 * 0.42, halfZ: spot.2 * 0.42, over: y + spot.2 * 0.62)
             occupy(spot.0, spot.1, spot.2 / 20, spot.2 / 20)
             stain(spot.0 * 8, spot.1 * 8, spot.2 * 0.4, spot.2 * 0.36, reach: 6, amount: 0.36)
         }
@@ -379,7 +418,8 @@ nonisolated struct VillagePlan: Sendable {
             let u = camp.x + Float(i) + 0.5, v = camp.y + Float(k) + 0.5
             if ground(u, v) > 13 { lay(.forest, u, v, level: campGround) }
         } }
-        set(VillageProps.campfire(), camp.x, camp.y, half: V2(8, 8), top: 10)
+        // 불 위에는 올라서지 못한다. 뛰어넘을 수도 없다.
+        set(VillageProps.campfire(), camp.x, camp.y, half: V2(8, 8), top: 90)
         occupy(camp.x, camp.y, 3.2, 3.2)
         terrain.yard(.trail, at: camp * 8, half: V2(22, 22), round: 20)
         fire = V3(camp.x * 8, campGround, camp.y * 8)
@@ -396,11 +436,12 @@ nonisolated struct VillagePlan: Sendable {
     private mutating func water() {
         // 폭포 줄기로는 걷거나 헤엄쳐 오르지 못한다. 언덕 위에서 물길로 걸어 들어가지도 않게 둘레의 땅보다 높이 막는다. 바닷가로 층층이 내려가는 시냇물은 얕아서 걸어서 건넌다.
         let first = VillageTerrain.tiers.first!.from, last = VillageTerrain.tiers.last!.to
-        grid.block(VillageTerrain.fallX, (first + last) / 2, halfX: VillageTerrain.fallHalf + 6, halfZ: (last - first) / 2, top: 92)
+        grid.block(VillageTerrain.fallX, (first + last) / 2, halfX: VillageTerrain.fallHalf + 6, halfZ: (last - first) / 2, top: 160)
         let bridge = VillageTerrain.bridge * 8
         place(VillageProps.bridge(), VillageTerrain.bridge.x, VillageTerrain.bridge.y, y: 16)
         for x in stride(from: -VillageProps.bridgeLong / 2 + 2, to: VillageProps.bridgeLong / 2, by: 4) { grid.pave(bridge.x + x, bridge.y, halfX: 2, halfZ: 8, at: 16 + VillageProps.rise(x)) }
-        for z in [-8, 8] as [Float] { grid.block(bridge.x, bridge.y + z + (z > 0 ? 2 : -2), halfX: VillageProps.bridgeLong / 2, halfZ: 2, top: 26) }
+        // 난간은 넘지 못한다. 막는 칸이 난간의 바깥쪽이라 올라서면 허공에 선 것처럼 보인다.
+        for z in [-8, 8] as [Float] { grid.block(bridge.x, bridge.y + z + (z > 0 ? 2 : -2), halfX: VillageProps.bridgeLong / 2, halfZ: 2, top: 90) }
         occupy(VillageTerrain.bridge.x, VillageTerrain.bridge.y, 3, 1.6)
     }
 
@@ -416,9 +457,15 @@ nonisolated struct VillagePlan: Sendable {
         grid.pave(x, (from + to) / 2, halfX: 11, halfZ: (to - from) / 2, at: y)
         occupy(x / 8, 38, 2, 8)
         lamp(5.75, 45.7)
-        // 풀밭 끝에서 부두까지 모래 위에 깐 널길.
+        // 풀밭 끝에서 부두까지 모래 위로 비스듬히 내려가는 널길. 널 한 장이 걸어 다니는 칸 한 줄과 같다.
         var walk = VillageMesh()
-        for z in stride(from: Float(216), to: 254, by: 4.4) { walk.box(at: V3(35.6, terrain.level(at: 35, z) + 0.5, z), size: V3(18, 1.2, 3.6), paint: board) }
+        let brow: Float = 230, crest: Float = 16.8
+        for z in stride(from: Float(222), to: from, by: 4) {
+            let top = crest + (y - crest) * max(0, z - brow) / (from + 2 - brow)
+            walk.box(at: V3(x, top - 0.6, z), size: V3(16, 1.2, 3.7), paint: board)
+            for side in [-6.6, 6.6] as [Float] { walk.box(at: V3(x + side, top - 4.2, z), size: V3(1.8, 6, 4), paint: beam) }
+            grid.pave(x, z, halfX: 8, halfZ: 2, at: top)
+        }
         props[Self.chunk(35, 230)].stamp(walk, at: .zero)
     }
 
@@ -439,9 +486,11 @@ nonisolated struct VillagePlan: Sendable {
     private mutating func plant(_ kind: VillageTrees.Kind, _ i: Int, _ k: Int, _ variants: [VillageMesh], radius: Float, top: Float) {
         let u = VillageTerrain.center(i), v = VillageTerrain.center(k), mesh = variants[Int(random.unit() * Float(variants.count))]
         let shift = V2(random.range(-2.5, 2.5), random.range(-2.5, 2.5)), x = u * 8 + shift.x, z = v * 8 + shift.y, y = terrain.level(at: x, z)
-        props[Self.chunk(x, z)].stamp(mesh, at: V3(x, y, z), turns: Int(random.unit() * 4), scale: kind == .bush ? 0.9 + random.unit() * 0.3 : 0.92 + random.unit() * 0.2, tint: kind == .cherry ? V3(repeating: 1) : hue())
+        let turns = Int(random.unit() * 4), scale = kind == .bush ? 0.9 + random.unit() * 0.3 : 0.92 + random.unit() * 0.2
+        props[Self.chunk(x, z)].stamp(mesh, at: V3(x, y, z), turns: turns, scale: scale, tint: kind == .cherry ? V3(repeating: 1) : hue())
         taken[VillageTerrain.index(i, k)] = true
         grid.block(x, z, halfX: kind == .bush ? 6 : 4, halfZ: kind == .bush ? 6 : 4, top: y + top)
+        if kind == .bush { grid.shape(mesh, at: V3(x, y, z), turns: turns, scale: scale, halfX: 6, halfZ: 6, over: y + top) }
         if kind != .bush { grid.block(x, z, halfX: radius * 8 - 4, halfZ: radius * 8 - 4, top: y + top, wall: false) }
         terrain.shelter(x / 8, z / 8, radius: radius + 0.8, amount: kind == .bush ? 0.2 : 0.55)
         stain(x, z, kind == .bush ? 5 : 3, kind == .bush ? 5 : 3, reach: kind == .bush ? 6 : 10, amount: 0.4)

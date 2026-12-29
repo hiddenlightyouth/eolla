@@ -59,7 +59,9 @@ struct ContentView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     private var plated: Bool { reduceTransparency || contrast == .increased }
     // 다른 화면이나 튜토리얼이 마을을 덮고 있는지. 그동안 마을과 게이지를 멈춘다.
-    private var covered: Bool { page != nil || store.guide != nil }
+    private var covered: Bool { page != nil || store.guide != nil || chestOpen }
+    // 마을의 큰 집에서 보물상자를 여는 중인지(VillageHost.chest). 마을 전체를 지켜보면 커서만 움직여도 이 화면을 다시 그리므로 이것만 듣는다.
+    @State private var chestOpen = false
 
     var body: some View {
         ZStack {
@@ -85,6 +87,8 @@ struct ContentView: View {
                 .overlay(alignment: .bottomTrailing) { links.villageCorner() }
                 // 새 알은 분수 위에 놓이고 그 위에 팻말이 뜬다(VillageNest, 사용자 요청 2026-12-28). 알이 화면 밖에 있을 때만 창 끝에 작은 표시를 띄운다.
                 .overlay { if store.doorEgg != nil, store.hasRoom, !covered { VillageEggMark(margin: Self.margin).transition(.opacity) } }
+                // 큰 집 진열대의 아이템을 VoiceOver와 음성 명령과 키보드로도 쓴다. 그림은 마을이 그린다(VillageGoods).
+                .overlay { if !covered { VillageGoodsMarks() } }
                 // 처음에만 뜨는 조작 안내. 펫이 가운데 아래에 있으므로 겹치지 않게 오른쪽 아래의 링크 위에 둔다.
                 .overlay(alignment: .bottomTrailing) {
                     VillageHint(hasOthers: store.allPets.count > 1).villageCover("hint").villageCorner().padding(.trailing, Self.margin).padding(.bottom, 66)
@@ -111,6 +115,8 @@ struct ContentView: View {
                 }
                 .transition(.opacity)
             }
+            // 마을의 큰 집에서 누른 보물상자를 여는 연출. 창 전체를 덮는다.
+            VillageChestLayer(calm: store.reducedMotion).onReceive(VillageHost.shared.$chest) { chestOpen = $0 != nil }
             // 펫 다루는 법 튜토리얼(EOLLA-46). 창 전체를 어둡게 덮는다.
             if store.guide != nil, store.current != nil {
                 PetGuideView().transition(.opacity).zIndex(1)

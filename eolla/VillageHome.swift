@@ -1,5 +1,4 @@
-import AppKit
-import SceneKit
+import Foundation
 import simd
 
 // 마을의 큰 집(docs/feature-village.md). 광장 북쪽에 한 채만 있고, 활짝 열린 문으로 걸어 들어간다(사용자 요청, 2026-12-28).
@@ -150,7 +149,8 @@ nonisolated enum VillageHome {
             VillageBuildings.window(&south, at: V3(side * 56.6, 14, z + thick), size: V2(9, 16))
             VillageBuildings.window(&south, at: V3(side * 46, 15, z - 0.4), size: V2(18, 15), turn: .pi)
         }
-        south.solid.box(at: V3(0, door.y + 1.4, z + 2), size: V3(door.x * 2 + 5, 2.8, 5.4), paint: Paint(timber, .plain))
+        // 문 위의 도리. 벽의 밑면과 높이가 같으면 올려다볼 때 두 면이 얼룩덜룩하게 번갈아 비치므로 조금 내려 둔다.
+        south.solid.box(at: V3(0, door.y + 1.1, z + 2), size: V3(door.x * 2 + 5, 3.4, 5.4), paint: Paint(timber, .plain))
         south.solid.box(at: V3(0, 0.5, z + thick + 6), size: V3(door.x * 2 + 8, 1, 12), paint: Paint(VillageBuildings.stone, .stone))
 
         // 옆벽은 지붕 밑까지 세모로 올라간다.
@@ -201,8 +201,8 @@ nonisolated enum VillageHome {
         VillageBuildings.chimney(&model, at: chimney - V3(0, 25, 0))
         return model
     }
-    // 연기가 오르는 굴뚝 끝(집 가운데에서).
-    static let chimney = V3(44, tall + 58, -16)
+    // 연기가 오르는 굴뚝 끝(집 가운데에서). 옆면이 지붕의 층과 한 평면에 놓이지 않게 조금 비켜 둔다.
+    static let chimney = V3(44, tall + 58, -16.4)
 
     // MARK: 방 안
 
@@ -216,8 +216,16 @@ nonisolated enum VillageHome {
         let shift: Float = !upper && row % 2 == back % 2 ? 0.5 : 0
         return center + V3(stand.x + (Float(place) - Float(row - 1) / 2 + shift) * pitch, tier.top, tier.z)
     }
+    // 그 자리의 이름표가 놓이는 곳과 위로 뜨는지(up). 위 단은 아이템(top은 그 키) 위에 뜨고, 아래 단은 앞판에 붙어 위 단의 아이템을 가리지 않는다.
+    static func sign(_ index: Int, of count: Int, top: Float) -> (at: V3, up: Bool) {
+        let seat = seat(index, of: count), up = index < tiers[0].seats
+        return (up ? seat + V3(0, top + 1.2, 0) : seat + V3(0, -2, 4.6), up)
+    }
     // 책상 위 맥북의 자리. 뒤로 젖힌 뚜껑이 벽에 닿지 않게 앞으로 당겨 둔다.
     static let desk = V3(44, deck + 11, -28.4)
+
+    // 방석의 네모 셋(가운데와 반 크기)과 마루에서 센 높이. 펫이 그 위에 올라앉으므로 딛는 판에도 같은 높이로 적는다(VillagePlan.hall).
+    static let cushion: [(at: V2, half: V2)] = [(V2(-44, 16), V2(12, 8)), (V2(-44, 6), V2(8, 2)), (V2(-44, 26), V2(8, 2))], plump: Float = 2.4
 
     // 막는 살림의 자리(가운데와 반 크기)와 높이.
     static let blocks: [(at: V2, half: V2, top: Float)] = [(V2(stand.x, -32), V2(42, 8), 21), (V2(desk.x, -30), V2(16, 10), desk.y)]
@@ -229,14 +237,14 @@ nonisolated enum VillageHome {
         open.box(at: V3(0, 0.6, 0), size: V3(outer.x * 2, 1.2, outer.y * 2), paint: Paint(VillageBuildings.stone, .stone, .still))
         for row in 0..<10 { open.box(at: V3(0, deck / 2, -room.y + 4 + Float(row) * 8), size: V3(room.x * 2, deck, 8), paint: Paint(row % 2 == 0 ? 0xE3BD8E : 0xDDB584, .plain, .still, grain: 0)) }
         open.box(at: V3(0, deck / 2, room.y + 2), size: V3(door.x * 2, deck, 4), paint: wood)
-        // 둥근 것은 네 칸 너비의 띠를 이어 만든다.
+        // 둥근 깔개는 네 칸 너비의 띠를 이어 만든다. 작은 도마뱀은 한 칸이 0.36이라, 조금만 두꺼워도 발과 꼬리가 파묻힌다(사용자 의견, 2026-12-29). 종이처럼 얇게 깐다.
         func disc(_ at: V3, radius: Float, tall: Float, _ hex: Int) {
             for z in stride(from: -radius + 2, to: radius, by: 4) { open.box(at: at + V3(0, tall / 2, z), size: V3((sqrt(max(0, radius * radius - z * z)) / 2).rounded() * 4, tall, 4), paint: Paint(hex, .plain, .still, grain: 0)) }
         }
-        disc(V3(0, deck, 6), radius: 26, tall: 0.5, 0xF2B5A7)
-        disc(V3(0, deck, 6), radius: 20, tall: 0.8, 0xFFF3E2)
-        disc(V3(-44, deck, 14), radius: 14, tall: 2.4, 0x9CC7E4)
-        disc(V3(-44, deck, 14), radius: 10, tall: 3.2, 0xD9EBF6)
+        disc(V3(0, deck, 6), radius: 26, tall: 0.05, 0xF2B5A7)
+        disc(V3(0, deck, 6), radius: 20, tall: 0.1, 0xFFF3E2)
+        for part in cushion { open.box(at: V3(part.at.x, deck + plump / 2, part.at.y), size: V3(part.half.x * 2, plump, part.half.y * 2), paint: Paint(0x9CC7E4, .plain, .still, grain: 0)) }
+        open.box(at: V3(cushion[0].at.x, deck + plump, cushion[0].at.y), size: V3(16, 0.1, 16), paint: Paint(0xD9EBF6, .plain, .still, grain: 0))
 
         // 두 단 진열대.
         for (index, tier) in tiers.enumerated() {
@@ -248,176 +256,5 @@ nonisolated enum VillageHome {
         wall.box(at: V3(desk.x, desk.y - 0.8, -30), size: V3(33, 1.6, 19.6), paint: Paint(0xF1D6AE, .plain, .still, grain: 0))
         for x in [-14, 14] as [Float] { for z in [-7.6, 7.6] as [Float] { wall.box(at: V3(desk.x + x, (desk.y - 1.6 + deck) / 2, -30 + z), size: V3(2.4, desk.y - 1.6 - deck, 2.4), paint: beam) } }
         return (open, wall)
-    }
-}
-
-// 집 안에 놓인 내 아이템과 맥북. 아이템은 보관함에 있는 것을 그대로 보여 주고, 쓰거나 기한이 지나면 진열대에서 빠진다.
-nonisolated final class VillageGoods: @unchecked Sendable {
-    typealias V3 = SIMD3<Float>
-
-    // 진열대에 올릴 아이템 하나. node는 이 장면만 쓰는 도형이고 low와 high는 그 크기다.
-    struct Good { let name: String; let node: SCNNode; let low: V3; let high: V3 }
-    struct Laptop { let node: SCNNode; let lines: [SCNNode] }
-
-    let node = SCNNode()
-    // 카메라가 진열대 속에 들어서면 함께 감춘다.
-    private var goods: [(seat: V3, top: Float, tag: VillageTag)] = []
-    private let shelf = SCNNode()
-    private let font: CTFont
-    private var lines: [SCNNode] = []
-    private var typeAt: Double = 0
-    // 아이템이 하나도 없을 때 진열대 위에 뜨는 글.
-    private var empty: VillageTag?
-
-    // 방 안의 불빛. 진열대와 맥북만 비춘다. 방이 늘 환하므로 밤에 문밖에서 보아도 아이템이 어둡지 않다.
-    static let mask = 8
-
-    init(font: CTFont) {
-        self.font = font
-        node.isHidden = true
-        node.addChildNode(shelf)
-        for (from, color) in [(V3(0.35, 1, 0.8), V3(1, 0.94, 0.84) * 0.5), (V3(-0.8, 0.3, 0.6), V3(1, 0.94, 0.84) * 0.34), (V3(0, -1, 0.3), V3(1, 0.78, 0.52) * 0.2)] {
-            let light = SCNNode()
-            light.light = SCNLight()
-            light.light?.type = .directional
-            light.light?.categoryBitMask = Self.mask
-            light.light?.shine(color)
-            light.simdOrientation = simd_quatf(from: V3(0, 0, -1), to: -simd_normalize(from))
-            node.addChildNode(light)
-        }
-    }
-
-    func furnish(_ next: [Good], none: String) {
-        for child in shelf.childNodes { child.removeFromParentNode() }
-        for good in goods { good.tag.node.removeFromParentNode() }
-        empty?.node.removeFromParentNode()
-        empty = nil
-        goods = []
-        let shown = next.prefix(VillageHome.seats)
-        for (index, good) in shown.enumerated() {
-            let seat = VillageHome.seat(index, of: shown.count), size = good.high - good.low, scale = min(12.5 / max(0.1, size.x), min(11 / max(0.1, size.y), 10 / max(0.1, size.z)))
-            good.node.simdScale = V3(repeating: scale)
-            good.node.simdPosition = seat - V3((good.low.x + good.high.x) / 2, good.low.y, (good.low.z + good.high.z) / 2) * scale
-            shelf.addChildNode(good.node)
-            let tag = VillageTag(good.name, main: false, font: font)
-            node.addChildNode(tag.node)
-            goods.append((seat, size.y * scale, tag))
-        }
-        if shown.isEmpty {
-            let tag = VillageTag(none, main: false, font: font)
-            node.addChildNode(tag.node)
-            empty = tag
-        }
-    }
-
-    func place(_ laptop: Laptop) {
-        guard lines.isEmpty else { return }
-        laptop.node.simdPosition = VillageHome.center + VillageHome.desk
-        // 화면이 방 가운데를 본다. 만든 그대로는 -x를 본다(PetLaptop).
-        laptop.node.simdOrientation = simd_quatf(angle: .pi / 2 - 0.1, axis: V3(0, 1, 0))
-        laptop.node.simdScale = V3(repeating: 3.3)
-        node.addChildNode(laptop.node)
-        lines = laptop.lines
-        desk = laptop.node
-    }
-    private var desk: SCNNode?
-
-    // 진열대 앞에 서면 바로 앞 아이템의 이름만 뜬다. shut은 진열대가 비켜난 정도다.
-    func step(_ clock: Double, dt: Float, hero: V3?, eye: V3, facing: simd_quatf, unit: Float, shut: Float, calm: Bool) {
-        // 집에서 멀면 문 안이 보이지 않는다.
-        let away = simd_length(eye - VillageHome.center) > 420
-        if node.isHidden != away { node.isHidden = away }
-        guard !away else { return }
-        let gone = shut > 0.5
-        for child in [shelf, desk].compactMap({ $0 }) where child.isHidden != gone { child.isHidden = gone }
-        let near = hero.flatMap { hero in VillageHome.inside(hero) && !gone && hero.z - goodsLine < 34 ? hero : nil }
-        let pick = near.flatMap { hero in goods.indices.min { abs(goods[$0].seat.x - hero.x) < abs(goods[$1].seat.x - hero.x) }.flatMap { abs(goods[$0].seat.x - hero.x) < 12 ? $0 : nil } }
-        for (index, good) in goods.enumerated() {
-            good.tag.place(at: good.seat + V3(0, good.top + 1.5, 0), eye: eye, facing: facing, unit: unit, marked: index == pick, covered: index != pick, dt: calm ? 0 : dt)
-        }
-        empty?.place(at: VillageHome.seat(0, of: 1) + V3(0, 3, 0), eye: eye, facing: facing, unit: unit, marked: true, covered: near == nil, dt: calm ? 0 : dt)
-        guard !calm, !gone, clock > typeAt, !lines.isEmpty else { return }
-        // 화면의 코드 줄이 이따금 길어진다.
-        typeAt = clock + .random(in: 0.5...1.6)
-        let line = lines[Int.random(in: 0..<lines.count)]
-        line.scale.z = line.scale.z > 0.85 ? 0.2 : min(1, line.scale.z + .random(in: 0.15...0.4))
-    }
-    private let goodsLine = VillageHome.center.z - VillageHome.room.y + 16
-}
-
-// 보관함의 아이템을 진열대에 올릴 도형으로 만든다. 털색과 도형을 푸는 일이 메인 스레드의 것이라 여기서 다 만들어 넘긴다.
-@MainActor extension VillageGoods {
-    // 진열대에 올릴 것. 이 목록이 그대로면 도형을 다시 만들지 않는다.
-    struct Owned: Equatable { let item: String; let name: String; let outfit: Bool }
-
-    // 지금 쓸 수 있고 숨기지 않은 아이템을 내 아이템 화면과 같은 순서로, 같은 아이템은 한 번만 담는다.
-    static func owned(_ store: PetStore, at now: Date = Date()) -> [Owned] {
-        var list: [Owned] = []
-        for item in PetOutfits.all {
-            guard let record = store.ownedOutfits.first(where: { $0.item == item.id && $0.isValid(at: now) && !store.isHidden($0.id) }) else { continue }
-            list.append(Owned(item: item.id, name: PetContent.localized(record.name ?? item.name), outfit: true))
-        }
-        for item in store.consumableDefinitions {
-            guard let record = store.ownedConsumables.first(where: { $0.item == item.id && $0.isValid(at: now) && !store.isHidden($0.id) && store.remaining(in: $0) > 0 }) else { continue }
-            list.append(Owned(item: item.id, name: PetContent.localized(record.name ?? item.name), outfit: false))
-        }
-        return Array(list.prefix(VillageHome.seats))
-    }
-
-    static func make(_ owned: [Owned], definition: (String) -> PetConsumable?) -> [Good] {
-        owned.compactMap { item in
-            let made: SCNNode?
-            if item.outfit {
-                // 아이템 그림(PetItemArtwork)과 같은 몸에 맞춘 도형이다.
-                made = PetSceneController.model("dog-grown-nureong").flatMap { base in PetOutfits.find(item.item).flatMap { PetOutfits.blocksNode($0, base: base, scale: 1) } }.map(flat)
-            } else if let definition = definition(item.item) {
-                if definition.isChest, let chest = definition.chest { made = flat(PetChestModel.closed(chest)) } else { made = FoodModel.all.first { $0.id == definition.model }?.node() }
-            } else { made = nil }
-            guard let made, let (low, high) = bounds(made) else { return nil }
-            let holder = SCNNode()
-            holder.addChildNode(made)
-            made.enumerateHierarchy { child, _ in child.categoryBitMask = mask }
-            return Good(name: item.name, node: holder, low: low, high: high)
-        }
-    }
-
-    // 겹겹이 매달린 블록을 하나로 합친다. flattenedClone은 겹친 층의 자리를 잃어 모자의 방울이 챙 밑으로 내려오므로, 먼저 한 층으로 편다.
-    private static func flat(_ node: SCNNode) -> SCNNode {
-        let group = SCNNode()
-        node.enumerateHierarchy { child, _ in
-            guard let shape = child.geometry else { return }
-            let leaf = SCNNode(geometry: shape)
-            leaf.simdTransform = node.simdConvertTransform(matrix_identity_float4x4, from: child)
-            group.addChildNode(leaf)
-        }
-        return group.flattenedClone().sceneCopy()
-    }
-
-    // 합친 노드는 처음 그릴 때까지 크기를 모른다. sceneCopy가 합쳐 둔 꼭짓점에서 읽는다.
-    private static func bounds(_ node: SCNNode) -> (V3, V3)? {
-        var low = V3(repeating: .infinity), high = V3(repeating: -.infinity)
-        node.enumerateHierarchy { child, _ in
-            guard let shape = child.geometry else { return }
-            let (a, b) = shape.boundingBox
-            for x in [a.x, b.x] { for y in [a.y, b.y] { for z in [a.z, b.z] {
-                let p = V3(node.simdConvertPosition(V3(Float(x), Float(y), Float(z)), from: child))
-                (low, high) = (simd_min(low, p), simd_max(high, p))
-            } } }
-        }
-        guard low.x < high.x else { return nil }
-        let place = node.simdPosition
-        return (low + place, high + place)
-    }
-
-    // 펫이 바탕화면에서 쓰는 것과 같은 맥북. 그 화면 빛(방향광)은 마을의 펫을 모두 비추므로 뗀다.
-    static func laptop() -> Laptop {
-        let laptop = PetLaptop()
-        // 바탕화면보다 뚜껑을 세워 멀리서도 화면이 보인다.
-        laptop.lid.eulerAngles.z = -0.22
-        let lid = laptop.node.childNodes.firstIndex(of: laptop.lid)!, copy = laptop.node.sceneCopy()
-        let lines = Array(copy.childNodes[lid].childNodes.suffix(laptop.lines.count))
-        for child in copy.childNodes where child.light != nil { child.removeFromParentNode() }
-        copy.enumerateHierarchy { child, _ in child.categoryBitMask = mask }
-        return Laptop(node: copy, lines: lines)
     }
 }

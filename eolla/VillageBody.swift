@@ -169,6 +169,8 @@ nonisolated struct VillageCue: Sendable {
     var surge: Float = 0
     // 뛰거나 떨어지는 빠르기. 발이 땅에 있으면 nil이다.
     var leap: Float?
+    // Shift를 누르고 달리는 정도(0에서 1).
+    var sprint: Float = 0
     // 물에 뜬 정도(0에서 1).
     var wet: Float = 0
     var roll: Float = 0
@@ -368,7 +370,7 @@ nonisolated final class VillageBody: @unchecked Sendable {
         let paddling = wet, g = amount * (1 - paddling)
         // 다리가 짧으면 발을 몸 밑에서 조금 밀어 걸음을 넓힌다.
         let slide = max(0.3, 1.6 - leg * 0.3), swing = 0.4 + 0.45 * min(1, haste / 42), reach = leg * sin(swing) + slide
-        let duty = 0.64 - 0.12 * trot - 0.14 * running, rate = min(4.1, max(1.6 * amount, haste * duty / (2 * reach)))
+        let duty = 0.64 - 0.12 * trot - 0.14 * running, rate = min(4.1 + 1.5 * cue.sprint, max(1.6 * amount, haste * duty / (2 * reach)))
         beat = (beat + dt * rate).truncatingRemainder(dividingBy: 1)
         let hold = duty / max(0.2, rate)
 
@@ -533,7 +535,7 @@ nonisolated final class VillageBody: @unchecked Sendable {
         let spread = (leg < 3 ? 0.55 : 0.5) + 0.22 * r, hold = 0.62 - 0.26 * r
         // 달릴 때 다리가 짧으면 발을 몸 밑에서 조금 밀어 걸음을 넓힌다. 제자리에서 돌 때는 보폭을 줄여 종종 딛는다.
         let short = max(0.45, min(1, abs(cue.speed) / max(0.6, pace))), slide = r * (0.5 + leg * 0.18) * short, reach = leg * sin(spread * max(0.45, amount)) * short + slide
-        stride += dt * cycle * min(3.8, pace * hold / (2 * reach))
+        stride += dt * cycle * min(3.8 + 1.4 * cue.sprint, pace * hold / (2 * reach))
         // 왼발로 선 가운데가 mid에서 1/4바퀴 뒤다. 걸을 때는 그때 몸이 가장 높고, 달릴 때는 가장 낮다.
         let u = (stride / cycle).truncatingRemainder(dividingBy: 1), mid = hold / 2 - 0.25, sway = sin(cycle * (u - mid)), both = (1 + cos(2 * cycle * (u - mid))) / 2
         let pitch = (0.17 * r - 0.05 * (1 - r)) * g + bow * 0.5, twist = -0.06 * cos(cycle * u) * g

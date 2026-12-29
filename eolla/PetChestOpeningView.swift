@@ -655,3 +655,17 @@ struct PetChestSceneView: NSViewRepresentable {
         .environmentObject(PetStore(startTimer: false))
         .frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height)
 }
+
+extension View {
+    // 보물상자를 열 수 없을 때의 알림. 아이템 화면과 마을의 큰 집이 같이 쓴다. 자라는 펫이 셋이면 하나라도 다 키우라고 알린다(사용자 문구, 2026-12-05).
+    func petChestAlert(_ block: Binding<PetChestBlock?>) -> some View {
+        alert(Text("보물상자를 열 수 없어요"), isPresented: Binding(get: { block.wrappedValue != nil }, set: { if !$0 { block.wrappedValue = nil } }), presenting: block.wrappedValue) { block in
+            if block == .updateRequired {
+                Button("업데이트") { AppUpdate.shared.openStore(from: "chest") }
+            }
+            Button("확인", role: .cancel) {}
+        } message: { block in
+            Text(verbatim: block.message)
+        }
+    }
+}

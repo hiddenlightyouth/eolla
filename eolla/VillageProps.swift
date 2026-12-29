@@ -27,27 +27,29 @@ nonisolated enum VillageProps {
         return model
     }
 
+    // 벤치의 앉는 판과 등받이의 높이. 등받이는 앉는 판의 뒤에 서 있어, 걸어 다니는 칸으로 앉는 판이 두 줄, 등받이가 한 줄이다.
+    static let seat: Float = 6.5, back: Float = 12.8
     static func bench() -> VillageMesh {
         var mesh = VillageMesh()
         let leg = Paint(beam, .plain), board = Paint(wood, .plain)
-        for x in [-10, 10] as [Float] { mesh.box(at: V3(x, 2.6, 0), size: V3(1.8, 5.2, 6), paint: leg); mesh.box(at: V3(x, 8, -3), size: V3(1.8, 9, 1.4), paint: leg) }
-        mesh.box(at: V3(0, 5.8, 0.4), size: V3(26, 1.4, 7), paint: board)
-        mesh.box(at: V3(0, 10.8, -2.4), size: V3(26, 4, 1.2), paint: board)
+        for x in [-10, 10] as [Float] { mesh.box(at: V3(x, 2.6, 0), size: V3(1.8, 5.2, 6), paint: leg); mesh.box(at: V3(x, 7.4, -5.2), size: V3(1.8, 10.2, 1.4), paint: leg) }
+        mesh.box(at: V3(0, seat - 0.7, 0), size: V3(26, 1.4, 8), paint: board)
+        mesh.box(at: V3(0, back - 2, -4.8), size: V3(26, 4, 1.2), paint: board)
         return mesh
     }
 
-    // 시냇물을 건너는 나무다리. 가운데가 볼록하다. 길이는 x축 방향이다.
-    static let bridgeLong: Float = 36, bridgeWide: Float = 16
+    // 시냇물을 건너는 나무다리. 가운데가 볼록하다. 길이는 x축 방향이다. 널 한 장이 걸어 다니는 칸 하나와 같아야 발이 널에 묻히거나 뜨지 않는다.
+    static let bridgeLong: Float = 40, bridgeWide: Float = 16
     static func rise(_ x: Float) -> Float { (3 * (1 - pow(min(1, abs(x) / (bridgeLong / 2)), 2)) * 2).rounded() / 2 }
     static func bridge() -> VillageMesh {
         var mesh = VillageMesh()
-        let count = Int(bridgeLong / 3), post = Paint(beam, .plain), board = Paint(wood, .plain)
+        let count = Int(bridgeLong / 4), post = Paint(beam, .plain), board = Paint(wood, .plain)
         for index in 0..<count {
-            let x = -bridgeLong / 2 + 1.5 + Float(index) * 3
-            mesh.box(at: V3(x, rise(x) - 0.7, 0), size: V3(2.8, 1.6, bridgeWide), paint: board)
-            for z in [-1, 1] as [Float] { mesh.box(at: V3(x, rise(x) + 7.4, z * (bridgeWide / 2 - 0.4)), size: V3(3.1, 1.4, 1.4), paint: board); mesh.box(at: V3(x, rise(x) - 2.4, z * (bridgeWide / 2 - 2)), size: V3(3.1, 2.4, 2), paint: post) }
+            let x = -bridgeLong / 2 + 2 + Float(index) * 4
+            mesh.box(at: V3(x, rise(x) - 0.8, 0), size: V3(3.8, 1.6, bridgeWide), paint: board)
+            for z in [-1, 1] as [Float] { mesh.box(at: V3(x, rise(x) + 7.4, z * (bridgeWide / 2 - 0.4)), size: V3(4.1, 1.4, 1.4), paint: board); mesh.box(at: V3(x, rise(x) - 2.4, z * (bridgeWide / 2 - 2)), size: V3(4.1, 2.4, 2), paint: post) }
         }
-        for z in [-1, 1] as [Float] { for x in stride(from: -bridgeLong / 2 + 1, through: bridgeLong / 2 - 1, by: 17) { mesh.box(at: V3(x, rise(x) + 3.4, z * (bridgeWide / 2 - 0.4)), size: V3(2.2, 11, 2.2), paint: post) } }
+        for z in [-1, 1] as [Float] { for x in stride(from: -bridgeLong / 2 + 1, through: bridgeLong / 2 - 1, by: 19) { mesh.box(at: V3(x, rise(x) + 3.4, z * (bridgeWide / 2 - 0.4)), size: V3(2.2, 11, 2.2), paint: post) } }
         return mesh
     }
 
@@ -83,7 +85,8 @@ nonisolated enum VillageProps {
             let turn = lean * spin(Float(index) * .pi / 4), paint = cloth[index % 2]
             model.solid.box(at: lean.act(V3(0, 35, 0)) + turn.act(V3(0, -0.8, 5.4)), size: V3(6.6, 0.9, 11), paint: paint, turn: turn * nod(0.24)); model.solid.box(at: lean.act(V3(0, 35, 0)) + turn.act(V3(0, -4.2, 14)), size: V3(12.6, 0.9, 8), paint: paint, turn: turn * nod(0.46))
         }
-        model.solid.box(at: V3(15, 0.5, 0.2), size: V3(12, 0.8, 24), paint: Paint(0xA9D3EA, .plain, .still, grain: 0))
+        // 깔개는 얇아야 앉은 펫이 묻히지 않는다.
+        model.solid.box(at: V3(15, 0, 0.2), size: V3(12, 0.2, 24), paint: Paint(0xA9D3EA, .plain, .still, grain: 0))
         return model
     }
 

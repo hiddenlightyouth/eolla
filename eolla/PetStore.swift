@@ -1577,7 +1577,7 @@ final class PetStore: ObservableObject {
 
     // 치장 기록을 입히거나 벗긴다(EOLLA-292). 같은 자리에 다른 것을 입었으면 바꾼다. 다른 자리의 아이템은 그대로 둔다.
     // 맞지 않거나 기한이 지난 기록은 입히지 않는다. 벗기는 언제든 된다.
-    func toggleWear(record id: String) {
+    func toggleWear(record id: String, source: String = "items") {
         guard canPersist, var pet = habitat.current, let record = outfitRecord(id), let item = PetOutfits.find(record.item) else { return }
         let wearing = pet.worn?[item.slot] == id
         if !wearing {
@@ -1588,7 +1588,7 @@ final class PetStore: ObservableObject {
         habitat.current = pet
         habitat.updatedAt = Date()
         save()
-        track(wearing ? "outfit_removed" : "outfit_worn", petParameters(pet).merging(["outfit": item.id, "slot": item.slot, "worn_count": worn.count]) { $1 })
+        track(wearing ? "outfit_removed" : "outfit_worn", petParameters(pet).merging(["outfit": item.id, "slot": item.slot, "worn_count": worn.count, "source": source]) { $1 })
     }
 
     // 모두 벗긴다.
