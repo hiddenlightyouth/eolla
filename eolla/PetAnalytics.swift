@@ -303,7 +303,7 @@ final class PetAnalytics: ObservableObject {
         let preferences = store.habitat.preferences
         let flag = { (on: Bool) in on ? "on" : "off" }
         values["weather_on"] = flag(preferences.weather != false)
-        values["work_along"] = flag(preferences.workAlong != false)
+        values["work_along"] = flag(preferences.workDesk == true)
         values["reduced_motion"] = flag(preferences.reducedMotion)
         values["hide_in_shares"] = flag(preferences.hideInShares == true)
         values["cloud_sync"] = flag(preferences.cloudSync == true)

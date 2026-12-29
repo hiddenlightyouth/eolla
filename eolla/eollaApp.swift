@@ -329,10 +329,30 @@ struct PetMenuView: View {
     @EnvironmentObject private var store: PetStore
     @ObservedObject private var update = AppUpdate.shared
 
+    // 하는 일끼리 묶고 항목마다 기호를 붙인다. 줄글만 이어져 있으면 무엇이 무엇인지 구분되지 않았다(사용자 의견, 2026-12-23).
+    // 차례: 앱 열기, 켜고 끄는 것(책상, 날씨), 먹이, 숨기기, 앱. macOS 15는 메뉴의 Label에서 기호를 빼므로 labelStyle로 보이게 한다.
     var body: some View {
-        Button("Eolla 열기") { AppDelegate.shared?.showHome() }
+        Group {
+            app
+            Divider()
+            switches
+            Divider()
+            food
+            Divider()
+            hide
+            Divider()
+            // 피드백 보내기(EOLLA-213). 관리 창을 열고 피드백 화면을 펼친다. 펫이 없는 첫 실행(온보딩)에는 막는다.
+            Button { menuAction("feedback"); AppDelegate.shared?.showFeedback() } label: { Label("피드백 보내기", systemImage: "bubble.left") }
+                .disabled(store.current == nil)
+            Button { menuAction("quit"); NSApp.terminate(nil) } label: { Label("종료", systemImage: "power") }.keyboardShortcut("q")
+        }
+        .labelStyle(.titleAndIcon)
+    }
+
+    @ViewBuilder private var app: some View {
+        Button { AppDelegate.shared?.showHome() } label: { Label("Eolla 열기", systemImage: "macwindow") }
             .keyboardShortcut("o")
-        // App Store에 새 버전이 있으면 Eolla 열기 바로 아래에 기호와 함께 알린다(AppUpdate, EOLLA-273).
+        // App Store에 새 버전이 있으면 Eolla 열기 바로 아래에 알린다(AppUpdate, EOLLA-273).
         // 메뉴를 열면 처음 눈이 가는 자리라 맨 위보다 잘 보인다. 누르면 App Store의 이 앱 페이지를 연다.
         if update.available != nil {
             Button {
@@ -341,40 +361,56 @@ struct PetMenuView: View {
                 Label("새 버전 사용 가능", systemImage: "arrow.down.circle.fill")
             }
         }
-        Button(store.isVisible ? "잠시 숨기기" : "다시 보이기") {
-            menuAction(store.isVisible ? "hide" : "show")
-            store.updatePreferences { $0.visible.toggle() }
-        }.disabled(store.current == nil)
-        // 줄 수 없을 때(알, 먹는 중, 숨김 등)는 꺼진 버튼으로 둔다. 메뉴 막대 메뉴에서는 Menu에 건 .disabled가 먹지 않아
-        // 켜진 채로 빈 하위 메뉴가 열렸다(EOLLA-209, Tahoe 26.6.2 VM). 물 주기(Button)는 제대로 꺼졌다.
+    }
+
+    // 키보드에 반응하기(EOLLA-355). 켜면 펫이 책상을 펴고 같이 친다. 설정과 펫 우클릭 메뉴의 같은 이름 항목과 같은 값을 쓴다. 알일 때는 꺼 둔다.
+    // EOLLA-252에서 뺀 항목이다. 그때는 저절로 나오는 기능이라 필요 없었고, 지금은 직접 켜고 끈다.
+    @ViewBuilder private var switches: some View {
+        Toggle(isOn: Binding(get: { store.habitat.preferences.workDesk == true }, set: { on in
+            menuAction(on ? "work_together_on" : "work_together_off")
+            store.setWorkDesk(on, from: "menu_bar")
+        })) { Label("키보드에 반응하기", systemImage: "keyboard") }
+        .disabled(store.current.map { $0.stage != .egg } != true)
+        // 날씨 반응을 설정 화면을 열지 않고 바로 켜고 끈다(EOLLA-290). 메뉴 막대 메뉴에서 Toggle은 체크 표시 줄로 보인다.
+        // 설정의 "날씨에 반응하기"와 같은 값을 쓴다. 펫이 없는 첫 실행에는 꺼 둔다.
+        Toggle(isOn: Binding(get: { store.habitat.preferences.weather != false }, set: { on in
+            menuAction(on ? "weather_on" : "weather_off")
+            store.setWeather(on)
+        })) { Label("날씨에 반응하기", systemImage: "cloud.sun") }
+        .disabled(store.current == nil)
+    }
+
+    // 줄 수 없을 때(알, 먹는 중, 숨김 등)는 꺼진 버튼으로 둔다. 메뉴 막대 메뉴에서는 Menu에 건 .disabled가 먹지 않아
+    // 켜진 채로 빈 하위 메뉴가 열렸다(EOLLA-209, Tahoe 26.6.2 VM). 물 주기(Button)는 제대로 꺼졌다.
+    @ViewBuilder private var food: some View {
         let snacks = store.foods(.snack)
         if snacks.isEmpty || !store.canFeed {
-            Button("간식 주기") {}.disabled(true)
+            Button {} label: { Label("간식 주기", systemImage: "fork.knife") }.disabled(true)
         } else {
-            Menu("간식 주기") {
+            Menu {
                 ForEach(snacks) { food in
                     Button(food.localizedName) { menuAction("snack"); store.feed(food.id) }
                 }
+            } label: {
+                Label("간식 주기", systemImage: "fork.knife")
             }
         }
-        Button("물 주기") {
+        Button {
             menuAction("water")
             if let water = store.foods(.drink).first { store.feed(water.id) }
+        } label: {
+            Label("물 주기", systemImage: "drop")
         }.disabled(store.foods(.drink).isEmpty || !store.canFeed)
-        // 날씨 반응을 설정 화면을 열지 않고 바로 켜고 끈다(EOLLA-290). 메뉴 막대 메뉴에서 Toggle은 체크 표시 줄로 보인다.
-        // 설정의 "날씨에 반응하기"와 같은 값을 쓴다. 펫이 없는 첫 실행에는 꺼 둔다.
-        Toggle("날씨에 반응하기", isOn: Binding(get: { store.habitat.preferences.weather != false }, set: { on in
-            menuAction(on ? "weather_on" : "weather_off")
-            store.setWeather(on)
-        }))
-        .disabled(store.current == nil)
-        // 펫 바꾸기는 메뉴 막대에 두지 않고 관리 창의 "내 펫" 화면에서만 한다. 새 알은 관리 창 첫 화면의 알 도착 칸이 알린다(2026-11-17 사용자 결정).
-        Divider()
-        // 피드백 보내기(EOLLA-213). 관리 창을 열고 피드백 화면을 펼친다. 펫이 없는 첫 실행(온보딩)에는 막는다.
-        Button("피드백 보내기") { menuAction("feedback"); AppDelegate.shared?.showFeedback() }
-            .disabled(store.current == nil)
-        Divider()
-        Button("종료") { menuAction("quit"); NSApp.terminate(nil) }.keyboardShortcut("q")
+    }
+
+    // 펫 바꾸기는 메뉴 막대에 두지 않고 관리 창의 "내 펫" 화면에서만 한다. 새 알은 관리 창 첫 화면의 알 도착 칸이 알린다(2026-11-17 사용자 결정).
+    private var hide: some View {
+        Button {
+            menuAction(store.isVisible ? "hide" : "show")
+            store.updatePreferences { $0.visible.toggle() }
+        } label: {
+            Label(store.isVisible ? "잠시 숨기기" : "다시 보이기", systemImage: store.isVisible ? "eye.slash" : "eye")
+        }.disabled(store.current == nil)
     }
 
     // 메뉴 막대에서 무엇을 눌렀는지(사용 통계).
