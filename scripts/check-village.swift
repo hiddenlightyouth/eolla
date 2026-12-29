@@ -203,7 +203,7 @@ struct VillageChecks {
         VillageGlimpse.folder = folder
         // 마을 하나가 수백 MB라 검사마다 치운다.
         // 처음 연 화면을 보는 snap이 맨 앞이다. 그다음부터는 앞의 창에서 있던 자리를 이어받는다.
-        for check in [snap, controls, glimpse, changes, eggs, photo, camera, slopes, sight, walls, tags, house, shelf, gaze, soles, bars, leaps, steps, traps, neighbours, crowds, voyage, veils, sizes, birds, calm, page, outfits, light, lamps] { autoreleasepool { check() } }
+        for check in [snap, controls, glimpse, changes, eggs, photo, meals, camera, slopes, sight, walls, tags, house, shelf, gaze, soles, bars, leaps, steps, traps, neighbours, crowds, voyage, veils, sizes, birds, calm, page, outfits, light, lamps] { autoreleasepool { check() } }
         VillageGlimpse.finish()
         try? FileManager.default.removeItem(at: folder)
         VillageGuide.shared.reset()
@@ -656,6 +656,88 @@ struct VillageChecks {
             check("and rests again", !world.busy)
         }
         print("Checked: the group photo")
+    }
+
+    // MARK: 먹기
+
+    // 어느 쪽을 보고 있었든 음식이 창 안에 다 보이고, 펫은 그쪽으로 돌아서서 먹는다. 전에는 이쪽을 보고 있으면 음식이 창 아래로 잘렸다.
+    @MainActor static func meals() {
+        guard let food = FoodModel.all.max(by: { width($0.node()) < width($1.node()) }) else { check("there is food to try", false); return }
+        for kind in ["corgi", "gecko", "poodle", "persian", "tortoise", "walrus", "sparrow", "eagle"] { autoreleasepool {
+            let record = pet(kind, "펫"), world = open([record])
+            fill(world, 1); run(world, 0.5)
+            guard let hero = actors(world)[record.id] else { check("\(kind) is there to eat", false); return }
+            for size in [SIMD2<Float>(1280, 720), SIMD2(1000, 560), SIMD2(1728, 1080)] {
+                let covers = corners(size)
+                world.tell { $0.size = size; $0.covers = covers }; run(world, 0.8)
+                for step in 0..<8 {
+                    hero.yaw = VillageActor.wrap(Float(step) * .pi / 4)
+                    run(world, 0.1)
+                    let at = hero.at, faced = hero.yaw
+                    world.post(.eat(food.node())); run(world, 1.3)
+                    guard let dish = dish(world) else { check("\(kind) is served", false); continue }
+                    let rect = frame(dish, world, size), window = CGRect(x: 0, y: 0, width: CGFloat(size.x), height: CGFloat(size.y)), note = "\(kind) \(size) \(step) \(rect)"
+                    check("the food is inside the window", window.contains(rect), note)
+                    check("no button covers the food", !covers.contains { $0.intersects(rect) }, note)
+                    let way = dish.simdWorldPosition - hero.at, off = VillageActor.wrap(atan2(way.x, way.z) - hero.yaw)
+                    check("the pet faces its food", abs(off) < 0.25, "\(note) \(off)")
+                    check("the pet stays where it was", simd_distance(hero.at, at) < 3, "\(note) \(hero.at - at)")
+                    // 등지고 먹으면 제 몸에 가린다.
+                    check("the pet does not hide its food", cos(hero.yaw) > -0.5, "\(note) \(hero.yaw)")
+                    // 이미 옆을 보고 있었으면 돌지 않는다.
+                    if step == 2 { check("a pet seen from the side stays that way", abs(VillageActor.wrap(hero.yaw - faced)) < 0.3, "\(note) \(hero.yaw)") }
+                    run(world, 3.2)
+                    check("the food is eaten up", self.dish(world) == nil, note)
+                }
+            }
+        } }
+        // 차린 뒤에 걸어가면 음식은 치워지고 몸이 되돌아가지 않는다.
+        do {
+            let record = pet("corgi", "펫"), world = open([record])
+            fill(world, 1); run(world, 0.5)
+            world.post(.eat(food.node())); run(world, 0.1)
+            world.tell { $0.way = SIMD2(0, -1) }; run(world, 1.4)
+            check("walking off clears the food", dish(world) == nil)
+            world.tell { $0.way = .zero }; run(world, 0.5)
+            check("a pet that walked off keeps its way", abs(VillageActor.wrap(actors(world)[record.id]!.yaw)) < 0.3)
+        }
+        // 움직임을 줄였을 때와, 한쪽이 벽이나 물인 자리에서도 돌아서서 다 먹는다.
+        for (kind, spot, turn, calm) in [("corgi", VillagePlan.spawn, Float(0), true), ("walrus", VillagePlan.spawn, 0, true), ("corgi", SIMD3(0, 24, -100), 0, false), ("corgi", SIMD3(0, 24, -100), 2, false), ("gecko", SIMD3(34, 16, -20), 1, false)] {
+            let record = pet(kind, "펫"), world = open([record], at: spot, turn: turn, calm: calm)
+            fill(world, 1); run(world, 0.5)
+            guard let hero = actors(world)[record.id] else { check("\(kind) is there to eat", false); continue }
+            hero.yaw = turn
+            run(world, 0.1)
+            let at = hero.at, note = "\(kind) \(spot) \(turn) \(calm)"
+            world.post(.eat(food.node())); run(world, 1.3)
+            guard let dish = dish(world) else { check("\(kind) is served anywhere", false, note); continue }
+            let rect = frame(dish, world, SIMD2(Float(Home.size.width), Float(Home.size.height))), way = dish.simdWorldPosition - hero.at
+            check("the food is in sight anywhere", CGRect(origin: .zero, size: Home.size).contains(rect), "\(note) \(rect)")
+            check("the pet faces its food anywhere", abs(VillageActor.wrap(atan2(way.x, way.z) - hero.yaw)) < 0.25 && simd_distance(hero.at, at) < 3, note)
+            run(world, 3.2)
+            check("the food is eaten up anywhere", self.dish(world) == nil, note)
+        }
+        print("Checked: meals")
+    }
+    // 네 모서리의 글과 버튼이 놓이는 자리.
+    static func corners(_ size: SIMD2<Float>) -> [CGRect] {
+        let w = CGFloat(size.x), h = CGFloat(size.y)
+        return [CGRect(x: 40, y: 64, width: 170, height: 116), CGRect(x: w - 523, y: 52, width: 483, height: 40), CGRect(x: 40, y: h - 234, width: 320, height: 186), CGRect(x: w - 272, y: h - 44, width: 232, height: 22)]
+    }
+    @MainActor static func width(_ node: SCNNode) -> CGFloat { let box = node.boundingBox; return max(box.max.x - box.min.x, box.max.z - box.min.z) }
+    @MainActor static func dish(_ world: VillageWorld) -> SCNNode? {
+        guard let box = hidden("dish", of: world, as: Any.self), let meal = Mirror(reflecting: box).children.first?.value else { return nil }
+        return Mirror(reflecting: meal).children.compactMap { $0.value as? SCNNode }.first
+    }
+    // 도형의 여덟 모서리가 화면에 놓이는 네모(왼쪽 위에서 센 pt).
+    @MainActor static func frame(_ node: SCNNode, _ world: VillageWorld, _ size: SIMD2<Float>) -> CGRect {
+        let eye = world.camera.simdPosition, back = world.camera.simdOrientation.inverse, half = tan(Float(world.camera.camera?.fieldOfView ?? 0) * .pi / 360), box = node.boundingBox
+        var rect = CGRect.null
+        for x in [box.min.x, box.max.x] { for y in [box.min.y, box.max.y] { for z in [box.min.z, box.max.z] {
+            let local = back.act(node.simdConvertPosition(SIMD3(Float(x), Float(y), Float(z)), to: nil) - eye), scale = size.y * 0.5 / (max(1, -local.z) * half)
+            rect = rect.union(CGRect(x: CGFloat(size.x * 0.5 + local.x * scale), y: CGFloat(size.y * 0.5 - local.y * scale), width: 0.01, height: 0.01))
+        } } }
+        return rect
     }
 
     // MARK: 저장소에서 마을로

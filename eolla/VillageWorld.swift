@@ -313,7 +313,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         for order in input.orders {
             switch order {
             case .greet(let id): greet(id)
-            case .eat(let node): serve(node)
+            case .eat(let node): serve(node, input)
             case .refuse: refuseUntil = clock + 1.2
             case .wear(let wears, let model): dress(wears, model)
             case .cast(let id, let key, let stance, let cast): arrive(id, key, stance, cast)
@@ -693,24 +693,67 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
     private var dish: (node: SCNNode, at: V3, age: Float, crumbs: Int)?
     private static let dining: Float = 3.7
 
-    private func serve(_ node: SCNNode) {
+    private func serve(_ node: SCNNode, _ input: Inbox) {
         dish?.node.removeFromParentNode()
         dish = nil
         guard let hero, hero.gait != .egg, hero.wet < 0.5 else { return }
         hero.turn(to: .stand)
         idle = 0
-        let out = hero.forward * (hero.snout + 3 * hero.trim), at = V3(hero.at.x + out.x, 0, hero.at.z + out.y), floor = paths.grid.floor(at.x, at.z)
-        // 앞이 낭떠러지나 벽이면 발밑 높이에 둔다.
-        dish = (node, V3(at.x, abs(floor - hero.at.y) < 6 ? floor : hero.at.y, at.z), 0, 0)
-        node.simdOrientation = simd_quatf(angle: hero.yaw, axis: V3(0, 1, 0))
+        let yaw = seating(hero, node, input)
+        dish = (node, ahead(hero, yaw).at, 0, 0)
+        node.simdOrientation = simd_quatf(angle: yaw, axis: V3(0, 1, 0))
         node.simdScale = V3(repeating: 0.01)
         people.addChildNode(node)
+    }
+
+    // 이쪽을 보고 섰을 때의 코앞. 낭떠러지나 벽이면(open이 아니면) 발밑 높이에 둔다.
+    private func ahead(_ hero: VillageActor, _ yaw: Float) -> (at: V3, open: Bool) {
+        let out = V2(sin(yaw), cos(yaw)) * (hero.snout + 3 * hero.trim), x = hero.at.x + out.x, z = hero.at.z + out.y, floor = paths.grid.floor(x, z), open = abs(floor - hero.at.y) < 6
+        return (V3(x, open ? floor : hero.at.y, z), open)
+    }
+
+    // 어느 쪽을 보고 먹을지. 카메라를 보고 있으면 음식이 창 아래로 잘리고, 등지고 있으면 제 몸에 가린다. 음식이 다 보이는 쪽 가운데 가장 덜 돌아서는 쪽을 고른다. 이미 잘 보이면 돌지 않는다.
+    private func seating(_ hero: VillageActor, _ node: SCNNode, _ input: Inbox) -> Float {
+        // 사진을 찍는 동안에는 카메라가 멀리 있어 앞에 놓아도 보인다.
+        guard shoot == nil, stage < 0.05 else { return hero.yaw }
+        let lens = lens(input), box = node.boundingBox, size = 1.4 * hero.scale, window = CGRect(x: 0, y: 0, width: CGFloat(input.size.x), height: CGFloat(input.size.y)).insetBy(dx: 16, dy: 24)
+        // 음식이 화면에 보이는 만큼(1이면 다 보인다).
+        func shown(_ yaw: Float) -> Float {
+            let place = ahead(hero, yaw), turned = simd_quatf(angle: yaw, axis: V3(0, 1, 0))
+            guard place.open, paths.grid.water(place.at.x, place.at.z).map({ $0 > place.at.y + 0.5 }) != true, cos(yaw - turn) > -0.4 else { return 0 }
+            var rect = CGRect.null
+            for x in [box.min.x, box.max.x] { for y in [box.min.y, box.max.y] { for z in [box.min.z, box.max.z] {
+                let spot = lens.spot(place.at + turned.act(V3(Float(x), Float(y), Float(z)) * size))
+                guard spot.depth > 1 else { return 0 }
+                rect = rect.union(CGRect(x: CGFloat(spot.at.x), y: CGFloat(spot.at.y), width: 0.01, height: 0.01))
+            } } }
+            func area(_ part: CGRect) -> CGFloat { part.isNull ? 0 : part.width * part.height }
+            let seen = rect.intersection(window)
+            return Float((area(seen) - input.covers.reduce(0) { $0 + area($1.intersection(seen)) }) / max(0.0001, area(rect)))
+        }
+        var best = (yaw: hero.yaw, score: shown(hero.yaw))
+        for step in 1...12 {
+            for way in [Float(1), -1] {
+                let yaw = VillageActor.wrap(hero.yaw + way * Float(step) * .pi / 12), score = shown(yaw) - 0.01 * Float(step)
+                if score > best.score { best = (yaw, score) }
+            }
+        }
+        return best.yaw
+    }
+
+    // 음식이 있는 쪽. 먹을 만큼 떨어져 있지 않고 발밑에 있으면 없다.
+    private var table: Float? {
+        guard let dish, let hero else { return nil }
+        let way = V2(dish.at.x - hero.at.x, dish.at.z - hero.at.z)
+        return simd_length(way) > hero.snout * 0.6 ? atan2(way.x, way.y) : nil
     }
 
     private func dine(_ dt: Float) {
         guard var meal = dish, let hero else { return }
         meal.age += dt
         let away = simd_length(V2(meal.at.x - hero.at.x, meal.at.z - hero.at.z)) > hero.snout + 13 * max(0.6, hero.trim)
+        // 다 돌아선 뒤에 먹기 시작한다.
+        if hold == 0, shoot == nil, !away, meal.age > 0.5, meal.age - dt < 0.51, let table, abs(VillageActor.wrap(table - hero.yaw)) > 0.2 { meal.age = 0.5 }
         if meal.age > Self.dining || (away && meal.age < Self.dining - 0.3) { meal.age = max(meal.age, Self.dining - 0.3) }
         let t = meal.age, drop = 1 - VillageActor.ease(t / 0.3), chew = t > 0.6 && t < Self.dining - 0.5 && !away
         // 세 번 베어 먹는다.
@@ -830,7 +873,11 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
 
     // 손을 떼면 이따금 둘러보다가 카메라를 돌아보고, 한참 있으면 앉고, 밤이면 잠든다. 잠깐 멈춘 것이면 보던 쪽을 그대로 본다.
     private func rest(_ hero: VillageActor, _ dt: Float) {
-        guard dish == nil else { hero.gaze = dish?.at; return }
+        guard dish == nil else {
+            hero.gaze = dish?.at
+            if let table { hero.face(table, dt: dt, rate: 5, quick: true) }
+            return
+        }
         if hero.stance == .sleep { return }
         let ready = hero.still && hero.wet < 0.5
         if idle > 5, hero.stance == .stand {
