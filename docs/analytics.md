@@ -107,6 +107,7 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `pet_stage_reached` | 꼬마, 어른이 됨 | petParameters |
 | `door_egg_arrived`, `door_egg_taken`, `pet_switched` | 여러 펫 | `egg_species`, `has_room`, `previous_stage`, `raising`. `pet_switched`는 `grown`(다 자란 펫을 데리고 나왔는지)과 `source`(my_pets, chest, village는 마을에서 우클릭해 바꿈, 2.0.0)도 남긴다 |
 | `village_walked` | 관리 창을 연 뒤 마을에서 처음 걸었을 때 한 번(2.0.0, [feature-village.md](feature-village.md)). `home_opened`와 견주어 창을 연 사람이 마을을 돌아다녀 보는지 본다 | petParameters, `pets`(마을에 사는 펫 수) |
+| `village_photo` | 마을의 사진기를 눌러 단체 사진을 부를 때마다(2.0.0, 2026-12-29). 우클릭 메뉴와 VoiceOver 동작으로 불러도 남는다. 사진을 만들거나 보내지 않으므로 누른 것만 남는다 | petParameters, `pets`(마을에 사는 펫 수) |
 | `pet_look_changed` | 어른 펫의 모습을 고름(EOLLA-204) | petParameters(`stage`는 진짜 단계), `look`(baby, little, grown), `out`(나와 있는 펫이었는지) |
 | `pet_reset` | 설정의 재설정(EOLLA-181부터 다 자란 펫과 도감까지 지움. 예전 "재설정하기", "처음부터 다시") | petParameters, `resting`, `grown_pets`, `door_egg` |
 | `pet_fed` | 간식 주기, 물 주기 | petParameters, `food`, `kind`, `reaction`(favorite, normal, full), `fullness`, `hydration`, `craving`, `first_favorite` |

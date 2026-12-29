@@ -21,7 +21,7 @@ These match the Accessibility Nutrition Labels on the App Store. "Common tasks" 
 
 ## VoiceOver
 
-1. The village in the home window and the pet on your desktop are each read as a single button named after your pet. The hint tells you what happens when you press it, such as waking the egg or saying hi. Your other pets walk around the village as scenery, and each of them is read as a card in My Pets.
+1. The village in the home window and the pet on your desktop are each read as a single button named after your pet. The hint tells you what happens when you press it, such as waking the egg or saying hi. Your other pets walk around the village as scenery, and each of them is read as a card in My Pets. The camera in the square is read as a "Group Photo" button, and the village itself has a "Group Photo" action for when the camera is out of view. "Everyone is here" is announced once all your pets have gathered, and pressing the same button again lets them go.
 2. The desktop pet has named actions: say hi (or wake up for an egg) and hide for a while.
 3. When your pet is hungry or thirsty, the thought bubble is read as text, for example "I'm hungry, snack please."
 4. Fullness and water gauges are read as a name and a percentage. The status under the pet's name is read as "Status" followed by each word shown, such as "Sleepy, Hungry".
@@ -53,7 +53,7 @@ Some interactions use the mouse, but each has another way:
 | Drag to look around the village | Press Q or E, and the view turns left or right |
 | Right-click another pet in the village to switch to it | Choose its card in My Pets |
 
-Walking around the village uses W, A, S, D or the arrow keys. It is just for fun too: every task can be done with the buttons.
+Walking around the village uses W, A, S, D or the arrow keys. It is just for fun too, and so is the group photo: every task can be done with the buttons.
 
 ## Contrast and Transparency
 
@@ -62,7 +62,7 @@ Walking around the village uses W, A, S, D or the arrow keys. It is just for fun
 
 ## Motion
 
-When Reduce Motion is on (in System Settings or in the app's Settings), the desktop pet stops wandering, the village stands still until you walk or look around, animations pause or become simple fades, and the purchase fireworks are skipped.
+When Reduce Motion is on (in System Settings or in the app's Settings), the desktop pet stops wandering, the village stands still until you walk or look around, pets appear in place for a group photo instead of running there, animations pause or become simple fades, and the purchase fireworks are skipped.
 
 ## Known Limitations
 
