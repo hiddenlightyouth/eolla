@@ -20,8 +20,8 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         // 주인공 앞에 놓을 음식. 배부르면 고개를 젓는다.
         case eat(SCNNode)
         case refuse
-        // 주인공이 걸칠 것과 그만큼 높아진 키. model은 이 옷을 맞춘 모델이다.
-        case wear([Wear], rise: Float, model: String)
+        // 주인공이 걸칠 것. model은 이 옷을 맞춘 모델이다.
+        case wear([Wear], model: String)
         case cast(UUID, key: String, Stance, VillageCast)
         case route(UUID, [V2]?)
         case paint(VillageScenery.Repaint)
@@ -201,7 +201,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         let body = (hit.isEmpty ? near : hit).min { $0.far < $1.far }
         // 아이템의 이름표는 버튼이라, 앞에 선 펫이 없으면 그 뒤의 것보다 먼저 눌린다.
         if let sign = picks.filter({ $0.item != nil && $0.label.contains(point) }).min(by: { $0.far < $1.far }), body == nil || body?.item != nil || sign.far < body?.far ?? 0 { return sign }
-        return body ?? picks.first { $0.label.contains(point) }
+        return body ?? picks.first { $0.label.insetBy(dx: -4, dy: -3).contains(point) }
     }
 
     // MARK: 한 프레임
@@ -272,7 +272,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         }
         if input.plated != plated {
             plated = input.plated
-            for resident in residents.values { resident.actor.tag.write(resident.folk.name, main: resident.folk.id == current, solid: plated) }
+            for resident in residents.values { resident.actor.tag.write(resident.folk.name, solid: plated) }
         }
         if input.hour != hourOverride { hourOverride = input.hour; lightAge = 99 }
         if input.look != look { weather(input.look) }
@@ -285,7 +285,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
             case .greet(let id): greet(id)
             case .eat(let node): serve(node)
             case .refuse: refuseUntil = clock + 1.2
-            case .wear(let wears, let rise, let model): dress(wears, rise, model)
+            case .wear(let wears, let model): dress(wears, model)
             case .cast(let id, let key, let stance, let cast): arrive(id, key, stance, cast)
             case .route(let id, let route): residents[id]?.mind.receive(route, now: clock)
             case .paint(let paint): if paint.look == look { scenery.swap(paint) }
@@ -335,6 +335,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         scenery.apply(light, toward: toward)
         sky.apply(light, hour: hour)
         nest.shine(light.tint)
+        for resident in residents.values { resident.actor.tag.shine(light.tint) }
         scene.fogColor = VillageLight.color(light.horizon)
         life.set(hour: hour, look: look, calm: calm, light: light)
     }
@@ -409,7 +410,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
             if let resident = residents[folk.id], resident.folk.looksLike(folk) {
                 resident.folk = folk
                 resident.actor.folk = folk
-                resident.actor.tag.write(folk.name, main: folk.id == current, solid: plated)
+                resident.actor.tag.write(folk.name, solid: plated)
                 resident.actor.crack(folk.cracks)
             } else if old[folk.id].map({ $0.looksLike(folk) }) != true {
                 need(folk, .stand)
@@ -459,12 +460,13 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         guard stance == .stand else { return }
         let before = residents[id]?.actor, mine = id == current
         leave(id)
-        let actor = VillageActor(folk, cast: cast, blob: blob, tag: VillageTag(folk.name, main: mine, solid: plated, font: font))
+        let actor = VillageActor(folk, cast: cast, blob: blob, tag: VillageTag(folk.name, solid: plated, font: font))
         actor.wants = { [weak self, weak actor] stance in
             guard let self, let folk = actor?.folk else { return }
             self.need(folk, stance)
         }
         actor.crack(folk.cracks)
+        actor.tag.shine(light.tint)
         let mind = VillageMind(actor)
         residents[id] = Resident(folk, actor, mind, breathAt: clock + Double(id.uuid.7 % 24) / 10)
         order.append(id)
@@ -501,13 +503,11 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         dish = nil
         undress()
         if let before, let resident = residents[before] {
-            resident.actor.tag.write(resident.folk.name, main: false, solid: plated)
             resident.actor.bow = 0
             resident.actor.shake = 0
             resident.mind.resume(clock)
         }
         guard let id, let resident = residents[id] else { return }
-        resident.actor.tag.write(resident.folk.name, main: true, solid: plated)
         resident.actor.happyUntil = clock + 1.4
         resident.actor.gaze = nil
         resident.actor.glance = .zero
@@ -580,17 +580,16 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
 
     // MARK: 걸친 것
 
-    private var wardrobe: (wears: [Wear], rise: Float, model: String) = ([], 0, "")
-    private var rise: Float { wardrobe.model == hero?.folk.modelID ? wardrobe.rise : 0 }
+    private var wardrobe: (wears: [Wear], model: String) = ([], "")
 
-    private func dress(_ wears: [Wear], _ rise: Float, _ model: String) {
+    private func dress(_ wears: [Wear], _ model: String) {
         undress()
-        wardrobe = (wears, rise, model)
+        wardrobe = (wears, model)
         attach()
     }
     private func undress() {
         for wear in wardrobe.wears { wear.node.removeFromParentNode() }
-        wardrobe = ([], 0, "")
+        wardrobe = ([], "")
     }
     // 그 자세의 몸이 있으면 바로 붙이고, 아직 없으면 몸이 올 때 붙인다. 자라서 몸이 바뀌면 새 몸에 맞춘 옷이 올 때까지 기다린다.
     private func attach() {
@@ -1268,24 +1267,32 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
     }
 
     // 이름표를 놓는다. 숨은 펫도 찾을 수 있게 섬 어디에 있든 띄우되, 화면의 글이나 버튼과 겹치거나 먼저 놓은 이름과 겹치면 거둔다. 겹치면 둘 다 읽기 어렵다.
-    // 주인공과 가리킨 펫의 이름은 늘 두고, 그다음은 눈에 보이는 가까운 펫부터 놓는다.
+    // 가리킨 펫의 이름은 늘 두고, 그다음은 눈에 보이는 가까운 펫부터 놓는다. 주인공의 이름은 화면 왼쪽 위에 있어 머리 위에는 띄우지 않는다(사용자 의견, 2026-12-29).
     private func label(_ list: [Resident], _ dt: Float, _ input: Inbox) {
-        func rank(_ resident: Resident) -> Float { resident.actor === hero ? -2 : resident.folk.id == hovered ? -1 : resident.far + (resident.hidden ? 2000 : 0) }
+        func rank(_ resident: Resident) -> Float { resident.folk.id == hovered ? -1 : resident.far + (resident.hidden ? 2000 : 0) }
         let back = facing.inverse, unit = 2 * tan(Self.fov / 2) / max(1, input.size.y)
         // 새 알의 팻말이 먼저다. 이웃의 이름은 그 뒤로 들어가면 거둔다.
         post(input, back: back, unit: unit, dt: dt)
         var taken: [CGRect] = [signed].filter { !$0.isNull }
+        // 앞에 있는 펫의 몸. 이름은 물건에 가리지 않으므로, 그대로 두면 뒤에 있는 이웃의 이름이 앞에 있는 펫의 얼굴에 얹혀 그 펫의 이름처럼 보인다. 끝을 조금 스치는 것은 둔다.
+        let lens = input.size.y * 0.5 / tan(Self.fov / 2)
+        let bodies = list.compactMap { resident -> (id: UUID, depth: Float, rect: CGRect)? in
+            guard resident.visible, !resident.actor.away, let one = outline(resident.actor, back) else { return nil }
+            let size = (one.high - one.low) * lens, rect = CGRect(x: CGFloat(input.size.x * 0.5 + one.low.x * lens), y: CGFloat(input.size.y * 0.5 - one.high.y * lens), width: CGFloat(size.x), height: CGFloat(size.y))
+            return (resident.folk.id, one.depth, rect.insetBy(dx: rect.width * 0.1, dy: rect.height * 0.1))
+        }
         for resident in list.sorted(by: { rank($0) < rank($1) }) {
-            let actor = resident.actor, head = actor.at + V3(0, actor.crown + (actor === hero ? rise * actor.scale : 0) + 3.2 * min(1, actor.trim), 0), marked = resident.folk.id == hovered, kept = marked || actor === hero
-            let rect = resident.visible ? seat(back.act(head - eye), actor.tag.size(simd_length(head - eye), marked: marked), input) : .null
+            let actor = resident.actor, mine = actor === hero, head = actor.at + V3(0, actor.crown + 3.2 * min(1, actor.trim), 0), marked = !mine && resident.folk.id == hovered
+            let rect = resident.visible && !mine ? seat(back.act(head - eye), actor.tag.size(simd_length(head - eye), marked: marked), input) : .null
+            let depth = -back.act(head - eye).z
             // 판끼리 닿기 전에 거두고, 한번 거둔 이름은 넉넉히 떨어진 뒤에 다시 띄워 깜빡이지 않게 한다.
             let room = rect.insetBy(dx: resident.crowded ? -8 : -1, dy: resident.crowded ? -6 : -1)
-            resident.crowded = !kept && taken.contains { $0.intersects(room) }
+            resident.crowded = !marked && (taken.contains { $0.intersects(room) } || bodies.contains { $0.id != resident.folk.id && $0.depth < depth && $0.rect.intersects(room) })
             // 집 안에서는 벽 너머 바깥 펫의 이름을 거둔다.
-            let covered = !kept && (resident.crowded || indoors && !VillageHome.inside(actor.at) || input.covers.contains { $0.intersects(rect) })
+            let covered = mine || !marked && (resident.crowded || indoors && !VillageHome.inside(actor.at) || input.covers.contains { $0.intersects(rect) })
             if !covered, !rect.isNull { taken.append(rect) }
             resident.label = covered ? .null : rect
-            actor.tag.place(at: head, eye: eye, facing: facing, unit: unit, marked: marked, covered: covered, dt: calm ? 0 : dt)
+            actor.tag.place(at: head, eye: eye, facing: facing, unit: unit, marked: marked, hidden: resident.hidden, covered: covered, dt: calm ? 0 : dt)
         }
     }
 

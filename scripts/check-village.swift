@@ -581,7 +581,7 @@ struct VillageChecks {
     // MARK: 마을만 따로
 
     @MainActor static func open(_ pets: [PetRecord], at: SIMD3<Float> = VillagePlan.spawn, turn: Float = 0, zoom: Float = 1, calm: Bool = false) -> VillageWorld {
-        let world = VillageWorld(look: .clear, hour: 11, place: .init(id: pets[0].id, at: at, yaw: turn + .pi, turn: turn, tilt: 0.36, zoom: zoom), font: PetFont.drawn(14))
+        let world = VillageWorld(look: .clear, hour: 11, place: .init(id: pets[0].id, at: at, yaw: turn + .pi, turn: turn, tilt: 0.36, zoom: zoom), font: PetFont.drawn(VillageTag.points))
         world.tell { $0.folks = pets.map { VillageFolk($0) }; $0.current = pets[0].id; $0.calm = calm; $0.size = SIMD2(Float(Home.size.width), Float(Home.size.height)) }
         return world
     }
@@ -1320,7 +1320,7 @@ struct VillageChecks {
         print("Checked: jumping and running fast")
     }
 
-    // 이름은 섬 어디에 있든 보여 숨은 펫도 찾을 수 있고, 그 이름을 눌러 고를 수 있다. 화면의 글과 버튼 뒤로 들어가거나 더 가까운 이름과 겹치면 사라지고, 주인공과 가리킨 펫의 이름은 남는다.
+    // 이름은 섬 어디에 있든 보여 숨은 펫도 찾을 수 있고, 그 이름을 눌러 고를 수 있다. 화면의 글과 버튼 뒤로 들어가거나 더 가까운 이름과 겹치면 사라지고, 가리킨 펫의 이름은 남는다. 주인공의 이름은 띄우지 않는다.
     @MainActor static func tags() {
         let pets = ["corgi", "snow", "mackerel", "gecko", "poodle", "persian", "harp", "forest", "tortoise", "spotted"].map { pet($0, "이름") }, world = open(pets)
         fill(world, pets.count); run(world, 1)
@@ -1328,18 +1328,20 @@ struct VillageChecks {
         func named() -> Set<UUID> { Set(world.picks.filter { !$0.label.isNull }.map(\.id)).intersection(actors(world).filter { !$0.value.tag.node.isHidden }.keys) }
         // 한 바퀴 둘러보면 모두의 이름이 나온다. 집이나 언덕 뒤에 숨어 몸을 누를 수 없는 펫은 이름으로 고른다.
         var found: Set<UUID> = [], veiled: Set<UUID> = [], wrong = 0, touching = 0
+        world.tell { $0.hover = star }
         for _ in 0..<12 {
             world.tell { $0.drag.x += .pi / 6 / 0.0045 }; run(world, 0.7)
             let picks = world.picks, labels = picks.map(\.label).filter { !$0.isNull }
             found.formUnion(named())
-            for pick in picks where pick.rect.isNull {
+            for pick in picks where pick.rect.isNull && !pick.main {
                 veiled.insert(pick.id)
                 let at = CGPoint(x: pick.label.midX, y: pick.label.midY), body = picks.contains { $0.rect.insetBy(dx: -5, dy: -5).contains(at) }
                 if !body, world.pick(at: at)?.id != pick.id { wrong += 1 }
             }
             for (index, a) in labels.enumerated() { for b in labels[(index + 1)...] where a.insetBy(dx: 1, dy: 1).intersects(b.insetBy(dx: 1, dy: 1)) { touching += 1 } }
         }
-        check("every name can be found by looking around", found == Set(pets.map(\.id)), "\(found.count) of \(pets.count)")
+        world.tell { $0.hover = nil }
+        check("every name but the own can be found by looking around", found == Set(pets.dropFirst().map(\.id)), "\(found.count) of \(pets.count - 1), \(found.contains(star) ? "with" : "without") the own")
         check("some pets are hidden and still have a name", !veiled.isEmpty)
         check("a hidden pet is picked by its name", wrong == 0, "\(wrong) misses")
         check("names do not lie on each other", touching == 0, "\(touching)")
@@ -1358,35 +1360,80 @@ struct VillageChecks {
             }
             check("two plates side by side do not touch", close == 0 && both > 4 && both < 36 && last == 39, "\(close) of \(both), last \(last)")
         }
-        // 숨은 이름은 옅게 한 번 더 그려 무엇에도 가리지 않는다. 데리고 있는 펫의 이름은 늘 맨 앞에 있어 따로 그리지 않는다.
-        for (id, actor) in actors(world) {
-            let node = actor.tag.node, ghost = node.childNodes.first
-            // 데리고 있는 펫의 이름도 이웃과 같은 판이다. 금빛 글자와 외곽선은 없다(사용자 의견, 2026-12-29).
+        // 뒤에 있는 이웃의 이름은 앞에 있는 펫의 몸에 얹히지 않는다. 얹히면 앞에 있는 펫의 이름처럼 보인다.
+        if let grid = land(), let hero = actors(world)[star], let near = actors(world)[pets[4].id], let far = actors(world)[pets[3].id] {
+            let turn = world.lastPlace!.turn, ahead = SIMD3<Float>(-sin(turn), 0, -cos(turn)), right = SIMD3<Float>(cos(turn), 0, -sin(turn))
+            func line(_ off: Float) -> (near: CGRect, far: CGRect)? {
+                for _ in 0..<40 {
+                    near.put(hero.at + ahead * 24 + right * 26, yaw: 0, grid: grid); far.put(hero.at + ahead * 34 + right * (26 + off), yaw: 0, grid: grid)
+                    autoreleasepool { world.step(1 / 60) }
+                }
+                guard let front = world.picks.first(where: { $0.id == near.folk.id }), let back = world.picks.first(where: { $0.id == far.folk.id }) else { return nil }
+                return (front.label, back.label)
+            }
+            let over = line(0), beside = line(30)
+            check("a name does not lie on a nearer pet", over?.near.isNull == false && over?.far.isNull == true, "\(String(describing: over))")
+            check("the name is back beside it", beside?.near.isNull == false && beside?.far.isNull == false, "\(String(describing: beside))")
+        }
+        // 이름은 물건에 가려 반만 남지 않고, 숨은 이웃의 것은 통째로 옅은 판으로 바뀐다. 판은 작다.
+        func sheets(_ actor: VillageActor) -> [SCNNode] { actor.tag.node.childNodes.sorted { $0.renderingOrder > $1.renderingOrder } }
+        for actor in actors(world).values {
             check("every name has the same plate", abs(actor.tag.size(50, marked: false).x - actors(world)[star]!.tag.size(50, marked: false).x) < 0.01)
-            check("only the name of the own pet stays in front", node.geometry?.firstMaterial?.readsFromDepthBuffer == (id != star))
-            check("a hidden name shines through", ghost?.isHidden == (id == star) && ghost?.geometry?.firstMaterial?.readsFromDepthBuffer == false && (ghost?.renderingOrder ?? 99) < node.renderingOrder)
+            check("things do not cut a name", sheets(actor).count == 2 && sheets(actor).allSatisfy { $0.geometry?.firstMaterial?.readsFromDepthBuffer == false })
+            check("the names are small", actor.tag.size(50, marked: false).y <= 26 && actor.tag.size(900, marked: false).y >= 21)
+        }
+        // 큰 집 뒤에 세우면 옅어지고 광장에 세우면 또렷해진다. 그 자리에 다른 이름이 있으면 옆으로 옮겨 다시 본다.
+        if let grid = land(), let hero = actors(world)[star], let one = actors(world)[pets[5].id] {
+            hero.put(VillagePlan.spawn, yaw: .pi, grid: grid)
+            world.tell { $0.drag.x += world.lastPlace!.turn / 0.0045 }; run(world, 1.5)
+            func shares(_ z: Float) -> [CGFloat]? {
+                for x in [0, 14, -14, 28, -28, 7, -7] as [Float] {
+                    for _ in 0..<90 { one.put(SIMD3(x, 0, z), yaw: 0, grid: grid); autoreleasepool { world.step(1 / 60) } }
+                    if named().contains(one.folk.id) { return sheets(one).map { $0.isHidden ? 0 : $0.opacity } }
+                }
+                return nil
+            }
+            let away = shares(-178), open = shares(34)
+            check("the name behind the house is faint", away.map { $0[0] < 0.03 && $0[1] > 0.97 } == true, "\(String(describing: away)), turned \(world.lastPlace!.turn)")
+            check("the name in the open is clear", open.map { $0[0] > 0.97 && $0[1] < 0.05 } == true, "\(String(describing: open))")
         }
         world.tell { $0.covers = [CGRect(x: -1e5, y: -1e5, width: 2e5, height: 2e5)] }; run(world, 1)
-        check("names behind the texts are put away", named() == [star], "\(named().count) left")
+        check("names behind the texts are put away", named().isEmpty, "\(named().count) left")
         // 이웃은 저마다 걸어 화면 밖으로 나가기도 한다. 화면에 있는 이웃을 차례로 가리켜 본다.
         var pointed: [String] = []
         for other in pets.map(\.id) where other != star && !pointed.contains("stays") {
             world.tell { $0.hover = other }; run(world, 0.6)
-            pointed.append(named() == [star, other] ? "stays" : "\(named().count)")
+            pointed.append(named() == [other] ? "stays" : "\(named().count)")
         }
         check("the name of the pointed pet stays", pointed.contains("stays"), pointed.joined(separator: " "))
         world.tell { $0.hover = nil; $0.covers = [] }; run(world, 1)
         check("names come back", named().count > 1)
-        // 투명도 줄이기나 대비 증가를 켜면 판이 비치지 않는다. 판의 왼쪽 가운데 점을 본다.
-        func plate(_ actor: VillageActor) -> CGFloat? {
-            guard let any = actor.tag.node.geometry?.firstMaterial?.diffuse.contents, CFGetTypeID(any as CFTypeRef) == CGImage.typeID else { return nil }
-            let image = any as! CGImage
-            return NSBitmapImageRep(cgImage: image).colorAt(x: 12, y: image.height / 2)?.alphaComponent
+        // 다른 펫으로 바꾸면 그 펫의 이름이 사라지고 앞서 데리고 있던 펫의 이름이 나온다.
+        if let grid = land(), let old = actors(world)[star], let next = actors(world)[pets[1].id] {
+            next.put(old.at + SIMD3(0, 0, 16), yaw: .pi, grid: grid)
+            world.tell { $0.current = pets[1].id }
+            var back = false, own = false
+            run(world, 1)
+            for _ in 0..<12 {
+                world.tell { $0.drag.x += .pi / 6 / 0.0045 }; run(world, 0.7)
+                back = back || named().contains(star); own = own || named().contains(pets[1].id)
+            }
+            check("changing the pet swaps the names", back && !own, "the old one \(back), the new one \(own)")
         }
-        let mine = actors(world)[star]!, theirs = actors(world).first { $0.key != star }!.value
-        check("the plates let the village through", (plate(mine) ?? 1) < 0.9 && (plate(theirs) ?? 1) < 0.9, "\(String(describing: plate(mine))), \(String(describing: plate(theirs)))")
+        // 투명도 줄이기나 대비 증가를 켜면 숨은 이웃의 판도 비치지 않는다. 판의 왼쪽 가운데 점을 본다.
+        func plates(_ actor: VillageActor) -> [CGFloat] {
+            sheets(actor).compactMap { sheet in
+                guard let any = sheet.geometry?.firstMaterial?.diffuse.contents, CFGetTypeID(any as CFTypeRef) == CGImage.typeID else { return nil }
+                let image = any as! CGImage
+                return NSBitmapImageRep(cgImage: image).colorAt(x: 16, y: image.height * 2 / 5)?.alphaComponent
+            }
+        }
+        for actor in actors(world).values.prefix(3) {
+            let seen = plates(actor)
+            check("only the plate of a hidden pet lets the village through", seen.count == 2 && seen[0] == 1 && seen[1] > 0.5 && seen[1] < 0.7, "\(seen)")
+        }
         world.tell { $0.plated = true }; run(world, 0.2)
-        check("the plates are solid with less transparency", plate(mine) == 1 && plate(theirs) == 1, "\(String(describing: plate(mine))), \(String(describing: plate(theirs)))")
+        for actor in actors(world).values.prefix(3) { check("the plates are solid with less transparency", plates(actor) == [1, 1], "\(plates(actor))") }
         print("Checked: names")
     }
 
@@ -1403,7 +1450,7 @@ struct VillageChecks {
             if let ready = caster.ready(folk.modelID + "-walk", color: folk.color, rare: false) { made = ready } else { caster.load(folk.modelID + "-walk", color: folk.color, rare: false) { _ in }; spin(0.005) }
         }
         guard let made else { check("\(species) has a walking body", false); return nil }
-        let actor = VillageActor(folk, cast: made, blob: SCNPlane(width: 1, height: 1), tag: VillageTag(folk.name, main: true, font: PetFont.drawn(14)))
+        let actor = VillageActor(folk, cast: made, blob: SCNPlane(width: 1, height: 1), tag: VillageTag(folk.name, font: PetFont.drawn(VillageTag.points)))
         actor.put(SIMD3(at.x, 0, at.y), yaw: yaw, grid: grid)
         return (actor, made)
     }
@@ -1942,7 +1989,7 @@ struct VillageChecks {
         fill(world, 2)
         func dress() {
             guard let base = PetSceneController.model(star.modelID), let made = PetOutfits.node(hat, base: base, size: PetOutfitSize.allCases[0]) else { check("the hat is made", false); return }
-            world.post(.wear([.init(stance: .stand, part: hat.part, node: made.node)], rise: 4, model: star.modelID))
+            world.post(.wear([.init(stance: .stand, part: hat.part, node: made.node)], model: star.modelID))
         }
         func update() { world.tell { $0.folks = [VillageFolk(star)] }; for _ in 0..<90 { spin(0.003); autoreleasepool { world.step(1 / 60) } } }
         dress(); run(world, 0.5)

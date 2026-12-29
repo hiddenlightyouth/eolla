@@ -3,100 +3,129 @@ import CoreText
 import SceneKit
 import simd
 
-// 머리 위에 뜨는 이름표(docs/feature-village.md). 이름을 한 번 그림으로 그려 두고 늘 카메라를 보게 세운다. 집과 나무 뒤에 숨은 이웃의 이름은 옅게 비쳐 보이고, 데리고 있는 펫의 이름은 늘 맨 앞에 또렷하게 보인다.
+// 이웃의 머리 위에 뜨는 이름표(docs/feature-village.md). 화면의 버튼과 새 알의 팻말처럼 납작한 흰 판에 짙은 글자를 담고, 꼬리가 그 펫을 가리킨다.
+// 외곽선을 두른 글자와 짙은 밤색 판은 촌스럽다는 의견을 받아 작은 말풍선으로 바꿨다(사용자 의견, 2026-12-29). 데리고 있는 펫의 이름은 화면 왼쪽 위에 있어 띄우지 않는다.
+// 이름을 그림으로 그려 두고 늘 카메라를 보게 세운다. 집과 나무 뒤에 숨은 이웃의 이름은 옅은 판으로 서서히 바뀐다. 판이 반만 가려져 얼룩지지 않게 물건에는 가리지 않고 그린다.
 nonisolated final class VillageTag: @unchecked Sendable {
     let node = SCNNode()
+    // 눈에 보이는 이웃의 판과 숨은 이웃의 옅은 판. 둘은 크기가 같고 veil만큼 겹쳐 바꾼다.
+    private let clear = VillageTag.sheet(), faint = VillageTag.sheet()
     // 가로가 세로의 몇 배인지.
     private var ratio: Float = 3
-    private var opacity: Float = 0
+    private var opacity: Float = 0, veil: Float = 0
     private let font: CTFont
-    private let material = SCNMaterial()
-    // 같은 이름을 무엇에도 가리지 않게 옅게 한 번 더 그린다. 가리지 않은 데에서는 또렷한 이름이 그 위를 덮고, 가린 데에서는 이것만 남아 펫이 어디 있는지 알려 준다.
-    private let ghost = SCNNode()
-    private let faint = SCNMaterial()
-    private var written: (name: String, main: Bool, solid: Bool)?
+    private var written: (name: String, solid: Bool)?
 
-    // 글꼴은 메인 스레드에서 한 번 만들어 넘긴다. main이면 지금 데리고 있는 펫이다. 모습은 모두 같다.
-    init(_ name: String, main: Bool, solid: Bool = false, font: CTFont) {
+    // 글자의 크기(pt). 글꼴은 메인 스레드에서 한 번 만들어 넘긴다.
+    static let points: CGFloat = 12
+
+    init(_ name: String, solid: Bool = false, font: CTFont) {
         self.font = font
-        for (child, paint) in [(node, material), (ghost, faint)] {
-            let plane = SCNPlane(width: 1, height: 1)
-            paint.lightingModel = .constant
-            paint.diffuse.mipFilter = .linear
-            paint.diffuse.minificationFilter = .linear
-            paint.diffuse.maxAnisotropy = 4
-            paint.isDoubleSided = true
-            paint.writesToDepthBuffer = false
-            paint.blendMode = .alpha
-            plane.firstMaterial = paint
-            child.geometry = plane
-            child.castsShadow = false
-        }
-        faint.readsFromDepthBuffer = false
-        ghost.renderingOrder = 59
-        node.addChildNode(ghost)
+        for child in [clear, faint] { node.addChildNode(child) }
+        clear.renderingOrder = 60
+        faint.renderingOrder = 59
         node.opacity = 0
         node.isHidden = true
-        write(name, main: main, solid: solid)
+        write(name, solid: solid)
     }
 
-    // 이름이나 데리고 다니는 펫이 바뀌면 다시 쓴다. solid면 비치지 않는 판이다(투명도 줄이기, 대비 증가).
-    func write(_ name: String, main: Bool, solid: Bool = false) {
-        if let written, written == (name, main, solid) { return }
-        written = (name, main, solid)
-        // 가리지 않은 이웃의 이름은 비쳐 보이는 판(ghost) 위에 한 번 더 놓인다. 둘을 겹친 짙기가 데리고 있는 펫의 판과 같게 한다.
-        let deep = solid ? 1 : Self.deep, over = main || solid ? deep : 1 - (1 - deep) / (1 - Self.thin)
-        let (image, size) = Self.draw(name, plate: over, ink: 1, font: font)
-        material.diffuse.contents = image
-        if !main { faint.diffuse.contents = Self.draw(name, plate: solid ? 1 : Self.thin, ink: solid ? 1 : 0.88, font: font).0 }
+    private static func sheet() -> SCNNode {
+        let plane = SCNPlane(width: 1, height: 1), paint = SCNMaterial(), child = SCNNode(geometry: plane)
+        paint.lightingModel = .constant
+        paint.diffuse.mipFilter = .linear
+        paint.diffuse.minificationFilter = .linear
+        paint.diffuse.maxAnisotropy = 4
+        paint.isDoubleSided = true
+        paint.readsFromDepthBuffer = false
+        paint.writesToDepthBuffer = false
+        paint.blendMode = .alpha
+        plane.firstMaterial = paint
+        child.castsShadow = false
+        return child
+    }
+
+    // 이름이 바뀌면 다시 쓴다. solid면 숨어도 비치지 않고 테두리가 짙은 판이다(투명도 줄이기, 대비 증가).
+    func write(_ name: String, solid: Bool = false) {
+        if let written, written == (name, solid) { return }
+        written = (name, solid)
+        let (image, size) = Self.draw(name, plate: 1, ink: 1, solid: solid, font: font)
+        clear.geometry?.firstMaterial?.diffuse.contents = image
+        faint.geometry?.firstMaterial?.diffuse.contents = solid ? image : Self.draw(name, plate: Self.thin, ink: 0.92, solid: false, font: font).0
         ratio = Float(size.width / max(1, size.height))
-        // 깃발이나 가로등이 앞을 지나도 내 펫의 이름은 잘리지 않는다.
-        material.readsFromDepthBuffer = !main
-        node.renderingOrder = main ? 61 : 60
-        ghost.isHidden = main
     }
 
-    // 블록 게임의 이름표처럼 글자에 바짝 붙는 반투명한 판에 흰 글자를 얹는다. 검은 네모 대신 마을의 나무와 어울리는 짙은 밤색이고, 네 모서리를 한 칸씩 깎아 블록처럼 보이게 한다(사용자 의견, 2026-12-29).
-    // 외곽선과 그림자는 없다. plate는 판의, ink는 글자의 짙기다.
-    private static func draw(_ name: String, plate: CGFloat, ink: CGFloat, font: CTFont) -> (CGImage?, CGSize) {
-        let scale: CGFloat = 4, limit: CGFloat = 170, side: CGFloat = 7, notch: CGFloat = 2
-        func make(_ text: String) -> CTLine { CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, [kCTFontAttributeName: font, kCTForegroundColorAttributeName: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: ink)] as CFDictionary)) }
+    // 화면의 버튼과 같은 빛을 받는다(VillageLight.tint). 밤에 혼자 눈부시지 않다.
+    func shine(_ tint: SIMD3<Double>) {
+        let color = NSColor(srgbRed: tint.x, green: tint.y, blue: tint.z, alpha: 1)
+        for child in [clear, faint] { child.geometry?.firstMaterial?.multiply.contents = color }
+    }
+
+    // 말풍선 하나를 그린다. 판과 꼬리는 한 덩어리고 그림자는 없다. plate는 판의, ink는 글자의 짙기다. 색은 버튼과 같다(PetPill.ink, deepInk).
+    private static func draw(_ name: String, plate: CGFloat, ink: CGFloat, solid: Bool, font: CTFont) -> (CGImage?, CGSize) {
+        let scale: CGFloat = 4, limit: CGFloat = 146, side: CGFloat = 8, edge: CGFloat = 1
+        func shade(_ hex: UInt32, _ alpha: CGFloat) -> CGColor { CGColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: alpha) }
+        let color = shade(solid ? 0x14110F : 0x332E2B, ink)
+        func make(_ text: String) -> CTLine { CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, [kCTFontAttributeName: font, kCTForegroundColorAttributeName: color] as CFDictionary)) }
         let full = make(name), text = CTLineGetTypographicBounds(full, nil, nil, nil) > limit ? CTLineCreateTruncatedLine(full, limit, .end, make("…")) ?? full : full
-        let size = CGSize(width: ceil(CGFloat(CTLineGetTypographicBounds(text, nil, nil, nil))) + side * 2, height: tall)
+        let wide = CGFloat(CTLineGetTypographicBounds(text, nil, nil, nil))
+        let board = CGRect(x: edge, y: tail + edge, width: max(26, ceil(wide) + side * 2), height: body), size = CGSize(width: board.width + edge * 2, height: tall)
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return (nil, size) }
         context.scaleBy(x: scale, y: scale)
-        context.setFillColor(CGColor(srgbRed: 0.16, green: 0.125, blue: 0.105, alpha: plate))
-        let body = CGRect(origin: .zero, size: size).insetBy(dx: notch, dy: 0), wing = CGSize(width: notch, height: tall - notch * 2)
-        context.fill([body, CGRect(origin: CGPoint(x: 0, y: notch), size: wing), CGRect(origin: CGPoint(x: body.maxX, y: notch), size: wing)])
+        let shape = outline(board)
+        context.addPath(shape)
+        context.setFillColor(shade(0xFFFFFF, plate))
+        context.fillPath()
+        // 눈밭과 구름 앞에서도 끝이 보이게 옅은 테두리를 두른다. 버튼의 테두리와 같다(PetPill).
+        context.addPath(shape)
+        context.setStrokeColor(solid ? shade(0x14110F, 1) : shade(0x1B2A33, 0.12 * plate))
+        context.setLineWidth(solid ? 1 : 0.8)
+        context.strokePath()
         // 한글과 영문 대문자의 가운데가 판의 가운데에 온다.
-        context.textPosition = CGPoint(x: side, y: (tall - CTFontGetCapHeight(font)) / 2)
+        context.textPosition = CGPoint(x: board.midX - wide / 2, y: board.midY - CTFontGetCapHeight(font) / 2)
         CTLineDraw(text, context)
         return (context.makeImage(), size)
     }
-    private static let tall: CGFloat = 23
-    // 판의 짙기와, 가린 데에서 비쳐 보이는 판의 짙기. 새하얀 구름 앞에서도 글자의 대비가 4.5를 넘는다.
-    private static let deep: CGFloat = 0.84, thin: CGFloat = 0.7
 
-    // 화면에 보이는 크기(pt). 가까우면 높이 23, 멀면 16.5다. 가리킨 펫은 조금 크다.
+    // 둥근 판에서 꼬리가 부드럽게 흘러나온다(새 알의 팻말과 같은 모양).
+    private static func outline(_ board: CGRect) -> CGPath {
+        let x = board.midX, y = board.minY, tip = CGMutablePath()
+        tip.move(to: CGPoint(x: x - 5, y: y + 0.5))
+        tip.addLine(to: CGPoint(x: x + 5, y: y + 0.5))
+        tip.addCurve(to: CGPoint(x: x + 1, y: y - tail + 0.8), control1: CGPoint(x: x + 2.8, y: y - 0.3), control2: CGPoint(x: x + 2, y: y - tail + 1.8))
+        tip.addQuadCurve(to: CGPoint(x: x - 1, y: y - tail + 0.8), control: CGPoint(x: x, y: y - tail - 0.2))
+        tip.addCurve(to: CGPoint(x: x - 5, y: y + 0.5), control1: CGPoint(x: x - 2, y: y - tail + 1.8), control2: CGPoint(x: x - 2.8, y: y - 0.3))
+        tip.closeSubpath()
+        return CGPath(roundedRect: board, cornerWidth: 7.5, cornerHeight: 7.5, transform: nil).union(tip)
+    }
+    // 판과 꼬리의 높이, 테두리까지 넣은 그림의 높이.
+    private static let body: CGFloat = 20, tail: CGFloat = 4, tall = body + tail + 2
+    // 숨은 이웃의 판의 짙기. 뒤가 새까맣거나 새하얘도 글자의 대비가 4.5를 넘는다.
+    private static let thin: CGFloat = 0.6
+
+    // 화면에 보이는 크기(pt). 멀수록 조금 작아져 가까운 이름이 먼저 읽힌다. 가리킨 펫은 조금 크다.
     func size(_ far: Float, marked: Bool) -> SIMD2<Float> {
-        let tall = (23 - 6.5 * min(1, max(0, (far - 130) / 280))) * (marked ? 1.14 : 1)
+        let tall = Float(Self.tall) * (1 - 0.16 * min(1, max(0, (far - 130) / 280))) * (marked ? 1.14 : 1)
         return SIMD2(tall * ratio, tall)
     }
 
-    // 머리 위에 놓는다. unit은 카메라에서 한 칸 떨어진 곳에서 화면 1pt가 차지하는 길이다. 섬 끝에 있어도 찾을 수 있게 멀어져도 읽을 만한 크기를 지키고, 멀수록 조금 옅어져 가까운 이름이 먼저 읽힌다.
-    // covered면 화면의 글이나 버튼, 더 가까운 이름의 뒤에 있는 것이라 거둔다.
-    func place(at point: SIMD3<Float>, eye: SIMD3<Float>, facing: simd_quatf, unit: Float, marked: Bool, covered: Bool, dt: Float) {
-        let gap = eye - point, far = simd_length(gap)
-        let goal: Float = far < 14 || covered ? 0 : marked || ghost.isHidden ? 1 : 1 - 0.2 * min(1, max(0, (far - 260) / 340))
-        opacity += (goal - opacity) * (dt == 0 ? 1 : 1 - exp(-dt / 0.12))
-        let hidden = opacity < 0.02
-        if node.isHidden != hidden { node.isHidden = hidden }
-        guard !hidden else { return }
+    // 머리 위에 놓는다. unit은 카메라에서 한 칸 떨어진 곳에서 화면 1pt가 차지하는 길이다. 섬 끝에 있어도 찾을 수 있게 멀어져도 읽을 만한 크기를 지킨다.
+    // hidden이면 집이나 나무 뒤에 있어 옅은 판으로 바꾸고, covered면 화면의 글이나 버튼, 더 가까운 이름의 뒤에 있거나 데리고 있는 펫이라 거둔다.
+    func place(at point: SIMD3<Float>, eye: SIMD3<Float>, facing: simd_quatf, unit: Float, marked: Bool, hidden: Bool, covered: Bool, dt: Float) {
+        let gap = eye - point, far = simd_length(gap), pace = dt == 0 ? 1 : 1 - exp(-dt / 0.12)
+        opacity += ((far < 14 || covered ? 0 : 1) - opacity) * pace
+        let gone = opacity < 0.02
+        // 거두어 둔 이름이 다시 나올 때는 바뀌는 모습을 보이지 않는다.
+        veil += ((hidden && !marked ? 1 : 0) - veil) * (gone || dt == 0 ? 1 : 1 - exp(-dt / 0.2))
+        if node.isHidden != gone { node.isHidden = gone }
+        guard !gone else { return }
         node.opacity = CGFloat(opacity)
+        for (child, share) in [(clear, 1 - veil), (faint, min(1, veil * 1.6))] {
+            child.opacity = CGFloat(share)
+            if child.isHidden != (share < 0.02) { child.isHidden = share < 0.02 }
+        }
         let tall = size(far, marked: marked).y * unit * far
-        // 귀와 모자에 가려지지 않게 카메라 쪽으로 조금 당긴다.
-        node.simdPosition = point + SIMD3(0, tall * 0.5, 0) + gap / max(1, far) * 6
+        node.simdPosition = point + SIMD3(0, tall * 0.5, 0)
         node.simdOrientation = facing
         node.simdScale = SIMD3(tall * ratio, tall, 1)
     }

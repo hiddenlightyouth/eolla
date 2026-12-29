@@ -61,7 +61,7 @@ nonisolated final class VillageNest: @unchecked Sendable {
             child.castsShadow = false
             sign.addChildNode(child)
         }
-        // 이름표(61)와 별(70)보다도 앞에 보인다. 꼬리는 판의 테두리를 덮는다.
+        // 이름표(60)와 별(70)보다도 앞에 보인다. 꼬리는 판의 테두리를 덮는다.
         board.renderingOrder = 80
         tail.renderingOrder = 81
         sign.isHidden = true

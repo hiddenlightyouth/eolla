@@ -82,7 +82,7 @@ final class VillageHost: ObservableObject {
         opening += 1
         let turn = opening, look = VillageLook(store.weather), hour = hour, place = place, shadow = VillageGear.current.shadow, zoom = UserDefaults.standard.object(forKey: Self.zoomKey) as? Double ?? 1
         // 글꼴은 메인 스레드에서 만든다.
-        nonisolated(unsafe) let font = PetFont.drawn(14)
+        nonisolated(unsafe) let font = PetFont.drawn(VillageTag.points)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let world = VillageWorld(look: look, hour: hour, place: place, zoom: Float(zoom), font: font, shadowSize: shadow)
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.built(world, turn) } }
@@ -203,11 +203,10 @@ final class VillageHost: ObservableObject {
         let bare = clothes?.outfits.isEmpty != false
         clothes = next
         if next.outfits.isEmpty, bare { return }
-        var wears: [VillageWorld.Wear] = [], rise: Float = 0
+        var wears: [VillageWorld.Wear] = []
         if let base = PetSceneController.model(next.model) {
             for worn in next.outfits {
                 guard let outfit = PetOutfits.find(worn.item) else { continue }
-                rise = max(rise, Float(PetOutfits.rise(outfit, base: base, size: worn.size)))
                 for (stance, pose) in [(VillageActor.Stance.stand, "-walk"), (.sit, ""), (.sleep, "-sleep")] {
                     guard !PetOutfits.hidden(outfit, pose: base.id + pose), let model = PetSceneController.model(base.id + pose),
                           let made = PetOutfits.node(outfit, base: PetOutfits.fitsPose(outfit, pose: model) ? model : base, size: worn.size) else { continue }
@@ -215,7 +214,7 @@ final class VillageHost: ObservableObject {
                 }
             }
         }
-        world.post(.wear(wears, rise: rise, model: next.model))
+        world.post(.wear(wears, model: next.model))
         onChange?()
     }
 
