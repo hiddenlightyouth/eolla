@@ -33,7 +33,7 @@ This repository is the macOS app. A Windows version is in beta in a separate rep
 ## Screenshots
 
 <p align="center">
-  <img src="docs/images/readme/home-adult.png" alt="Home window showing the village: a grown dog named Mochi stands by the fountain with the other pets around, next to fullness and water gauges and Snack, Water and Hide Pet buttons. My Pets, Items, Collection, Events and Settings are along the top" width="100%" />
+  <img src="docs/images/readme/home-adult.png" alt="Home window showing the village: a grown dog named Mochi stands by the fountain and the campfire with the other pets around, next to fullness and water gauges and Snack, Water and Hide Pet buttons. My Pets, Items, Collection, Events and Settings are along the top" width="100%" />
 </p>
 
 <table>
@@ -46,16 +46,16 @@ This repository is the macOS app. A Windows version is in beta in a separate rep
     <td align="center">Knock knock, time to hatch</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/readme/my-pets.png" alt="My Pets screen: the current pet with Baby, Little and Grown looks to choose from, and two growing pets below" /></td>
-    <td width="50%"><img src="docs/images/readme/items.png" alt="Items screen: a dog wearing a Santa hat and a collar with a bell, next to the items it can wear" /></td>
+    <td width="50%"><img src="docs/images/readme/my-pets.png" alt="My Pets open over the village: the current pet with Baby, Little and Grown looks to choose from, and two growing pets below" /></td>
+    <td width="50%"><img src="docs/images/readme/items.png" alt="Items open over the village: a dog wearing a Santa hat and a collar with a bell, next to the items it can wear" /></td>
   </tr>
   <tr>
     <td align="center">All your pets in one place</td>
     <td align="center">Dress up with items</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/readme/collection.png" alt="Collection screen with two cats already met and silhouettes of species not met yet" /></td>
-    <td width="50%"><img src="docs/images/readme/odds.png" alt="About the Odds screen: regular breeds 97%, special breeds 3%, each color of a breed equally likely, rare golden pattern 5%" /></td>
+    <td width="50%"><img src="docs/images/readme/collection.png" alt="Collection open over the village, with two cats already met and silhouettes of species not met yet" /></td>
+    <td width="50%"><img src="docs/images/readme/odds.png" alt="About the Odds open over the village: regular breeds 97%, special breeds 3%, each color of a breed equally likely, rare golden pattern 5%" /></td>
   </tr>
   <tr>
     <td align="center">Collection of pets you've met</td>
@@ -88,7 +88,7 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 ## Features
 
 1. **Lives on your desktop.** A transparent panel with only the pet on it. Clicks pass through everywhere except the pet itself, so it never gets in the way.
-2. **A village for all your pets.** Open the main window and every pet you have is there, living on a small block island. Walk your pet around with W, A, S, D or the arrow keys, press Space to jump, hold Shift to run, and drag or press Q and E to look around. Step into the big house to find your items on the shelf, and click one to use it right there. Click the camera in the square and everyone runs over to pose for a group photo. The others wander all over the island on their own, and their names show through houses and trees so you can always find them. The sky follows your clock, and rain, snow, heat and cold change the scenery when weather reactions are on.
+2. **A village for all your pets.** Open the main window and every pet you have is there, living on a small block island. Walk your pet around with W, A, S, D or the arrow keys, press Space to jump, hold Shift to run, and drag or press Q and E to look around. Step into the big house to find your items on the shelf, and click one to use it right there. Click the camera in the square and everyone runs over to pose for a group photo. The others wander all over the island on their own, gather around the campfire when it's cold, and their names show through houses and trees so you can always find them. The sky follows your clock, and rain, snow, heat and cold change the scenery when weather reactions are on.
 3. **Reacts to your Mac.** It types on a tiny laptop while you type, gets hot when your Mac heats up, dozes off when you step away or the battery runs low, cheers when you plug in the charger, and hides during screen capture if you want.
 4. **Reacts to the world.** With your permission, it feels the rain, snow and cold through WeatherKit. Only an approximate location is used. You can switch this on or off right from the menu bar.
 5. **Snacks and water.** Fullness and water slowly go down. A thought bubble pops up when it's hungry or thirsty, and each family eats snacks that suit its diet. Care notifications can remind you, and you choose how often in Settings.

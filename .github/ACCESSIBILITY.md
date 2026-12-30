@@ -58,11 +58,11 @@ Walking around the village uses W, A, S, D or the arrow keys. It is just for fun
 ## Contrast and Transparency
 
 1. Text uses three colors with contrast ratios of about 15:1, 9:1 and 7:1 against the app background. Over the bright village, text is white with a dark outline, and pet names and buttons are dark text on white, and all of them keep at least 4.5:1. The name of a pet hidden behind a house or a tree sits on a fainter plate but stays above 4.5:1. With Reduce Transparency or Increase Contrast on, the text sits on solid dark panels, and the names and the buttons turn solid with dark borders.
-2. Screens such as Settings let the desktop show through. If you turn on Reduce Transparency or Increase Contrast in System Settings, they become solid.
+2. Screens such as Settings open on a solid dark panel in front of the village, so text never sits on a moving background. The first-launch screens let the desktop show through. If you turn on Reduce Transparency or Increase Contrast in System Settings, they become solid.
 
 ## Motion
 
-When Reduce Motion is on (in System Settings or in the app's Settings), the desktop pet stops wandering, the village stands still until you walk or look around, pets appear in place for a group photo instead of running there, animations pause or become simple fades, and the purchase fireworks are skipped.
+When Reduce Motion is on (in System Settings or in the app's Settings), the desktop pet stops wandering, the village stands still until you walk or look around, pets appear in place for a group photo instead of running there, outfits change right away without the puff of cloud, animations pause or become simple fades, and the purchase fireworks are skipped.
 
 ## Known Limitations
 
