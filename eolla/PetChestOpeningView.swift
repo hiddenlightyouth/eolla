@@ -2,7 +2,7 @@ import AppKit
 import SceneKit
 import SwiftUI
 
-// 보물상자 여는 연출(EOLLA-295, docs/feature-chests.md). 아이템 화면 전체를 덮는다.
+// 보물상자 여는 연출(EOLLA-295, docs/feature-chests.md). 관리 창 전체를 덮는다(VillageChestLayer).
 // 축구 게임의 카드 팩처럼 두근거리게 연다(사용자 요청, 2026-12-05):
 // 화면에는 상자, 펫, 품종 이름, 버튼만 둔다. 설명 글과 태그는 두지 않는다(사용자 의견, 2026-12-05). 확률은 아이템 칸의 설명 창(PetItemTooltip)에 있다.
 // 1. 준비: 상자만 떠 있다. 상자를 누르거나 Return으로 연다. 왼쪽 위 닫기와 Esc로 닫는다.
@@ -94,7 +94,7 @@ struct PetChestOpeningView: View {
         }
         .foregroundStyle(HabitatStyle.ink)
         .contentShape(Rectangle())
-        // 뒤의 아이템 화면이 눌리지 않게 막는다.
+        // 뒤의 화면이 눌리지 않게 막는다.
         .onTapGesture {}
         .background {
             // Esc: 준비와 공개에서는 닫는다. 여는 중(2.6초쯤)에는 받지 않는다.

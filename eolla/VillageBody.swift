@@ -4,7 +4,7 @@ import simd
 
 // 마을에 사는 펫의 몸(docs/feature-village.md).
 // 바탕화면 펫(PetSceneController)은 한 마리를 앞에서 크게 보는 장면이라 재질과 연출이 많다. 마을은 수십 마리를 한 장면에 그리므로
-// 같은 블록 모델을 색까지 구워 부위마다 도형 하나로 만들고, 재질은 모든 펫이 하나를 같이 쓴다. 새도 마을에서는 날지 않으므로 편 날개는 굽지 않는다.
+// 같은 블록 모델을 색까지 구워 부위마다 도형 하나로 만들고, 재질은 모든 펫이 하나를 같이 쓴다. 편 날개는 날 때 쓰는 선 새의 것만 굽는다.
 
 // 한 마리의 털색. 색 역할마다 선형 색이다. PetTint가 메인 스레드 것이라 미리 풀어 넘긴다.
 nonisolated struct VillageFur: Hashable, Sendable {
@@ -54,8 +54,10 @@ nonisolated final class VillageCast: @unchecked Sendable {
 
     // 고개를 따라다니는 장식. 고개 도형에 바로 합친다.
     private static let trims: Set<String> = ["frill", "dewlap", "beard", "cheek"]
-    // 마을에서 쓰지 않는 부위. 편 날개(wing, tip)도 여기에 든다. 알의 금(crack)만 남긴다.
+    // 마을에서 쓰지 않는 부위. 알의 금(crack)과, 선 새의 편 날개만 남긴다.
     private static let extras: Set<String> = ["eyesDroop", "tongue", "crack", "crack2", "peek", "wingL", "wingR", "tipL", "tipR"]
+    // 편 날개. 날 때만 보이므로 몸의 크기에 넣지 않는다.
+    static let wings: Set<String> = ["wingL", "wingR", "tipL", "tipR"]
 
     init(_ model: VoxelModel, fur: VillageFur, material: SCNMaterial) {
         id = model.id
@@ -63,22 +65,27 @@ nonisolated final class VillageCast: @unchecked Sendable {
         pivots = model.pivots
         buddy = model.buddy
         rig = model.gait == "swagger" ? PetGull.Rig(model) : nil
-        let egg = model.id == "egg"
+        let egg = model.id == "egg", winged = model.id.hasSuffix("-walk")
         func pivot(_ name: String) -> SIMD3<Float> { model.pivots[name].map { SIMD3($0[0], $0[1], $0[2]) } ?? .zero }
         var groups: [String: [VoxelModel.Cell]] = [:]
         for cell in model.cells {
             if cell.part == "badge" { if fur.badge { groups[cell.part, default: []].append(cell) }; continue }
-            if Self.extras.contains(cell.part), !(egg && cell.part.hasPrefix("crack")) { continue }
+            if Self.extras.contains(cell.part), !(egg && cell.part.hasPrefix("crack")), !(winged && Self.wings.contains(cell.part)) { continue }
             groups[Self.trims.contains(cell.part) ? "head" : cell.part, default: []].append(cell)
         }
         for (name, cells) in groups.sorted(by: { $0.key < $1.key }) {
-            let parent: String? = name == "jaw" || name == "eyesClosed" ? "head" : nil
+            let parent: String? = switch name {
+            case "jaw", "eyesClosed": "head"
+            case "tipL": "wingL"
+            case "tipR": "wingR"
+            default: nil
+            }
             let at = pivot(name)
             var shape = Shape()
             shape.add(cells, fur: fur, origin: at)
             parts.append(Part(name: name, parent: parent, position: parent.map { at - pivot($0) } ?? at, geometry: shape.geometry(material)))
         }
-        let shown = groups.filter { !$0.key.hasPrefix("crack") && ($0.key != "eyesClosed" || model.id.hasSuffix("-sleep")) }.flatMap(\.value)
+        let shown = groups.filter { !$0.key.hasPrefix("crack") && !Self.wings.contains($0.key) && ($0.key != "eyesClosed" || model.id.hasSuffix("-sleep")) }.flatMap(\.value)
         var shape = Shape()
         shape.add(shown, fur: fur, origin: .zero)
         whole = shape.geometry(material)
@@ -169,6 +176,8 @@ nonisolated struct VillageCue: Sendable {
     var surge: Float = 0
     // 뛰거나 떨어지는 빠르기. 발이 땅에 있으면 nil이다.
     var leap: Float?
+    // 새의 발이 땅에서 떨어졌으면 그 사정(VillageFlap). 걷거나 헤엄치면 nil이다.
+    var air: VillageFlap.Air?
     // Shift를 누르고 달리는 정도(0에서 1).
     var sprint: Float = 0
     // 물에 뜬 정도(0에서 1).
@@ -210,6 +219,11 @@ nonisolated final class VillageBody: @unchecked Sendable {
     private let kind: String
     private let leg: Float
     private var gull: PetGull?
+    // 여럿이 한꺼번에 같은 짓을 하지 않게 저마다 다르게 시작하는 시각.
+    private let birth: Double
+    // 새의 날개와 날갯짓. 날개가 없으면 nil이다.
+    private let wings: VillageWings?
+    private var flap = VillageFlap()
 
     private var stride: Float = 0
     // 발을 놀릴 빠르기. 제자리에서 돌면 그만큼 놀린다.
@@ -235,22 +249,14 @@ nonisolated final class VillageBody: @unchecked Sendable {
     private var shutUntil: Double = 0
     private var buddyClock = Double.random(in: 0...20)
 
-    init(_ cast: VillageCast, clock: Double = 0, hub: Float? = nil) {
+    init(_ cast: VillageCast, clock: Double = 0, hub: Float? = nil, wings: VillageWings? = nil) {
         self.cast = cast
         self.hub = hub ?? cast.hub
+        birth = clock
+        self.wings = cast.parts.contains { $0.name == "wingL" } ? wings : nil
         let id = cast.id
         kind = String(id.prefix { $0 != "-" })
-        switch cast.step {
-        case "undulate", "lie": gait = .crawl
-        case "swim": gait = .paddle
-        case "hop": gait = .hop
-        case "strut": gait = .strut
-        case "swagger": gait = .gull
-        case "toddle": gait = .toddle
-        case nil: gait = id == "egg" ? .egg : .paws
-        // 나중에 더해질 새는 두 발로 걷는 것으로 다룬다. 날개가 없으면 네 발이다.
-        default: gait = cast.pivots["wingL"] != nil ? .strut : .paws
-        }
+        gait = Self.gait(of: cast)
         leg = max(1, (cast.pivots["legBL"]?[1] ?? 4) - cast.sole)
         root.addChildNode(body)
         for part in cast.parts {
@@ -262,7 +268,7 @@ nonisolated final class VillageBody: @unchecked Sendable {
             pivots[part.name] = part.position
         }
         for part in cast.parts { (part.parent.flatMap { parts[$0] } ?? body).addChildNode(parts[part.name]!) }
-        for name in ["crack", "crack2"] { parts[name]?.isHidden = true }
+        for name in ["crack", "crack2"] + VillageCast.wings { parts[name]?.isHidden = true }
         parts["eyesClosed"]?.isHidden = !id.hasSuffix("-sleep")
         body.simdPosition = gait == .gull ? .zero : SIMD3(-cast.middle, -cast.sole, -self.hub)
         if gait == .gull, let rig = cast.rig { gull = PetGull(rig, clock: clock) }
@@ -270,6 +276,20 @@ nonisolated final class VillageBody: @unchecked Sendable {
         for (index, name) in ["legFL", "legFR", "legBL", "legBR"].enumerated() {
             guard let node = parts[name], let hip = pivots[name] else { continue }
             feet.append(Foot(node: node, hip: hip, out: index % 2 == 1 ? 1 : -1, front: index < 2))
+        }
+    }
+
+    static func gait(of cast: VillageCast) -> Gait {
+        switch cast.step {
+        case "undulate", "lie": .crawl
+        case "swim": .paddle
+        case "hop": .hop
+        case "strut": .strut
+        case "swagger": .gull
+        case "toddle": .toddle
+        case nil: cast.id == "egg" ? .egg : .paws
+        // 나중에 더해질 새는 두 발로 걷는 것으로 다룬다. 날개가 없으면 네 발이다.
+        default: cast.pivots["wingL"] != nil ? .strut : .paws
         }
     }
 
@@ -318,6 +338,7 @@ nonisolated final class VillageBody: @unchecked Sendable {
         for axis in 0..<3 { gaze[axis] = VillageActor.chase(gaze[axis], cue.look[axis], &gazeSpeed[axis], 0.2, dt) }
         blink(cue, now)
         buddy(dt)
+        if let wings { flap.step(cue.air, wings, dt: dt) }
         if cue.asleep, gait != .gull { sleep(now); return }
         switch gait {
         case .paws: cast.id.hasSuffix("-walk") ? walk(cue, now, dt, ground) : sit(cue, now)
@@ -485,7 +506,7 @@ nonisolated final class VillageBody: @unchecked Sendable {
 
     // MARK: 새
 
-    // 참새와 독수리와 올빼미. 콩콩 뛰거나, 느긋하게 걷다가 성큼성큼 달리거나, 뒤뚱거린다. 날개는 접은 채 달릴 때 조금 들기만 한다.
+    // 참새와 독수리와 올빼미. 콩콩 뛰거나, 느긋하게 걷다가 성큼성큼 달리거나, 뒤뚱거린다. 날개는 접은 채 달릴 때 조금 들고, 발이 떨어지면 편다(soar).
     private func bird(_ cue: VillageCue, _ now: Double, _ dt: Float) {
         guard cast.id.hasSuffix("-walk") else {
             sit(cue, now)
@@ -500,6 +521,81 @@ nonisolated final class VillageBody: @unchecked Sendable {
         case .toddle: toddle(cue, t, dt)
         default: strut(cue, t, dt)
         }
+        soar()
+    }
+
+    // 내려앉고 나서 보이지 않게 된 몸(멀거나 화면 밖이거나 다른 자세로 바뀌었다)의 날개를 접어 둔다. 다시 보일 때 땅에 선 채 날개를 접기 시작하지 않는다.
+    func tuck() {
+        guard wings != nil, !flap.folded else { return }
+        flap = VillageFlap()
+        guard let rig = cast.rig, gait == .gull else { soar(tidying: true); return }
+        gull = PetGull(rig, clock: birth)
+        seagull(VillageCue(), 0)
+    }
+
+    // 걷던 자세 위에 나는 자세를 얹는다(PetSceneController.poseAir와 같은 식). 발이 땅에 있을 때는 엉덩이 관절을, 떠 있을 때는 몸 가운데를 축으로 숙이고 든다.
+    // 다리와 몸은 weight만큼만 옮겨 가서 내려앉자마자 걸을 수 있고, 날개는 그 뒤에 천천히 접힌다.
+    private func soar(tidying: Bool = false) {
+        guard wings != nil, tidying || !flap.folded else { return }
+        let p = flap.pose, w = Self.ease(flap.weight), up = flap.up, swing = sin(Float(flap.phase)), rising = cos(Float(flap.phase)), reach = Float(p.reach), pitch = Float(p.pitch)
+        let axis = (pivots["wingL"]?.y ?? 5) * 0.8, crouch = Float(p.crouch) * leg * 0.3 * (1 - up), sizable = min(1.2, (pivots["head"]?.y ?? 10) / 12)
+        // 날개를 내려치면 몸이 조금 솟는다. 날개가 큰 새일수록 크게 출렁인다.
+        let heave = sin(Float(flap.phase) - 0.6) * reach * (0.2 + 0.2 * sizable) * (gait == .strut ? 1.8 : gait == .toddle ? 1.75 : 1) * up
+        // 돌 때는 나아가는 쪽을 축으로 안쪽으로 기운다.
+        let turned = Self.spin(roll, SIMD3(0, 0, 1)) * Self.spin(pitch, SIMD3(1, 0, 0))
+        func hinge(_ point: SIMD3<Float>) -> SIMD3<Float> { point - turned.act(point) }
+        let foot = hinge(pivots["legBL"].map { SIMD3(0, $0.y, $0.z) } ?? .zero), middle = hinge(SIMD3(0, axis, 0))
+        let spot = foot + (middle - foot) * up - SIMD3(0, crouch + heave, 0) + SIMD3(-cast.middle, -cast.sole, -hub)
+        body.simdPosition += (spot - body.simdPosition) * w
+        body.simdOrientation = simd_slerp(body.simdOrientation, turned, w)
+        func blend(_ node: SCNNode, _ angles: SIMD3<Float>) {
+            node.simdOrientation = simd_slerp(node.simdOrientation, Self.spin(angles.x, SIMD3(1, 0, 0)) * Self.spin(angles.y, SIMD3(0, 1, 0)) * Self.spin(angles.z, SIMD3(0, 0, 1)), w)
+        }
+        for (name, side) in [("legBL", Float(-1)), ("legBR", 1)] {
+            guard let node = parts[name], let base = pivots[name] else { continue }
+            blend(node, SIMD3(Float(p.legs) - pitch, 0, side * 0.12 * up))
+            node.simdPosition += (base - node.simdPosition) * w
+            node.simdScale += (SIMD3(1, (leg - crouch) / leg, 1) - node.simdScale) * w
+        }
+        // 꼬리의 너비와 고개의 자리는 걷는 자세가 건드리지 않으므로 여기서 제자리로 돌려놓는다.
+        if let tail = parts["tail"] {
+            blend(tail, SIMD3(Float(p.tail) + swing * reach * 0.06, 0, 0))
+            tail.simdScale = SIMD3(1 + 0.8 * Float(p.fan) * w, 1, 1)
+        }
+        // 몸이 누워도 고개는 앞을 본다.
+        if gait == .toddle { levelHead(SIMD3(gaze.x + bow * 0.5, gaze.y, gaze.z)) } else if let head = parts["head"], let base = pivots["head"] {
+            let nod = -pitch * 0.85 + gaze.x
+            blend(head, SIMD3(nod, gaze.y, gaze.z - roll * 0.6))
+            // 젖힌 몸 위에서 고개를 숙이면 턱이 가슴에 묻힌다. 참새는 그만큼 목을 뺀다.
+            if gait == .hop, let chin = cast.pivots["tongue"] {
+                let out = pivotShift(max(0, nod), 0, chin[2] - base.z)
+                head.simdPosition = base + SIMD3(0, out.x, out.y) * w
+            }
+        }
+        // 날개 끝은 어깨보다 늦게 따라온다. 앞으로 누운 몸을 되돌려 편 날개를 바닥과 나란히 둔다.
+        let open = Float(min(1, max(0, p.open))), level = gait == .strut ? -pitch : gait == .toddle ? -pitch * 0.9 * Self.ease((open - 0.2) / 0.5) : 0
+        for side in [Float(-1), 1] {
+            spread(side, open: open, flap: (Float(p.flap) + reach * swing) * min(1, open / 0.3), bend: (-0.15 - 0.4 * rising) * reach, fold: 0.22 * max(0, rising) * reach, twist: Float(p.twist) + 0.25 * rising * reach, level: level * w)
+        }
+    }
+
+    // 조금만 펼 때는 몸 옆에 접은 날개(arm)를 들고, 더 펴면 깃이 벌어진 편 날개(wing과 손목에서 꺾이는 tip)로 바꾼다(PetSceneController.layWing과 같은 식).
+    private func spread(_ side: Float, open: Float, flap: Float, bend: Float, fold: Float, twist: Float, level: Float) {
+        let name = side < 0 ? "L" : "R"
+        guard let arm = parts["arm" + name], let base = pivots["arm" + name], let wing = parts["wing" + name], let tip = parts["tip" + name] else { return }
+        func turn(_ angle: Float, _ axis: SIMD3<Float>) -> simd_quatf { Self.spin(side * angle, axis) }
+        let x = SIMD3<Float>(1, 0, 0), y = SIMD3<Float>(0, 1, 0), z = SIMD3<Float>(0, 0, 1), out = Self.ease((open - 0.2) / 0.25)
+        for node in [wing, tip] where node.isHidden != (out == 0) { node.isHidden = out == 0 }
+        if arm.isHidden != (out == 1) { arm.isHidden = out == 1 }
+        if out > 0 {
+            let back = 1 - Self.ease((open - 0.2) / 0.8) + fold
+            wing.simdOrientation = Self.spin(level, x) * turn(flap - 1.15 * back, z) * turn(0.35 * back, y) * Self.spin(-twist, x)
+            wing.simdScale = SIMD3(repeating: 0.3 + 0.7 * out)
+            tip.simdOrientation = turn(bend, z) * turn(1.3 * back, y)
+        }
+        arm.simdPosition = base - SIMD3(side * 1.6 * out, 0, 0)
+        arm.simdScale = SIMD3(repeating: 1 - 0.4 * out)
+        if out < 1, open > 0.02 { arm.simdOrientation = turn(flap, z) * turn(-1.1 * open, y) * turn(1.35 * open, z) }
     }
 
     // 참새. 두 발을 모아 콩콩 뛴다. 빨리 갈수록 멀리 뛰고, 디딘 동안에는 발이 땅에 붙어 뒤로 밀려난다.
@@ -597,7 +693,7 @@ nonisolated final class VillageBody: @unchecked Sendable {
         parts[side < 0 ? "armL" : "armR"]?.simdOrientation = Self.spin(side * -1.1 * open, SIMD3(0, 1, 0)) * Self.spin(side * 1.35 * open, SIMD3(0, 0, 1))
     }
 
-    // 갈매기는 온몸의 자세를 PetGull이 만든다. 걸음이 빨라지면 날아오르기 전에 내닫는 자세(Air.run)로 달린다. 발은 뜨지 않고 날개도 펴지 않는다.
+    // 갈매기는 온몸의 자세를 PetGull이 만든다. 걸음이 빨라지면 날아오르기 전에 내닫는 자세(Air.run)로 달리고, 발이 떨어지면 날개를 편다(flap).
     private var sprint = false
     private func seagull(_ cue: VillageCue, _ dt: Float) {
         guard gull != nil, let hip = cast.rig?.hip.y else { return }
@@ -609,7 +705,12 @@ nonisolated final class VillageBody: @unchecked Sendable {
         act.look = SIMD3(gaze.x + bow * 0.5, max(-0.9, min(0.9, gaze.y)), gaze.z)
         let speed = abs(cue.speed)
         sprint = wet < 0.5 && !cue.asleep && speed > (sprint ? 19 : 24)
-        if sprint {
+        if wings != nil, !flap.folded, cue.air != nil || !flap.pose.settled {
+            // 내려앉은 뒤에는 날개를 접으며 바로 달린다.
+            let p = flap.pose
+            act.air = PetGull.Air(pitch: Float(p.pitch), legs: Float(p.legs), tail: Float(p.tail), fan: Float(p.fan), open: Float(p.open), flap: Float(p.flap), beat: Float(p.reach), twist: Float(p.twist), crouch: Float(p.crouch),
+                                  neck: Float(p.neck), run: cue.air == nil && speed > 0.6 ? 1 : Float(p.run), arch: Float(p.arch), phase: Float(flap.phase), up: flap.up, roll: roll, look: act.look)
+        } else if sprint {
             act.air = PetGull.Air(pitch: 0.2, tail: 0.06, open: 0.1, neck: 0.22, run: 1, look: act.look)
             // 그 자세의 발이 땅을 미는 빠르기에 맞춰 박자를 당기거나 늦춘다.
             rate = min(1.5, max(0.7, speed / (hip * 8.9)))

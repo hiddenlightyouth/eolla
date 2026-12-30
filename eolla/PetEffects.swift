@@ -250,6 +250,30 @@ final class PetEffects {
         node.runThenRemove(.group([drift, sway, .sequence([grow, .scale(to: size, duration: 0.08), .wait(duration: 0.63), shrink])]))
     }
 
+    // 옷을 갈아입는 몸을 덮었다가 흩어지는 구름(PetSceneController.change). 마을의 구름(VillageSparks.cloud)과 같은 그림이고, 둥글게 모여 바깥으로 퍼지며 작아진다.
+    // 옅어지게 하면 유리판처럼 보여서 크기로 사라지게 한다. half는 몸의 너비와 높이의 반이고, room은 화면에 보이는 자리다. 바탕화면 펫의 작은 창에서 구름이 네모나게 잘리지 않게 그 안에 머문다.
+    func cloud(at center: SCNVector3, half: CGSize, count: Int, room: CGRect) {
+        let size = (half.width + half.height) * 0.4
+        for index in 0..<count {
+            let far = ((CGFloat(index) + 0.6) / CGFloat(count)).squareRoot(), angle = CGFloat(index) * 2.399963, big = size * (1.02 - 0.26 * far)
+            let node = own(Self.cloudTemplate)
+            let life = 0.42 + 0.05 * Double(index % 5), push = size * (0.6 + 1.5 * far) * life
+            let from = CGPoint(x: center.x + cos(angle) * far * half.width, y: center.y + sin(angle) * far * half.height)
+            func keep(_ x: CGFloat, _ y: CGFloat, _ gap: CGFloat) -> SCNVector3 {
+                SCNVector3(min(max(x, room.minX + gap), room.maxX - gap), min(max(y, room.minY + gap), room.maxY - gap), center.z)
+            }
+            // 다 커졌을 때는 가장자리에서 반 송이 넘게 떨어지고, 작아지면서 조금 더 다가간다.
+            node.position = keep(from.x, from.y, big * 0.58)
+            node.scale = SCNVector3(0.01, 0.01, 0.01)
+            root.addChildNode(node)
+            let drift = SCNAction.move(to: keep(from.x + cos(angle) * push, from.y + sin(angle) * push + size * 0.6 * life, big * 0.42), duration: life)
+            let grow = SCNAction.scale(to: big, duration: life * 0.2), shrink = SCNAction.scale(to: 0.01, duration: life * 0.58)
+            grow.timingMode = .easeOut
+            shrink.timingMode = .easeInEaseOut
+            node.runThenRemove(.group([drift, .sequence([grow, .wait(duration: life * 0.22), shrink])]))
+        }
+    }
+
     var hasThought: Bool { root.childNode(withName: "thought", recursively: false) != nil }
 
     // 배고프거나 목마를 때 머리 위에 뜨는 생각 풍선. 안에 픽셀 그림(item, thoughtIcon)을 담는다.
@@ -467,6 +491,31 @@ final class PetEffects {
         let node = group.flattenedClone()
         node.categoryBitMask = effectMask
         node.renderingOrder = 100
+        return node
+    }()
+
+    // 너비가 1인 구름 한 송이. 아래쪽은 조금 그늘졌다.
+    private static let cloudTemplate: SCNNode = {
+        let light = SCNMaterial(), shade = SCNMaterial()
+        for (material, color) in [(light, NSColor(srgbRed: 1, green: 0.99, blue: 0.96, alpha: 1)), (shade, NSColor(srgbRed: 0.93, green: 0.92, blue: 0.95, alpha: 1))] {
+            material.lightingModel = .constant
+            material.diffuse.contents = color
+            material.readsFromDepthBuffer = false
+            material.writesToDepthBuffer = false
+        }
+        let group = SCNNode(), rows = VillageSparks.puffy, cell = 1 / CGFloat(rows[0].count)
+        for (row, line) in rows.enumerated() {
+            for (column, mark) in line.enumerated() where mark != "." {
+                let box = SCNBox(width: cell, height: cell, length: 0.06, chamferRadius: 0)
+                box.materials = [mark == "+" ? shade : light]
+                let piece = SCNNode(geometry: box)
+                piece.position = SCNVector3((CGFloat(column) - CGFloat(line.count - 1) / 2) * cell, (CGFloat(rows.count - 1) / 2 - CGFloat(row)) * cell, 0)
+                group.addChildNode(piece)
+            }
+        }
+        let node = group.flattenedClone()
+        node.categoryBitMask = effectMask
+        node.renderingOrder = 96
         return node
     }()
 

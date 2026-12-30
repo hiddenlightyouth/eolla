@@ -567,6 +567,8 @@ final class PetSceneController {
     // 원점이 바닥이라 발은 바닥에 붙은 채 커지고 줄어든다. 자세 모델을 바꿔도 이 노드는 그대로라 이어 주기(beginMorph)는 이 노드 좌표에서 잇는다.
     // 맥북은 turn에 붙어 있어 숨쉬기와 폴짝을 따라가지 않는다.
     private let bounce = SCNNode()
+    // 옷을 갈아입으며 한 바퀴 도는 노드(change). 끌어 돌린 각도와 거울상을 주는 turn과 따로 둔다.
+    private let whirl = SCNNode()
     private var body = SCNNode()
     private var parts: [String: SCNNode] = [:]
     // 재질은 장면마다 한 벌만 만들어 모든 자세 모델이 같이 쓴다. 색은 applyPaint가 칠한다.
@@ -777,7 +779,8 @@ final class PetSceneController {
         glow = addLight(.ambient, intensity: 0)
         glow.light?.color = Self.glowColor
         turn.eulerAngles.x = 0.22
-        turn.addChildNode(bounce)
+        whirl.addChildNode(bounce)
+        turn.addChildNode(whirl)
         tumble.addChildNode(turn)
         sway.addChildNode(tumble)
         scene.rootNode.addChildNode(sway)
@@ -1288,6 +1291,7 @@ final class PetSceneController {
             driver = timer
         } else if !on, driving {
             finishMorph()
+            dropWhirl()
             driver?.invalidate()
             driver = nil
             link?.invalidate()
@@ -2824,13 +2828,17 @@ final class PetSceneController {
         applyTilt()
     }
 
+    // 마지막으로 맞춘 무대. 옷은 구름 속에서 조금 늦게 갈아입으므로(change) 입은 뒤에 이 값으로 다시 맞춘다.
+    private var stage: (aspect: CGFloat, fill: CGFloat)?
     func fit(aspect: CGFloat, fill: CGFloat) {
+        stage = (aspect, fill)
         if displayOnly, let fitted, fitted.model == key, fitted.aspect == aspect, fitted.fill == fill { return }
         // 몸에 걸린 연출(부화 뒤 0.6배에서 커지기, 펫 바꾸기의 0.01배, 졸 때 낮아지기, 기울기)은 빼고 제 크기로 잰다.
         // 연출 도중에 재면 작아진 몸에 맞춰 카메라가 다가간 채 그 값을 기억해, 연출이 끝난 뒤 아기와 새 알이 크게 남았다(2026-11-24).
         // 숨쉬기, 웅크림, 폴짝을 주는 노드(bounce)도 같이 뺀다. 졸며 웅크린 몸에 맞추면 깬 뒤 펫이 커 보였다(EOLLA-304).
         let (scale, angles, offset) = (body.scale, body.eulerAngles, body.position)
-        let (rest, restHeight) = (bounce.scale, bounce.position)
+        let (rest, restHeight, whirled) = (bounce.scale, bounce.position, whirl.simdOrientation)
+        whirl.simdOrientation = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
         body.scale = SCNVector3(1, 1, 1)
         body.eulerAngles = SCNVector3Zero
         // 퍼덕이거나 쪼느라 몸을 옮긴 새도 제자리에서 잰다.
@@ -2850,6 +2858,7 @@ final class PetSceneController {
         body.position = offset
         bounce.scale = rest
         bounce.position = restHeight
+        whirl.simdOrientation = whirled
         let height = bounds.maxY - bounds.minY, width = bounds.maxX - bounds.minX
         guard height > 0 else { return }
         let lens = max(height / 2 / fill, width / 2 / 0.85 / aspect, 6)
@@ -3062,10 +3071,50 @@ final class PetSceneController {
     }
     // 되돌리기를 누른 횟수(PetSceneView.spinResets). 바뀔 때마다 한 번 되돌린다.
     var spinResets = 0
-    func dress(_ list: [PetWornOutfit]) {
+    // who는 누구의 어떤 모습이 입는지다. 같은 펫이 그대로 있는 채로 입고 벗은 것이 달라졌으면 갈아입는 연출(change)을 하고,
+    // 펫이나 모습이 바뀌거나 처음 그릴 때, 크기만 고쳤을 때는 바로 입힌다.
+    func dress(_ list: [PetWornOutfit], on who: String, reduced: Bool) {
+        defer { dressed = who }
         guard list != outfits else { return }
+        let now = Set(list.map(\.item)), before = Set(outfits.map(\.item))
         outfits = list
-        dressHead()
+        changing += 1
+        guard dressed == who, now != before, driving || still, !reduced, !scene.isPaused, !silhouette, !key.isEmpty, key != "egg" else { dressHead(); return }
+        change(on: !now.isSubset(of: before))
+    }
+    private var dressed: String?
+
+    // 옷을 갈아입는 연출(사용자 요청, 2026-12-30). 마을의 펫(VillageWorld.change)과 같은 모습이다. 구름이 몸을 덮은 사이에 옷을 바꾸고,
+    // 흩어지면 새 옷을 입고 한 바퀴 돌아 서 있다. 벗을 때는 돌지 않고 구름도 적다. 자거나 들려 있거나 걷거나 날거나 먹거나 일하는 중이면 돌지 않는다.
+    // 아이템 화면의 펫은 프레임 구동 없이 가만히 있으므로(still) 도는 것과 구름을 모두 장면의 동작(SCNAction)으로 한다.
+    private var changing = 0
+    private func change(on: Bool) {
+        boost(1.6)
+        let bounds = worldBounds(), number = changing
+        let high = camera.camera?.orthographicScale ?? 17, aspect = stage?.aspect ?? view.map { $0.bounds.width / max(1, $0.bounds.height) } ?? 1.2
+        effects.cloud(at: SCNVector3((bounds.minX + bounds.maxX) / 2, (bounds.minY + bounds.maxY) / 2, bounds.maxZ), half: CGSize(width: (bounds.maxX - bounds.minX) / 2, height: (bounds.maxY - bounds.minY) / 2), count: on ? 20 : 12,
+                      room: CGRect(x: camera.position.x - high * aspect, y: camera.position.y - high, width: 2 * high * aspect, height: 2 * high))
+        dropWhirl()
+        if on, !keyIsWalk, !keyIsSleep, !aloft, mealID == nil, liveWork == nil, liveMood != .held {
+            let round = SCNAction.rotateBy(x: 0, y: 2 * .pi, z: 0, duration: 0.6)
+            round.timingMode = .easeInEaseOut
+            whirl.runAction(.sequence([.wait(duration: 0.05), round]), forKey: "whirl")
+        }
+        // 노드는 메인 스레드에서만 붙이고 뗀다(EOLLA-325). 그새 또 갈아입었으면 나중 것만 한다.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [weak self] in
+            guard let self, self.changing == number else { return }
+            self.dressHead()
+            if let stage = self.stage { self.fit(aspect: stage.aspect, fill: stage.fill) }
+            guard on, self.driving || self.still, !self.scene.isPaused else { return }
+            self.effects.burst(at: self.anchor(0.8), count: 9, distance: 4...7, size: 0.9, delay: 0.16, inset: self.halfWidth * 0.8)
+        }
+        // 가만히 둔 펫은 프레임 구동이 없어, 연출이 끝나면 여기서 쉬는 박자로 되돌린다.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.7) { [weak self] in self?.refreshFrameRate() }
+    }
+    // 돌던 몸을 바로 세운다. 도는 도중에 장면이 멈추면 그 각도로 굳어 있었다.
+    private func dropWhirl() {
+        whirl.removeAllActions()
+        whirl.simdOrientation = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
     }
 
     // 머리에 붙은 아이템을 모두 떼고 지금 아이템들을 앉은 모델 기준으로 만들어 붙인다. 도감 그림자와 알은 입지 않는다.
@@ -3551,6 +3600,7 @@ final class PetSceneController {
     // 다시 움직일 때까지 그대로 남는다. 관리 창이 뒤에 있을 때 부화하면 알과 아기가 겹친 채 멈춰 보였다(EOLLA-30). 끝난 모습으로 바로 옮긴다.
     private func settleTransitions() {
         effects.clearBursts()
+        dropWhirl()
         let busy = !leaving.isEmpty || body.action(forKey: "arrive") != nil || body.action(forKey: "popIn") != nil
         guard busy else { return }
         for node in leaving { node.removeAllActions(); node.removeFromParentNode() }
@@ -7811,7 +7861,7 @@ struct PetSceneView: NSViewRepresentable {
             context.coordinator.spinResets = spinResets
             context.coordinator.resetSpin()
         }
-        context.coordinator.dress(outfits)
+        context.coordinator.dress(outfits, on: "\(petKey ?? "")|\(modelID)", reduced: reducedMotion)
         context.coordinator.update(modelID: modelID, color: color, mood: mood, reduced: reducedMotion, rare: rare, egg: egg, walking: walking, meal: meal, work: work, petting: petting, craving: craving)
         context.coordinator.updateWeather(weather, reduced: reducedMotion)
         context.coordinator.celebrate(celebration, reduced: reducedMotion)

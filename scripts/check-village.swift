@@ -22,12 +22,12 @@ private func hidden<T>(_ label: String, of object: Any, as type: T.Type = T.self
     return Mirror(reflecting: value).children.first?.value as? T
 }
 
-@MainActor private func pet(_ species: String, _ name: String) -> PetRecord {
+@MainActor private func pet(_ species: String, _ name: String, _ stage: PetStage = .grown) -> PetRecord {
     var pet = PetRecord(species: species)
     pet.family = PetContent.family(of: species)?.id
     pet.color = PetContent.allFamilies.flatMap(\.species).first { $0.id == species }?.colors?.first?.id ?? PetPalette.defaultID
     pet.hatched = true
-    pet.activeSeconds = PetStage.grown.start + 5000
+    pet.activeSeconds = stage.start + 5000
     pet.isRare = false
     pet.name = name
     return pet
@@ -74,6 +74,7 @@ private final class FrontWindow: NSWindow {
 
     var world: VillageWorld! { host.world }
     var view: VillageSCNView! { host.frame?.stage }
+    var keys: VillageKeys! { host.frame?.keys }
     var hero: VillageWorld.Place { world.lastPlace! }
 
     func wait(_ seconds: Double = 40, _ done: () -> Bool) {
@@ -85,6 +86,12 @@ private final class FrontWindow: NSWindow {
         // 모서리가 돌아오는 때처럼 실제 시각을 보는 것도 있어, 직접 옮길 때도 실제 시간만큼 걸리게 한다.
         let start = CACurrentMediaTime()
         for step in 1...max(1, Int((seconds * 60).rounded())) { autoreleasepool { world.step(1 / 60) }; spin(max(0.001, start + Double(step) / 60 - CACurrentMediaTime())) }
+    }
+    // 앞의 창에서 있던 자리를 잊는다. 다음 창은 처음 자리(VillagePlan.spawn)에서 북쪽을 보고 시작한다.
+    static func forget() {
+        VillageGlimpse.finish()
+        VillageHost.shared.memo = nil
+        try? FileManager.default.removeItem(at: VillageGlimpse.folder!)
     }
     // 마을이 다 지어지고 모두 들어올 때까지 기다린다.
     func settle() {
@@ -203,13 +210,17 @@ struct VillageChecks {
         VillageGlimpse.folder = folder
         // 마을 하나가 수백 MB라 검사마다 치운다.
         // 처음 연 화면을 보는 snap이 맨 앞이다. 그다음부터는 앞의 창에서 있던 자리를 이어받는다.
-        for check in [snap, controls, glimpse, changes, eggs, photo, meals, camera, slopes, sight, walls, tags, house, shelf, gaze, soles, bars, leaps, steps, traps, neighbours, crowds, voyage, veils, sizes, birds, calm, page, outfits, light, lamps] { autoreleasepool { check() } }
+        // 이름을 주면 그 검사만 돈다. 서로 기대지 않으므로, 여러 묶음으로 나누어 식별자가 다른 번들에서 한꺼번에 돌릴 수 있다(docs/pet-development.md).
+        let all: [(name: String, run: @MainActor () -> Void)] = [("snap", snap), ("controls", controls), ("glimpse", glimpse), ("changes", changes), ("eggs", eggs), ("photo", photo), ("meals", meals), ("camera", camera), ("slopes", slopes), ("sight", sight), ("walls", walls), ("tags", tags), ("house", house), ("shelf", shelf), ("gaze", gaze), ("soles", soles), ("bars", bars), ("leaps", leaps), ("steps", steps), ("traps", traps), ("neighbours", neighbours), ("homing", homing), ("crowds", crowds), ("fire", fire), ("voyage", voyage), ("veils", veils), ("sizes", sizes), ("birds", birds), ("flight", flight), ("flocks", flocks), ("skies", skies), ("calm", calm), ("panels", panels), ("page", page), ("outfits", outfits), ("dressing", dressing), ("light", light), ("lamps", lamps)]
+        let picked = Set(CommandLine.arguments.dropFirst()), unknown = picked.subtracting(all.map(\.name))
+        precondition(unknown.isEmpty, "모르는 검사: \(unknown.sorted())")
+        for check in all where picked.isEmpty || picked.contains(check.name) { autoreleasepool { check.run() } }
         VillageGlimpse.finish()
         try? FileManager.default.removeItem(at: folder)
         VillageGuide.shared.reset()
         UserDefaults.standard.removeObject(forKey: zoomKey)
         Home.suites.forEach(UserDefaults.standard.removePersistentDomain(forName:))
-        print(failures == 0 ? "Passed: village" : "Failed: \(failures)")
+        print(failures == 0 ? "Passed: village" + (picked.isEmpty ? "" : " (\(picked.sorted().joined(separator: ", ")))") : "Failed: \(failures)")
         exit(failures == 0 ? 0 : 1)
     }
 
@@ -265,11 +276,11 @@ struct VillageChecks {
         for code in [13, 1] as [UInt16] { NSApp.sendEvent(home.key(code, "", down: false)) }
         home.run(0.3)
         // 마을의 것이 아닌 키.
-        for flags in [.command, .control, .option] as [NSEvent.ModifierFlags] { check("shortcuts are left alone", !home.view.key(home.key(13, "w", down: true, flags: flags))) }
-        for code in [15, 53, 36, 48] as [UInt16] { check("other keys are left alone", !home.view.key(home.key(code, "", down: true))) }
+        for flags in [.command, .control, .option] as [NSEvent.ModifierFlags] { check("shortcuts are left alone", !home.keys.key(home.key(13, "w", down: true, flags: flags))) }
+        for code in [15, 53, 36, 48] as [UInt16] { check("other keys are left alone", !home.keys.key(home.key(code, "", down: true))) }
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 100, height: 20))
         home.hosting.addSubview(field); home.window.makeFirstResponder(field)
-        check("typing is left alone", home.window.firstResponder is NSText && !home.view.key(home.key(13, "w", down: true)))
+        check("typing is left alone", home.window.firstResponder is NSText && !home.keys.key(home.key(13, "w", down: true)))
         home.window.makeFirstResponder(nil); field.removeFromSuperview()
         // 키를 뗀 것을 알 수 없는 때에는 놓은 것으로 친다.
         NSApp.sendEvent(home.key(13, "w", down: true)); home.run(0.3)
@@ -297,16 +308,18 @@ struct VillageChecks {
         jumped = rise(2.4)
         NSApp.sendEvent(home.key(49, " ", down: false)); home.run(0.8)
         check("holding space keeps jumping", jumped.hops >= 3, "\(jumped)")
-        for flags in [.command, .control, .option] as [NSEvent.ModifierFlags] { check("shortcuts with space are left alone", !home.view.key(home.key(49, " ", down: true, flags: flags))) }
-        // 같은 자리에서 같은 시간 동안 간 거리를 견준다. 뒤로 갔다가 돌아온다.
+        for flags in [.command, .control, .option] as [NSEvent.ModifierFlags] { check("shortcuts with space are left alone", !home.keys.key(home.key(49, " ", down: true, flags: flags))) }
+        // 빈길에 세워 두고 남쪽으로 갔다가 돌아오며, 같은 시간 동안 간 거리를 견준다. 지나가던 이웃에 걸리면 덜 가므로 더 멀리 간 쪽을 본다.
+        let lane = VillagePaths(VillagePlan()).grid
         func dash(_ flags: NSEvent.ModifierFlags) -> Float {
-            let before = home.hero.at
-            NSApp.sendEvent(home.key(1, "s", down: true, flags: flags)); home.run(0.9)
-            NSApp.sendEvent(home.key(1, "s", down: false, flags: flags)); home.run(0.5)
-            let far = simd_distance(home.hero.at, before)
-            NSApp.sendEvent(home.key(13, "w", down: true)); home.run(0.9)
-            NSApp.sendEvent(home.key(13, "w", down: false)); home.run(0.5)
-            return far
+            if let id = home.store.current?.id { actors(home.world)[id]?.put(SIMD3(-40, 0, 44), yaw: 0, grid: lane) }
+            home.run(0.2)
+            return [(1, "s"), (13, "w")].map { (code: UInt16, letter: String) in
+                let before = home.hero.at
+                NSApp.sendEvent(home.key(code, letter, down: true, flags: flags)); home.run(0.9)
+                NSApp.sendEvent(home.key(code, letter, down: false, flags: flags)); home.run(0.5)
+                return simd_distance(home.hero.at, before)
+            }.max() ?? 0
         }
         let ran = dash([]), sprinted = dash(.shift)
         check("shift runs much faster", sprinted > ran * 1.5 && guide.tried.contains(.run), "\(ran) and \(sprinted)")
@@ -364,14 +377,11 @@ struct VillageChecks {
         let other = home.store.habitat.collection[2]
         home.host.choose(other.id); home.run(1.6)
         check("a neighbour becomes the hero", home.store.current?.id == other.id && home.hero.id == other.id && home.world.residentCount == 7)
-        check("every hint is done", guide.tried.count == VillageGuide.Step.allCases.count, "\(guide.tried)")
+        // 날기는 나는 새를 데리고 있을 때만 알려 준다(skies).
+        check("every hint is done", guide.tried == Set(VillageGuide.Step.allCases).subtracting([.fly, .dive]), "\(guide.tried)")
         check("the new hero walks", simd_length(home.press(13, "w")) > 3)
 
-        // 덮이거나 보이지 않으면 쉰다.
-        home.store.homePage = .settings; spin(0.6)
-        check("a page rests the village", !home.view.isPlaying && !home.view.open)
-        home.store.homePage = nil; spin(0.6)
-        check("closing the page wakes it", home.view.isPlaying)
+        // 보이지 않으면 쉰다.
         home.window.seen = false
         NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: home.window); spin(0.3)
         check("a hidden window rests the village", !home.view.isPlaying)
@@ -433,6 +443,20 @@ struct VillageChecks {
             check("no old picture after \(name)", home.host.glimpse == nil)
             undo()
             home.settle()
+        }
+        // 그림이 보이는 동안 누른 키도 잊지 않는다. 마을이 보이자마자 걷기 시작하고 떼면 멈춘다(사용자 요청, 2026-12-30).
+        if shut() != nil {
+            home.host.open(home.store)
+            let early = home.world == nil
+            NSApp.sendEvent(home.key(13, "w", down: true))
+            home.settle()
+            let from = home.hero.at
+            home.run(0.5)
+            check("a key held before the village is up moves the pet", early && simd_distance(home.hero.at, from) > 5, "\(from) \(home.hero.at)")
+            NSApp.sendEvent(home.key(13, "w", down: false)); home.run(1)
+            let still = home.hero.at
+            home.run(0.4)
+            check("letting go stops the pet", simd_distance(home.hero.at, still) < 0.5, "\(still) \(home.hero.at)")
         }
         // 망가진 파일과 없는 파일은 그냥 넘어간다.
         guard shut() != nil, let file = VillageGlimpse.folder?.appending(path: "last.plist") else { return }
@@ -547,7 +571,8 @@ struct VillageChecks {
             while !shots.list.contains(.ready), gathered < 20 { run(world, 0.1); gathered += 0.1 }
             let minds = minds(world), late = pets.filter { minds[$0.id]?.seated != true }
             check("\(names): together within \(VillagePhoto.patience) seconds", gathered < Double(VillagePhoto.patience) + 0.3 && late.count <= count / 12, "\(gathered) \(late.map(\.species))")
-            run(world, 2.5)
+            // 늦은 펫도 곧 제자리에 앉는다.
+            run(world, late.isEmpty ? 2.5 : 6)
             let folk = actors(world), eye = world.camera.simdPosition, back = world.camera.simdOrientation.inverse
             var bad: [String] = []
             for one in pets {
@@ -624,7 +649,9 @@ struct VillageChecks {
             guard let actor = actors(world)[egg.id] else { check("the egg is there", false); return }
             let home = actor.at
             world.post(.photo); run(world, 9)
-            check("the egg joins", minds(world)[egg.id]?.seated == true && simd_distance(actor.at, home) > 10)
+            // 길은 따로 찾아 오므로, 컴퓨터가 바쁘면 조금 늦게 출발한다.
+            for _ in 0..<40 where minds(world)[egg.id]?.seated != true { run(world, 0.1) }
+            check("the egg joins", minds(world)[egg.id]?.seated == true && simd_distance(actor.at, home) > 10, "\(actor.at) from \(home)")
             world.post(.scatter); run(world, 40)
             check("the egg rolls back home", simd_distance(actor.at, home) < 12, "\(simd_distance(actor.at, home))")
         }
@@ -761,7 +788,7 @@ struct VillageChecks {
         change { store.updatePreferences { $0.reducedMotion = true } }
         check("reduced motion arrives", home.told("calm") == true)
         change { store.updatePreferences { $0.reducedMotion = false } }
-        // 먹이. 다른 화면에서 먹은 것은 다시 차리지 않는다.
+        // 먹이. 다른 화면의 판이 떠 있어도 뒤에서 먹고, 창이 보이지 않는 동안 먹은 것은 다시 차리지 않는다.
         change { store.feed(store.foods(.snack).first!.id) }
         home.run(0.4)
         check("a snack is served", home.served)
@@ -771,12 +798,26 @@ struct VillageChecks {
         if let id = store.meal?.id { store.finishMeal(id) }
         let rest = CACurrentMediaTime()
         while !store.canFeed, CACurrentMediaTime() - rest < 8 { spin(0.05) }
-        change { store.homePage = .items }
+        func seen(_ on: Bool) {
+            home.window.seen = on
+            NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: home.window); spin(0.3)
+        }
+        seen(false)
         change { store.feed(store.foods(.drink).first!.id) }
         let fed = store.meal != nil
-        change { store.homePage = nil }
+        seen(true)
         home.run(0.5)
-        check("a drink taken on another page is not served again", fed && !home.served)
+        check("a drink taken out of sight is not served again", fed && !home.served)
+        if let id = store.meal?.id { store.finishMeal(id) }
+        change { store.homePage = .items }
+        while !store.canFeed, CACurrentMediaTime() - rest < 30 { spin(0.05) }
+        change { store.feed(store.foods(.drink).first!.id) }
+        home.run(0.4)
+        check("a drink taken on a page is served behind it", home.served, "\(String(describing: store.meal))")
+        change { store.homePage = nil }
+        home.run(5)
+        check("the drink is finished", !home.served)
+        if let id = store.meal?.id { store.finishMeal(id) }
         // 알: 금, 깨어날 준비, 깨우기, 아기.
         change { store.habitat.current?.hatched = false; store.habitat.current?.activeSeconds = 1600 }
         check("cracks arrive", (home.folk?.cracks ?? 0) > 0 && home.folk?.modelID == "egg")
@@ -934,8 +975,26 @@ struct VillageChecks {
     // MARK: 등불
 
     // 등불은 모두 그것을 든 물건 곁의 땅 위에 있다. 바다에 묻힌 가로등의 머리만 물 위로 나와 빛나던 적이 있다(사용자 의견, 2026-12-29).
+    // 등이 걸린 높이와 자리. 바깥의 등은 땅 위에, 방 안의 등은 저마다의 벽에 있다.
     @MainActor static func lamps() {
         let plan = VillagePlan(), grid = VillagePaths(plan).grid
+        // 방 안의 등(사용자 요청, 2026-12-30). 벽등은 벽에 붙어 그 벽과 함께 비켜나고, 매단 등은 저 혼자 비켜난다. 늘 켜져 있는 것으로 적혀 있다.
+        let home = VillageHome.center, bulbs = VillageHome.sconces.map { ($0.lamp, UInt8($0.piece.rawValue)) } + [(VillageHome.reading, UInt8(VillageHome.Piece.stand.rawValue)), (VillageHome.pendant, UInt8(VillageHome.Piece.stand.rawValue) + 1)]
+        for (lamp, id) in bulbs {
+            let at = home + lamp.at, parts = plan.things.first { $0.id == id }?.parts.filter { $0.sheet == .glow } ?? []
+            check("a lamp hangs in the room", VillageHome.inside(home + SIMD3(lamp.at.x, 20, lamp.at.z)) && lamp.at.y > VillageHome.deck + 8 && lamp.power > 0 && lamp.reach > 0, "\(lamp)")
+            let shining = parts.contains { part in part.range.contains { index in let vertex = plan.glow.vertices[Int(plan.glow.indices[index])]; return simd_length(vertex.place - at) < 14 && vertex.frame.bend.1 != 0 } }
+            check("the lamp shines and leaves with its wall", shining, "\(lamp) as \(id)")
+        }
+        // 옆벽의 등과 매단 등은 가장 큰 펫의 머리보다 높다.
+        if let ground = land(), let (walrus, _) = walker("walrus", SIMD2(0, 100), yaw: 0, ground) {
+            for lamp in [VillageHome.pendant] + VillageHome.sconces.filter({ $0.piece != .north }).map(\.lamp) { check("no pet bumps into a lamp", lamp.at.y - 4 > VillageHome.deck + walrus.height * 0.95, "\(lamp.at.y) over \(walrus.height)") }
+        }
+        // 나뭇잎 속에서 막힌 새는 위로 솟아 나온다. 방 안의 매단 등을 나뭇잎으로 알면 지붕을 뚫고 나간다.
+        for (x, z) in [(0, 0), (11, 0), (-11, 0), (0, 11), (0, -11)] as [(Float, Float)] {
+            let at = home + SIMD3(VillageHome.pendant.at.x + x, 30, VillageHome.pendant.at.z + z), leaf = VillagePlan.canopy.center
+            check("a hanging lamp is not taken for leaves", !grid.leafy(at.x, at.z, over: at.y) && grid.leafy(leaf.x + x * 2, leaf.z + 30 + z, over: leaf.y - 60), "\(at)")
+        }
         check("there are lamps", plan.halos.count > 8)
         for halo in plan.halos {
             let near = [SIMD2<Float>(0, 0), SIMD2(12, 0), SIMD2(-12, 0), SIMD2(0, 12), SIMD2(0, -12)].map { SIMD2(halo.x, halo.z) + $0 }
@@ -948,14 +1007,24 @@ struct VillageChecks {
 
     // MARK: 마을만 따로
 
-    @MainActor static func open(_ pets: [PetRecord], at: SIMD3<Float> = VillagePlan.spawn, turn: Float = 0, zoom: Float = 1, calm: Bool = false) -> VillageWorld {
-        let world = VillageWorld(look: .clear, hour: 11, place: .init(id: pets[0].id, at: at, yaw: turn + .pi, turn: turn, tilt: 0.36, zoom: zoom), font: PetFont.drawn(VillageTag.points))
-        world.tell { $0.folks = pets.map { VillageFolk($0) }; $0.current = pets[0].id; $0.calm = calm; $0.size = SIMD2(Float(Home.size.width), Float(Home.size.height)) }
+    // place는 지난번에 닫을 때 남긴 자리다.
+    @MainActor static func open(_ pets: [PetRecord], at: SIMD3<Float> = VillagePlan.spawn, turn: Float = 0, zoom: Float = 1, calm: Bool = false, look: VillageLook = .clear, hour: Float = 11, lofty: Bool? = nil, place: VillageWorld.Place? = nil) -> VillageWorld {
+        let world = VillageWorld(look: look, hour: hour, place: place ?? .init(id: pets[0].id, at: at, yaw: turn + .pi, turn: turn, tilt: 0.36, zoom: zoom, lofty: lofty), font: PetFont.drawn(VillageTag.points))
+        world.tell { $0.folks = pets.map { VillageFolk($0) }; $0.current = pets[0].id; $0.calm = calm; $0.look = look; $0.hour = hour; $0.size = SIMD2(Float(Home.size.width), Float(Home.size.height)) }
         return world
     }
     @MainActor static func fill(_ world: VillageWorld, _ count: Int) { for _ in 0..<6000 where !world.ready || world.residentCount < count { spin(0.004); world.step(0) } }
+    // 한 프레임. 이웃의 길은 뒤에서 찾아 답이 돌아온다(VillageWorld.around). 여기서는 시간이 실제보다 빨리 흐르므로 그 답을 기다렸다가 다음 프레임으로 간다. 기다리지 않으면 바쁜 Mac에서는 이웃이 길을 못 받고 한참 서 있는 것으로 보인다.
+    @MainActor static func tick(_ world: VillageWorld) {
+        autoreleasepool { world.step(1 / 60) }
+        if stepped !== world { (stepped, routes) = (world, hidden("routes", of: world)) }
+        guard let routes else { check("the routes are there", false); return }
+        routes.sync {}
+    }
+    @MainActor private static weak var stepped: VillageWorld?
+    @MainActor private static var routes: DispatchQueue?
     @MainActor static func run(_ world: VillageWorld, _ seconds: Double) {
-        for frame in 0..<Int(seconds * 60) { autoreleasepool { world.step(1 / 60) }; if frame % 30 == 0 { spin(0.001) } }
+        for frame in 0..<Int(seconds * 60) { tick(world); if frame % 30 == 0 { spin(0.001) } }
     }
     @MainActor static func actors(_ world: VillageWorld) -> [UUID: VillageActor] {
         guard let residents = Mirror(reflecting: world).children.first(where: { $0.label == "residents" })?.value else { return [:] }
@@ -981,11 +1050,11 @@ struct VillageChecks {
     }
 
     // 화면에서 펫이 놓인 높이(창의 맨 위가 0, 맨 아래가 1): 머리 꼭대기, 몸 가운데, 카메라 쪽 발끝.
-    @MainActor static func seat(_ world: VillageWorld, _ actor: VillageActor) -> (head: Float, middle: Float, feet: Float) {
+    @MainActor static func seat(_ world: VillageWorld, _ actor: VillageActor, sole: Float = 0) -> (head: Float, middle: Float, feet: Float) {
         let eye = world.camera.simdPosition, back = world.camera.simdOrientation.inverse, half = tan(Float(world.camera.camera?.fieldOfView ?? 0) * .pi / 360)
         func down(_ spot: SIMD3<Float>) -> Float { let local = back.act(spot - eye); return 0.5 - 0.5 * local.y / max(1, -local.z) / half }
         let way = simd_normalize(SIMD3(eye.x - actor.at.x, 0, eye.z - actor.at.z))
-        return (down(actor.at + SIMD3(0, actor.height, 0)), down(actor.at + SIMD3(0, actor.height * 0.52, 0)), down(actor.at + way * actor.reach))
+        return (down(actor.at + SIMD3(0, actor.height, 0)), down(actor.at + SIMD3(0, actor.height * 0.52, 0)), down(actor.at + SIMD3(0, sole, 0) + way * actor.reach))
     }
 
     // 데리고 있는 펫은 걷고 달리고 돌고 헤엄쳐도 늘 화면의 같은 자리에 있다. 가로로는 한가운데, 세로로는 위에서 70%쯤이다.
@@ -1000,7 +1069,7 @@ struct VillageChecks {
             for way in [SIMD2<Float>(0, 1), SIMD2(1, 1), SIMD2(1, 0), .zero, SIMD2(-1, 0), SIMD2(0, -1), .zero, SIMD2(0, 1)] {
                 world.tell { $0.way = way }
                 for _ in 0..<70 {
-                    autoreleasepool { world.step(1 / 60) }
+                    tick(world)
                     guard let main = world.picks.first(where: \.main) else { check("\(species) never leaves the screen", false); break }
                     let seat = seat(world, hero)
                     side = max(side, abs(main.rect.midX - Home.size.width / 2))
@@ -1042,7 +1111,7 @@ struct VillageChecks {
                 var eye = world.camera.simdPosition, speed = SIMD3<Float>.zero, high = hero.at.y
                 world.tell { $0.way = SIMD2(0, 1) }
                 for frame in 0..<360 {
-                    autoreleasepool { world.step(1 / 60) }
+                    tick(world)
                     let seat = seat(world, hero), now = world.camera.simdPosition, pace = (now - eye) * 60
                     (seats, feet) = ((min(seats.low, seat.middle), max(seats.high, seat.middle)), max(feet, seat.feet))
                     if frame > 1 { jolt = max(jolt, simd_length(pace - speed)) }
@@ -1065,7 +1134,7 @@ struct VillageChecks {
             guard let hero = actors(world)[baby.id] else { check("the baby is on the hill", false); return }
             world.tell { $0.way = SIMD2(0, -1) }
             for _ in 0..<240 {
-                autoreleasepool { world.step(1 / 60) }
+                tick(world)
                 near = min(near, simd_distance(world.camera.simdPosition, hero.at + SIMD3(0, hero.height * 0.52, 0)))
             }
         } }
@@ -1079,7 +1148,7 @@ struct VillageChecks {
             for frame in 0..<60 * 40 {
                 let pull: Float = frame % 50 < 36 ? 7.2 : 0
                 world.tell { $0.drag += SIMD2(frame < 60 * 20 ? pull : -pull, 0) }
-                autoreleasepool { world.step(1 / 60) }
+                tick(world)
                 let now = world.camera.simdPosition, pace = (now - eye) * 60
                 if frame > 1, simd_length(pace - speed) > jolt { (jolt, spot) = (simd_length(pace - speed), now) }
                 (eye, speed) = (now, pace)
@@ -1151,7 +1220,7 @@ struct VillageChecks {
                     if now != wasIn { (wasIn, visits) = (now, visits + 1) }
                 }
                 world.tell { $0.way = way; if left > 20 { $0.drag += SIMD2(pull, 0) } }
-                autoreleasepool { world.step(1 / 60) }
+                tick(world)
                 if frame % 120 == 0 { spin(0.001) }
                 guard let place = world.lastPlace else { continue }
                 let now = world.camera.simdPosition, pace = (now - eye) * 60
@@ -1301,7 +1370,7 @@ struct VillageChecks {
         for (index, guest) in guests.enumerated() { guest.put(home + SIMD3(Float(index) * 40 - 20, 0, 4), yaw: 0, grid: grid) }
         var left = guests.map { _ in false }
         for _ in 0..<120 * 60 where left.contains(false) {
-            autoreleasepool { world.step(1 / 60) }
+            tick(world)
             for (index, guest) in guests.enumerated() where !VillageHome.covers(guest.at) { left[index] = true }
         }
         check("pets left in the house walk out", !left.contains(false), "\(guests.map(\.at))")
@@ -1368,7 +1437,19 @@ struct VillageChecks {
             var shapes = 0, dull = 0
             box.node.enumerateHierarchy { node, _ in if let material = node.geometry?.firstMaterial, material.lightingModel != .constant { shapes += 1; if node.categoryBitMask != VillageGoods.mask { dull += 1 } } }
             check("the light of the room reaches every item and nothing else does", shapes > 4 && dull == 0, "\(dull) of \(shapes)")
-            check("the laptop is on the desk", box.node.childNodes.contains { simd_distance($0.simdPosition, home + VillageHome.desk) < 0.1 && !$0.isHidden })
+            let laptop = box.node.childNodes.first { simd_distance($0.simdPosition, home + VillageHome.laptop) < 0.1 && !$0.isHidden }
+            check("the laptop is on the desk", laptop != nil)
+            // 맥북과 등은 저마다 책상 위에 떨어져 놓인다. 뚜껑의 끝이 등갓(반 폭 2.9)을 뚫은 적이 있다(2026-12-30).
+            var low = SIMD3<Float>(repeating: 1e5), high = -low
+            laptop?.enumerateHierarchy { node, _ in
+                guard let (a, b) = node.geometry?.boundingBox else { return }
+                for corner in 0..<8 {
+                    let p = SIMD3(Float(corner & 1 == 0 ? a.x : b.x), Float(corner & 2 == 0 ? a.y : b.y), Float(corner & 4 == 0 ? a.z : b.z))
+                    low = simd_min(low, node.simdConvertPosition(p, to: box.node) - home); high = simd_max(high, node.simdConvertPosition(p, to: box.node) - home)
+                }
+            }
+            let desk = VillageHome.desk, lamp = VillageHome.reading.at
+            check("the laptop and the lamp stand apart on the desk", low.x > desk.x - 16 && high.x < lamp.x - 3.9 && lamp.x + 2.9 < desk.x + 16 && low.z > -VillageHome.room.y && high.z < desk.z + 9.8, "\(low) to \(high), the lamp at \(lamp)")
         } else { check("the goods are there", false) }
         press(grid)
         print("Checked: the shelf in the big house")
@@ -1522,7 +1603,7 @@ struct VillageChecks {
         let plan = VillagePlan(), swing = simd_quatf(angle: VillagePlan.bow, axis: SIMD3(0, 1, 0)), home = VillageHome.center
         var seen: [SIMD2<Int>: String] = [:], any = Set<SIMD2<Int>>()
         func scan(_ name: String, _ mesh: VillageMesh, _ place: ((SIMD3<Float>) -> SIMD3<Float>)? = nil) {
-            func look(_ low: SIMD3<Float>, _ high: SIMD3<Float>) {
+            func look(_ low: SIMD3<Float>, _ high: SIMD3<Float>, _ up: Float = 0) {
                 for i in Int((low.x / 4).rounded(.down))...Int((high.x / 4).rounded(.down)) { for k in Int((low.z / 4).rounded(.down))...Int((high.z / 4).rounded(.down)) {
                     let x = Float(i) * 4 + 2, z = Float(k) * 4 + 2, foot = max(grid.floor(x, z), grid.water(x, z) ?? -99)
                     func crosses(_ half: Float) -> Bool { high.x > x - half && low.x < x + half && high.z > z - half && low.z < z + half }
@@ -1694,7 +1775,7 @@ struct VillageChecks {
             var peak: Float = 0, drift: Float = 0, jerk: Float = 0, last = eye, high = CGFloat.infinity
             world.tell { $0.leap = true }
             for _ in 0..<80 {
-                autoreleasepool { world.step(1 / 60) }
+                tick(world)
                 let now = world.camera.simdPosition
                 (peak, drift, jerk) = (max(peak, hero.at.y - from.y), max(drift, abs(now.y - eye.y)), max(jerk, simd_distance(now, last)))
                 last = now
@@ -1709,8 +1790,11 @@ struct VillageChecks {
             world.tell { $0.way = SIMD2(0, 1) }; run(world, 0.6); world.tell { $0.leap = true }; run(world, 0.6)
             world.tell { $0.way = .zero }; run(world, 0.5)
             check("\(species) sits on the bench", grid.solid(hero.at.x, hero.at.z), "\(hero.at)")
-            world.tell { $0.current = other.id }; run(world, 3)
-            check("\(species) comes down once it is a neighbour", !grid.solid(hero.at.x, hero.at.z) && hero.at.y < 18, "\(hero.at)")
+            // 내려온 새는 곧 스스로 날아오를 수도 있어, 땅에 닿은 때를 본다.
+            world.tell { $0.current = other.id }
+            var down = false
+            for _ in 0..<30 where !down { run(world, 0.1); down = !grid.solid(hero.at.x, hero.at.z) && hero.at.y < 18 }
+            check("\(species) comes down once it is a neighbour", down, "\(hero.at)")
         }
         print("Checked: jumping and running fast")
     }
@@ -1721,10 +1805,10 @@ struct VillageChecks {
         fill(world, pets.count); run(world, 1)
         let star = pets[0].id
         func named() -> Set<UUID> { Set(world.picks.filter { !$0.label.isNull }.map(\.id)).intersection(actors(world).filter { !$0.value.tag.node.isHidden }.keys) }
-        // 한 바퀴 둘러보면 모두의 이름이 나온다. 집이나 언덕 뒤에 숨어 몸을 누를 수 없는 펫은 이름으로 고른다.
+        // 둘러보면 모두의 이름이 나온다. 같은 쪽에 겹쳐 선 둘은 가까운 이름만 나오므로, 걸어서 떨어질 때까지 몇 바퀴 본다. 집이나 언덕 뒤에 숨어 몸을 누를 수 없는 펫은 이름으로 고른다.
         var found: Set<UUID> = [], veiled: Set<UUID> = [], wrong = 0, touching = 0
         world.tell { $0.hover = star }
-        for _ in 0..<12 {
+        for _ in 0..<6 where found.count < pets.count - 1 || veiled.isEmpty { for _ in 0..<12 {
             world.tell { $0.drag.x += .pi / 6 / 0.0045 }; run(world, 0.7)
             let picks = world.picks, labels = picks.map(\.label).filter { !$0.isNull }
             found.formUnion(named())
@@ -1734,21 +1818,28 @@ struct VillageChecks {
                 if !body, world.pick(at: at)?.id != pick.id { wrong += 1 }
             }
             for (index, a) in labels.enumerated() { for b in labels[(index + 1)...] where a.insetBy(dx: 1, dy: 1).intersects(b.insetBy(dx: 1, dy: 1)) { touching += 1 } }
-        }
+        } }
         world.tell { $0.hover = nil }
         check("every name but the own can be found by looking around", found == Set(pets.dropFirst().map(\.id)), "\(found.count) of \(pets.count - 1), \(found.contains(star) ? "with" : "without") the own")
         check("some pets are hidden and still have a name", !veiled.isEmpty)
         check("a hidden pet is picked by its name", wrong == 0, "\(wrong) misses")
         check("names do not lie on each other", touching == 0, "\(touching)")
+        // 볼 것만 남기고 나머지 이웃은 카메라 뒤 먼 데에 세워 둔다. 지나가던 이웃의 이름이 끼어들면 무엇을 본 것인지 알 수 없다.
+        func away(_ kept: VillageActor..., grid: VillageGrid) -> () -> Void {
+            let turn = world.lastPlace!.turn, back = SIMD3<Float>(sin(turn), 0, cos(turn)), at = kept[0].at + back * 200, rest = actors(world).values.filter { one in !kept.contains { $0 === one } }
+            return { for (index, one) in rest.enumerated() { one.put(at + SIMD3(back.z, 0, -back.x) * Float(index * 24 - 80), yaw: 0, grid: grid) } }
+        }
         // 둘을 나란히 세우고 조금씩 떼어 놓아, 판이 끝만 스쳐도 하나를 거두는지 본다.
         if let grid = land(), let hero = actors(world)[star], let one = actors(world)[pets[1].id], let two = actors(world)[pets[2].id] {
             hero.put(VillagePlan.spawn, yaw: .pi, grid: grid); run(world, 1)
             let turn = world.lastPlace!.turn, ahead = SIMD3<Float>(-sin(turn), 0, -cos(turn)), right = SIMD3<Float>(cos(turn), 0, -sin(turn))
+            let clear = away(hero, one, two, grid: grid)
             var close = 0, both = 0, last = 0
             for step in 0..<40 {
                 for _ in 0..<16 {
+                    clear()
                     one.put(hero.at + ahead * 30 - right * 26, yaw: 0, grid: grid); two.put(hero.at + ahead * 30 - right * (28 + Float(step) * 0.6), yaw: 0, grid: grid)
-                    autoreleasepool { world.step(1 / 60) }
+                    tick(world)
                 }
                 let labels = [one, two].compactMap { actor in world.picks.first { $0.id == actor.folk.id }?.label }.filter { !$0.isNull }
                 if labels.count == 2 { both += 1; last = step; if labels[0].insetBy(dx: 1, dy: 1).intersects(labels[1].insetBy(dx: 1, dy: 1)) { close += 1 } }
@@ -1758,10 +1849,12 @@ struct VillageChecks {
         // 뒤에 있는 이웃의 이름은 앞에 있는 펫의 몸에 얹히지 않는다. 얹히면 앞에 있는 펫의 이름처럼 보인다.
         if let grid = land(), let hero = actors(world)[star], let near = actors(world)[pets[4].id], let far = actors(world)[pets[3].id] {
             let turn = world.lastPlace!.turn, ahead = SIMD3<Float>(-sin(turn), 0, -cos(turn)), right = SIMD3<Float>(cos(turn), 0, -sin(turn))
+            let clear = away(hero, near, far, grid: grid)
             func line(_ off: Float) -> (near: CGRect, far: CGRect)? {
                 for _ in 0..<40 {
+                    clear()
                     near.put(hero.at + ahead * 24 + right * 26, yaw: 0, grid: grid); far.put(hero.at + ahead * 34 + right * (26 + off), yaw: 0, grid: grid)
-                    autoreleasepool { world.step(1 / 60) }
+                    tick(world)
                 }
                 guard let front = world.picks.first(where: { $0.id == near.folk.id }), let back = world.picks.first(where: { $0.id == far.folk.id }) else { return nil }
                 return (front.label, back.label)
@@ -1777,13 +1870,14 @@ struct VillageChecks {
             check("things do not cut a name", sheets(actor).count == 2 && sheets(actor).allSatisfy { $0.geometry?.firstMaterial?.readsFromDepthBuffer == false })
             check("the names are small", actor.tag.size(50, marked: false).y <= 26 && actor.tag.size(900, marked: false).y >= 21)
         }
-        // 큰 집 뒤에 세우면 옅어지고 광장에 세우면 또렷해진다. 그 자리에 다른 이름이 있으면 옆으로 옮겨 다시 본다.
+        // 큰 집 뒤에 세우면 옅어지고 광장에 세우면 또렷해진다. 그 자리에 가로등 같은 것이 있으면 옆으로 옮겨 다시 본다.
         if let grid = land(), let hero = actors(world)[star], let one = actors(world)[pets[5].id] {
             hero.put(VillagePlan.spawn, yaw: .pi, grid: grid)
             world.tell { $0.drag.x += world.lastPlace!.turn / 0.0045 }; run(world, 1.5)
+            let clear = away(hero, one, grid: grid)
             func shares(_ z: Float) -> [CGFloat]? {
                 for x in [0, 14, -14, 28, -28, 7, -7] as [Float] {
-                    for _ in 0..<90 { one.put(SIMD3(x, 0, z), yaw: 0, grid: grid); autoreleasepool { world.step(1 / 60) } }
+                    for _ in 0..<90 { clear(); one.put(SIMD3(x, 0, z), yaw: 0, grid: grid); tick(world) }
                     if named().contains(one.folk.id) { return sheets(one).map { $0.isHidden ? 0 : $0.opacity } }
                 }
                 return nil
@@ -1791,6 +1885,11 @@ struct VillageChecks {
             let away = shares(-178), open = shares(34)
             check("the name behind the house is faint", away.map { $0[0] < 0.03 && $0[1] > 0.97 } == true, "\(String(describing: away)), turned \(world.lastPlace!.turn)")
             check("the name in the open is clear", open.map { $0[0] > 0.97 && $0[1] < 0.05 } == true, "\(String(describing: open))")
+        }
+        // 세워 두었던 이웃을 도로 앞에 흩어 놓는다.
+        if let grid = land(), let hero = actors(world)[star] {
+            let turn = world.lastPlace!.turn, ahead = SIMD3<Float>(-sin(turn), 0, -cos(turn)), right = SIMD3<Float>(cos(turn), 0, -sin(turn))
+            for (index, other) in actors(world).values.filter({ $0 !== hero }).enumerated() { other.put(hero.at + ahead * Float(40 + index % 3 * 30) + right * Float(index * 22 - 88), yaw: 0, grid: grid) }
         }
         world.tell { $0.covers = [CGRect(x: -1e5, y: -1e5, width: 2e5, height: 2e5)] }; run(world, 1)
         check("names behind the texts are put away", named().isEmpty, "\(named().count) left")
@@ -1802,7 +1901,9 @@ struct VillageChecks {
         }
         check("the name of the pointed pet stays", pointed.contains("stays"), pointed.joined(separator: " "))
         world.tell { $0.hover = nil; $0.covers = [] }; run(world, 1)
-        check("names come back", named().count > 1)
+        var back = named().count
+        for _ in 0..<12 where back < 2 { world.tell { $0.drag.x += .pi / 6 / 0.0045 }; run(world, 0.7); back = named().count }
+        check("names come back", back > 1, "\(back)")
         // 다른 펫으로 바꾸면 그 펫의 이름이 사라지고 앞서 데리고 있던 펫의 이름이 나온다.
         if let grid = land(), let old = actors(world)[star], let next = actors(world)[pets[1].id] {
             next.put(old.at + SIMD3(0, 0, 16), yaw: .pi, grid: grid)
@@ -1833,13 +1934,14 @@ struct VillageChecks {
     }
 
     // 마을의 땅과, 그 위에 혼자 세운 펫. 마을 없이 걸음만 본다.
-    @MainActor static func land() -> VillageGrid? {
+    @MainActor static func land() -> VillageGrid? { trails()?.grid }
+    @MainActor static func trails() -> VillagePaths? {
         guard let paths: VillagePaths = hidden("paths", of: open([pet("corgi", "주인공")])) else { check("the paths are there", false); return nil }
-        return paths.grid
+        return paths
     }
     @MainActor static let caster = VillageCaster()
-    @MainActor static func walker(_ species: String, _ at: SIMD2<Float>, yaw: Float, _ grid: VillageGrid) -> (VillageActor, VillageCast)? {
-        let folk = VillageFolk(pet(species, species))
+    @MainActor static func walker(_ species: String, _ at: SIMD2<Float>, yaw: Float, _ grid: VillageGrid, stage: PetStage = .grown) -> (VillageActor, VillageCast)? {
+        let folk = VillageFolk(pet(species, species, stage))
         var made: VillageCast?
         for _ in 0..<2000 where made == nil {
             if let ready = caster.ready(folk.modelID + "-walk", color: folk.color, rare: false) { made = ready } else { caster.load(folk.modelID + "-walk", color: folk.color, rare: false) { _ in }; spin(0.005) }
@@ -1995,6 +2097,29 @@ struct VillageChecks {
                 check("a pet slips out of a blocked cell", !inside(actor), "\(actor.at) from \(x), \(z)")
             }
         }
+        // 기둥의 모서리가 두 어깨 사이에 들어와도 이웃은 조금 물러나서 돌아간다. 사진을 찍으러 오던 물범이 사진기의 다리에 걸려 3초 넘게 서 있던 적이 있다.
+        let stand = VillagePhoto.stand, post = SIMD2(floor(stand.x / 4), floor(stand.z / 4))
+        var low = SIMD2<Float>(repeating: .infinity), high = SIMD2<Float>(repeating: -.infinity)
+        for i in -3...3 { for k in -3...3 {
+            let cell = (post + SIMD2(Float(i), Float(k))) * 4
+            if grid.solid(cell.x + 2, cell.y + 2) { (low, high) = (simd_min(low, cell), simd_max(high, cell + 4)) }
+        } }
+        check("the camera stands on a small spot", high.x - low.x < 9 && high.y - low.y < 9, "\(low) to \(high)")
+        for species in ["harp", "corgi", "owl", "gecko"] {
+            guard let (actor, _) = walker(species, SIMD2(6, 100), yaw: 0, grid) else { continue }
+            for corner in [low, SIMD2(low.x, high.y), SIMD2(high.x, low.y), high] {
+                let way = simd_normalize((low + high) / 2 - corner), from = corner - way * 0.02, goal = corner + way * 34
+                actor.put(SIMD3(from.x, 0, from.y), yaw: atan2(way.x, way.y), grid: grid)
+                (actor.at.x, actor.at.z) = (from.x, from.y)
+                var frames = 0, gap = goal - from
+                while frames < 60 * 6, simd_length(gap) > 8 {
+                    actor.move(simd_normalize(gap), 50, swim: 50, dt: 1 / 60, grid: grid, quick: false)
+                    gap = goal - SIMD2(actor.at.x, actor.at.z)
+                    frames += 1
+                }
+                check("\(species) comes free of a post between its shoulders", frames < 60 * 4, "from \(from), now \(actor.at) after \(frames) frames")
+            }
+        }
         print("Checked: nowhere to get trapped")
     }
 
@@ -2005,18 +2130,19 @@ struct VillageChecks {
         fill(world, pets.count)
         guard let paths: VillagePaths = hidden("paths", of: world) else { check("the paths are there", false); return }
         let grid = paths.grid, list = actors(world).filter { $0.key != pets[0].id }.values
-        var last = list.map(\.at), walked: Float = 0, froze = 0, buried = 0, going = 0
+        var last = list.map(\.at), walked: Float = 0, froze = 0, buried = 0, held = list.map { _ in 0 }, longest = 0, going = 0
         // 가장 가까운 이웃까지의 거리의 합, 넷 넘게 뭉친 때, 저마다 돌아다닌 네모.
         var apart: Float = 0, bunched = 0, looks = 0, low = last, high = last
         for frame in 0..<60 * 90 {
-            autoreleasepool { world.step(1 / 60) }
+            tick(world)
             if frame % 6 == 0 { spin(0.001) }
             for (index, actor) in list.enumerated() {
                 let gone = simd_length(SIMD2(actor.at.x - last[index].x, actor.at.z - last[index].z))
                 walked += gone
                 if actor.speed > 5 { going += 1; if gone * 60 < 0.5 { froze += 1 } }
                 let tip = actor.at + SIMD3(actor.forward.x, 0, actor.forward.y) * (actor.snout - 3)
-                if grid.solid(tip.x, tip.z), actor.at.y < grid.top(tip.x, tip.z) - 1 { buried += 1 }
+                held[index] = grid.solid(tip.x, tip.z) && actor.at.y < grid.top(tip.x, tip.z) - 1 ? held[index] + 1 : 0
+                (buried, longest) = (buried + min(1, held[index]), max(longest, held[index]))
                 last[index] = actor.at
                 (low[index], high[index]) = (simd_min(low[index], actor.at), simd_max(high[index], actor.at))
             }
@@ -2034,8 +2160,175 @@ struct VillageChecks {
         let roamed = zip(low, high).map { simd_length(SIMD2($1.x - $0.x, $1.z - $0.z)) }
         check("everyone roams far", roamed.filter { $0 > 150 }.count >= list.count - 2, "\(roamed.map { Int($0) })")
         check("neighbours do not stutter", Float(froze) < Float(going) * 0.004, "\(froze) of \(going) frames")
-        check("neighbours keep their heads out of the walls", buried < 60, "\(buried) frames")
+        // 모퉁이를 돌다가 잠깐 스치는 것은 괜찮고, 묻은 채로 서 있으면 안 된다.
+        check("neighbours keep their heads out of the walls", longest < 60 && buried < 200, "\(longest) frames at a time, \(buried) in all")
         print("Checked: neighbours")
+    }
+
+    // 걸어서 갈 수 있는 모든 자리. 네 칸마다 하나씩이다. 몸의 다섯 자리로 한 칸씩 넓혀 가며, 뛰어내리고 헤엄쳐서 가는 데도 든다.
+    static func reachable(_ grid: VillageGrid) -> [SIMD2<Float>] {
+        let half = 352, side = half * 2 + 1
+        func foot(_ p: SIMD2<Float>) -> Float { max(grid.floor(p.x, p.y), (grid.water(p.x, p.y) ?? -99) - 4) }
+        func stops(_ p: SIMD2<Float>, _ foot: Float) -> Bool { grid.solid(p.x, p.y) ? foot < grid.top(p.x, p.y) - 1 : grid.floor(p.x, p.y) - foot > 8.7 }
+        var seen = [Bool](repeating: false, count: side * side), queue = [SIMD2<Int>(6, 100)], cells: [SIMD2<Int>: SIMD2<Float>] = [:]
+        seen[(100 + half) * side + 6 + half] = true
+        while let at = queue.popLast() {
+            let from = SIMD2<Float>(Float(at.x), Float(at.y)), high = foot(from), cell = SIMD2(Int((from.x / 4).rounded(.down)), Int((from.y / 4).rounded(.down)))
+            if !grid.solid(from.x, from.y), cells[cell].map({ ($0.y, $0.x) > (from.y, from.x) }) ?? true { cells[cell] = from }
+            for step in [SIMD2<Int>(1, 0), SIMD2(-1, 0), SIMD2(0, 1), SIMD2(0, -1)] {
+                let next = at &+ step, p = SIMD2<Float>(Float(next.x), Float(next.y)), index = (next.y + half) * side + next.x + half
+                guard simd_length(p) < 351, !seen[index], !VillageActor.probes.contains(where: { stops(p + $0, high) && !stops(from + $0, high) }) else { continue }
+                seen[index] = true
+                queue.append(next)
+            }
+        }
+        return cells.sorted { ($0.key.x, $0.key.y) < ($1.key.x, $1.key.y) }.map(\.value)
+    }
+
+    // 이웃은 섬 어디에 서 있어도 마을로 돌아온다. 낭떠러지 아래 모래톱이나 턱과 턱 사이에 서면 길을 찾지 못하거나, 첫 마디를 건너뛰다 턱에 걸려 그대로 서 있던 적이 있다.
+    @MainActor static func homing() {
+        guard let paths = trails() else { return }
+        let plan = VillagePlan(), grid = paths.grid, hearth = VillageHearth(fire: plan.fire, stools: plan.stools), home = SIMD2(VillagePlan.spawn.x, VillagePlan.spawn.z)
+        let cells = reachable(grid)
+        check("most of the island can be walked", cells.count > 18000, "\(cells.count) cells")
+        final class Tally: @unchecked Sendable { let lock = NSLock(); var lost: [SIMD2<Float>] = [] }
+        let tally = Tally(), some = stride(from: 0, to: cells.count, by: 3).map { cells[$0] }
+        DispatchQueue.concurrentPerform(iterations: some.count) { index in
+            guard paths.way(from: some[index], to: home, swims: false, whim: index, room: 4) == nil else { return }
+            tally.lock.withLock { tally.lost.append(some[index]) }
+        }
+        check("every place has a way home", tally.lost.isEmpty, "\(tally.lost.count) of \(some.count): \(tally.lost.prefix(5))")
+        // 실제로 갇혔던 자리. 턱에 바짝 붙어 있어 소수점 아래까지 맞춰 놓는다.
+        let tight: [SIMD2<Float>] = [SIMD2(-178, -267.6), SIMD2(40, -199.6), SIMD2(-144.0005, -276.0006), SIMD2(-232, -224), SIMD2(-228.0009, -232.0002), SIMD2(-224.0003, -235.6), SIMD2(-231.6002, -225.5251), SIMD2(-99.7385, -276.0002), SIMD2(-172.00005, -268.0002), SIMD2(120.0001, -220.0002), SIMD2(156, -224.0003), SIMD2(-220, -56.000004)]
+        for species in ["corgi", "nureong", "cheese", "gecko", "forest"] {
+            guard let (actor, _) = walker(species, SIMD2(6, 100), yaw: 0, grid) else { continue }
+            var held: [SIMD2<Float>] = []
+            for (index, spot) in (tight + stride(from: 0, to: cells.count, by: 173).map { cells[$0] }).enumerated() {
+                actor.put(SIMD3(spot.x, 0, spot.y), yaw: Float(index % 7), grid: grid)
+                (actor.at.x, actor.at.z) = (spot.x, spot.y)
+                let mind = VillageMind(actor)
+                mind.resume(0)
+                // 추운 날이라 불가로 간다. 눈밭에서 노는 개도 있으므로, 불가까지 오지 않아도 그 자리를 멀리 벗어나면 된다. 몸이 겨우 지나는 틈에서는 여러 번 만에 나오기도 해서 5분까지 본다.
+                var asked: (from: SIMD2<Float>, to: SIMD2<Float>, swims: Bool)?, free = false
+                for frame in 1...60 * 300 where !free {
+                    let now = Double(frame) / 60
+                    if let one = asked { asked = nil; mind.receive(paths.way(from: one.from, to: one.to, swims: one.swims, whim: index, room: actor.girth), now: now) }
+                    mind.tick(VillageMind.Around(now: now, dt: 1 / 60, night: false, look: .cold, hearth: hearth, hero: nil, center: home, eye: SIMD3(6, 60, 200), wide: 0.6, others: [], apart: 90, paths: paths) { _, from, to, swims in asked = (from, to, swims) })
+                    free = mind.act == .warm || simd_length(SIMD2(actor.at.x, actor.at.z) - spot) > 60
+                }
+                if !free { held.append(spot) }
+            }
+            check("\(species) walks home from anywhere", held.isEmpty, "\(held.count) stay: \(held.prefix(6))")
+        }
+        // 연못의 가장 깊은 물가. 물에 깊이 잠기는 고양이와 바닥을 딛고 선 개도 도마뱀과 똑같이 올라선다.
+        for species in ["gecko", "cheese", "nureong"] {
+            guard let (actor, _) = walker(species, SIMD2(6, 100), yaw: 0, grid) else { continue }
+            actor.put(SIMD3(-220, 0, -58), yaw: -1.1, grid: grid)
+            (actor.at.x, actor.at.z) = (-220, -56.000004)
+            for _ in 0..<60 * 3 { actor.move(SIMD2(-0.894, 0.447), actor.pace.walk, swim: actor.pace.swim, dt: 1 / 60, grid: grid, quick: false) }
+            check("\(species) climbs out of the pond", actor.at.x < -230 && actor.at.y > 15, "\(actor.at)")
+        }
+        print("Checked: a way home from \(cells.count) places")
+    }
+
+    // 추운 날에는 종마다 제 버릇대로 모닥불에 모인다. 도마뱀과 땅거북은 다 오고 물범은 오지 않는다. 자리는 겹치지 않고, 불을 보고 앉고, 광장에서 불꽃이 보이게 한쪽을 비운다(사용자 요청, 2026-12-30).
+    @MainActor static func fire() {
+        let plan = VillagePlan(), hearth = VillageHearth(fire: plan.fire, stools: plan.stools), grid = VillagePaths(plan).grid
+        check("the campfire is beside the square", simd_length(hearth.center - SIMD2(VillagePlan.fountain.x, VillagePlan.fountain.z)) < 100, "\(hearth.center)")
+        for stool in hearth.stools { check("a stump can be sat on", grid.solid(stool.x, stool.z) && abs(grid.top(stool.x, stool.z) - stool.y) < 0.1, "\(stool)") }
+        let kinds = ["corgi", "cheese", "russianblue", "persian", "gecko", "frilled", "tortoise", "sparrow", "sparrow", "owl", "eagle", "seagull", "poodle", "chowchow", "harp", "spotted"]
+        // 창을 연 처음 모습. 여러 번 열어 본다.
+        var came: [String: Int] = [:], seats = 0
+        for (look, hour) in [(VillageLook.snow, Float(11)), (.cold, 15), (.cold, 23.5), (.snow, 2)] {
+            var pets = kinds.map { pet($0, $0) }
+            var egg = pet("snow", "알")
+            egg.hatched = false; egg.activeSeconds = 100
+            pets.append(egg)
+            let world = open(pets, look: look, hour: hour)
+            fill(world, pets.count)
+            // 처음부터 불가에 있던 펫만 본다. 곁에 서 있다가 막 걸어온 펫은 아직 앉는 중일 수 있다.
+            let seated = Set(minds(world).filter { $0.value.act == .warm }.keys)
+            // 앉은 모델은 뒤에서 실려 온다. 여기서는 시간이 실제보다 빨리 흐르므로 바쁜 Mac에서는 다 실릴 때까지 천천히 돌린다.
+            for _ in 0..<1200 where actors(world).contains(where: { seated.contains($0.key) && $0.value.stance == .stand }) { spin(0.004); world.step(1 / 240) }
+            run(world, 1.5)
+            let all = actors(world), souls = minds(world), night = hour > 22 || hour < 6
+            let near = pets.dropFirst().filter { seated.contains($0.id) && souls[$0.id]?.act == .warm || $0.id == egg.id && hearth.warms(SIMD2(all[$0.id]!.at.x, all[$0.id]!.at.z)) }
+            for one in near { came[one.id == egg.id ? "egg" : one.species, default: 0] += 1 }
+            seats += near.count
+            for one in near where one.id != egg.id {
+                let actor = all[one.id]!, at = SIMD2(actor.at.x, actor.at.z), off = VillageActor.wrap(hearth.facing(at) - actor.yaw), perched = souls[one.id]!.perched
+                check("\(one.species) sits by the fire at once", actor.stance != .stand, "\(actor.stance) \(look) \(hour)")
+                check("\(one.species) faces the fire", abs(off) < (actor.stance == .sleep ? 0.8 : 0.3), "\(off)")
+                check("\(one.species) stays out of the fire", simd_length(at - hearth.center) > VillageHearth.ring + 2)
+                check("\(one.species) is not in a stump", perched || !grid.solid(actor.at.x, actor.at.z), "\(actor.at)")
+                if night, one.species != "owl", one.species != "cheese", one.species != "russianblue", one.species != "persian", !perched { check("\(one.species) sleeps by the fire at night", actor.stance == .sleep) }
+            }
+            // 불꽃이 처음 화면에서 보인다. 카메라와 불꽃 사이에 아무도 없다.
+            let eye = SIMD3<Float>(6, 42, 131), flame = hearth.flame
+            for one in near {
+                let actor = all[one.id]!, middle = actor.at + SIMD3(0, actor.crown * 0.5, 0), line = flame - eye, along = simd_dot(middle - eye, line) / simd_length_squared(line)
+                guard along < 0.97 else { continue }
+                check("\(one.species) does not hide the flame", simd_length(middle - eye - line * along) > min(actor.crown * 0.5, actor.girth) * 0.7, "\(actor.at)")
+            }
+            for i in near.indices { for k in near.indices where k > i { if let bump = all[near[i].id]!.bumps(all[near[k].id]!) { check("\(near[i].species) and \(near[k].species) do not overlap", bump.deep < 1, "\(bump.deep)") } } }
+            guard hour == 15 else { continue }
+            // 날이 풀리면 하나둘 흩어지고, 다시 추워지면 걸어서 모인다. 알도 굴러갔다 돌아온다.
+            world.tell { $0.look = .clear }
+            run(world, 45)
+            check("the crowd leaves when it warms up", !minds(world).values.contains { $0.act == .warm }, "\(minds(world).values.filter { $0.act == .warm }.map { "\($0.actor.folk.species) \($0.actor.at) \($0.actor.stance) perched \($0.perched)" })")
+            for one in actors(world).values where one.gait == .egg { one.put(SIMD3(40, 16, 90), yaw: 0, grid: grid) }
+            world.tell { $0.look = .cold }
+            // 섬 끝까지 가던 거북이는 돌아오는 데 오래 걸린다. 다 오면 바로 넘어간다.
+            let slow = pets.filter { ["gecko", "frilled", "tortoise"].contains($0.species) }
+            for _ in 0..<18 where !slow.allSatisfy({ minds(world)[$0.id]?.act == .warm }) || !hearth.warms(SIMD2(actors(world)[egg.id]!.at.x, actors(world)[egg.id]!.at.z)) { run(world, 10) }
+            let back = minds(world)
+            for one in slow { check("\(one.species) walks to the fire when it gets cold", back[one.id]?.act == .warm, "\(back[one.id].map { "\($0.act)" } ?? "") at \(actors(world)[one.id]!.at)") }
+            // 느린 셋이 마침 가까이 있었으면 멀리 간 다른 펫이 더 늦게 온다.
+            func warm() -> [PetRecord] { let now = minds(world); return pets.dropFirst().filter { now[$0.id]?.act == .warm } }
+            for _ in 0..<6 where warm().count < 7 { run(world, 10) }
+            check("the crowd gathers again", warm().count >= 7, "\(warm().map(\.species))")
+            check("the seals keep to the sea", !warm().contains { $0.family == "seal" })
+            check("the egg rolls to the fire", hearth.warms(SIMD2(actors(world)[egg.id]!.at.x, actors(world)[egg.id]!.at.z)), "\(actors(world)[egg.id]!.at)")
+            world.tell { $0.look = .clear }
+            for _ in 0..<10 where simd_distance(actors(world)[egg.id]!.at, SIMD3(40, 16, 90)) > 13 { run(world, 10) }
+            check("the egg rolls back when it warms up", simd_distance(actors(world)[egg.id]!.at, SIMD3(40, 16, 90)) < 14, "\(actors(world)[egg.id]!.at)")
+        }
+        for kind in ["gecko", "frilled", "tortoise", "egg"] { check("\(kind) always comes to the fire", came[kind] == 4, "\(came)") }
+        // 코가 긴 개나 덩치 큰 거북도 불가에 오면 곧 앉는다. 그루터기 뒤에 자리를 잡아 물러났다 다가갔다 하며 서 있던 적이 있다.
+        let paths = VillagePaths(plan), home = SIMD2(VillagePlan.spawn.x, VillagePlan.spawn.z)
+        for species in ["forest", "nureong", "corgi", "coral", "poodle"] {
+            var standing = 0, visits = 0
+            // 마음의 난수는 펫마다 정해져 있어, 여러 마리로 나누어 본다.
+            for round in 0..<8 {
+                guard let (actor, _) = walker(species, SIMD2(6, 100), yaw: 0, grid) else { continue }
+                for (stance, name) in [(VillageActor.Stance.sit, ""), (.sleep, "-sleep")] {
+                    var made: VillageCast?
+                    for _ in 0..<2000 where made == nil {
+                        if let ready = caster.ready(actor.folk.modelID + name, color: actor.folk.color, rare: false) { made = ready } else { caster.load(actor.folk.modelID + name, color: actor.folk.color, rare: false) { _ in }; spin(0.005) }
+                    }
+                    if let made { actor.give(made, for: stance) }
+                }
+                for index in round * 20..<round * 20 + 20 {
+                    let spot = paths.lawns[index * 7919 % paths.lawns.count], mind = VillageMind(actor)
+                    actor.turn(to: .stand)
+                    actor.put(SIMD3(spot.x, 0, spot.y), yaw: Float(index % 7), grid: grid)
+                    mind.resume(0)
+                    var asked: (from: SIMD2<Float>, to: SIMD2<Float>, swims: Bool)?, came: Int?, done = false
+                    for frame in 1...60 * 120 where !done {
+                        let now = Double(frame) / 60
+                        if let one = asked { asked = nil; mind.receive(paths.way(from: one.from, to: one.to, swims: one.swims, whim: index, room: actor.girth), now: now) }
+                        mind.tick(VillageMind.Around(now: now, dt: 1 / 60, night: false, look: .cold, hearth: hearth, hero: nil, center: home, eye: SIMD3(6, 60, 200), wide: 0.6, others: [], apart: 90, paths: paths) { _, from, to, swims in asked = (from, to, swims) })
+                        guard mind.act == .warm else { came = nil; continue }
+                        came = came ?? frame
+                        if actor.stance != .stand { visits += 1; done = true } else if frame - came! > 60 * 8 { standing += 1; done = true }
+                    }
+                }
+            }
+            check("\(species) sits down by the fire", standing == 0 && visits > 100, "\(standing) keep standing, \(visits) sit")
+        }
+        for kind in ["harp", "spotted"] { check("\(kind) never comes to the fire", came[kind] == nil, "\(came)") }
+        check("a crowd sits around the fire", seats > 4 * 8, "\(seats) seats")
+        print("Checked: the campfire (\(seats / 4) seats at a time)")
     }
 
     // 펫끼리도 뚫고 지나가지 못한다. 부딪치면 밀거나 비켜 가고, 길목에 누운 이웃에게 갇히지도 않는다(사용자 의견, 2026-12-29).
@@ -2055,7 +2348,7 @@ struct VillageChecks {
                 var deep: Float = 0, touched = false, walls = 0
                 world.tell { $0.way = way; $0.fast = true }
                 for _ in 0..<150 {
-                    autoreleasepool { world.step(1 / 60) }
+                    tick(world)
                     if let bump = a.bumps(b) { touched = true; deep = max(deep, bump.deep) }
                     for one in [a, b] where grid.solid(one.at.x, one.at.z) && one.at.y < grid.top(one.at.x, one.at.z) - 1 { walls += 1 }
                 }
@@ -2075,7 +2368,7 @@ struct VillageChecks {
                 b.put(SIMD3(9, 16, 150 - a.snout - b.bulk - 20), yaw: 0, grid: grid)
                 for frame in 0..<180 where b.stance == .stand {
                     b.drive(SIMD2(0, 1), hold: Float(frame) / 60, dt: 1 / 60, grid: grid)
-                    autoreleasepool { world.step(1 / 60) }
+                    tick(world)
                     // 부딪친 것은 그 프레임 안에 떼어 놓으므로, 닿을 만큼 가까웠는지로 본다.
                     if simd_distance(a.at, b.at) < a.bulk + b.bulk + 3 { met = true }
                     if let bump = a.bumps(b) { deep = max(deep, bump.deep) }
@@ -2097,19 +2390,19 @@ struct VillageChecks {
             world.tell { $0.way = SIMD2(0, 1) }; run(world, 8)
             check("an egg in the doorway does not lock \(species) in", a.at.z > house.z + VillageHome.room.y + 10, "\(species) at \(a.at), the egg at \(b.at)")
         }
-        // 한자리에 겹쳐 놓여도 튀지 않고 천천히 떨어진다.
+        // 한자리에 겹쳐 놓여도 튀지 않고 천천히 떨어진다. 벽과 앉은 펫 사이에 끼이면 앉은 펫이 조금씩만 밀려 6초까지 걸린 적이 있다.
         let list = ["corgi", "mackerel", "poodle", "gecko", "tortoise"].map { pet($0, $0) }, world = open(list, at: SIMD3(6, 16, 150))
         fill(world, list.count); run(world, 0.5)
         let heap = Array(actors(world).values)
         for one in heap { one.put(SIMD3(6, 16, 150), yaw: 0, grid: grid) }
-        var last = heap.map(\.at), leap: Float = 0
-        for _ in 0..<360 {
-            autoreleasepool { world.step(1 / 60) }
+        var last = heap.map(\.at), leap: Float = 0, left = heap.count, frames = 0
+        while frames < 240 || left > 0 && frames < 900 {
+            tick(world)
+            frames += 1; left = 0
             for (index, one) in heap.enumerated() { leap = max(leap, simd_length(SIMD2(one.at.x - last[index].x, one.at.z - last[index].z))); last[index] = one.at }
+            for i in heap.indices { for k in heap.indices where k > i { if let bump = heap[i].bumps(heap[k]), bump.deep > 1.5 { left += 1 } } }
         }
-        var left = 0
-        for i in heap.indices { for k in heap.indices where k > i { if let bump = heap[i].bumps(heap[k]), bump.deep > 1.5 { left += 1 } } }
-        check("pets in one spot come apart without a jump", leap < 5 && left == 0, "\(leap) in a frame, \(left) pairs still together")
+        check("pets in one spot come apart without a jump", leap < 5 && left == 0, "\(leap) in a frame, \(left) pairs still together after \(frames) frames")
         print("Checked: pets do not pass through each other")
     }
 
@@ -2123,13 +2416,14 @@ struct VillageChecks {
             let from = SIMD2<Float>(138, -400)
             actor.put(SIMD3(from.x, 0, from.y), yaw: .pi, grid: grid); (actor.at.x, actor.at.z) = (from.x, from.y)
             var swum: Float = 0, sunk = 0
-            for frame in 0..<60 * 60 where actor.at.y < islet.y - 0.5 {
+            // 등대 둘레의 풀밭에 올라설 때까지. 등대에 막혀 옆으로 돌아가므로 가장 높은 칸을 꼭 밟지는 않는다.
+            for frame in 0..<60 * 60 where actor.at.y < islet.y - 5 {
                 let before = actor.at
                 actor.drive(SIMD2(0, -1), hold: Float(frame) / 60, fast: true, dt: 1 / 60, grid: grid)
                 if grid.water(actor.at.x, actor.at.z) != nil { swum += simd_distance(actor.at, before) }
                 if actor.at.y < (grid.water(actor.at.x, actor.at.z) ?? -99) - actor.height { sunk += 1 }
             }
-            check("\(species) swims to the lighthouse and walks up", swum > 200 && sunk == 0 && actor.at.y > islet.y - 1 && simd_distance(actor.at, islet) < 60, "\(actor.at) after \(swum)")
+            check("\(species) swims to the lighthouse and walks up", swum > 200 && sunk == 0 && actor.at.y > islet.y - 5.5 && simd_distance(actor.at, islet) < 60, "\(actor.at) after \(swum)")
             // 등대 속으로 들어가지 않고 돌아간다.
             var inside = 0
             for _ in 0..<240 { actor.drive(SIMD2(0, -1), hold: 1, dt: 1 / 60, grid: grid); if VillageIslet.tower(actor.at.x, actor.at.z) { inside += 1 } }
@@ -2153,7 +2447,7 @@ struct VillageChecks {
         for (one, spot) in zip(pets.dropFirst(), spots) { guard let actor = list[one.id] else { continue }; actor.put(SIMD3(spot.x, 0, spot.y), yaw: 0, grid: grid); (actor.at.x, actor.at.z) = (spot.x, spot.y) }
         var home = Set<UUID>()
         for _ in 0..<60 * 150 where home.count < spots.count {
-            autoreleasepool { world.step(1 / 60) }
+            tick(world)
             for one in pets.dropFirst() { if let at = list[one.id]?.at, simd_length(SIMD2(at.x, at.z)) < 340, one.species == "harp" || grid.water(at.x, at.z) == nil { home.insert(one.id) } }
         }
         check("pets left out at sea come home", home.count == spots.count, "\(pets.dropFirst().filter { !home.contains($0.id) }.map { "\($0.species) at \(list[$0.id]!.at)" })")
@@ -2174,7 +2468,7 @@ struct VillageChecks {
                 for _ in 0..<frames {
                     actor.put(SIMD3(hero.at.x + off, 0, hero.at.z + along), yaw: .pi / 2, grid: grid)
                     if actor === front { side.put(SIMD3(hero.at.x + 46, 0, hero.at.z), yaw: 0, grid: grid) }
-                    autoreleasepool { world.step(1 / 60) }
+                    tick(world)
                     each()
                 }
             }
@@ -2199,7 +2493,7 @@ struct VillageChecks {
             // 비워 둔 펫으로 바꾸면 그 펫이 바로 나온다.
             hold(20, front, 20, 0)
             world.tell { $0.current = front.folk.id }
-            for _ in 0..<20 { autoreleasepool { world.step(1 / 60) } }
+            for _ in 0..<20 { tick(world) }
             check("a pet out of sight is shown once it is mine \(mode)", !front.node.isHidden && front.node.opacity == 1, "\(front.veil)")
         }
         print("Checked: nobody covers the pet")
@@ -2233,61 +2527,597 @@ struct VillageChecks {
         print("Checked: sizes")
     }
 
-    // 새도 날지 않고 걷고 뛴다(사용자 결정, 2026-12-27). 뛰어내릴 때 말고는 땅이나 물에서 뜨지 않고, 날개는 접혀 있다.
+    // MARK: 날기
+
+    static let flock = ["sparrow", "eagle", "seagull", "owl"]
+    // 발이 떨어져 있는지. 낮은 턱에서 툭 떨어지는 동안에도 날개로 받친다.
+    @MainActor static func aired(_ bird: VillageActor) -> Bool { bird.aloft || hidden("fall", of: bird, as: Float.self) ?? 0 != 0 }
+    // 편 날개가 보이거나 접은 날개가 사라졌는지.
+    @MainActor static func spread(_ bird: VillageActor) -> Bool {
+        ["wingL", "wingR", "tipL", "tipR"].contains { bird.part($0, bird.stance)?.isHidden == false } || ["armL", "armR"].contains { bird.part($0, bird.stance)?.isHidden != false }
+    }
+
+    // 새도 스페이스를 한 번 더 누르기 전에는 걷고 콩콩 뛰고 헤엄치며, 그동안 날개는 접혀 있다. 뛰어오른 채 한 번 더 누르거나 누르고 있으면 날고, 누를수록 오르고, Shift로 내려와 앉는다(사용자 요청, 2026-12-30).
     @MainActor static func birds() {
-        guard let grid = land() else { return }
-        // 발밑과 그 둘레의 땅이나 물보다 높이 있으면서 0.2초가 넘게 내려오지 않으면 난 것이다. 턱에 뛰어오르는 것은 그보다 짧다.
-        var aloft: [ObjectIdentifier: Int] = [:]
-        func flies(_ bird: VillageActor, _ before: Float) -> Bool {
-            var ground: Float = -99
-            for i in -2...2 { for k in -2...2 { let x = bird.at.x + Float(i) * 4, z = bird.at.z + Float(k) * 4; ground = max(ground, grid.floor(x, z), (grid.water(x, z) ?? -99) - bird.draught) } }
-            aloft[ObjectIdentifier(bird)] = bird.at.y > ground + 1 && bird.at.y >= before ? aloft[ObjectIdentifier(bird), default: 0] + 1 : 0
-            return aloft[ObjectIdentifier(bird)]! > 12
-        }
-        func spread(_ bird: VillageActor) -> Bool {
-            ["wingL", "wingR", "tipL", "tipR"].contains { bird.part($0, bird.stance) != nil } || ["armL", "armR"].contains { bird.part($0, bird.stance)?.isHidden != false }
-        }
-        let kinds = ["sparrow", "eagle", "seagull", "owl"]
-        for species in kinds {
-            var flew = 0, open = 0, fast: Float = 0, swum = 0
+        guard let paths = trails() else { return }
+        let grid = paths.grid
+        for species in flock {
+            var rose = 0, open = 0, fast: Float = 0, swum = 0
             for (at, turn) in [(VillagePlan.spawn, Float(0)), (SIMD3<Float>(0, 16, 230), Float.pi), (SIMD3(-160, 80, -200), Float.pi / 2)] {
                 let star = pet(species, "새"), world = VillageChecks.open([star], at: at, turn: turn)
                 fill(world, 1)
                 guard let bird = actors(world)[star.id] else { check("the \(species) is there", false); continue }
+                var high = 0, down = 999
                 for way in [SIMD2<Float>(0, 1), SIMD2(1, 1), .zero, SIMD2(-1, 0), SIMD2(0, -1)] {
                     world.tell { $0.way = way }
                     for _ in 0..<200 {
                         let before = bird.at.y
-                        autoreleasepool { world.step(1 / 60) }
-                        if flies(bird, before) { flew += 1 }
-                        if spread(bird) { open += 1 }
-                        if bird.wet > 0.9 { swum += 1 } else { fast = max(fast, bird.speed) }
+                        tick(world)
+                        // 발밑과 그 둘레의 땅이나 물보다 높이 있으면서 0.2초가 넘게 내려오지 않으면 스스로 난 것이다. 턱에 뛰어오르는 것은 그보다 짧다.
+                        var ground: Float = -99
+                        for i in -2...2 { for k in -2...2 { let x = bird.at.x + Float(i) * 4, z = bird.at.z + Float(k) * 4; ground = max(ground, grid.floor(x, z), (grid.water(x, z) ?? -99) - bird.draught) } }
+                        high = bird.at.y > ground + 1 && bird.at.y >= before ? high + 1 : 0
+                        if high > 12 { rose += 1 }
+                        // 내려앉은 뒤 날개를 다 접는 데 2초쯤 걸린다.
+                        down = aired(bird) ? 0 : down + 1
+                        if down > 140, spread(bird) { open += 1 }
+                        if bird.wet > 0.9 { swum += 1 } else if !bird.aloft { fast = max(fast, bird.speed) }
                     }
                 }
             }
-            check("\(species) never leaves the ground", flew == 0, "\(flew) frames")
-            check("\(species) keeps its wings folded", open == 0, "\(open) frames")
+            check("\(species) never leaves the ground by itself", rose == 0, "\(rose) frames")
+            check("\(species) keeps its wings folded on foot", open == 0, "\(open) frames")
             check("\(species) runs", fast > 24, "\(fast)")
             check("\(species) swims in the sea", swum > 60, "\(swum) frames")
         }
-        // 이웃으로 사는 새도 같다.
-        let pets = [pet("corgi", "강아지")] + (0..<8).map { pet(kinds[$0 % 4], "새\($0)") }, world = VillageChecks.open(pets)
-        fill(world, pets.count)
-        let flock = actors(world).filter { $0.key != pets[0].id }.map(\.value)
-        var flew = 0, open = 0, walked: Float = 0
-        for frame in 0..<60 * 60 {
-            let before = flock.map(\.at)
-            autoreleasepool { world.step(1 / 60) }
-            if frame % 6 == 0 { spin(0.001) }
-            for (bird, was) in zip(flock, before) {
-                walked += simd_length(SIMD2(bird.at.x - was.x, bird.at.z - was.z))
-                if flies(bird, was.y) { flew += 1 }
-                if spread(bird) { open += 1 }
+        for (species, stage) in flock.map({ ($0, PetStage.grown) }) + flock.map({ ($0, .little) }) { autoreleasepool {
+            guard let (bird, _) = walker(species, SIMD2(6, 120), yaw: .pi, grid, stage: stage), let wings = bird.wings else { check("\(species) has wings", false); return }
+            let name = "\(stage) \(species)", start = bird.at
+            var now = 40.0
+            func fly(_ seconds: Float, _ way: SIMD2<Float> = .zero, up: Bool = false, down: Bool = false, each: () -> Void = {}) {
+                for _ in 0..<Int(seconds * 60) {
+                    _ = bird.beat(false, held: up)
+                    bird.drive(way, hold: 1, fast: down, up: up, dt: 1 / 60, grid: grid)
+                    now += 1 / 60
+                    bird.pose(now: now, dt: 1 / 60, near: true, shadow: false, grid: grid)
+                    each()
+                }
+            }
+            func hang(_ x: Float, _ y: Float, _ z: Float) { bird.put(SIMD3(x, y, z), yaw: 0, grid: grid, keeps: true) }
+            check("\(name) does not fly while it stands", !bird.beat(true, held: true) && !bird.flying)
+            _ = bird.leap(); fly(1.2)
+            check("\(name) only jumps at the first press", !bird.flying && !bird.aloft && simd_distance(bird.at, start) < 0.5, "\(bird.at)")
+            _ = bird.leap(); fly(0.12)
+            check("\(name) takes off at the second press", bird.beat(true, held: false) && bird.flying)
+            fly(0.4)
+            check("\(name) opens its wings", spread(bird))
+            bird.put(start, yaw: .pi, grid: grid)
+            _ = bird.leap(); fly(0.5, up: true)
+            check("holding space takes \(name) off", bird.flying)
+            // 누를 때마다 솟고, 손을 놓으면 그 자리에 머문다.
+            func tap(_ count: Int) -> Float { let from = bird.at.y; for _ in 0..<count { _ = bird.beat(true, held: false); fly(0.3) }; return bird.at.y - from }
+            let once = tap(1), more = tap(5)
+            check("\(name) climbs with every press", once > 5 && more > once * 3, "\(once) and \(more)")
+            fly(2)
+            let hover = bird.at
+            var drift: Float = 0
+            fly(4) { drift = max(drift, simd_distance(bird.at, hover)) }
+            check("\(name) stays in the air without a key", bird.flying && drift < 0.6, "\(drift)")
+            var top: Float = 0
+            fly(9, up: true) { top = max(top, bird.at.y) }
+            check("\(name) stops at its ceiling", top <= wings.ceiling + 0.5 && bird.at.y > wings.ceiling - 3, "\(top) of \(wings.ceiling)")
+            fly(2, SIMD2(0, 1))
+            check("\(name) flies faster than it runs", bird.speed > bird.pace.run * 1.3, "\(bird.speed) and \(bird.pace.run)")
+            // Shift만 눌러도 내려와 서고, 날개를 접는다.
+            hang(6, 90, 120); fly(6, down: true)
+            check("\(name) comes down with shift alone", !bird.flying && !bird.aloft && !bird.roosting && abs(bird.at.y - start.y) < 0.1, "\(bird.at) \(bird.flying)")
+            fly(2.4)
+            check("\(name) folds its wings after landing", !spread(bird))
+            // 한참 그대로 두면 스스로 내려앉는다.
+            hang(6, 60, 120); fly(10)
+            check("\(name) keeps flying for a while", bird.flying && abs(bird.at.y - 60) < 1, "\(bird.at.y)")
+            fly(8)
+            check("\(name) lands when it is left alone", !bird.flying && !bird.aloft, "\(bird.at)")
+            // 앞으로 날며 내려와도 멈춰 선 데가 땅이다.
+            hang(6, 50, 200); fly(2.4, SIMD2(0, -1), down: true); fly(0.8)
+            check("\(name) lands while it flies forward", !bird.flying && abs(bird.at.y - grid.floor(bird.at.x, bird.at.z)) < 9, "\(bird.at) over \(grid.floor(bird.at.x, bird.at.z))")
+            // 벤치와 지붕과 큰 나무 위에 앉고, 거기서 걸어 내려오거나 다시 난다.
+            for (place, x, z) in [("the bench", 54, -62), ("the roof", 20, -100), ("the great tree", 8, -212)] as [(String, Float, Float)] {
+                guard let crest = grid.crest(x, z) else { check("\(place) can be landed on", false); continue }
+                if crest + 24 > wings.ceiling { continue }
+                hang(x, crest + 24, z); fly(4, down: true)
+                check("\(name) lands on \(place)", !bird.flying && (bird.roosting || grid.solid(x, z)) && abs(bird.at.y - crest) < 6.5, "\(bird.at) of \(crest)")
+                let perch = bird.at
+                fly(3)
+                check("\(name) stays on \(place)", bird.at.y == perch.y || simd_distance(bird.at, perch) < 0.3, "\(perch) to \(bird.at)")
+                _ = bird.leap(); fly(0.12)
+                check("\(name) takes off from \(place)", bird.beat(true, held: false) && bird.flying)
+                fly(1, up: true)
+                check("\(name) rises from \(place)", bird.at.y > perch.y + 15, "\(perch.y) to \(bird.at.y)")
+            }
+            // 물에 내려앉고, 물에서 다시 난다.
+            if let sea = (60..<110).lazy.map({ Float($0) * 4 + 2 }).first(where: { z in (-3...3).allSatisfy { k in grid.water(2, z + Float(k) * 4).map { $0 - grid.floor(2, z + Float(k) * 4) > 8 } == true } }), let level = grid.water(2, sea) {
+                hang(2, level + 40, sea); fly(5, down: true)
+                check("\(name) lands on the sea", !bird.flying && bird.wet > 0.5 && abs(bird.at.y - level + bird.draught) < 1.5, "\(bird.at) of \(level), wet \(bird.wet)")
+                _ = bird.leap(); fly(0.12)
+                check("\(name) takes off from the sea", bird.beat(true, held: false) && bird.flying)
+                fly(1, up: true)
+                check("\(name) dries in the air", bird.at.y > level + 15 && bird.wet < 0.05, "\(bird.at.y), wet \(bird.wet)")
+            } else { check("there is deep water to try", false) }
+        } }
+        // 불과 둥지와 폭포에는 내려앉지 않고, 아기와 새가 아닌 펫은 날지 못한다.
+        var hot: [SIMD2<Float>] = []
+        for i in -110..<110 { for k in -110..<110 { let p = SIMD2(Float(i) * 4 + 2, Float(k) * 4 + 2); if grid.perilous(p.x, p.y) { hot.append(p) } } }
+        check("there are places not to land on", hot.count > 20, "\(hot.count)")
+        for species in flock {
+            guard let (bird, _) = walker(species, SIMD2(6, 120), yaw: 0, grid) else { continue }
+            var burnt: [SIMD3<Float>] = [], hung: [SIMD3<Float>] = []
+            for (index, p) in hot.enumerated() where index % 3 == 0 {
+                bird.put(SIMD3(p.x, max(grid.crest(p.x, p.y) ?? -99, grid.floor(p.x, p.y), grid.water(p.x, p.y) ?? -99) + 30, p.y), yaw: Float(index), grid: grid, keeps: true)
+                guard bird.flying else { continue }
+                for _ in 0..<480 where bird.flying { bird.drive(.zero, hold: 0, fast: true, dt: 1 / 60, grid: grid) }
+                if bird.flying { hung.append(bird.at) } else if grid.perilous(bird.at.x, bird.at.z) { burnt.append(bird.at) }
+            }
+            check("\(species) never lands on the fire, the nest or the waterfall", burnt.isEmpty, "\(burnt.count): \(burnt.prefix(3))")
+            check("\(species) finds a place to land", hung.isEmpty, "\(hung.count) of \(hot.count / 3): \(hung.prefix(3))")
+        }
+        for (species, stage) in flock.map({ ($0, PetStage.baby) }) + [("corgi", .grown), ("mackerel", .grown), ("gecko", .grown), ("harp", .grown)] {
+            guard let (actor, _) = walker(species, SIMD2(6, 120), yaw: 0, grid, stage: stage) else { continue }
+            var flew = false, peak: Float = 0
+            for frame in 0..<240 {
+                if frame % 60 == 0 { _ = actor.leap() }
+                if actor.beat(frame % 12 == 0, held: true) || actor.flying { flew = true }
+                actor.drive(SIMD2(0, -1), hold: 1, up: true, dt: 1 / 60, grid: grid)
+                peak = max(peak, actor.hop)
+            }
+            check("\(stage) \(species) cannot fly", !flew && peak < 30, "\(peak)")
+            let folk = actor.folk
+            check("the hint knows that \(stage) \(species) cannot fly", !VillageWings.flies(folk))
+        }
+        // 아무 데서나 아무 쪽으로 날아도 갇히지 않는다. 멈춰 서면 스페이스나 뒤로 가기로 늘 빠져나온다. 앞으로 나는 동안 지붕이나 나무를 스쳐도 내려앉지 않고, 큰 집에서는 문으로만 나온다.
+        final class Tally: @unchecked Sendable { let lock = NSLock(); var ran = 0, stuck = 0, sunk = 0, homes = 0, called = 0; var trapped: [String] = [], landed: [String] = [], leaks: [String] = [], shaken: [String] = [], lost: [String] = [] }
+        let tally = Tally(), lanes = 8
+        func brood(_ stage: PetStage) -> [[VillageActor]] { (0..<lanes).map { _ in flock.compactMap { walker($0, SIMD2(6, 120), yaw: 0, grid, stage: stage)?.0 } } }
+        nonisolated(unsafe) let birds = brood(.grown), young = brood(.little)
+        guard (birds + young).allSatisfy({ $0.count == flock.count }) else { return }
+        DispatchQueue.concurrentPerform(iterations: lanes) { lane in
+            var random = VillageRandom(UInt64(lane) + 41)
+            for round in 0..<480 {
+                let homely = round % 24 >= 16, high = random.range(20, 130), heading = random.range(-.pi, .pi), way = SIMD2(sin(heading), cos(heading)), walks = round % 8 < 4
+                let bird = birds[lane][round % 4], middle = SIMD2(VillageHome.center.x, VillageHome.center.z), from = homely ? middle + SIMD2(random.range(-62, 62), random.range(-38, 38)) : SIMD2(random.range(-280, 280), random.range(-320, 240))
+                // 큰 집 안에서는 마을이 천장(VillageWorld.lid)을 정해 준다.
+                func fly(_ way: SIMD2<Float>, up: Bool = false, down: Bool = false) {
+                    let roof = VillageHome.ceiling(bird.at), inside = VillageHome.inside(SIMD3(bird.at.x, 20, bird.at.z)) && bird.at.y < roof
+                    bird.drive(way, hold: 1, fast: down, up: up, lid: inside ? roof - bird.height * 0.9 - 4 : .infinity, dt: 1 / 60, grid: grid)
+                }
+                if walks {
+                    // 땅에서 뛰어올라 잠깐 오르며 앞으로 간다.
+                    guard !grid.solid(from.x, from.y), grid.water(from.x, from.y) == nil else { continue }
+                    bird.put(SIMD3(from.x, 0, from.y), yaw: heading, grid: grid)
+                    guard bird.leap() else { continue }
+                    for _ in 0..<8 { fly(way) }
+                    _ = bird.beat(true, held: true)
+                } else {
+                    if let crest = grid.crest(from.x, from.y), crest > high { continue }
+                    bird.put(SIMD3(from.x, high, from.y), yaw: heading, grid: grid, keeps: true)
+                }
+                guard bird.flying else { continue }
+                let rising = walks ? Int(random.range(6, 138)) : 0
+                var still = 0, longest = 0, buried = 0, down = false, housed = false, leak = false, last = bird.at, halt = bird.at, travel: Float = 0
+                for frame in 0..<360 {
+                    let before = bird.at
+                    fly(way, up: frame < rising)
+                    // 마지막 1초 동안 움직인 거리. 많이 움직였는데 거의 제자리면 벽이나 잎에 대고 떨고 있는 것이다.
+                    if frame < 300 { last = bird.at } else { travel += simd_distance(bird.at, before) }
+                    // 방에 있다가 문을 지나지 않고 바깥벽이나 지붕 너머에 있으면 뚫고 나간 것이다.
+                    let q = simd_abs(SIMD2(bird.at.x, bird.at.z) - middle), roof = VillageHome.ceiling(bird.at)
+                    if q.x < VillageHome.room.x, q.y < VillageHome.room.y, bird.at.y < roof { housed = true } else if bird.at.z > middle.y, q.x < VillageHome.door.x + 1, bird.at.y < 60 { housed = false } else if housed, q.x > VillageHome.outer.x + 1 || q.y > VillageHome.outer.y + 1 || bird.at.y > roof + 6 { leak = true }
+                    still = simd_distance(bird.at, before) * 60 < 7 ? still + 1 : 0
+                    if still > longest { (longest, halt) = (still, bird.at) }
+                    if grid.hides(bird.at + SIMD3(0, bird.height * 0.5, 0)) { buried += 1 }
+                    if !bird.flying { down = true }
+                }
+                let note = "\(bird.folk.species) from \(from) at \(walks ? 0 : high) to \(heading), now \(bird.at)", shook = travel > 8 && simd_distance(bird.at, last) < travel / 3
+                var freed = longest < 72
+                for (turn, up) in [(Float(0), true), (.pi, false), (.pi / 2, false), (-.pi / 2, false)] where !freed {
+                    let was = bird.at
+                    for _ in 0..<150 { fly(SIMD2(sin(heading + turn), cos(heading + turn)), up: up) }
+                    freed = simd_distance(bird.at, was) > 16
+                }
+                tally.lock.lock()
+                tally.ran += 1
+                // 방 안과 큰 나무 밑에서는 벽을 마주 보고 멈추는 것이 맞다. 트인 데에서는 넘거나 비켜 가야 한다.
+                if longest >= 72, !VillageHome.inside(SIMD3(halt.x, 20, halt.z)), simd_distance(SIMD2(halt.x, halt.z), SIMD2(VillagePlan.canopy.center.x, VillagePlan.canopy.center.z)) > 82 { tally.stuck += 1 }
+                if homely { tally.homes += 1 } else if buried > 12 { tally.sunk += 1 }
+                if leak { tally.leaks.append(note) }
+                if shook { tally.shaken.append(note + ", \(travel) in a second") }
+                if !freed { tally.trapped.append(note) }
+                if down { tally.landed.append(note) }
+                tally.lock.unlock()
             }
         }
-        check("neighbour birds never fly", flew == 0 && open == 0, "\(flew) and \(open) frames")
-        check("neighbour birds walk about", walked > 2000, "\(walked)")
-        print("Checked: birds stay on the ground")
+        check("many flights were tried", tally.ran > 2000 && tally.homes > 500, "\(tally.ran), \(tally.homes) in the house")
+        check("a bird leaves the house only by the door", tally.leaks.isEmpty, "\(tally.leaks.count) of \(tally.homes): \(tally.leaks.prefix(3))")
+        check("a bird is never trapped", tally.trapped.isEmpty, "\(tally.trapped.count) of \(tally.ran): \(tally.trapped.prefix(3))")
+        check("a bird rarely stops in front of something", tally.stuck < tally.ran / 100, "\(tally.stuck) of \(tally.ran)")
+        check("a bird flying forward does not land by accident", tally.landed.isEmpty, "\(tally.landed.count): \(tally.landed.prefix(3))")
+        check("a bird does not sink into things", tally.sunk < tally.ran / 50, "\(tally.sunk) of \(tally.ran)")
+        check("a bird held against something hovers instead of shaking", tally.shaken.count < tally.ran / 200, "\(tally.shaken.count) of \(tally.ran): \(tally.shaken.prefix(3))")
+        // 스스로 날아가던 이웃도, 지붕이나 나무 위에 앉아 있던 이웃도 사진을 찍으려고 부르면 늘 내려온다. 처마와 나뭇잎 밑에 걸린 새나 큰 나무를 넘지 못한 꼬마가 끝내 오지 못한 적이 있다.
+        nonisolated(unsafe) let (skies, lands) = (paths.skies.filter { grid.crest($0.x, $0.y) == nil }, paths.lands.filter { grid.crest($0.x, $0.y) == nil })
+        let front = SIMD2(sin(VillagePhoto.turn), cos(VillagePhoto.turn)), fountain = SIMD2(VillagePlan.fountain.x, VillagePlan.fountain.z), tripod = SIMD2(VillagePhoto.stand.x, VillagePhoto.stand.z)
+        DispatchQueue.concurrentPerform(iterations: lanes) { lane in
+            var random = VillageRandom(UInt64(lane) + 97)
+            func spot(_ list: [SIMD2<Float>]) -> SIMD2<Float> { list[min(list.count - 1, Int(random.unit() * Float(list.count)))] }
+            func find(_ make: () -> SIMD2<Float>, _ fits: (SIMD2<Float>) -> Bool) -> SIMD2<Float> { var found = make(); while !fits(found) { found = make() }; return found }
+            for round in 0..<1200 {
+                let bird = (round % 8 < 4 ? birds : young)[lane][round % 4]
+                if round % 24 < 16 {
+                    let start = spot(lands), aim = find({ spot(skies) }) { simd_distance($0, start) > 110 }
+                    bird.put(SIMD3(start.x, 0, start.y), yaw: random.range(-.pi, .pi), grid: grid)
+                    guard bird.launch() else { continue }
+                    for _ in 0..<Int(random.range(0, 900)) where bird.flying { _ = bird.wing(to: aim, 1 / 60, grid) }
+                } else {
+                    let perch = find({ SIMD2(random.range(-280, 280), random.range(-320, 240)) }) { p in grid.crest(p.x, p.y).map { $0 > grid.floor(p.x, p.y) + 16 } == true }
+                    bird.put(SIMD3(perch.x, grid.crest(perch.x, perch.y)!, perch.y), yaw: random.range(-.pi, .pi), grid: grid, keeps: true)
+                }
+                guard bird.lofty else { continue }
+                let from = bird.at, seat = find({ fountain + front * random.range(40, 90) + SIMD2(front.y, -front.x) * random.range(-65, 65) }) { grid.crest($0.x, $0.y) == nil && !grid.solid($0.x, $0.y) && simd_distance($0, tripod) > 7 }
+                // 지붕이나 나무 위에 내려앉은 것은 아직 온 것이 아니다. 마을도 땅에 닿을 때까지 다시 띄운다(VillageWorld.ferry).
+                var frames = 0
+                while frames < 60 * 25, !bird.wing(to: seat, 1 / 60, grid) || bird.lofty { frames += 1 }
+                tally.lock.lock()
+                tally.called += 1
+                if frames >= 60 * 25 || simd_distance(SIMD2(bird.at.x, bird.at.z), seat) > 20 { tally.lost.append("\(bird.folk.stage) \(bird.folk.species) from \(from) to \(seat), now \(bird.at) after \(frames / 60)s") }
+                tally.lock.unlock()
+            }
+        }
+        check("many birds were called", tally.called > 5000, "\(tally.called)")
+        check("a bird that is called always comes down", tally.lost.isEmpty, "\(tally.lost.count) of \(tally.called): \(tally.lost.prefix(3))")
+        print("Checked: birds fly")
+    }
+
+    // 마을에서 데리고 있는 새. 창을 닫았다 열어도 하늘에서 이어지고, 바꾸거나 먹이거나 사진을 찍으면 내려온다. 큰 집 안에서도 지붕 밑에서 날고, 카메라가 따라간다.
+    @MainActor static func flight() {
+        guard let food = FoodModel.all.first else { check("there is food to try", false); return }
+        func tap(_ world: VillageWorld, _ count: Int = 1) { for _ in 0..<count { world.tell { $0.leap = true }; run(world, 0.2) } }
+        // 새가 어디쯤 보이는지. 나는 동안에도 늘 가로로는 한가운데이고, 머리부터 발끝까지 창 안에 있다.
+        func framed(_ world: VillageWorld, _ bird: VillageActor) -> Bool {
+            guard let main = world.picks.first(where: \.main) else { return false }
+            // 날 때는 다리를 접어 몸이 발밑보다 조금 위에서 끝난다.
+            let seat = seat(world, bird, sole: world.flying ? bird.height * 0.2 : 0)
+            return seat.head > 0 && seat.feet < 1.02 && abs(main.rect.midX - Home.size.width / 2) < Home.size.width * 0.03
+        }
+        for species in flock { autoreleasepool {
+            let star = pet(species, "새"), other = pet("mackerel", "다음"), world = open([star, other])
+            fill(world, 2); run(world, 0.8)
+            guard let paths: VillagePaths = hidden("paths", of: world), let bird = actors(world)[star.id], let cat = actors(world)[other.id] else { check("the pets are there", false); return }
+            let grid = paths.grid
+            func landed() -> Bool { !bird.lofty && !bird.aloft && !grid.solid(bird.at.x, bird.at.z) && abs(bird.at.y - grid.floor(bird.at.x, bird.at.z)) < 2 }
+            tap(world); run(world, 1)
+            check("\(species) only jumps at first", !world.flying && landed())
+            tap(world, 2)
+            check("\(species) flies at the second press", world.flying && bird.flying)
+            tap(world, 5); run(world, 1.6)
+            let high = bird.at.y
+            run(world, 2)
+            check("\(species) climbs and stays in the air", world.flying && high > 45 && abs(bird.at.y - high) < 1, "\(high) to \(bird.at.y)")
+            check("\(species) is framed in the air", framed(world, bird), "\(seat(world, bird)) \(world.picks.first(where: \.main)?.rect ?? .null)")
+            // 창을 닫았다 열면 그 자리에서 그대로 난다. 하늘에 있었다는 것을 적지 않은 예전 자리면 땅에 선다.
+            guard let place = world.lastPlace else { check("the place is remembered", false); return }
+            check("\(species) is remembered in the air", place.lofty == true && simd_distance(place.at, bird.at) < 1)
+            for lofty in [true, false] {
+                let data = try! JSONEncoder().encode(place)
+                var json = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
+                if !lofty { json["lofty"] = nil }
+                guard let kept = try? JSONDecoder().decode(VillageWorld.Place.self, from: JSONSerialization.data(withJSONObject: json)) else { check("an older place can be read", false); continue }
+                let again = open([star, other], place: kept)
+                fill(again, 2)
+                guard let bird = actors(again)[star.id] else { check("\(species) is there again", false); continue }
+                if lofty { check("\(species) flies on after the window is opened again", again.flying && simd_distance(bird.at, place.at) < 1, "\(place.at) to \(bird.at)") } else { check("\(species) stands on the ground without the note", !again.flying && !bird.lofty && bird.at.y < 40, "\(bird.at)") }
+                run(again, 1)
+                check("\(species) stays there", again.flying == lofty && (!lofty || simd_distance(bird.at, place.at) < 2), "\(place.at) to \(bird.at)")
+            }
+            // 다른 펫으로 바꾸면 스스로 가까운 풀밭에 내려앉아 이웃으로 산다. 새로 고른 펫은 바로 걷는다.
+            world.tell { $0.current = other.id; $0.way = SIMD2(0, 1) }
+            let from = cat.at
+            run(world, 1.4)
+            check("the next pet walks while \(species) comes down", simd_distance(cat.at, from) > 10 && !world.flying)
+            world.tell { $0.way = .zero }
+            var waited = 0.0
+            while bird.lofty, waited < 30 { run(world, 0.1); waited += 0.1 }
+            check("\(species) comes down once it is a neighbour", landed(), "\(bird.at) after \(waited)s")
+            // 하늘에서 간식을 주면 내려와서 먹는다.
+            world.tell { $0.current = star.id }; run(world, 1)
+            for _ in 0..<40 where !world.flying { tap(world) }
+            tap(world, 4); run(world, 0.5)
+            world.post(.eat(food.node())); run(world, 0.3)
+            check("\(species) does not eat in the air", dish(world) == nil && bird.lofty)
+            waited = 0
+            while dish(world) == nil, waited < 20 { run(world, 0.1); waited += 0.1 }
+            check("\(species) comes down to eat", dish(world) != nil && !bird.lofty, "after \(waited)s")
+            run(world, 5)
+            check("\(species) eats it up", dish(world) == nil)
+            // 하늘에서 사진을 찍으면 제자리로 날아 내려와 같이 찍는다.
+            tap(world, 6); run(world, 0.5)
+            check("\(species) is in the air again", world.flying)
+            let shots = Shots()
+            world.onPhoto = { shots.list.append($0) }
+            world.post(.photo)
+            waited = 0
+            while !shots.list.contains(.ready), waited < 20 { run(world, 0.1); waited += 0.1 }
+            run(world, 1.5)
+            if let seat = minds(world)[star.id]?.seat { check("\(species) flies to its seat for the photo", !bird.lofty && simd_distance(SIMD2(bird.at.x, bird.at.z), seat.at) < 1.5 && waited < Double(VillagePhoto.patience) + 0.3, "\(bird.at) for \(seat.at) after \(waited)s") } else { check("\(species) has a seat", false) }
+            world.post(.scatter); run(world, 1)
+            // 움직임을 줄였어도 키로는 난다.
+            world.tell { $0.calm = true }; run(world, 0.5)
+            tap(world, 3)
+            check("\(species) flies with less motion", world.flying)
+            run(world, 0.5); world.tell { $0.fast = true }; run(world, 5); world.tell { $0.fast = false }
+            check("\(species) lands with less motion", !world.flying && !bird.lofty, "\(bird.at)")
+            tap(world, 4)
+            check("\(species) flies again", world.flying)
+            world.tell { $0.current = other.id }; run(world, 0.1)
+            check("\(species) is put on the ground at once with less motion", landed(), "\(bird.at)")
+        } }
+        // 지붕에 앉은 채 닫았다 열면 지붕에서 이어진다.
+        for species in flock { autoreleasepool {
+            guard let grid = land(), let crest = grid.crest(20, -100) else { check("the roof can be landed on", false); return }
+            let star = pet(species, "새"), world = open([star], at: SIMD3(20, crest, -100), lofty: true)
+            fill(world, 1); run(world, 1)
+            guard let bird = actors(world)[star.id] else { check("\(species) is on the roof", false); return }
+            check("\(species) sits on the roof again", bird.roosting && !world.flying && abs(bird.at.y - crest) < 1, "\(bird.at) of \(crest)")
+            let seen = framed(world, bird), covered = lost(world, bird, grid)
+            check("\(species) is framed on the roof", seen && !covered, "\(seat(world, bird))")
+            check("the roof is remembered", world.lastPlace?.lofty == true)
+            // 지붕을 걸어 내려오면 날개를 펴고 땅에 내려선다.
+            world.tell { $0.way = SIMD2(0, -1) }; run(world, 4); world.tell { $0.way = .zero }; run(world, 7)
+            check("\(species) walks off the roof", !bird.lofty && bird.at.y < 40, "\(bird.at)")
+        } }
+        // 큰 집 안에서 난다. 천장에 머리를 박지 않고, 카메라는 지붕 밑에 있고, 새가 다 보인다. 문으로 날아 나온다.
+        for species in flock { autoreleasepool {
+            let star = pet(species, "새"), world = open([star], at: VillageHome.center + SIMD3(0, 2, 12))
+            fill(world, 1); run(world, 0.8)
+            guard let paths: VillagePaths = hidden("paths", of: world), let bird = actors(world)[star.id] else { check("\(species) is in the room", false); return }
+            var bumped: Float = -99, above = 0, cut = 0, away = 0, frames = 0
+            @MainActor func watch(_ seconds: Double) {
+                for _ in 0..<Int(seconds * 60) {
+                    tick(world)
+                    // 지붕 위로 나간 것은 세지 않는다.
+                    guard VillageHome.inside(SIMD3(bird.at.x, 20, bird.at.z)), bird.at.y < VillageHome.ceiling(bird.at) else { continue }
+                    frames += 1
+                    let eye = world.camera.simdPosition
+                    bumped = max(bumped, bird.at.y + bird.height * 0.9 - VillageHome.ceiling(bird.at))
+                    if VillageHome.inside(SIMD3(eye.x, 20, eye.z)), eye.y > VillageHome.ceiling(eye) { above += 1 }
+                    if !framed(world, bird) { cut += 1 }
+                    if lost(world, bird, paths.grid) { away += 1 }
+                }
+            }
+            tap(world, 3); check("\(species) takes off in the room", world.flying)
+            world.tell { $0.jump = true }; watch(3); world.tell { $0.jump = false }
+            for way in [SIMD2<Float>(1, 0), SIMD2(0, 1), SIMD2(-1, 0), SIMD2(-1, 1), SIMD2(1, -1)] {
+                world.tell { $0.way = way; $0.spin = way.y == 0 ? way.x : 0 }; watch(1.6)
+            }
+            world.tell { $0.way = .zero; $0.spin = 0 }; watch(1.5)
+            check("\(species) never bumps its head in the room", bumped < 0, "\(bumped)")
+            check("the camera stays under the roof while \(species) flies", above == 0, "\(above) of \(frames) frames")
+            check("\(species) is not cut off in the room", cut < frames / 20, "\(cut) of \(frames) frames")
+            check("nothing hides \(species) in the room", away < frames / 12, "\(away) of \(frames) frames")
+            bird.put(VillageHome.center + SIMD3(0, 16, 10), yaw: 0, grid: paths.grid, keeps: true)
+            world.tell { $0.way = SIMD2(-sin(world.lastPlace?.turn ?? 0), -cos(world.lastPlace?.turn ?? 0)) }
+            for _ in 0..<240 {
+                // 카메라가 어느 쪽을 보든 남쪽(문)으로 간다.
+                let turn = world.lastPlace?.turn ?? 0
+                world.tell { $0.way = SIMD2(-sin(turn), -cos(turn)) }
+                tick(world)
+            }
+            check("\(species) flies out of the door", bird.at.z > VillageHome.center.z + VillageHome.outer.y + 10 && world.flying, "\(bird.at)")
+        } }
+        // 하늘에서 자라도 그 자리에서 그대로 난다. 모습을 아기로 바꾸면 날지 못하므로 땅에 선다.
+        for species in flock { autoreleasepool {
+            var star = pet(species, "꼬마", .little)
+            let world = open([star], at: SIMD3(40, 84, 90), lofty: true)
+            fill(world, 1); run(world, 1)
+            check("a little \(species) flies", world.flying)
+            @MainActor func change(_ seconds: Double) -> (from: VillageActor?, to: VillageActor?) {
+                let before = actors(world)[star.id]
+                world.tell { $0.folks = [VillageFolk(star)] }
+                for _ in 0..<1500 { tick(world); if actors(world)[star.id] !== before { break }; spin(0.002) }
+                let after = actors(world)[star.id]
+                run(world, seconds)
+                return (before, after)
+            }
+            star.activeSeconds = PetStage.grown.start + 5000
+            let grown = change(1.2)
+            if let from = grown.from, let to = grown.to { check("\(species) flies on after growing up in the air", from !== to && to.folk.stage == "grown" && world.flying && simd_distance(from.at, to.at) < 8, "\(from.at) to \(to.at)") } else { check("\(species) is there after growing up", false) }
+            star.look = "baby"
+            let small = change(0.5)
+            if let to = small.to { check("\(species) stands on the ground as a baby", small.from !== to && to.folk.stage == "baby" && !to.lofty && to.at.y < 40, "\(to.folk.stage) \(to.at)") } else { check("\(species) is there as a baby", false) }
+        } }
+        // 문으로 날아 들어가고 나올 때 카메라가 지붕을 뚫고 지나가지 않는다.
+        for species in flock { for (from, to, high, turn) in [(SIMD2<Float>(62, -10), SIMD2<Float>(-48, -128), Float(34), Float(0)), (SIMD2(-62, -10), SIMD2(48, -128), 28, 0), (SIMD2(62, -10), SIMD2(-48, -128), 30, -0.7), (SIMD2(20, -34), SIMD2(-20, -140), 26, 0.5), (SIMD2(-44, 6), SIMD2(12, -140), 30, 0.2)] { autoreleasepool {
+            let star = pet(species, "새"), world = open([star], at: SIMD3(from.x, high, from.y), turn: turn, lofty: true)
+            fill(world, 1); run(world, 0.8)
+            guard let bird = actors(world)[star.id] else { check("\(species) is before the door", false); return }
+            for (goal, title) in [(to, "into"), (from, "out of")] {
+                var pierced = 0, frames = 0, first = "", inside = false, went = false, now = false
+                for frame in 0..<300 {
+                    let door = SIMD2<Float>(0, VillageHome.center.z + VillageHome.outer.y), here = SIMD2(bird.at.x, bird.at.z)
+                    if simd_length(door - here) < 9 { went = true }
+                    let gap = (went ? goal : door) - here, d = simd_length(gap) > 6 ? simd_normalize(gap) : .zero
+                    world.tell { $0.way = SIMD2(d.x * cos(turn) - d.y * sin(turn), -d.x * sin(turn) - d.y * cos(turn)) }
+                    tick(world)
+                    frames = frame + 1
+                    now = VillageHome.inside(SIMD3(bird.at.x, 20, bird.at.z)) && bird.at.y < VillageHome.ceiling(bird.at)
+                    if now { inside = true }
+                    let eye = world.camera.simdPosition, spot = bird.at + SIMD3(0, bird.height * 0.6, 0)
+                    // 천장에 거의 닿은 것은 뚫은 것이 아니다.
+                    if stride(from: Float(0), through: 1, by: 0.02).contains(where: { VillageHome.piece(at: spot + (eye - spot) * $0 - SIMD3(0, 2, 0)) == .top }) { pierced += 1; if first.isEmpty { first = "\(bird.at) from \(eye)" } }
+                    if d == .zero { break }
+                }
+                check("\(species) flies \(title) the house", inside && now == (title == "into"), "\(bird.at)")
+                check("the camera follows \(species) \(title) the house without crossing the roof", pierced == 0, "\(pierced) of \(frames) frames from \(from) at \(high) \(turn), \(first)")
+            }
+        } } }
+        // 방 안 높은 데서 등 뒤의 카메라와 함께 문으로 나갈 때도 지붕과 처마를 뚫지 않는다.
+        for species in flock { for (x, turn) in [(Float(0), Float.pi), (18, 2.7), (-18, -2.7), (6, 2.2)] { autoreleasepool {
+            let star = pet(species, "새"), world = open([star], at: VillageHome.center + SIMD3(x, 16, -6), turn: turn, lofty: true)
+            fill(world, 1); run(world, 0.8)
+            guard let bird = actors(world)[star.id] else { check("\(species) is in the room to leave", false); return }
+            world.tell { $0.jump = true }; run(world, 1.6); world.tell { $0.jump = false }
+            var pierced = 0, frames = 0, first = "", away = 0
+            for _ in 0..<240 {
+                let gap = SIMD2<Float>(0, VillageHome.center.z + VillageHome.outer.y + 130) - SIMD2(bird.at.x, bird.at.z), d = simd_normalize(gap)
+                if simd_length(gap) < 12 { break }
+                world.tell { $0.way = SIMD2(d.x * cos(turn) - d.y * sin(turn), -d.x * sin(turn) - d.y * cos(turn)) }
+                tick(world)
+                frames += 1
+                let eye = world.camera.simdPosition, spot = bird.at + SIMD3(0, bird.height * 0.6, 0)
+                let shut = stride(from: Float(0), through: 1, by: 0.02).contains { VillageHome.piece(at: spot + (eye - spot) * $0 - SIMD3(0, 2, 0)) == .top }
+                if shut { pierced += 1; if first.isEmpty { first = "\(bird.at) from \(eye)" } }
+                if !framed(world, bird) { away += 1 }
+            }
+            check("\(species) flies out ahead of the camera", bird.at.z > VillageHome.center.z + VillageHome.outer.y + 40 && world.flying, "\(bird.at)")
+            check("the camera flies out after \(species) without crossing the roof", pierced == 0, "\(pierced) of \(frames) frames from \(x) \(turn), \(first)")
+            check("\(species) stays in the frame on its way out", away < 10, "\(away) of \(frames) frames from \(x) \(turn)")
+        } } }
+        // 섬을 아무렇게나 날아다녀도 시선은 저절로 돌지 않고, 새는 화면에 있고, 오래 가리지 않으며, 카메라는 튀지 않는다.
+        for species in flock { autoreleasepool {
+            let star = pet(species, "새"), world = open([star])
+            fill(world, 1); run(world, 0.5)
+            guard let paths: VillagePaths = hidden("paths", of: world), let bird = actors(world)[star.id] else { check("\(species) is there to fly", false); return }
+            var random = VillageRandom(31), left = 0, away = 0, spell = 0, longest = 0, jolt: Float = 0, turned: Float = 0, out = 0, flew = 0, under = 0, tops: Float = 0
+            var eye = world.camera.simdPosition, speed = SIMD3<Float>.zero
+            for frame in 0..<60 * 90 {
+                left -= 1
+                if left <= 0 {
+                    let way = random.unit() < 0.2 ? SIMD2<Float>.zero : SIMD2(Float(Int(random.range(0, 3)) - 1), random.unit() < 0.75 ? 1 : -1), high = bird.at.y
+                    // 섬 밖으로 멀리 가지 않게 가끔 안쪽으로 돌린다. 시선은 손으로 돌린다.
+                    let far = simd_length(SIMD2(bird.at.x, bird.at.z)) > 260
+                    world.tell { $0.way = way; $0.jump = random.unit() < (high < 60 ? 0.6 : 0.15); $0.fast = high > 90 && random.unit() < 0.5; $0.spin = 0 }
+                    if far { bird.put(SIMD3(random.range(-120, 120), 0, random.range(60, 160)), yaw: 0, grid: paths.grid); (eye, speed) = (.zero, .zero) }
+                    left = Int(random.range(30, 150))
+                }
+                if !world.flying, frame % 14 == 0 { world.tell { $0.leap = true } }
+                tick(world)
+                let now = world.camera.simdPosition, pace = (now - eye) * 60
+                defer { eye = now }
+                guard eye != .zero, world.flying else { speed = .zero; continue }
+                if speed != .zero { jolt = max(jolt, simd_length(pace - speed)) }
+                speed = pace
+                flew += 1
+                tops = max(tops, bird.at.y)
+                turned = max(turned, abs(world.lastPlace?.turn ?? 0))
+                if now.y < max(paths.grid.floor(now.x, now.z), paths.grid.water(now.x, now.z) ?? -99) + 1 { under += 1 }
+                if !framed(world, bird) { out += 1 }
+                if lost(world, bird, paths.grid) { away += 1; spell += 1; longest = max(longest, spell) } else { spell = 0 }
+            }
+            check("\(species) flies about", flew > 3000 && tops > 80, "\(flew) frames up to \(tops)")
+            check("the view never turns by itself while \(species) flies", turned == 0, "\(turned)")
+            check("\(species) stays in the frame", out < flew / 50, "\(out) of \(flew) frames")
+            check("nothing hides \(species) for long", away < flew * 4 / 100 && longest < 90, "\(away) of \(flew) frames, longest \(longest)")
+            check("the camera does not jump while \(species) flies", jolt < 160, "\(jolt)")
+            check("the camera stays above the ground while \(species) flies", under == 0, "\(under) frames")
+        } }
+        print("Checked: flying with my bird")
+    }
+
+    // 이웃 새도 가끔 날아 다른 풀밭으로 간다. 늘 내려앉아 다시 걷고, 비가 오면 날지 않으며, 아기 새는 걸어만 다닌다.
+    @MainActor static func flocks() {
+        // 날아서 떠나고 내리는 자리는 날개 폭만큼 둘레가 트여 있다. 나뭇잎 끝에 붙은 자리로 내려오던 새가 나무 위에 내려앉아 뛰어다닌 적이 있다.
+        if let paths = trails() {
+            let tight = paths.skies.filter { spot in (-7...7).contains { x in (-7...7).contains { paths.grid.crest(spot.x + Float(x), spot.y + Float($0)) != nil } } }
+            check("a bird has open sky where it lands", paths.skies.count > 1000 && tight.isEmpty, "\(tight.count) of \(paths.skies.count): \(tight.prefix(4))")
+        }
+        for (look, calm) in [(VillageLook.clear, false), (.rain, false), (.clear, true)] {
+            let babies = flock.map { pet($0, "아기", .baby) }, grown = flock.map { pet($0, "어른") } + flock.map { pet($0, "꼬마", .little) }, pets = [pet("corgi", "강아지")] + grown + babies
+            let world = open(pets, look: look)
+            fill(world, pets.count)
+            guard let paths: VillagePaths = hidden("paths", of: world) else { check("the paths are there", false); return }
+            let list = actors(world), birds = grown.compactMap { list[$0.id] }, chicks = babies.compactMap { list[$0.id] }, title = "\(look)" + (calm ? " with less motion" : "")
+            var flights = 0, since = [Int](repeating: 0, count: birds.count), longest = 0, rough = 0, open = 0, folded = [Int](repeating: 999, count: birds.count), walked: Float = 0, strays = 0, hatchlings = 0
+            if calm { for _ in 0..<2400 where !birds.contains(where: \.flying) { tick(world) }; world.tell { $0.calm = true }; run(world, 0.1); check("a flying neighbour is on the ground at once with less motion", birds.allSatisfy { !$0.lofty }) }
+            // 높은 턱에서 걸어 내려올 때는 비가 와도 날개를 펴고 미끄러진다. 스스로 날아오른 것만 센다.
+            let souls = minds(world), moods = grown.compactMap { souls[$0.id] }
+            for frame in 0..<60 * (calm ? 20 : 110) {
+                let before = birds.map(\.at)
+                tick(world)
+                if frame % 6 == 0 { spin(0.001) }
+                if chicks.contains(where: \.flying) { hatchlings += 1 }
+                for (index, bird) in birds.enumerated() {
+                    walked += bird.flying ? 0 : simd_length(SIMD2(bird.at.x - before[index].x, bird.at.z - before[index].z))
+                    if bird.flying {
+                        if since[index] == 0, moods[index].act == .fly { flights += 1 }
+                        since[index] += 1
+                        longest = max(longest, since[index])
+                        folded[index] = 0
+                    } else {
+                        // 내려앉은 데는 트인 땅이다. 이따금 자리를 지나쳐 벤치에 앉기도 하는데, 곧 뛰어내리므로 괜찮다.
+                        if since[index] > 0, bird.roosting || paths.grid.solid(bird.at.x, bird.at.z) && bird.at.y < paths.grid.top(bird.at.x, bird.at.z) - 1 { rough += 1 }
+                        since[index] = 0
+                        folded[index] = aired(bird) ? 0 : folded[index] + 1
+                        if folded[index] > 140, spread(bird) { open += 1 }
+                    }
+                    if bird.lofty, !bird.flying { strays += 1 }
+                }
+            }
+            if look == .rain || calm { check("no neighbour flies in \(title)", flights == 0, "\(flights) flights") } else {
+                check("neighbours fly now and then", (3...60).contains(flights), "\(flights) flights")
+                check("a neighbour does not fly forever", longest < 60 * 50, "\(longest / 60) seconds")
+                check("a neighbour lands on open ground", rough == 0 && strays == 0, "\(rough) and \(strays)")
+                check("neighbour birds walk about", walked > 2000, "\(walked)")
+            }
+            check("neighbours fold their wings on the ground in \(title)", open == 0, "\(open) frames")
+            check("baby birds never fly in \(title)", hatchlings == 0, "\(hatchlings) frames")
+        }
+        print("Checked: neighbour birds")
+    }
+
+    // 실제 관리 창에서 나는 새의 키. 스페이스를 두 번 누르면 날고, 떠 있는 동안에는 모서리의 버튼이 보이고, Shift만 눌러도 내려온다. 안내는 해 본 것부터 사라진다.
+    @MainActor static func skies() {
+        VillageGuide.shared.reset()
+        // 앞의 검사가 큰 집 안에서 끝났으면 천장에 막혀 오르지 못한다.
+        Home.forget()
+        let home = Home { store in
+            store.habitat.current = pet("eagle", "독수리")
+            store.habitat.collection = [pet("corgi", "강아지")]
+            store.habitat.resting = [pet("sparrow", "아기 새", .baby)]
+        }
+        home.settle()
+        let guide = VillageGuide.shared, ground = home.hero.at.y
+        func space(_ seconds: Double = 0.05) { for down in [true, false] { NSApp.sendEvent(home.key(49, " ", down: down)); if down { home.run(seconds) } } }
+        func shift(_ down: Bool) { NSApp.sendEvent(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: down ? .shift : [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: home.window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 56)!) }
+        space(); home.run(1.2)
+        check("one press only jumps in the window", !home.world.flying && guide.tried == [.jump] && abs(home.hero.at.y - ground) < 1, "\(guide.tried)")
+        space(); home.run(0.12); space(); home.run(0.1)
+        check("two presses fly in the window", home.world.flying)
+        space(); home.run(0.3)
+        check("flying is remembered for the hint", guide.tried == [.jump, .fly], "\(guide.tried)")
+        for _ in 0..<4 { space(); home.run(0.2) }
+        home.run(1.4)
+        let high = home.hero.at.y
+        check("pressing space climbs in the window", high > ground + 35, "\(ground) to \(high)")
+        home.run(1)
+        check("the bird stays in the air in the window", home.world.flying && abs(home.hero.at.y - high) < 1 && !home.host.strolling, "\(high) to \(home.hero.at.y)")
+        let flown = home.press(13, "w", 0.8)
+        check("W flies forward", flown.z < -20 && home.world.flying && abs(flown.y) < 12, "\(flown)")
+        // 창을 닫았다 열면 하늘에서 이어진다.
+        let left = home.hero
+        autoreleasepool { home.host.close() }; spin(1.2)
+        home.host.open(home.store); home.settle()
+        check("the window opens again in the air", home.world.flying && simd_distance(home.hero.at, left.at) < 3, "\(left.at) to \(home.hero.at)")
+        shift(true); home.run(0.4)
+        check("shift alone comes down", home.hero.at.y < left.at.y - 4 && guide.tried.contains(.dive), "\(left.at.y) to \(home.hero.at.y)")
+        home.run(6); shift(false); home.run(0.3)
+        check("the bird lands in the window", !home.world.flying && home.hero.lofty == nil, "\(home.hero.at)")
+        // 아기 새로 바꾸면 스페이스를 연달아 눌러도 뛰기만 한다.
+        let chick = home.store.resting[0].id
+        home.host.choose(chick); home.run(2)
+        for _ in 0..<4 { space(); home.run(0.12) }
+        check("a baby bird only jumps in the window", home.hero.id == chick && !home.world.flying, "\(home.hero.at)")
+        home.host.close(); home.window.orderOut(nil); home.window.contentView = nil; spin(0.4)
+        VillageGuide.shared.reset()
+        print("Checked: flying with the keys")
     }
 
     // 움직임 줄이기: 걷던 이웃이 멈춘 뒤 쉬고, 늦게 온 펫까지 모두 들어온다.
@@ -2312,7 +3142,7 @@ struct VillageChecks {
         crowd[57].species = "nobody"; crowd[57].family = "nobody"
         let world = open(crowd, calm: true)
         var frames = 0
-        repeat { autoreleasepool { world.step(1 / 60) }; frames += 1; spin(0.002) } while world.busy && frames < 3000
+        repeat { tick(world); frames += 1; spin(0.002) } while world.busy && frames < 3000
         check("everyone arrives in a calm village", world.residentCount >= 57 && frames < 1000, "\(world.residentCount) after \(frames) frames")
         // 걷다가 아무 때나 멈춰도 눈을 뜨고, 뛰던 몸이 내려와 있다.
         for (species, egg) in [("corgi", false), ("sparrow", false), ("corgi", true)] {
@@ -2352,6 +3182,62 @@ struct VillageChecks {
         return stride > 0.25 ? "in mid stride" : nil
     }
 
+    // 내 펫, 아이템 같은 화면은 마을 위의 판에 뜬다. 마을은 뒤에서 계속 살지만 키와 마우스를 받지 않고, X나 Esc나 판 바깥으로 닫는다.
+    @MainActor static func panels() {
+        let home = Home { store in
+            store.habitat.current = pet("corgi", "하나")
+            store.habitat.collection = ["mackerel", "gecko"].enumerated().map { pet($1, "펫\($0)") }
+            store.habitat.consumables = store.consumableDefinitions.map { PetOwnedConsumable(id: "c" + $0.id, item: $0.id, count: 2, receivedAt: Date(), expiresAt: nil, source: "gift") }
+        }
+        home.settle()
+        let store = home.store, size = Home.size
+        // 창의 왼쪽 위에서 센 자리를 누른다.
+        func click(_ x: CGFloat, _ y: CGFloat) {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { home.window.sendEvent(home.mouse(type, x, size.height - y)); spin(0.03) }
+            home.run(0.4)
+        }
+        func escape() {
+            for down in [true, false] { NSApp.sendEvent(home.key(53, "\u{1b}", down: down)); spin(0.03) }
+            home.run(0.4)
+        }
+        // 이벤트와 공지사항은 서버에 물으므로 여기서는 열지 않는다. 같은 판을 쓴다.
+        for (name, page) in [("settings", PetHomePage.settings), ("collection", .collection), ("pets", .pets), ("items", .items), ("feedback", .feedback)] {
+            store.homePage = page; home.run(0.6)
+            let stood = home.hero.at
+            check("the village lives behind \(name)", home.view.open && home.view.isPlaying && home.host.shown)
+            check("the village draws less often behind \(name)", home.view.preferredFramesPerSecond <= 30, "\(home.view.preferredFramesPerSecond)")
+            let went = simd_length(home.press(13, "w", 0.5))
+            check("keys do not reach the village behind \(name)", went < 0.5 && simd_distance(stood, home.hero.at) < 0.5 && !home.host.strolling, "\(went)")
+            // 제목 줄의 빈 데.
+            click(700, 84)
+            check("a press inside keeps \(name) open", store.homePage == page)
+            // 글을 쓰고 있으면 Esc는 입력란이 먼저 받는다.
+            if page != .feedback {
+                escape()
+                check("Esc closes \(name)", store.homePage == nil)
+                store.homePage = page; home.run(0.5)
+            }
+            click(24, 400)
+            check("a press outside closes \(name)", store.homePage == nil)
+            store.homePage = nil; home.run(0.4)
+        }
+        check("keys work again after a page", simd_length(home.press(13, "w")) > 3)
+        // 아이템 화면에서 연 보물상자는 창 전체를 덮는다. Esc는 위에 있는 것부터 닫는다.
+        if let chest = store.consumableDefinitions.first(where: \.isChest) {
+            store.homePage = .items; home.run(0.5)
+            home.host.chest = .init(item: chest, grant: "c" + chest.id, name: "상자"); spin(0.6)
+            check("a chest rests the village", !home.view.open)
+            escape(); spin(0.4)
+            check("Esc closes the chest first", home.host.chest == nil && store.homePage == .items, "\(String(describing: store.homePage)) \(home.host.chest == nil)")
+            escape()
+            check("the next Esc closes the page", store.homePage == nil)
+            home.run(0.3)
+            check("the village wakes after the chest", home.view.open)
+        } else { check("there is a chest to try", false) }
+        home.host.close(); home.window.orderOut(nil); home.window.contentView = nil; spin(0.5)
+        print("Checked: pages float over the village")
+    }
+
     // 움직임을 줄이면 마을은 할 일이 없을 때 그리지 않는다. 내 펫 같은 화면에 덮인 동안 펫을 바꿔도, 그 화면을 닫으면 바로 새 펫이 보여야 한다.
     @MainActor static func page() {
         let home = Home { store in
@@ -2386,7 +3272,7 @@ struct VillageChecks {
             guard let base = PetSceneController.model(star.modelID), let made = PetOutfits.node(hat, base: base, size: PetOutfitSize.allCases[0]) else { check("the hat is made", false); return }
             world.post(.wear([.init(stance: .stand, part: hat.part, node: made.node)], model: star.modelID))
         }
-        func update() { world.tell { $0.folks = [VillageFolk(star)] }; for _ in 0..<90 { spin(0.003); autoreleasepool { world.step(1 / 60) } } }
+        func update() { world.tell { $0.folks = [VillageFolk(star)] }; for _ in 0..<90 { spin(0.003); tick(world) } }
         dress(); run(world, 0.5)
         check("the hat is on", worn(world))
         for color in PetContent.allFamilies.flatMap(\.species).first(where: { $0.id == "corgi" })?.colors ?? [] {
@@ -2400,6 +3286,166 @@ struct VillageChecks {
             check("the hat follows a new stage", worn(world), star.modelID)
         }
         print("Checked: outfits")
+    }
+
+    // 갈아입는 연출(사용자 요청, 2026-12-30). 폴짝 뛰어 한 바퀴 도는 사이 구름이 몸을 덮고, 그 속에서 새 옷으로 바뀌고, 흩어지면 이쪽을 보고 있다. 벗을 때는 돌지 않는다.
+    @MainActor static func dressing() {
+        let hats = PetOutfits.all.filter { $0.slot == "head" }
+        guard hats.count > 1 else { check("there are two hats", false); return }
+        @MainActor func wears(_ star: PetRecord, _ hat: PetOutfit) -> [VillageWorld.Wear] {
+            guard let base = PetSceneController.model(star.modelID), let made = PetOutfits.node(hat, base: base, size: hat.size) else { check("\(hat.id) fits \(star.modelID)", false); return [.init(stance: .stand, part: hat.part, node: SCNNode())] }
+            return [.init(stance: .stand, part: hat.part, node: made.node)]
+        }
+        // 한 번 갈아입는 동안 옷이 붙고 떨어진 때, 몸이 돈 각도, 뜬 높이.
+        @MainActor func watch(_ world: VillageWorld, _ star: PetRecord, _ seconds: Double = 2) -> (on: Double?, off: Double?, turned: Float, rose: Float, puffs: Int, end: Float) {
+            var on: Double?, off: Double?, turned: Float = 0, rose: Float = 0, puffs = 0, before: Float?, was = worn(world)
+            let ground = actors(world)[star.id]?.at.y ?? 0
+            for frame in 1...Int(seconds * 60) {
+                tick(world)
+                guard let actor = actors(world)[star.id] else { continue }
+                let ahead = actor.node.simdOrientation.act(SIMD3(0, 0, 1)), aside = VillageActor.wrap(atan2(ahead.x, ahead.z) - actor.yaw), now = worn(world)
+                if let before { turned += VillageActor.wrap(aside - before) }
+                before = aside
+                rose = max(rose, actor.at.y - ground)
+                if now, !was, on == nil { on = Double(frame) / 60 }
+                if !now, was, off == nil { off = Double(frame) / 60 }
+                was = now
+                if let sparks: VillageSparks = hidden("sparks", of: world) { puffs = max(puffs, sparks.node.childNodes.count { !$0.isHidden }) }
+            }
+            return (on, off, turned, rose, puffs, before ?? 9)
+        }
+        for species in ["corgi", "snow", "harp", "owl", "gecko", "tortoise"] { autoreleasepool {
+            let star = pet(species, "모델"), other = pet("cheese", "다음"), world = open([star, other], turn: 0.4)
+            fill(world, 2); run(world, 0.8)
+            guard let actor = actors(world)[star.id] else { check("\(species) is there to dress up", false); return }
+            let facing = { abs(VillageActor.wrap((world.lastPlace?.turn ?? 0) - actor.yaw)) }
+            // 처음 열었을 때처럼 연출 없이 입힌다.
+            world.post(.wear(wears(star, hats[0]), model: star.modelID)); var seen = watch(world, star, 0.5)
+            check("\(species) is dressed at once without a change", (seen.on ?? 9) < 0.03 && abs(seen.turned) < 0.01 && seen.rose < 0.5, "\(seen)")
+            let first = wears(star, hats[1])
+            world.post(.wear(first, model: star.modelID, change: .on)); seen = watch(world, star, 0.1)
+            check("\(species) keeps the old hat until the cloud is up", seen.on == nil && seen.off == nil && first[0].node.parent == nil, "\(seen)")
+            seen = watch(world, star)
+            check("the new hat of \(species) is on after the cloud", worn(world) && first[0].node.parent != nil && seen.off == nil, "\(seen)")
+            check("\(species) looks at me in the new hat", facing() < 0.4 && !actor.away, "\(facing())")
+            // 벗을 때.
+            world.post(.wear([], model: star.modelID, change: .off)); seen = watch(world, star)
+            check("\(species) takes the hat off without turning", (0.1...0.25).contains(seen.off ?? 9) && !worn(world) && abs(seen.turned) < 0.05, "\(seen)")
+            // 아무것도 없다가 입을 때는 한 바퀴를 다 돌고 제자리로 온다.
+            world.post(.wear(wears(star, hats[0]), model: star.modelID, change: .on)); seen = watch(world, star)
+            check("\(species) turns once while it changes", (0.1...0.25).contains(seen.on ?? 9) && abs(abs(seen.turned) - 2 * .pi) < 0.1 && abs(seen.end) < 0.02, "\(seen)")
+            check("\(species) hops in its cloud", seen.rose > 1 && seen.puffs >= 20, "\(seen)")
+            // 연출이 끝나기 전에 또 갈아입으면 나중 것만 남는다.
+            let quick = wears(star, hats[1]), last = wears(star, hats[0])
+            world.post(.wear(quick, model: star.modelID, change: .on)); run(world, 0.1)
+            world.post(.wear(last, model: star.modelID, change: .on)); run(world, 1.5)
+            check("only the last hat stays on \(species)", quick[0].node.parent == nil && last[0].node.parent != nil)
+            // 걸으면 바로 걷고, 옷은 마저 입는다.
+            world.post(.wear(wears(star, hats[1]), model: star.modelID, change: .on)); run(world, 0.05)
+            let from = actor.at
+            world.tell { $0.way = SIMD2(0, -1) }; run(world, 1.2); world.tell { $0.way = .zero }
+            check("\(species) walks away while it changes", simd_distance(actor.at, from) > (species == "tortoise" ? 3 : 8) && worn(world), "\(simd_distance(actor.at, from))")
+            // 갈아입다가 다른 펫으로 바꾸면 옷이 엉뚱한 데 남지 않는다.
+            let left = wears(star, hats[0])
+            world.post(.wear(left, model: star.modelID, change: .on)); run(world, 0.1)
+            world.tell { $0.current = other.id }; run(world, 1)
+            check("no hat is left behind when the pet is changed", left[0].node.parent == nil && !worn(world))
+            // 움직임을 줄였으면 바로 바뀐다.
+            world.tell { $0.current = star.id; $0.calm = true }; run(world, 0.5)
+            world.post(.wear(wears(star, hats[1]), model: star.modelID, change: .on)); seen = watch(world, star, 1)
+            check("\(species) changes at once with less motion", (seen.on ?? 9) < 0.03 && abs(seen.turned) < 0.01 && seen.rose < 0.5 && seen.puffs == 0, "\(seen)")
+        } }
+        // 갈아입다가 자라면 새 몸에 맞는 옷만 남는다.
+        autoreleasepool {
+            var star = pet("corgi", "꼬마", .little)
+            let world = open([star])
+            fill(world, 1); run(world, 0.5)
+            let small = wears(star, hats[0])
+            world.post(.wear(small, model: star.modelID, change: .on)); run(world, 0.1)
+            star.activeSeconds = PetStage.grown.start + 10
+            let big = wears(star, hats[0])
+            world.tell { $0.folks = [VillageFolk(star)] }; world.post(.wear(big, model: star.modelID))
+            for _ in 0..<120 { spin(0.003); tick(world) }
+            check("only the hat of the grown body is on", small[0].node.parent == nil && big[0].node.parent != nil)
+        }
+        // 나는 새는 떠 있는 채로 갈아입는다.
+        for species in ["sparrow", "eagle", "seagull", "owl"] { autoreleasepool {
+            let star = pet(species, "새"), world = open([star], at: SIMD3(40, 90, 80), lofty: true)
+            fill(world, 1); run(world, 0.8)
+            guard let actor = actors(world)[star.id] else { check("\(species) is there to dress up in the air", false); return }
+            let from = actor.at
+            world.post(.wear(wears(star, hats[0]), model: star.modelID, change: .on)); let seen = watch(world, star)
+            check("\(species) changes in the air", world.flying && worn(world) && simd_distance(actor.at, from) < 4 && abs(abs(seen.turned) - 2 * .pi) < 0.1, "\(seen) \(from) to \(actor.at)")
+        } }
+        // 관리 창에서는 입고 벗을 때만 연출이 나온다. 펫을 바꾸면 나오지 않는다.
+        let home = Home { store in
+            store.habitat.current = pet("corgi", "강아지")
+            store.habitat.collection = [pet("snow", "고양이")]
+            store.habitat.outfits = hats.prefix(2).map { PetOwnedOutfit(id: "o" + $0.id, item: $0.id, receivedAt: Date(), expiresAt: nil, source: "gift") }
+        }
+        home.settle()
+        let store = home.store
+        func changing(_ edit: () -> Void) -> Bool { edit(); spin(0.3); home.run(0.06); return Mirror(reflecting: home.world!).children.contains { $0.label == "changing" && Mirror(reflecting: $0.value).children.count > 0 } }
+        let on = changing { store.toggleWear(record: "o" + hats[0].id) }
+        home.run(1.5)
+        check("wearing in the app plays the change", on && worn(home.world))
+        let swapped = changing { store.toggleWear(record: "o" + hats[1].id) }
+        home.run(1.5)
+        check("another hat plays the change", swapped && worn(home.world))
+        let off = changing { store.toggleWear(record: "o" + hats[1].id) }
+        home.run(1.5)
+        check("taking it off plays the change", off && !worn(home.world))
+        store.toggleWear(record: "o" + hats[0].id); spin(0.3); home.run(1.5)
+        let moved = changing { home.host.choose(store.habitat.collection[0].id) }
+        check("another pet does not play the change", !moved)
+        for still in [true, false] { fitting(still) }
+        print("Checked: dressing up")
+    }
+
+    // 아이템 화면의 펫(still)과 바탕화면 펫도 같은 연출로 갈아입는다. 구름이 덮은 다음에 옷이 바뀌고, 구름과 돌던 몸은 남지 않는다.
+    @MainActor static func fitting(_ still: Bool) {
+        let place = still ? "on the items page" : "on the desktop", controller = PetSceneController(), corgi = pet("corgi", "강아지"), renderer = SCNRenderer(device: nil, options: nil)
+        controller.displayOnly = still
+        controller.still = still
+        renderer.scene = controller.scene
+        renderer.pointOfView = controller.camera
+        @MainActor func show(_ items: [PetOutfit], on who: String = "a", reduced: Bool = false) {
+            controller.dress(items.map { PetWornOutfit(item: $0.id, size: $0.size) }, on: who, reduced: reduced)
+            controller.update(modelID: corgi.modelID, color: corgi.sceneColor, mood: .idle, reduced: reduced)
+            if still { controller.fit(aspect: 1, fill: 0.6) }
+        }
+        // 그리는 장마다 look을 부른다.
+        @MainActor func wait(_ seconds: Double, _ look: @MainActor () -> Void = {}) {
+            let start = CACurrentMediaTime()
+            repeat { spin(0.008); _ = renderer.snapshot(atTime: CACurrentMediaTime(), with: CGSize(width: 32, height: 26), antialiasingMode: .none); look() } while CACurrentMediaTime() - start < seconds
+        }
+        func worn() -> Int { controller.scene.rootNode.childNodes { node, _ in node.name == "outfit" }.count }
+        func nodes() -> Int { var count = 0; controller.scene.rootNode.enumerateHierarchy { _, _ in count += 1 }; return count }
+        // 몸이 도는 노드(whirl)의 각도.
+        func turned() -> Float { (hidden("whirl", of: controller, as: SCNNode.self)?.presentation.simdOrientation).map { 1 - abs($0.real) } ?? 9 }
+        guard let hat = PetOutfits.all.first(where: { $0.slot == "head" }) else { return }
+        show([]); wait(0.4)
+        let bare = nodes()
+        show([hat]); wait(0.05)
+        check("the old look stays until the cloud is up \(place)", worn() == 0 && nodes() > bare + 15, "\(worn()) worn, \(nodes() - bare) new nodes")
+        var most: Float = 0
+        // 반 바퀴를 돌았을 때 1이다. 다른 검사와 같이 돌려 장이 드물어도 그 곁의 한 장은 본다.
+        wait(0.45) { most = max(most, turned()) }
+        check("the hat is on behind the cloud \(place)", worn() == 1 && most > 0.6, "\(worn()) worn, turned \(most)")
+        wait(1.6)
+        check("nothing is left of the change \(place)", turned() < 0.0001 && nodes() < bare + 30 && worn() == 1, "\(turned()) turned, \(nodes() - bare) new nodes")
+        show([]); wait(0.05)
+        check("the hat stays on until the cloud is up \(place)", worn() == 1)
+        wait(0.3)
+        check("the hat is off behind the cloud \(place)", worn() == 0 && turned() < 0.0001)
+        wait(0.6)
+        // 도중에 되돌리면 나중 것만 남는다.
+        show([hat]); wait(0.05); show([]); wait(0.6)
+        check("only the last choice stays \(place)", worn() == 0)
+        show([hat], on: "b"); wait(0.03)
+        check("another pet is dressed at once \(place)", worn() == 1)
+        show([], on: "b", reduced: true); wait(0.03)
+        check("less motion changes at once \(place)", worn() == 0)
     }
 
     // 펫만 비추는 빛(VillageStudio)은 펫의 몸, 치장, 음식에 빠짐없이 닿고 땅과 집에는 닿지 않는다.
@@ -2422,6 +3468,15 @@ struct VillageChecks {
         }
         let lamps = world.scene.rootNode.childNodes { node, _ in node.light?.categoryBitMask == VillageStudio.mask }
         check("the pet light is in the village", lamps.count == 3 && lamps.allSatisfy { $0.light?.type == .directional && ($0.light?.intensity ?? 0) > 20 })
+        // 빛을 더하거나 빼거나 숨기면 SceneKit이 셰이더를 모두 다시 만드느라 한동안 멈춘다. 날씨와 시각이 바뀌고 먹고 사진을 찍어도 처음 켠 빛 그대로여야 한다.
+        func beams() -> [String] { world.scene.rootNode.childNodes { node, _ in node.light != nil }.map { "\(ObjectIdentifier($0)) \($0.isHidden) \($0.light!.type.rawValue) \($0.light!.castsShadow)" } }
+        let first = beams(), food = FoodModel.all.first
+        for (look, hour, order) in [(.rain, 12, nil), (.snow, 22, food.map { .eat($0.node()) }), (.clear, 19, .photo), (.hot, 5, .scatter)] as [(VillageLook, Float, VillageWorld.Order?)] {
+            world.tell { ($0.look, $0.hour) = (look, hour) }
+            if let order { world.post(order) }
+            run(world, 1)
+            check("no light comes or goes", first.count == 8 && beams() == first, "\(look) at \(hour): \(beams().count) of \(first.count)")
+        }
         print("Checked: light on the pets")
     }
 }

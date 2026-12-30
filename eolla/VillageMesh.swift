@@ -25,6 +25,22 @@ nonisolated enum VillageColor {
     static func mix(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ t: Float) -> SIMD3<Float> { a + (b - a) * t }
 }
 
+// 서로 기대지 않는 일을 여러 스레드에 나눠 한꺼번에 한다. 다 끝난 뒤에 돌아온다.
+nonisolated enum VillageWork {
+    static func each(_ count: Int, _ work: @Sendable (Int) -> Void) { DispatchQueue.concurrentPerform(iterations: count, execute: work) }
+    // 수백만 번 도는 자리에 쓴다. 최적화하지 않은 빌드의 for-in은 한 번 돌 때마다 타입을 찾아보느라 셈보다 오래 걸린다.
+    @inline(__always) static func loop(_ count: Int, _ body: (Int) -> Void) { var at = 0; while at < count { body(at); at += 1 } }
+    // 차례는 번호대로다.
+    static func map<Result>(_ count: Int, _ work: @Sendable (Int) -> Result) -> [Result] {
+        var out = [Result?](repeating: nil, count: count)
+        out.withUnsafeMutableBufferPointer { out in
+            nonisolated(unsafe) let out = out.baseAddress!
+            each(count) { out[$0] = work($0) }
+        }
+        return out.map { $0! }
+    }
+}
+
 // 늘 같은 마을이 나오도록 씨앗으로 정해지는 난수와 잡음.
 nonisolated struct VillageRandom: RandomNumberGenerator, Sendable {
     private var state: UInt64
@@ -42,16 +58,16 @@ nonisolated struct VillageRandom: RandomNumberGenerator, Sendable {
     mutating func range(_ low: Float, _ high: Float) -> Float { low + (high - low) * unit() }
 }
 
+// 땅을 짓는 동안 수백만 번 부른다. 최적화하지 않은 빌드(Xcode에서 바로 실행)에서도 빠르게 돌도록 32비트 셈을 UInt 하나로 한다.
 nonisolated enum VillageNoise {
     // 칸 자리마다 정해진 0에서 1 사이의 값.
     static func hash(_ x: Int, _ y: Int, _ seed: Int = 0) -> Float {
-        var h = UInt32(truncatingIfNeeded: x) &* 0x9E37_79B1
-        h ^= UInt32(truncatingIfNeeded: y) &* 0x85EB_CA77
-        h ^= UInt32(truncatingIfNeeded: seed) &* 0xC2B2_AE3D
-        h = (h ^ (h >> 15)) &* 0x2C1B_3C6D
-        h = (h ^ (h >> 12)) &* 0x297A_2D39
-        h ^= h >> 15
-        return Float(h >> 8) / Float(1 << 24)
+        let low: UInt = 0xFFFF_FFFF
+        var h = (UInt(bitPattern: x) &* 0x9E37_79B1 ^ UInt(bitPattern: y) &* 0x85EB_CA77 ^ UInt(bitPattern: seed) &* 0xC2B2_AE3D) & low
+        h = (h ^ (h &>> 15)) &* 0x2C1B_3C6D & low
+        h = (h ^ (h &>> 12)) &* 0x297A_2D39 & low
+        h ^= h &>> 15
+        return Float(h &>> 8) / 16_777_216
     }
 
     // 이웃한 값이 부드럽게 이어지는 잡음(0에서 1).
@@ -59,8 +75,8 @@ nonisolated enum VillageNoise {
         let i = Int(x.rounded(.down)), k = Int(y.rounded(.down))
         let u = x - Float(i), v = y - Float(k)
         let a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v)
-        let top = hash(i, k, seed) + (hash(i + 1, k, seed) - hash(i, k, seed)) * a
-        let bottom = hash(i, k + 1, seed) + (hash(i + 1, k + 1, seed) - hash(i, k + 1, seed)) * a
+        let one = hash(i, k, seed), three = hash(i, k + 1, seed)
+        let top = one + (hash(i + 1, k, seed) - one) * a, bottom = three + (hash(i + 1, k + 1, seed) - three) * a
         return top + (bottom - top) * b
     }
 }
@@ -88,6 +104,9 @@ nonisolated enum VillageTone: UInt8, Sendable {
 nonisolated enum VillageLook: String, Sendable, CaseIterable, Codable {
     case clear, rain, snow, cold, hot
 
+    // 펫이 모닥불을 찾는 날씨인지(VillageHearth).
+    var chilly: Bool { self == .cold || self == .snow }
+
     private static let white = VillageColor.hex(0xF4F8FC)
 
     // base는 맑은 날의 색, up은 하늘을 보는 면인지, open은 위가 트인 정도(나무 밑이면 작다), seed는 면마다 다른 값이다.
@@ -102,7 +121,8 @@ nonisolated enum VillageLook: String, Sendable, CaseIterable, Codable {
             let wet: Float = up ? 0.26 * open : 0.12
             return VillageColor.mix(base, base * base * 1.35, wet) * (1 - wet * 0.35)
         case .snow:
-            if up { return VillageColor.mix(base, Self.white * (0.94 + 0.06 * seed), tone == .bloom ? 0.8 : min(1, 0.25 + 0.75 * open) * (seed > 0.06 ? 0.96 : 0.6)) }
+            // 모닥불 곁(open이 0)에는 눈이 앉지 않는다.
+            if up { return VillageColor.mix(base, Self.white * (0.94 + 0.06 * seed), tone == .bloom ? 0.8 : min(1, min(0.25, open) + 0.75 * open) * (seed > 0.06 ? 0.96 : 0.6)) }
             return VillageColor.mix(VillageColor.mix(base, grey, tone == .roof ? 0.1 : 0.28), Self.white, tone == .green ? 0.28 : tone == .roof ? (seed > 0.4 ? 0.72 : 0.5) : 0.06)
         case .cold:
             // 서리. 풀빛이 바래고 트인 자리에 하얗게 앉는다.
@@ -146,6 +166,17 @@ nonisolated struct VillageVertex: Sendable {
     }
 
     mutating func mark(_ id: UInt8) { frame.mark.x = id }
+    // 90도씩(turns) 돌리고 키워 옮긴다.
+    mutating func move(turns: Int, scale: Float, by offset: SIMD3<Float>) {
+        let (x, y, z) = frame.place, side = frame.normal
+        switch turns {
+        case 1: frame.place = (z, y, -x); frame.normal = SIMD4(side.z, side.y, -side.x, 0)
+        case 2: frame.place = (-x, y, -z); frame.normal = SIMD4(-side.x, side.y, -side.z, 0)
+        case 3: frame.place = (-z, y, x); frame.normal = SIMD4(-side.z, side.y, side.x, 0)
+        default: break
+        }
+        frame.place = (frame.place.0 * scale + offset.x, frame.place.1 * scale + offset.y, frame.place.2 * scale + offset.z)
+    }
     mutating func bend(_ value: SIMD2<Float>) { frame.bend = (VillageBuffer.half(value.x), VillageBuffer.half(value.y)) }
     mutating func close(_ open: Float) { coat.trait.z = Self.byte(Float(coat.trait.z) / 255 * open) }
 
@@ -168,15 +199,24 @@ nonisolated struct VillageMesh: Sendable {
     var isEmpty: Bool { indices.isEmpty }
     var triangles: Int { indices.count / 3 }
 
-    // 세모마다 차지한 네모의 낮은 귀퉁이와 높은 귀퉁이.
-    func faces(_ range: Range<Int>? = nil, _ body: (_ low: SIMD3<Float>, _ high: SIMD3<Float>) -> Void) {
-        corners(range) { a, b, c in body(simd_min(simd_min(a, b), c), simd_max(simd_max(a, b), c)) }
+    // 세모마다 차지한 네모의 낮은 귀퉁이와 높은 귀퉁이, 면이 위를 보는 정도(1이면 윗면, -1이면 아랫면). inward를 주면 면이 보는 쪽의 반대로, 곧 도형의 안쪽으로 그만큼 옮겨서 센다.
+    func faces(_ range: Range<Int>? = nil, inward: Float = 0, _ body: (_ low: SIMD3<Float>, _ high: SIMD3<Float>, _ up: Float) -> Void) {
+        let range = range ?? 0..<indices.count
+        vertices.withUnsafeBufferPointer { vertices in
+            indices.withUnsafeBufferPointer { indices in
+                VillageWork.loop(range.count / 3) { face in
+                    let at = range.lowerBound + face * 3, one = vertices[Int(indices[at])], a = one.place, b = vertices[Int(indices[at + 1])].place, c = vertices[Int(indices[at + 2])].place, shift = one.normal * inward
+                    body(simd_min(simd_min(a, b), c) - shift, simd_max(simd_max(a, b), c) - shift, one.normal.y)
+                }
+            }
+        }
     }
     func corners(_ range: Range<Int>? = nil, _ body: (_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>) -> Void) {
         let range = range ?? 0..<indices.count
         vertices.withUnsafeBufferPointer { vertices in
             indices.withUnsafeBufferPointer { indices in
-                for at in stride(from: range.lowerBound, to: range.upperBound - 2, by: 3) {
+                VillageWork.loop(range.count / 3) { face in
+                    let at = range.lowerBound + face * 3
                     body(vertices[Int(indices[at])].place, vertices[Int(indices[at + 1])].place, vertices[Int(indices[at + 2])].place)
                 }
             }
@@ -294,23 +334,18 @@ nonisolated struct VillageMesh: Sendable {
 
     // 다른 도형을 옮기고 돌려(turns: 90도씩) 붙인다. 같은 나무와 집을 여러 번 만들지 않게 한다. mark는 이 물건의 번호다(VillageThing).
     mutating func stamp(_ other: VillageMesh, at offset: SIMD3<Float>, turns: Int = 0, scale: Float = 1, tint: SIMD3<Float> = SIMD3(repeating: 1), open: Float = 1, mark: UInt8 = 0) {
-        let base = UInt32(vertices.count)
-        let spin: (SIMD3<Float>) -> SIMD3<Float> = switch ((turns % 4) + 4) % 4 {
-        case 1: { SIMD3($0.z, $0.y, -$0.x) }
-        case 2: { SIMD3(-$0.x, $0.y, -$0.z) }
-        case 3: { SIMD3(-$0.z, $0.y, $0.x) }
-        default: { $0 }
+        let base = UInt32(vertices.count), first = vertices.count, start = indices.count, turns = ((turns % 4) + 4) % 4, same = tint == SIMD3(repeating: 1)
+        vertices += other.vertices
+        vertices.withUnsafeMutableBufferPointer { vertices in
+            VillageWork.loop(vertices.count - first) { at in
+                vertices[first + at].move(turns: turns, scale: scale, by: offset)
+                if !same { vertices[first + at].shade *= SIMD4(tint, 1) }
+                if open != 1 { vertices[first + at].close(open) }
+                if mark > 0 { vertices[first + at].mark(mark) }
+            }
         }
-        vertices.append(contentsOf: other.vertices.lazy.map { old in
-            var new = old
-            new.place = spin(old.place) * scale + offset
-            new.normal = spin(old.normal)
-            new.shade = old.shade * SIMD4(tint, 1)
-            new.close(open)
-            if mark > 0 { new.mark(mark) }
-            return new
-        })
-        indices.append(contentsOf: other.indices.lazy.map { $0 + base })
+        indices += other.indices
+        indices.withUnsafeMutableBufferPointer { indices in VillageWork.loop(indices.count - start) { indices[start + $0] += base } }
     }
 
     // 세로 아래쪽을 어둡게 한다. 나무갓과 집처럼 큰 덩어리에 위아래의 밝기 차이를 준다.

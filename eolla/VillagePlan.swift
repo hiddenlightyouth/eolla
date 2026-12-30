@@ -22,6 +22,40 @@ nonisolated struct VillageGrid: Sendable {
     private(set) var rails: [Int: Float] = [:]
     // 큰 집의 벽과 지붕이 찬 칸. 주인공이 집 안에 있으면 카메라를 막는 벽이 비켜나므로 세지 않는다.
     private var husk: [UInt64]
+    // 나는 새를 막는 칸. 둘을 합치고, 겉면만 있는 도형의 속까지 채웠다.
+    private var full: [UInt64]
+    // 눈에 보이는 것 가운데 가장 높은 데(아무것도 없으면 dry). 나는 새가 이 위로 넘어가고 여기에 내려앉는다(VillageWings). top은 뛰어오르지 못하게 높이 적어 둔 것이 있어 쓰지 않는다.
+    private(set) var crest: [Float]
+    // 새가 내려앉지 못하는 자리: 불, 새 알의 둥지가 놓이는 접시, 떨어지는 폭포.
+    private var perilous: Set<Int> = []
+    // 지붕이나 나뭇잎 밑에 선 것(살림, 나무뿌리)의 높이. 새는 그 위를 떠서 지나간다.
+    private var ledges: [Int: Float] = [:]
+
+    // 한 기둥에서 도형이 차지한 층. 겉면이 지나는 층(bits)과, 그 가운데 윗면(lids)과 아랫면(soles)이 있는 층, 가장 높은 데(top)를 적는다.
+    struct Column: Sendable {
+        private(set) var bits: UInt64 = 0
+        private(set) var top = -Float.infinity
+        private var lids: UInt64 = 0
+        private var soles: UInt64 = 0
+
+        mutating func mark(_ layers: UInt64, _ high: Float, _ up: Float) {
+            bits |= layers
+            if up > 0.5 { lids |= layers } else if up < -0.5 { soles |= layers }
+            if high > top { top = high }
+        }
+        // 속까지 채운 층. 윗면의 밑은 속이고 아랫면의 밑은 허공이다. 한 층에 두 면이 다 있으면 집에서는(boards) 선반이나 들보 같은 얇은 판이라 그 사이가 비었고, 나무에서는 덩어리가 맞닿은 데라 그 사이가 찼다.
+        func full(boards: Bool) -> UInt64 {
+            var full = bits, marks = lids | soles, last = -1
+            while marks != 0 {
+                let next = marks.trailingZeroBitCount
+                if last >= 0, next > last + 1, lids >> UInt64(next) & 1 == 1, soles >> UInt64(next) & 1 == 0 || soles >> UInt64(last) & 1 == 1 && !(boards && lids >> UInt64(last) & 1 == 1) { full |= VillageGrid.bits(last + 1, next - 1) }
+                last = next
+                marks &= marks - 1
+            }
+            // 문틀과 서까래 사이처럼 한 층만 빈 틈도 막는다. 작은 새가 들어가면 그 턱에 걸려 오도 가도 못한다.
+            return full | full << 1 & full >> 1
+        }
+    }
 
     init(_ terrain: VillageTerrain) {
         floor = terrain.levels
@@ -31,6 +65,8 @@ nonisolated struct VillageGrid: Sendable {
         mass = floor
         thick = Array(repeating: 0, count: Self.size * Self.size)
         husk = thick
+        full = thick
+        crest = Array(repeating: Self.dry, count: Self.size * Self.size)
     }
 
     static func index(_ x: Float, _ z: Float) -> Int? {
@@ -141,25 +177,60 @@ nonisolated struct VillageGrid: Sendable {
         for (at, seen) in found where seen.near && !solid[at] { (solid[at], top[at]) = (true, max(top[at], seen.top > max(floor[at], water[at]) + 1 ? seen.top : seen.high)) }
     }
 
-    // 도형이 지나는 칸을 채운다. 칸에 살짝 걸친 것은 세지 않는다. shell이면 큰 집의 벽과 지붕이다.
-    mutating func fill(_ mesh: VillageMesh, shell: Bool = false) {
-        if shell { Self.fill(&husk, mesh) } else { Self.fill(&thick, mesh) }
+    // 도형이 지나는 칸을 채운다. 칸에 살짝 걸친 것은 세지 않는다.
+    mutating func fill(_ thing: VillageThing) {
+        for (at, column) in thing.columns {
+            thick[at] |= column.bits
+            full[at] |= column.full(boards: false)
+            crest[at] = max(crest[at], column.top)
+        }
     }
-    mutating func fill(_ thing: VillageThing) { for (at, bits) in thing.cells { thick[at] |= bits } }
-    private static func fill(_ thick: inout [UInt64], _ mesh: VillageMesh) {
-        thick.withUnsafeMutableBufferPointer { thick in layers(mesh, 0..<mesh.indices.count) { at, bits in thick[at] |= bits } }
+    // 큰 집의 벽과 지붕과, 벽에 붙은 살림.
+    mutating func shell(_ mesh: VillageMesh) {
+        var columns = Array(repeating: Column(), count: Self.size * Self.size)
+        columns.withUnsafeMutableBufferPointer { columns in Self.layers(mesh, 0..<mesh.indices.count) { at, bits, high, up in columns[at].mark(bits, high, up) } }
+        for at in columns.indices where columns[at].bits != 0 {
+            husk[at] |= columns[at].bits
+            full[at] |= columns[at].full(boards: true)
+            crest[at] = max(crest[at], columns[at].top)
+        }
     }
-    // 도형의 세모마다 지나는 기둥(at)과 그 기둥에서 채운 층(bits).
-    static func layers(_ mesh: VillageMesh, _ range: Range<Int>, _ body: (_ at: Int, _ bits: UInt64) -> Void) {
+    // 카메라를 막지 않는 것(다리, 부두, 분수)은 새가 넘어갈 높이만 적는다.
+    mutating func cap(_ mesh: VillageMesh, _ range: Range<Int>) {
+        crest.withUnsafeMutableBufferPointer { crest in Self.layers(mesh, range) { at, _, high, _ in if high > crest[at] { crest[at] = high } } }
+    }
+    mutating func cap(_ x: Float, _ z: Float, half: Float, at height: Float) { each(x, z, half, half) { at in crest[at] = max(crest[at], height) } }
+    // 새가 내려앉지 못하게 한다.
+    mutating func ban(_ x: Float, _ z: Float, halfX: Float, halfZ: Float, round: Bool = false) {
+        each(x, z, halfX, halfZ) { at in if !round || !Self.corner(at, x, z, halfX, halfZ) { perilous.insert(at) } }
+    }
+    // 다 세운 뒤에 한 번 부른다.
+    mutating func seal() {
+        for at in solid.indices where solid[at] {
+            // 뛰어올라 서는 낮은 것(바위, 덤불, 벤치)은 칸 한가운데의 높이를 이미 적어 두었으므로 새도 그 높이에 선다.
+            if top[at] < crest[at], top[at] > crest[at] - 6, top[at] < floor[at] + Self.low { crest[at] = top[at] }
+            // 걸어서 지나가지 못하는 것은 땅까지 속이 찼다. 층을 적지 않은 것(분수, 벤치, 배, 사진기)은 꼭대기까지 채운다.
+            let ground = max(0, Self.layer(floor[at], .up)), risen = full[at] >> UInt64(ground), last = min(63, risen == 0 ? Self.layer(crest[at] - 0.1) : ground + risen.trailingZeroBitCount)
+            guard last >= ground else { continue }
+            full[at] |= Self.bits(ground, last)
+            let end = ground + (~(full[at] >> UInt64(ground))).trailingZeroBitCount
+            if end < 64, full[at] >> UInt64(end) != 0 { ledges[at] = Self.base + Float(end) * Self.cell }
+        }
+    }
+    // 뛰어서 오르내리는 높이. 이보다 낮은 것 위에서는 새도 다른 펫처럼 움직인다.
+    static let low: Float = 20
+
+    // 도형의 세모마다 지나는 기둥(at)과 그 기둥에서 채운 층(bits), 세모의 가장 높은 데(high). 칸의 경계에 놓인 면은 도형의 안쪽 칸에 넣는다. 바깥 칸에 넣으면 동쪽과 남쪽의 처마 끝이 한 칸씩 부풀어 새가 허공을 딛는다.
+    static func layers(_ mesh: VillageMesh, _ range: Range<Int>, _ body: (_ at: Int, _ bits: UInt64, _ high: Float, _ up: Float) -> Void) {
         func span(_ low: Float, _ high: Float) -> ClosedRange<Int> {
             let part = min(0.5, (high - low) / 2)
             return Int(((low + part) / Self.cell).rounded(.down))...Int(((high - part) / Self.cell).rounded(.down))
         }
-        mesh.faces(range) { low, high in
+        mesh.faces(range, inward: 0.01) { low, high, up in
             let floors = span(low.y - Self.base, high.y - Self.base)
             guard floors.lowerBound < 64, floors.upperBound >= 0 else { return }
-            let from = max(0, floors.lowerBound), to = min(63, floors.upperBound), bits = (UInt64.max >> UInt64(63 - (to - from))) << UInt64(from)
-            for k in span(low.z, high.z) { for i in span(low.x, high.x) where abs(i * 2 + 1) < size && abs(k * 2 + 1) < size { body((k + size / 2) * size + i + size / 2, bits) } }
+            let bits = bits(max(0, floors.lowerBound), min(63, floors.upperBound))
+            for k in span(low.z, high.z) { for i in span(low.x, high.x) where abs(i * 2 + 1) < size && abs(k * 2 + 1) < size { body((k + size / 2) * size + i + size / 2, bits, high.y, up) } }
         }
     }
     private static let base: Float = -16
@@ -173,6 +244,30 @@ nonisolated struct VillageGrid: Sendable {
         guard let level = Self.level(p.y), let at = Self.index(p.x, p.z) else { return false }
         return (shell ? thick[at] | husk[at] : thick[at]) >> UInt64(level) & 1 == 1
     }
+
+    // 새가 내려앉는 높이. 눈에 보이는 것의 꼭대기이고, 아무것도 없거나 걸어서 밟고 지나가는 낮은 것이면 nil이다.
+    func crest(_ x: Float, _ z: Float) -> Float? {
+        guard let at = Self.index(x, z) else { return VillageIslet.crest(x, z) }
+        return crest[at] > max(floor[at], water[at]) + (solid[at] ? 0.5 : 3) ? crest[at] : nil
+    }
+    func perilous(_ x: Float, _ z: Float) -> Bool { Self.index(x, z).map(perilous.contains) ?? false }
+    func ledge(_ x: Float, _ z: Float) -> Float? { Self.index(x, z).flatMap { ledges[$0] } }
+    // 그 높이의 위에 뚫고 나갈 나뭇잎 같은 것이 있는지. 큰 집의 지붕 밑에서는 매단 등이 있어도 아니다.
+    func leafy(_ x: Float, _ z: Float, over y: Float) -> Bool {
+        guard let at = Self.index(x, z), let level = Self.level(y) else { return false }
+        return thick[at] >> UInt64(level) > 1 && husk[at] >> UInt64(level) <= 1
+    }
+    // 나는 몸(발 from에서 머리 to까지)이 그 자리에서 무엇에 걸리는지. 층마다 보아 문과 나뭇가지 밑으로는 지나간다.
+    func fills(_ x: Float, _ z: Float, from: Float, to: Float) -> Bool {
+        guard let at = Self.index(x, z) else { return VillageIslet.crest(x, z).map { $0 > from + 1 } ?? false }
+        guard crest[at] > from + 1 else { return false }
+        // 발이 걸친 층은 딛고 있는 바닥이 채운 것일 수 있어 그 위부터 본다. 아주 작은 몸도 머리가 있는 층은 본다.
+        let head = Self.layer(to - 0.5), last = min(63, head, Self.layer(crest[at] - 0.1)), first = max(0, Self.layer(floor[at], .up), min(Self.layer(from + 1, .up), head))
+        return first <= last && full[at] & Self.bits(first, last) != 0
+    }
+    private static func layer(_ y: Float, _ way: FloatingPointRoundingRule = .down) -> Int { Int(((y - base) / cell).rounded(way)) }
+    // from층부터 to층까지의 비트.
+    private static func bits(_ from: Int, _ to: Int) -> UInt64 { (UInt64.max >> UInt64(63 - (to - from))) << UInt64(from) }
 
     private func each(_ x: Float, _ z: Float, _ halfX: Float, _ halfZ: Float, _ body: (Int) -> Void) {
         let size = Self.size
@@ -209,6 +304,8 @@ nonisolated struct VillagePlan: Sendable {
     // 벌이 드나드는 벌집 문과 모닥불.
     private(set) var hive = V3.zero
     private(set) var fire = V3.zero
+    // 모닥불 둘레의 그루터기. 높이는 올라앉는 윗면이다.
+    private(set) var stools: [V3] = []
     // 나비가 찾아다니는 꽃무리.
     private(set) var flowers: [V3] = []
     // 카메라를 가리면 통째로 비켜나는 물건들(VillageVeil). 앞의 다섯은 큰 집의 벽과 살림이다(VillageHome.Piece).
@@ -218,6 +315,8 @@ nonisolated struct VillagePlan: Sendable {
 
     static let spawn = V3(6, 16, 62)
     static let fountain = V3(0, 16, -8)
+    // 모닥불의 자리(블록 좌표).
+    static let camp = V2(-10.5, -1)
     // 마을 나무의 자리(블록)와 나무갓(가운데와 반지름). 카메라가 잎 속에 들어가지 않게 피한다.
     static let tree = V2(0, -26.5)
     static let canopy = (center: V3(tree.x * 8, 122, tree.y * 8), size: V3(78, 44, 78))
@@ -237,13 +336,16 @@ nonisolated struct VillagePlan: Sendable {
         trees()
         // 큰 집의 벽과 살림은 따로 막아 두었다(hall).
         for part in things.flatMap(\.parts) where part.sheet != .home { if let mesh = sheet(part.sheet) { grid.bar(mesh, part.range) } }
-        canvas = VillageCanvas(terrain, stains: stains, litters: litters)
+        canvas = VillageCanvas(terrain, stains: stains, litters: litters, warm: V2(fire.x, fire.z))
         greens()
         for index in things.indices {
             for part in things[index].parts { if let mesh = sheet(part.sheet) { things[index].fill(mesh, part.range) } }
-            // 큰 집은 따로 적어 두었다(hall).
-            if index >= VillageHome.Piece.stand.rawValue { grid.fill(things[index]) }
+            // 큰 집은 따로 적어 두었다(hall). 앞벽과 함께 비켜나는 벤치는 새가 내려앉을 높이만 적는다.
+            if index >= VillageHome.Piece.stand.rawValue { grid.fill(things[index]) } else {
+                for part in things[index].parts where part.sheet != .home { if let mesh = sheet(part.sheet) { grid.cap(mesh, part.range) } }
+            }
         }
+        grid.seal()
         distance()
     }
 
@@ -366,12 +468,14 @@ nonisolated struct VillagePlan: Sendable {
         }
         let (open, wall) = VillageHome.furniture()
         home.stamp(open, at: at)
-        stand(VillageModel(solid: wall), at: at, as: UInt8(VillageHome.Piece.stand.rawValue), home: true)
+        stand(wall, at: at, as: UInt8(VillageHome.Piece.stand.rawValue), home: true)
+        // 용마루에 매단 등은 카메라를 가리면 저 혼자 비켜난다. 펫의 머리 위에 있어 막는 것으로 세지 않는다.
+        stand(VillageHome.chandelier(), at: at, home: true)
         // 벽에 붙은 살림은 그 벽과 함께 비켜나므로 벽과 같이 센다. 마루와 깔개와 방석은 낮아서 펫을 가리지 않으므로 세지 않는다.
         var husk = VillageMesh()
         husk.stamp(shell, at: at)
-        husk.stamp(wall, at: at)
-        grid.fill(husk, shell: true)
+        husk.stamp(wall.solid, at: at)
+        grid.shell(husk)
 
         grid.pave(at.x, at.z, halfX: outer.x, halfZ: outer.y, at: at.y + VillageHome.deck)
         for part in VillageHome.cushion { grid.pave(at.x + part.at.x, at.z + part.at.y, halfX: part.half.x, halfZ: part.half.y, at: at.y + VillageHome.deck + VillageHome.plump) }
@@ -436,6 +540,8 @@ nonisolated struct VillagePlan: Sendable {
         grid.block(0, -8, halfX: 28, halfZ: 28, top: 16 + 60, round: true)
         grid.basin(Self.fountain, rim: 20.7...28, tall: 9, deep: 3, level: VillageBuildings.basins[0].level, dish: 12)
         grid.bar(props[basin.chunk], basin.range)
+        grid.cap(props[basin.chunk], basin.range)
+        grid.ban(0, -8, halfX: 14, halfZ: 14, round: true)
         stain(0, -8, 21, 21, reach: 14, amount: 0.3)
         // 벤치에는 뛰어올라 앉을 수 있다. 등받이까지 막으면 고양이만 한 펫도 머리가 걸려 오르지 못하므로 앉는 판의 높이만 적는다. 큰 집의 앞창 밑에 있어 앞벽과 함께 비켜난다.
         for u in [-6.8, 6.8] as [Float] {
@@ -450,6 +556,7 @@ nonisolated struct VillagePlan: Sendable {
         // 광장의 사진기. 펫이 뚫고 지나가지 못하게 자리만 막는다. 도형은 따로 그린다(VillagePhoto).
         let photo = VillagePhoto.stand
         grid.block(photo.x, photo.z, halfX: 2, halfZ: 2, top: photo.y + VillagePhoto.tall)
+        grid.cap(photo.x, photo.z, half: 2, at: photo.y + VillagePhoto.tall)
         occupy(photo.x / 8, photo.z / 8, 0.6, 0.6)
         stain(photo.x, photo.z, 2.6, 2.6, reach: 6, amount: 0.26)
 
@@ -491,19 +598,33 @@ nonisolated struct VillagePlan: Sendable {
             stain(spot.0 * 8, spot.1 * 8, spot.2 * 0.4, spot.2 * 0.36, reach: 6, amount: 0.36)
         }
 
-        // 숲의 모닥불, 해변의 파라솔. 모닥불 둘레는 고르게 다지되 모래밭까지 쌓아 올리지는 않는다.
-        let camp = V2(-29.6, 5), campGround = ground(camp.x, camp.y)
-        for k in -4...3 { for i in -4...3 where simd_length(V2(Float(i) + 0.5, Float(k) + 0.5)) < 3.8 {
-            let u = camp.x + Float(i) + 0.5, v = camp.y + Float(k) + 0.5
-            if ground(u, v) > 13 { lay(.forest, u, v, level: campGround) }
-        } }
+        // 광장 서쪽의 모닥불. 분수와 나란하고, 처음 화면의 왼쪽에 보인다. 추운 날에는 이웃이 둘러앉는다(VillageHearth).
         // 불 위에는 올라서지 못한다. 뛰어넘을 수도 없다.
+        let camp = Self.camp
         set(VillageProps.campfire(), camp.x, camp.y, half: V2(8, 8), top: 90)
         occupy(camp.x, camp.y, 3.2, 3.2)
         terrain.yard(.trail, at: camp * 8, half: V2(22, 22), round: 20)
-        fire = V3(camp.x * 8, campGround, camp.y * 8)
+        fire = V3(camp.x * 8, ground(camp.x, camp.y), camp.y * 8)
+        grid.ban(fire.x, fire.z, halfX: 9, halfZ: 9)
+        // 둘레의 그루터기에는 뛰어올라 앉을 수 있다.
+        for spot in VillageProps.stumps {
+            let at = V3(fire.x + spot.x, fire.y + VillageProps.stool, fire.z + spot.y)
+            grid.block(at.x, at.z, halfX: 4, halfZ: 4, top: at.y)
+            stain(at.x, at.z, 3.4, 3.4, reach: 4, amount: 0.3)
+            stools.append(at)
+        }
         lamps.append(SIMD4(fire.x, fire.y, fire.z, 96))
         halos.append(SIMD4(fire.x, fire.y + 8, fire.z, 46))
+
+        // 서쪽 숲길이 끝나는 빈터. 고르게 다지되 모래밭까지 쌓아 올리지는 않는다.
+        let glade = V2(-29.6, 5), gladeGround = ground(glade.x, glade.y)
+        for k in -4...3 { for i in -4...3 where simd_length(V2(Float(i) + 0.5, Float(k) + 0.5)) < 3.8 {
+            let u = glade.x + Float(i) + 0.5, v = glade.y + Float(k) + 0.5
+            if ground(u, v) > 13 { lay(.forest, u, v, level: gladeGround) }
+        } }
+        occupy(glade.x, glade.y, 3.2, 3.2)
+
+        // 해변의 파라솔.
         set(VillageProps.parasol(), -9, 30.5, half: V2(4, 4), top: 40)
         occupy(-9, 30.5, 3.4, 2.4)
 
@@ -516,8 +637,9 @@ nonisolated struct VillagePlan: Sendable {
         // 폭포 줄기로는 걷거나 헤엄쳐 오르지 못한다. 언덕 위에서 물길로 걸어 들어가지도 않게 둘레의 땅보다 높이 막는다. 바닷가로 층층이 내려가는 시냇물은 얕아서 걸어서 건넌다.
         let first = VillageTerrain.tiers.first!.from, last = VillageTerrain.tiers.last!.to
         grid.block(VillageTerrain.fallX, (first + last) / 2, halfX: VillageTerrain.fallHalf + 6, halfZ: (last - first) / 2, top: 160)
-        let bridge = VillageTerrain.bridge * 8
-        root(VillageProps.bridge(), at: V3(bridge.x, 16, bridge.y))
+        grid.ban(VillageTerrain.fallX, (first + last) / 2, halfX: VillageTerrain.fallHalf + 6, halfZ: (last - first) / 2)
+        let bridge = VillageTerrain.bridge * 8, deck = root(VillageProps.bridge(), at: V3(bridge.x, 16, bridge.y))
+        grid.cap(props[deck.chunk], deck.range)
         for x in stride(from: -VillageProps.bridgeLong / 2 + 2, to: VillageProps.bridgeLong / 2, by: 4) { grid.pave(bridge.x + x, bridge.y, halfX: 2, halfZ: VillageProps.bridgeWide / 2, at: 16 + VillageProps.rise(x)) }
         // 난간은 넘지 못한다.
         for side in [-1, 1] as [Float] { grid.block(bridge.x, bridge.y + side * (VillageProps.bridgeWide / 2 - 2), halfX: VillageProps.bridgeLong / 2, halfZ: 2, top: 90) }
@@ -535,11 +657,15 @@ nonisolated struct VillagePlan: Sendable {
         props[Self.chunk(x, 300)].stamp(mesh, at: .zero)
         grid.pave(x, (from + to) / 2, halfX: 11, halfZ: (to - from) / 2, at: y)
         grid.bar(mesh)
+        grid.cap(mesh, 0..<mesh.indices.count)
         // 배에도 뛰어오를 수 있다. 물결에 흔들리는 배(VillageLife)가 가만히 떠 있을 때의 자리로 적는다. 비스듬히 떠 있어 칸마다 배의 자리로 돌려 본다.
         for z in stride(from: Float(-24), through: 24, by: 4) {
             for x in stride(from: Float(-24), through: 24, by: 4) {
                 let spot = V2(Self.boat.x + x, Self.boat.z + z)
-                if let height = VillageProps.deck(V2(x * cos(Self.bow) - z * sin(Self.bow), x * sin(Self.bow) + z * cos(Self.bow))) { grid.block(spot.x, spot.y, halfX: 2, halfZ: 2, top: Self.boat.y + height, brim: true) }
+                if let height = VillageProps.deck(V2(x * cos(Self.bow) - z * sin(Self.bow), x * sin(Self.bow) + z * cos(Self.bow))) {
+                    grid.block(spot.x, spot.y, halfX: 2, halfZ: 2, top: Self.boat.y + height, brim: true)
+                    grid.cap(spot.x, spot.y, half: 2, at: Self.boat.y + height)
+                }
             }
         }
         occupy(x / 8, 38, 2, 8)
@@ -593,11 +719,7 @@ nonisolated struct VillagePlan: Sendable {
         typealias Tree = VillageTrees.Kind
         // 나무의 본은 저마다 따로 만들 수 있어 동시에 만든다.
         let kinds = Tree.allCases
-        var models = [VillageMesh](repeating: VillageMesh(), count: kinds.count * 3)
-        models.withUnsafeMutableBufferPointer { models in
-            nonisolated(unsafe) let models = models
-            DispatchQueue.concurrentPerform(iterations: kinds.count * 3) { at in models[at] = VillageTrees.tree(kinds[at / 3], at % 3 + 1) }
-        }
+        let models = VillageWork.map(kinds.count * 3) { VillageTrees.tree(kinds[$0 / 3], $0 % 3 + 1) }
         let library = Dictionary(uniqueKeysWithValues: kinds.enumerated().map { ($1, Array(models[$0 * 3..<$0 * 3 + 3])) })
         let palms = (0..<3).map { VillageTrees.palm($0) }
         // 눈에 띄는 벚나무는 세 그루뿐이고 서로 멀리 떨어져 있다.
@@ -640,7 +762,7 @@ nonisolated struct VillagePlan: Sendable {
 
     private mutating func greens() {
         // 꽃은 집과 나무 곁의 몇 군데에만 심는다. 여기저기 흩어 놓으면 펫보다 눈에 띈다.
-        for (kind, hex, u, v, radius) in [(.tulip, 0xFFFFFF, -11.6, 0.4, 7), (.tulip, 0xFFD98A, 21.4, -0.6, 7), (.lavender, 0xC3B0F2, -10.8, 9.2, 8), (.daisy, 0xFFFFFF, 11.2, 17.4, 8), (.tulip, 0xF9B4C6, -9.8, -9.6, 7), (.daisy, 0xFFFFFF, 9.8, -9.6, 7), (.daisy, 0xFFFFFF, -24, -1.2, 7)] as [(VillageTrees.Flower, Int, Float, Float, Float)] { bouquet(kind, hex, u, v, radius: radius) }
+        for (kind, hex, u, v, radius) in [(.tulip, 0xFFFFFF, -17, -2.6, 7), (.tulip, 0xFFD98A, 21.4, -0.6, 7), (.lavender, 0xC3B0F2, -10.8, 9.2, 8), (.daisy, 0xFFFFFF, 11.2, 17.4, 8), (.tulip, 0xF9B4C6, -9.8, -9.6, 7), (.daisy, 0xFFFFFF, 9.8, -9.6, 7), (.daisy, 0xFFFFFF, -24, -1.2, 7)] as [(VillageTrees.Flower, Int, Float, Float, Float)] { bouquet(kind, hex, u, v, radius: radius) }
 
         let mushroom = VillageTrees.mushroom(), reeds = (0..<4).map { VillageTrees.reed($0) }, lilies = (0..<2).map { VillageTrees.lily($0) }, shells = (0..<2).map { VillageTrees.shell($0) }
         // 꽃밭은 세 가지 꽃이 저마다 크게 무리 지어 핀다.

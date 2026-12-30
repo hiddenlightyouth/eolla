@@ -7,8 +7,10 @@ import SwiftUI
 // 관리 창의 마을(docs/feature-village.md). 지금 데리고 있는 펫을 WASD나 방향키로 움직이고, 끌어서 둘러본다.
 // 지금까지 만난 펫들이 같이 살고 있고, 우클릭하면 그 펫으로 바꿀 수 있다. 커서는 가두지 않는다.
 struct VillageView: View {
-    // 다른 화면이나 튜토리얼이 덮고 있으면 멈춘다. 보이던 장면은 그대로 남는다.
+    // 보물상자를 여는 연출처럼 창을 거의 가리는 것이 있으면 멈춘다. 보이던 장면은 그대로 남는다.
     var paused = false
+    // 위에 다른 화면의 판이나 튜토리얼이 떠 있는지. 마을은 계속 살지만 키와 마우스를 받지 않고, 뒤에 있으므로 덜 자주 그린다.
+    var behind = false
     @EnvironmentObject private var store: PetStore
     @ObservedObject private var host = VillageHost.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -21,7 +23,7 @@ struct VillageView: View {
             VillageHaze(look: VillageLook(store.weather), hour: host.hour)
             // 지난번에 창을 닫을 때의 모습. 마을을 짓는 동안 보인다(VillageGlimpse).
             if let glimpse = host.glimpse { Color.clear.overlay { Image(decorative: glimpse, scale: 1).resizable().scaledToFill() }.clipped().allowsHitTesting(false) }
-            VillageStage(host: host, world: host.world, resting: paused || scenePhase == .background || !windowVisible, calm: store.reducedMotion, power: store.power)
+            VillageStage(host: host, world: host.world, resting: paused || scenePhase == .background || !windowVisible, behind: behind, calm: store.reducedMotion, power: store.power)
                 .opacity(host.shown ? 1 : 0)
                 .animation(store.reducedMotion ? nil : .easeOut(duration: VillageHost.fade), value: host.shown)
                 .pointerStyle(host.pointed ? .link : nil)
@@ -55,9 +57,10 @@ extension View {
 private struct VillageCorner: ViewModifier {
     @ObservedObject private var host = VillageHost.shared
     @Environment(\.petCalm) private var calm
+    @Environment(\.petCovered) private var covered
 
     func body(content: Content) -> some View {
-        let away = host.strolling || host.posing
+        let away = host.strolling || host.posing || covered
         content.opacity(away ? 0 : 1).allowsHitTesting(!away)
             .animation(calm ? nil : .easeInOut(duration: away ? 0.16 : 0.32), value: away)
     }
@@ -99,6 +102,7 @@ struct VillageStage: NSViewRepresentable {
     let host: VillageHost
     let world: VillageWorld?
     let resting: Bool
+    let behind: Bool
     let calm: Bool
     let power: PetPower
 
@@ -106,7 +110,9 @@ struct VillageStage: NSViewRepresentable {
 
     func updateNSView(_ frame: VillageFrame, context: Context) {
         frame.show(world)
+        frame.keys.on = !resting && !behind
         if let stage = frame.stage {
+            stage.behind = behind
             stage.calm = calm
             stage.power = power
             stage.resting = resting
@@ -123,52 +129,190 @@ struct VillageStage: NSViewRepresentable {
 final class VillageFrame: NSView {
     private let host: VillageHost
     private(set) var stage: VillageSCNView?
+    // 마을을 짓는 동안에도 키를 듣는다. 누르고 있으면 마을이 보이자마자 걷기 시작한다.
+    let keys: VillageKeys
 
     init(host: VillageHost) {
         self.host = host
+        keys = VillageKeys(host: host)
         super.init(frame: .zero)
         host.frame = self
     }
     required init?(coder: NSCoder) { nil }
 
     override var mouseDownCanMoveWindow: Bool { false }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        keys.window = window
+    }
 
     func show(_ world: VillageWorld?) {
         guard stage?.world !== world else { return }
         stage?.leave()
         stage?.removeFromSuperview()
         stage = nil
-        guard let world else { return }
-        let next = VillageSCNView(host: host, world: world)
+        guard let world else { keys.release(); return }
+        let next = VillageSCNView(host: host, world: world, keys: keys)
         next.frame = bounds
         next.autoresizingMask = [.width, .height]
         addSubview(next)
         stage = next
+        keys.steer()
     }
 }
 
-// 마을을 그리고 키보드와 마우스를 받는 뷰.
+// 키보드. 자판 배열과 입력 언어에 상관없이 같은 자리의 키다. W, A, S, D와 방향키로 움직이고 Q와 E로 시선을 돌린다. 스페이스로 뛰고, Shift를 누르고 있으면 더 빨리 달린다. 새는 뛰어오른 채 스페이스를 한 번 더 누르면 날고, 누를 때마다 더 오르고, Shift로 내려온다(VillageWings).
+@MainActor
+final class VillageKeys {
+    private enum Way { case up, left, down, right, lookLeft, lookRight, jump }
+    private static let codes: [UInt16: Way] = [13: .up, 0: .left, 1: .down, 2: .right, 126: .up, 123: .left, 125: .down, 124: .right, 12: .lookLeft, 14: .lookRight, 49: .jump]
+    private let host: VillageHost
+    private var held: Set<UInt16> = []
+    private var fast = false
+    private var monitor: Any?
+    private var observers: [NSObjectProtocol] = []
+
+    init(host: VillageHost) { self.host = host }
+
+    var holding: Bool { !held.isEmpty || fast && airborne }
+    // 데리고 있는 새가 날고 있는지.
+    private var airborne: Bool { host.world?.flying == true }
+    // 다른 화면이 덮고 있으면 듣지 않는다.
+    var on = false { didSet { if on != oldValue { listen() } } }
+    weak var window: NSWindow? {
+        didSet {
+            guard window !== oldValue else { return }
+            observers.forEach { NotificationCenter.default.removeObserver($0) }
+            observers = []
+            release()
+            if let window {
+                // 메뉴가 열려 있는 동안에는 키를 뗀 것을 알 수 없다.
+                for (name, object) in [(NSWindow.didResignKeyNotification, window), (NSApplication.didResignActiveNotification, nil), (NSMenu.didBeginTrackingNotification, nil)] as [(Notification.Name, Any?)] {
+                    observers.append(NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.release() } })
+                }
+            }
+            listen()
+        }
+    }
+
+    private func listen() {
+        if on, window != nil {
+            guard monitor == nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] event in
+                guard let self else { return event }
+                return key(event) ? nil : event
+            }
+        } else {
+            release()
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
+    }
+
+    // 이 키를 마을이 썼으면 true. 글을 쓰는 중이거나 단축키면 건드리지 않는다.
+    func key(_ event: NSEvent) -> Bool {
+        let shortcut = !event.modifierFlags.intersection([.command, .control, .option]).isEmpty
+        if event.type == .flagsChanged {
+            // Command를 누르고 있으면 다른 키를 뗀 것이 오지 않는다.
+            if shortcut { release() }
+            hurry(event)
+            return false
+        }
+        guard let way = Self.codes[event.keyCode] else { return false }
+        if event.type == .keyUp {
+            guard held.remove(event.keyCode) != nil else { return false }
+            if way == .jump, airborne { VillageGuide.shared.did(.fly) }
+            steer()
+            return true
+        }
+        guard let window, event.window === window, window.isKeyWindow, window.attachedSheet == nil, !shortcut, !(window.firstResponder is NSText) else { return false }
+        // 키보드로 버튼을 고르고 있으면 스페이스는 그 버튼의 것이다. 걷는 동안에는 버튼이 모두 사라져 있고, 나는 동안에는 스페이스를 누를 때마다 올라야 한다.
+        if way == .jump, NSApp.isFullKeyboardAccessEnabled, window.firstResponder !== window, !host.strolling, !airborne { return false }
+        hurry(event)
+        if held.insert(event.keyCode).inserted {
+            switch way {
+            case .lookLeft, .lookRight: VillageGuide.shared.did(.look)
+            case .jump:
+                VillageGuide.shared.did(.jump)
+                host.world?.tell { $0.leap = true }
+            default: host.walk()
+            }
+            steer()
+        }
+        return true
+    }
+
+    func release() {
+        guard !held.isEmpty || fast else { return }
+        held = []
+        fast = false
+        steer()
+    }
+
+    // Shift를 눌렀는지 본다. 나는 새는 다른 키 없이 Shift만으로도 내려온다. 글에 큰 글자를 쓰는 것은 세지 않는다.
+    private func hurry(_ event: NSEvent) {
+        let next = event.modifierFlags.contains(.shift) && window?.isKeyWindow == true && !(window?.firstResponder is NSText)
+        guard next != fast else { return }
+        fast = next
+        if fast, airborne { VillageGuide.shared.did(.dive) }
+        steer()
+    }
+
+    // 지금 누르고 있는 키를 마을에 알린다. 마을이 아직 없으면 지어진 뒤에 다시 부른다(VillageFrame.show).
+    func steer() {
+        var way = SIMD2<Float>.zero, spin: Float = 0
+        for key in held {
+            switch Self.codes[key] {
+            case .up: way.y = min(1, way.y + 1)
+            case .down: way.y = max(-1, way.y - 1)
+            case .left: way.x = max(-1, way.x - 1)
+            case .right: way.x = min(1, way.x + 1)
+            case .lookLeft: spin -= 1
+            case .lookRight: spin += 1
+            case .jump, nil: break
+            }
+        }
+        let jump = held.contains { Self.codes[$0] == .jump }
+        host.world?.tell { [fast] in ($0.way, $0.spin, $0.fast, $0.jump) = (way, spin, fast, jump) }
+        if fast, way != .zero { VillageGuide.shared.did(.run) }
+        host.stroll(way != .zero)
+        host.onChange?()
+    }
+
+    isolated deinit {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        if let monitor { NSEvent.removeMonitor(monitor) }
+    }
+}
+
+// 마을을 그리고 마우스를 받는 뷰.
 final class VillageSCNView: SCNView {
     private let host: VillageHost
+    private let keys: VillageKeys
     // 허물면 놓는다. AppKit이 떼어 낸 뷰를 한동안 쥐고 있어도 마을은 바로 사라진다.
     private(set) var world: VillageWorld?
-    // 셰이더와 도형을 미리 올려 두었는지. 그 전에는 그리지 않는다.
+    // 셰이더와 도형을 미리 그려 보았는지(VillageRehearsal). 그 전에는 그리지 않는다.
     private var prepared = false
     var resting = true
+    var behind = false
     var calm = false
     var power = PetPower.plugged
 
-    init(host: VillageHost, world: VillageWorld) {
+    init(host: VillageHost, world: VillageWorld, keys: VillageKeys) {
         self.host = host
         self.world = world
+        self.keys = keys
         // 꼭짓점 버퍼(VillageBuffer)를 만든 장치로 그린다.
         super.init(frame: .zero, options: VillageBuffer.device.map { [SCNView.Option.preferredDevice.rawValue: $0] } ?? [SCNView.Option.preferLowPowerDevice.rawValue: true])
         backgroundColor = VillageLight.color(VillageLight.at(hour: 12, look: .clear).horizon)
         autoenablesDefaultLighting = false
         antialiasingMode = VillageGear.current.samples
         host.onChange = { [weak self] in self?.stir() }
-        // 셰이더와 도형을 뒤에서 미리 올려 두어 첫 장면에서 멈칫하지 않는다.
-        prepare([world.scene]) { [weak self] _ in
+        // 이 뷰와 같은 방식으로 화면 밖에서 먼저 그려 본다. 첫 장면에서도, 비가 오거나 사진을 찍을 때도 멈칫하지 않는다.
+        let stage = VillageRehearsal.Stage(color: colorPixelFormat, depth: depthPixelFormat, stencil: stencilPixelFormat, samples: VillageGear.current.samples == .multisampling4X ? 4 : 2)
+        nonisolated(unsafe) let extras = host.extras()
+        DispatchQueue.global(qos: .userInteractive).async { [weak self] in
+            world.rehearse(stage, extras: extras)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self, let world = self.world else { return }
@@ -185,7 +329,6 @@ final class VillageSCNView: SCNView {
 
     // 마을을 허문다. 이 뒤로는 그리지 않고, 뷰도 곧 사라진다.
     func leave() {
-        release()
         drop()
         prepared = false
         refresh()
@@ -244,7 +387,6 @@ final class VillageSCNView: SCNView {
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers = []
         awaiting = false
-        release()
         if let window {
             func watch(_ name: Notification.Name, _ object: Any?, _ action: @escaping (VillageSCNView) -> Void) {
                 observers.append(NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
@@ -252,11 +394,8 @@ final class VillageSCNView: SCNView {
                 })
             }
             watch(NSWindow.didChangeOcclusionStateNotification, window) { $0.awaiting = false; $0.refresh() }
-            watch(NSWindow.didResignKeyNotification, window) { $0.release() }
-            watch(NSApplication.didBecomeActiveNotification, nil) { $0.refresh() }
-            watch(NSApplication.didResignActiveNotification, nil) { $0.release(); $0.refresh() }
-            // 메뉴가 열려 있는 동안에는 키를 뗀 것을 알 수 없다.
-            watch(NSMenu.didBeginTrackingNotification, nil) { $0.release() }
+            watch(NSApplication.didBecomeActiveNotification, nil) { $0.stir() }
+            watch(NSApplication.didResignActiveNotification, nil) { $0.refresh() }
             // 창을 막 띄웠을 때는 창 서버가 보임 상태를 아직 계산하지 않았다. 0.5초까지는 보이는 것으로 둔다.
             if window.isVisible, !window.occlusionState.contains(.visible) {
                 awaiting = true
@@ -273,13 +412,12 @@ final class VillageSCNView: SCNView {
 
     // 지금 그릴 수 있는지: 마을이 있고, 창이 보이고, 다른 화면이 덮지 않았다.
     var open: Bool { prepared && !resting && window != nil && (awaiting || window?.occlusionState.contains(.visible) == true) }
-    private var busy: Bool { !held.isEmpty || dragging }
+    private var busy: Bool { keys.holding || dragging }
 
     func refresh() {
         if let metal = layer as? CAMetalLayer, metal.displaySyncEnabled { metal.displaySyncEnabled = false }
         let open = open
-        if !open { release(); point(nil) }
-        listen(open)
+        if !open || behind { point(nil) }
         if open, watch == nil {
             let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.check() } }
             RunLoop.main.add(timer, forMode: .common)
@@ -291,9 +429,9 @@ final class VillageSCNView: SCNView {
             watch?.invalidate()
             watch = nil
         }
-        // 전원에 연결했으면 60장, 배터리나 다른 앱을 쓰는 동안은 30장, 저전력 모드는 20장이다. 직접 움직이는 동안은 부드럽게 그린다.
-        let calmRate = power == .saver ? 20 : power == .battery || !NSApp.isActive ? 30 : 60
-        let rate = min(VillageGear.current.rate, busy ? (power == .saver ? 30 : 60) : calmRate)
+        // 앞에 두고 보는 동안은 60장이다. 사진을 찍거나 카메라가 저절로 옮겨 가는 동안에도 부드럽다. 위에 다른 화면을 띄웠거나, 다른 앱을 쓰거나, 배터리로 켠 채 1분 넘게 손대지 않았으면 30장으로 줄인다. 저전력 모드는 30장과 20장이다.
+        let watched = NSApp.isActive && !behind && (power == .plugged || busy || CACurrentMediaTime() < touchedAt + Self.awake)
+        let rate = min(VillageGear.current.rate, power == .saver ? (watched ? 30 : 20) : watched ? 60 : 30)
         if preferredFramesPerSecond != rate {
             preferredFramesPerSecond = rate
             settledAt = max(settledAt, CACurrentMediaTime() + 1)
@@ -304,9 +442,13 @@ final class VillageSCNView: SCNView {
 
     // 무언가 바뀌었다. 움직임 줄이기에서도 한동안 그린다.
     private func stir() {
-        livelyUntil = max(livelyUntil, CACurrentMediaTime() + 1.6)
+        touchedAt = CACurrentMediaTime()
+        livelyUntil = max(livelyUntil, touchedAt + 1.6)
         refresh()
     }
+    // 마지막으로 무언가 바뀌거나 손댄 때와, 그 뒤로 부드럽게 그리는 시간(초).
+    private var touchedAt: CFTimeInterval = 0
+    private static let awake: CFTimeInterval = 60
 
     // 1초마다 살핀다. 움직임을 줄였으면 할 일이 끝났는지 보고, 그림이 계속 밀리면 한 단계 가볍게 그린다.
     private func check() {
@@ -316,106 +458,18 @@ final class VillageSCNView: SCNView {
             if world.busy { livelyUntil = now + 1.2 }
             // 멈춰 있어도 낮과 밤은 흐른다.
             if now - lightAt > 120 { lightAt = now; livelyUntil = max(livelyUntil, now + 1.6) }
-            refresh()
         }
+        refresh()
         // 한 장도 그리지 않았으면 화면이 꺼진 것이다. 느린 것과 다르다.
         guard isPlaying, now > settledAt, rate.frames > 0, VillageGear.level < VillageGear.all.count - 1 else { slow = 0; return }
         let wanted = 1 / Double(min(preferredFramesPerSecond, window?.screen?.maximumFramesPerSecond ?? 60))
         slow = rate.seconds / Double(rate.frames) > wanted * 1.34 ? slow + 1 : max(0, slow - 1)
         if slow >= 5 {
             slow = 0
-            VillageGear.level += 1
+            VillageGear.lower()
             fit()
             refresh()
         }
-    }
-
-    // MARK: 키보드
-
-    private enum Way { case up, left, down, right, lookLeft, lookRight, jump }
-    // 자판 배열과 입력 언어에 상관없이 같은 자리의 키다. W, A, S, D와 방향키로 움직이고 Q와 E로 시선을 돌린다. 스페이스로 뛰고, Shift를 누르고 있으면 더 빨리 달린다.
-    private static let keys: [UInt16: Way] = [13: .up, 0: .left, 1: .down, 2: .right, 126: .up, 123: .left, 125: .down, 124: .right, 12: .lookLeft, 14: .lookRight, 49: .jump]
-    private var held: Set<UInt16> = []
-    private var fast = false
-    private var monitor: Any?
-
-    private func listen(_ on: Bool) {
-        if on, monitor == nil {
-            monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] event in
-                guard let self else { return event }
-                return key(event) ? nil : event
-            }
-        } else if !on, let monitor {
-            NSEvent.removeMonitor(monitor)
-            self.monitor = nil
-        }
-    }
-
-    // 이 키를 마을이 썼으면 true. 글을 쓰는 중이거나 단축키면 건드리지 않는다.
-    func key(_ event: NSEvent) -> Bool {
-        let shortcut = !event.modifierFlags.intersection([.command, .control, .option]).isEmpty
-        if event.type == .flagsChanged {
-            // Command를 누르고 있으면 다른 키를 뗀 것이 오지 않는다.
-            if shortcut { release() }
-            hurry(event)
-            return false
-        }
-        guard let way = Self.keys[event.keyCode] else { return false }
-        if event.type == .keyUp {
-            guard held.remove(event.keyCode) != nil else { return false }
-            steer()
-            return true
-        }
-        guard let window, event.window === window, window.isKeyWindow, window.attachedSheet == nil, !shortcut, !(window.firstResponder is NSText) else { return false }
-        // 키보드로 버튼을 고르고 있으면 스페이스는 그 버튼의 것이다. 걷는 동안에는 버튼이 모두 사라져 있다.
-        if way == .jump, NSApp.isFullKeyboardAccessEnabled, window.firstResponder !== window, !host.strolling { return false }
-        hurry(event)
-        if held.insert(event.keyCode).inserted {
-            switch way {
-            case .lookLeft, .lookRight: VillageGuide.shared.did(.look)
-            case .jump:
-                VillageGuide.shared.did(.jump)
-                world?.tell { $0.leap = true }
-            default: host.walk()
-            }
-            steer()
-        }
-        return true
-    }
-
-    private func release() {
-        guard !held.isEmpty || fast else { return }
-        held = []
-        fast = false
-        steer()
-    }
-
-    // Shift를 눌렀는지 본다.
-    private func hurry(_ event: NSEvent) {
-        let next = event.modifierFlags.contains(.shift) && window?.isKeyWindow == true
-        guard next != fast else { return }
-        fast = next
-        if !held.isEmpty { steer() }
-    }
-
-    private func steer() {
-        var way = SIMD2<Float>.zero, spin: Float = 0
-        for key in held {
-            switch Self.keys[key] {
-            case .up: way.y = min(1, way.y + 1)
-            case .down: way.y = max(-1, way.y - 1)
-            case .left: way.x = max(-1, way.x - 1)
-            case .right: way.x = min(1, way.x + 1)
-            case .lookLeft: spin -= 1
-            case .lookRight: spin += 1
-            case .jump, nil: break
-            }
-        }
-        let jump = held.contains { Self.keys[$0] == .jump }
-        world?.tell { [fast] in ($0.way, $0.spin, $0.fast, $0.jump) = (way, spin, fast, jump) }
-        if fast, way != .zero { VillageGuide.shared.did(.run) }
-        host.stroll(way != .zero)
-        stir()
     }
 
     // MARK: 마우스
@@ -527,6 +581,8 @@ final class VillageSCNView: SCNView {
     }
 
     override func mouseMoved(with event: NSEvent) {
+        // 커서를 움직이는 것도 보고 있는 것이다. 움직임을 줄였으면 그것만으로는 다시 그리지 않는다.
+        if !calm, CACurrentMediaTime() > touchedAt + 5 { touchedAt = CACurrentMediaTime(); refresh() }
         // 위에 놓인 버튼과 판에 커서가 있으면 그 뒤의 펫은 가리키지 않는다.
         guard !onTitleBar(event), let content = window?.contentView, content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow) === self else { point(nil); return }
         point(world?.pick(at: spot(event)))
@@ -555,17 +611,16 @@ final class VillageSCNView: SCNView {
 
     isolated deinit {
         observers.forEach { NotificationCenter.default.removeObserver($0) }
-        if let monitor { NSEvent.removeMonitor(monitor) }
         watch?.invalidate()
     }
 }
 
 // MARK: 조작 안내
 
-// 마을에서 해 본 것. 걷기, 달리기, 뛰기, 둘러보기, 펫 바꾸기를 해 보면 안내가 사라지고 다시 나오지 않는다. 이 Mac에만 남긴다.
+// 마을에서 해 본 것. 걷기, 달리기, 뛰기, 둘러보기, 펫 바꾸기를 해 보면 안내가 사라지고 다시 나오지 않는다. 날기는 새를 데리고 있을 때만 알려 준다. 이 Mac에만 남긴다.
 @MainActor
 final class VillageGuide: ObservableObject {
-    enum Step: String, CaseIterable { case walk, run, jump, look, swap }
+    enum Step: String, CaseIterable { case walk, run, jump, fly, dive, look, swap }
     static let shared = VillageGuide()
     private static let key = "eolla.village.tried"
     @Published private(set) var tried: Set<Step>
@@ -587,16 +642,19 @@ final class VillageGuide: ObservableObject {
 
 // 화면 오른쪽 아래에 잠깐 뜨는 조작 안내.
 struct VillageHint: View {
-    // 바꿀 다른 펫이 있는지.
+    // 바꿀 다른 펫이 있는지와, 지금 펫이 날 수 있는지(VillageWings.flies).
     let hasOthers: Bool
+    var flies = false
     @ObservedObject private var guide = VillageGuide.shared
 
     private var steps: [VillageGuide.Step] {
         VillageGuide.Step.allCases.filter { step in
             guard !guide.tried.contains(step) else { return false }
-            // 한꺼번에 다 늘어놓지 않는다. 달리기와 점프는 걸어 본 뒤에 알려 준다.
+            // 한꺼번에 다 늘어놓지 않는다. 달리기와 점프는 걸어 본 뒤에, 날기는 뛰어 본 뒤에, 내려오기는 날아 본 뒤에 알려 준다.
             return switch step {
             case .run, .jump: guide.tried.contains(.walk)
+            case .fly: flies && guide.tried.contains(.jump)
+            case .dive: flies && guide.tried.contains(.fly)
             case .swap: hasOthers
             case .walk, .look: true
             }
@@ -642,6 +700,16 @@ struct VillageHint: View {
             HStack(spacing: 8) {
                 line("점프")
                 caps("Space")
+            }
+        case .fly:
+            HStack(spacing: 8) {
+                line("날아오르기")
+                caps("Space", "Space")
+            }
+        case .dive:
+            HStack(spacing: 8) {
+                line("내려오기")
+                caps("Shift")
             }
         case .look:
             HStack(spacing: 8) {

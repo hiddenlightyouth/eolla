@@ -349,6 +349,46 @@ nonisolated struct PetFlight: Equatable, Sendable {
         case .owl: Owl.flare
         }
     }
+    // 마을에서 오래 날 때 쓰는 몸가짐(VillageFlap). 박차고 오르기, 떠오르기, 저으며 나아가기, 젓지 않고 미끄러지기, 제자리에 머물기다.
+    static func launch(_ style: Style) -> Pose {
+        switch style {
+        case .sparrow: .launch
+        case .eagle: Eagle.launch
+        case .gull: Gull.spring
+        case .owl: Owl.launch
+        }
+    }
+    static func climb(_ style: Style) -> Pose {
+        switch style {
+        case .sparrow: .climb
+        case .eagle: Eagle.climb
+        case .gull: Gull.mount
+        case .owl: Owl.climb
+        }
+    }
+    static func stroke(_ style: Style) -> Pose {
+        switch style {
+        case .sparrow: return .cruise
+        case .eagle:
+            var pose = Eagle.soar
+            (pose.flap, pose.reach, pose.twist, pose.rate) = (0.14, 0.62, 0.2, 2.6)
+            return pose
+        case .gull: return Gull.stroke
+        case .owl:
+            var pose = Owl.glide
+            (pose.flap, pose.reach, pose.twist) = (0.2, 0.75, 0.12)
+            return pose
+        }
+    }
+    static func glide(_ style: Style) -> Pose {
+        switch style {
+        case .sparrow: .glide
+        case .eagle: Eagle.soar
+        case .gull: Gull.soar
+        case .owl: Owl.glide
+        }
+    }
+    static func stay(_ style: Style) -> Pose { style == .gull ? Gull.hang : hover(style) }
 
     // 발이 닿은 지(아기 갈매기는 달리다 멈춘 지) since초 뒤의 몸가짐. 날개를 치켜든 채 다리를 굽혀 받고, 날개를 접으며 꼬리를 까딱 든다.
     // 독수리는 편 날개를 잠깐 뽐내듯 치켜든 채 버틴 뒤 천천히 접는다. 올빼미는 큰 날개를 위로 모았다가 천천히 접는다.

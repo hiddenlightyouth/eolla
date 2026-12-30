@@ -21,6 +21,9 @@ nonisolated struct VillageCanvas: Sendable {
     private var inks: [SIMD4<UInt8>]
     private var lights: [SIMD2<UInt8>]
 
+    // 모닥불에서 이만큼까지는 눈이 다 녹고, 여기서부터는 그대로 쌓인다(칸).
+    private static let thaw: ClosedRange<Float> = 17...36
+
     // MARK: 물감
 
     private static func rgb(_ hex: Int) -> V3 { V3(Float((hex >> 16) & 255), Float((hex >> 8) & 255), Float(hex & 255)) / 255 }
@@ -46,7 +49,8 @@ nonisolated struct VillageCanvas: Sendable {
         lights = []
     }
 
-    init(_ terrain: VillageTerrain, stains: [Stain] = [], litters: [Litter] = []) {
+    // warm은 모닥불의 자리다. 그 둘레에는 눈과 서리가 내려앉지 않는다.
+    init(_ terrain: VillageTerrain, stains: [Stain] = [], litters: [Litter] = [], warm: V2? = nil) {
         let size = Self.size
         var inks = [SIMD4<UInt8>](repeating: .zero, count: size * size), lights = [SIMD2<UInt8>](repeating: .zero, count: size * size)
         // 그늘과 마당은 자기 둘레만 칠하면 되므로 먼저 따로 깔아 둔다.
@@ -64,32 +68,32 @@ nonisolated struct VillageCanvas: Sendable {
             }
         }
         // 기둥마다 한 번만 살펴 둔다. 길과 물에서 멀고 둘레가 평평한 자리가 대부분이라 픽셀마다 무거운 계산을 건너뛴다.
-        let posts = VillageTerrain.posts
+        // 여러 스레드가 같은 배열을 쥐면 서로 기다리므로 자리만 넘긴다(VillageTerrain.View).
+        let posts = VillageTerrain.posts, kinds = terrain.yards.map(\.kind)
         var plains = [Plain](repeating: Plain(), count: posts * posts)
-        plains.withUnsafeMutableBufferPointer { plains in
-            nonisolated(unsafe) let plains = plains
-            DispatchQueue.concurrentPerform(iterations: posts) { b in for a in 0..<posts { plains[b * posts + a] = Plain(terrain, a, b) } }
-        }
-        // 한 줄씩 나눠 동시에 칠한다.
-        inks.withUnsafeMutableBufferPointer { inks in
-            lights.withUnsafeMutableBufferPointer { lights in
-                nonisolated(unsafe) let inks = inks, lights = lights
-                DispatchQueue.concurrentPerform(iterations: size / 8) { band in
-                    for row in band * 8..<(band + 1) * 8 {
-                        for column in 0..<size {
-                            let at = row * size + column, plain = plains[row / 4 * posts + column / 4]
-                            let yard = yarded[at] < 0 ? nil : terrain.yards[Int(yarded[at])].kind
-                            let ink = Self.ink(terrain, column, row, yard: yard, plain: plain)
-                            var light = (plain.even ? 1 : Self.relief(terrain, column, row)) * contact[at]
-                            let shade = terrain.shade(Float(column) - VillageTerrain.half + 0.5, Float(row) - VillageTerrain.half + 0.5)
-                            if shade > 0.02 {
-                                // 나뭇잎 사이로 새어 든 빛이 얼룩진다.
-                                let gap = VillageNoise.smooth(Float(column) / 3.4, Float(row) / 3.4, 44)
-                                light *= 1 - shade * (gap > 0.7 ? 0.1 : 0.34)
+        terrain.read { land in
+            plains.withUnsafeMutableBufferPointer { plains in
+                nonisolated(unsafe) let plains = plains.baseAddress!
+                VillageWork.each(posts) { b in for a in 0..<posts { plains[b * posts + a] = Plain(land, a, b) } }
+                // 한 줄씩 나눠 동시에 칠한다.
+                inks.withUnsafeMutableBufferPointer { inks in
+                    lights.withUnsafeMutableBufferPointer { lights in
+                        contact.withUnsafeBufferPointer { contact in
+                            yarded.withUnsafeBufferPointer { yarded in
+                                kinds.withUnsafeBufferPointer { kinds in
+                                    nonisolated(unsafe) let inks = inks.baseAddress!, lights = lights.baseAddress!, contact = contact.baseAddress!, yarded = yarded.baseAddress!, kinds = kinds
+                                    VillageWork.each(posts) { b in
+                                        withUnsafeTemporaryAllocation(of: Float.self, capacity: 32) { scratch in
+                                            let relief = scratch.baseAddress!
+                                            for a in 0..<posts {
+                                                let plain = plains[b * posts + a]
+                                                if !plain.even { Self.relief(land, a, b, into: relief) }
+                                                Self.paint(land, a, b, plain: plain, relief: plain.even ? nil : relief, inks: inks, lights: lights, contact: contact) { yarded[$0] < 0 ? nil : kinds[Int(yarded[$0])] }
+                                            }
+                                        }
+                                    }
+                                }
                             }
-                            let color = simd_clamp(ink.color, V3.zero, V3(repeating: 1)) * 255 + V3(repeating: 0.5)
-                            inks[at] = SIMD4(UInt8(color.x), UInt8(color.y), UInt8(color.z), ink.tone.rawValue)
-                            lights[at] = SIMD2(UInt8(min(1, max(0, light * 0.8)) * 255), UInt8(min(1, max(0, ink.open * (1 - shade))) * 255))
                         }
                     }
                 }
@@ -97,6 +101,12 @@ nonisolated struct VillageCanvas: Sendable {
         }
         self.inks = inks
         self.lights = lights
+        if let warm {
+            Self.around(warm, V2(repeating: Self.thaw.upperBound + 6)) { at, p in
+                let far = simd_length(p - warm) + (VillageNoise.smooth(p.x / 6, p.y / 6, 65) - 0.5) * 9
+                self.lights[at].y = UInt8(Float(self.lights[at].y) * Self.step(Self.thaw.lowerBound, Self.thaw.upperBound, far))
+            }
+        }
         // 꽃잎과 잎을 흩뿌린다.
         for (index, litter) in litters.enumerated() {
             let colors = litter.colors.map(Self.rgb)
@@ -106,6 +116,24 @@ nonisolated struct VillageCanvas: Sendable {
                 let color = colors[Int(VillageNoise.hash(Int(p.x + 999), Int(p.y + 999), 83) * Float(colors.count) * 0.999)] * 255
                 self.inks[at] = SIMD4(UInt8(color.x), UInt8(color.y), UInt8(color.z), VillageTone.bloom.rawValue)
             }
+        }
+    }
+
+    // 기둥 하나를 덮는 열여섯 픽셀.
+    private static func paint(_ land: VillageTerrain.View, _ a: Int, _ b: Int, plain: Plain, relief: UnsafePointer<Float>?, inks: UnsafeMutablePointer<SIMD4<UInt8>>, lights: UnsafeMutablePointer<SIMD2<UInt8>>, contact: UnsafePointer<Float>, yard: (Int) -> VillageTerrain.Kind?) {
+        VillageWork.loop(16) { spot in
+            let column = a * 4 + spot % 4, row = b * 4 + spot / 4, at = row * size + column
+            let ink = Self.ink(land, column, row, yard: yard(at), plain: plain)
+            var light = (relief?[spot] ?? 1) * contact[at]
+            let shade = land.shade(Float(column) - VillageTerrain.half + 0.5, Float(row) - VillageTerrain.half + 0.5)
+            if shade > 0.02 {
+                // 나뭇잎 사이로 새어 든 빛이 얼룩진다.
+                let gap = VillageNoise.smooth(Float(column) / 3.4, Float(row) / 3.4, 44)
+                light *= 1 - shade * (gap > 0.7 ? 0.1 : 0.34)
+            }
+            let color = simd_clamp(ink.color, V3.zero, V3(repeating: 1)) * 255 + V3(repeating: 0.5)
+            inks[at] = SIMD4(UInt8(color.x), UInt8(color.y), UInt8(color.z), ink.tone.rawValue)
+            lights[at] = SIMD2(UInt8(min(1, max(0, light * 0.8)) * 255), UInt8(min(1, max(0, ink.open * (1 - shade))) * 255))
         }
     }
 
@@ -122,37 +150,58 @@ nonisolated struct VillageCanvas: Sendable {
         var even = false, roadless = false, waterless = false
 
         init() {}
-        init(_ terrain: VillageTerrain, _ a: Int, _ b: Int) {
-            let level = terrain.level(a, b)
-            even = (-1...1).allSatisfy { db in (-1...1).allSatisfy { da in terrain.level(a + da, b + db) == level } }
+        init(_ land: VillageTerrain.View, _ a: Int, _ b: Int) {
+            even = land.even(a, b)
             // 길의 가장자리는 가운데에서 1.74블록을 넘지 않고, 길가의 풀은 0.4블록 더 간다. 기둥의 모서리까지 0.27블록이다.
-            roadless = VillageTerrain.trailDistance(VillageTerrain.middle(a) / 8, VillageTerrain.middle(b) / 8) > 2.45
-            waterless = (-2...2).allSatisfy { db in (-2...2).allSatisfy { da in terrain.water(a + da, b + db) <= VillageTerrain.dry } }
+            // 물속과 모래밭과 바위에는 길이 없어 세지 않는다.
+            switch land.skin(a, b) {
+            case .bed, .sand, .rock: roadless = true
+            default: roadless = VillageTerrain.trailDistance(VillageTerrain.middle(a) / 8, VillageTerrain.middle(b) / 8) > 2.45
+            }
+            waterless = land.arid(a, b)
         }
     }
 
     private static let sides = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]
-    // 높낮이가 바뀌는 자리의 빛. 높은 벽 밑은 어둡고, 낮은 데를 내려다보는 끝줄은 밝다.
-    private static func relief(_ terrain: VillageTerrain, _ column: Int, _ row: Int) -> Float {
-        let a = column / 4, b = row / 4, level = terrain.level(a, b), inside = V2(Float(column % 4) + 0.5, Float(row % 4) + 0.5)
-        var dark: Float = 0, bright: Float = 0
-        for (da, db) in sides {
-            let next = terrain.level(a + da, b + db)
-            guard next != level else { continue }
-            let away = V2(da == 0 ? 0 : da > 0 ? 4 - inside.x : inside.x, db == 0 ? 0 : db > 0 ? 4 - inside.y : inside.y)
-            if next > level { dark = max(dark, min(1, (next - level + 2) / 9) * exp(-simd_length(away) / 2.6)) } else if da == 0 || db == 0, simd_length(away) < 1, level > VillageTerrain.sea { bright = max(bright, min(1, 0.4 + (level - next) / 6)) }
+    // 여덟 이웃에서 기둥 안의 열여섯 자리까지 그늘이 번지는 정도. 이웃과 나란히 맞닿은 끝줄이면 edges가 참이다.
+    private static let reaches = sides.flatMap { da, db in
+        (0..<16).map { spot in
+            let inside = V2(Float(spot % 4) + 0.5, Float(spot / 4) + 0.5)
+            return simd_length(V2(da == 0 ? 0 : da > 0 ? 4 - inside.x : inside.x, db == 0 ? 0 : db > 0 ? 4 - inside.y : inside.y))
         }
-        return 1 - 0.34 * dark + 0.05 * bright
+    }
+    private static let fades = reaches.map { exp(-$0 / 2.6) }
+    private static let edges = reaches.enumerated().map { let (da, db) = sides[$0 / 16]; return (da == 0 || db == 0) && $1 < 1 }
+
+    // 높낮이가 바뀌는 자리의 빛. 높은 벽 밑은 어둡고, 낮은 데를 내려다보는 끝줄은 밝다. out의 앞 열여섯 자리에 적고 뒤의 열여섯 자리는 셈하는 데 쓴다.
+    private static func relief(_ land: VillageTerrain.View, _ a: Int, _ b: Int, into out: UnsafeMutablePointer<Float>) {
+        let level = land.level(a, b), bright = out + 16
+        VillageWork.loop(32) { out[$0] = 0 }
+        fades.withUnsafeBufferPointer { fades in
+            edges.withUnsafeBufferPointer { edges in
+                VillageWork.loop(9) { cell in
+                    let next = land.level(a + cell % 3 - 1, b + cell / 3 - 1), side = (cell < 4 ? cell : cell - 1) * 16
+                    if next > level {
+                        let depth = min(1, (next - level + 2) / 9)
+                        VillageWork.loop(16) { spot in let dark = depth * fades[side + spot]; if dark > out[spot] { out[spot] = dark } }
+                    } else if next < level, level > VillageTerrain.sea {
+                        let glint = min(1, 0.4 + (level - next) / 6)
+                        VillageWork.loop(16) { spot in if edges[side + spot], glint > bright[spot] { bright[spot] = glint } }
+                    }
+                }
+            }
+        }
+        VillageWork.loop(16) { out[$0] = 1 - 0.34 * out[$0] + 0.05 * bright[$0] }
     }
 
-    private static func ink(_ terrain: VillageTerrain, _ column: Int, _ row: Int, yard: VillageTerrain.Kind?, plain: Plain) -> Ink {
+    private static func ink(_ land: VillageTerrain.View, _ column: Int, _ row: Int, yard: VillageTerrain.Kind?, plain: Plain) -> Ink {
         let x = Float(column) - VillageTerrain.half + 0.5, z = Float(row) - VillageTerrain.half + 0.5, u = x / 8, v = z / 8
-        let a = column / 4, b = row / 4, skin = terrain.skin(a, b), dot = VillageNoise.hash(column, row, 25)
+        let a = column / 4, b = row / 4, skin = land.skin(a, b), dot = VillageNoise.hash(column, row, 25)
         let broad = VillageNoise.smooth(u / 9, v / 9, 21), fine = VillageNoise.smooth(u / 1.7, v / 1.7, 22)
         switch skin {
         case .bed:
             // 물속. 얕은 데는 모래빛이 비치고 깊을수록 푸르다. 드문드문 물풀과 자갈이 있다.
-            let level = terrain.level(a, b), fresh = terrain.water(a, b) > VillageTerrain.sea, depth = max(0, terrain.water(a, b) - level)
+            let level = land.level(a, b), fresh = land.water(a, b) > VillageTerrain.sea, depth = max(0, land.water(a, b) - level)
             var color = mix(fresh ? rgb(0xE2D3A0) : rgb(0xF1DDA8), fresh ? rgb(0x7FA98C) : rgb(0x5FA6A8), depth / (fresh ? 11 : 22))
             color *= 0.95 + 0.08 * fine + 0.03 * dot
             if let stone = pebble(column, row, 9, 0.06, 27) { color = mix(color, stone.color, 0.6) }
@@ -165,7 +214,7 @@ nonisolated struct VillageCanvas: Sendable {
             color *= ripple > 0.86 ? 0.985 : 1
             color *= 0.992 + 0.014 * dot
             // 물가의 젖은 모래.
-            let wet = plain.waterless ? 99 : nearWater(terrain, a, b, V2(Float(column % 4) + 0.5, Float(row % 4) + 0.5))
+            let wet = plain.waterless ? 99 : nearWater(land, a, b, V2(Float(column % 4) + 0.5, Float(row % 4) + 0.5))
             if wet < 9 { color = mix(rgb(0xDDC592), color, step(1.5, 9, wet + fine * 3)) }
             if let stone = pebble(column, row, 13, 0.02, 31) { color = stone.color }
             return Ink(color: color, tone: .matter)
@@ -229,13 +278,13 @@ nonisolated struct VillageCanvas: Sendable {
     }
 
     // 가장 가까운 바다까지의 거리(칸). 아홉 칸보다 멀면 큰 값이다.
-    private static func nearWater(_ terrain: VillageTerrain, _ a: Int, _ b: Int, _ inside: V2) -> Float {
+    private static func nearWater(_ land: VillageTerrain.View, _ a: Int, _ b: Int, _ inside: V2) -> Float {
         var near: Float = 99
-        for db in -2...2 {
-            for da in -2...2 where terrain.water(a + da, b + db) > VillageTerrain.dry {
-                let away = V2(da == 0 ? 0 : da > 0 ? Float(da) * 4 - inside.x : inside.x - Float(da + 1) * 4, db == 0 ? 0 : db > 0 ? Float(db) * 4 - inside.y : inside.y - Float(db + 1) * 4)
-                near = min(near, simd_length(away))
-            }
+        VillageWork.loop(25) { cell in
+            let da = cell % 5 - 2, db = cell / 5 - 2
+            guard land.water(a + da, b + db) > VillageTerrain.dry else { return }
+            let away = V2(da == 0 ? 0 : da > 0 ? Float(da) * 4 - inside.x : inside.x - Float(da + 1) * 4, db == 0 ? 0 : db > 0 ? Float(db) * 4 - inside.y : inside.y - Float(db + 1) * 4)
+            near = min(near, simd_length(away))
         }
         return near
     }
@@ -268,23 +317,29 @@ nonisolated struct VillageCanvas: Sendable {
         var bytes = [UInt8](repeating: 255, count: size * size * 4)
         let puddle = VillageColor.hex(0xC4D3DD)
         bytes.withUnsafeMutableBufferPointer { bytes in
-            nonisolated(unsafe) let bytes = bytes
-            DispatchQueue.concurrentPerform(iterations: size / 8) { band in
-                for row in band * 8..<(band + 1) * 8 {
-                    for column in 0..<size {
-                        let at = row * size + column, ink = inks[at], light = Float(lights[at].x) / 255 / 0.8, open = Float(lights[at].y) / 255
-                        var color = V3(Self.decode[Int(ink.x)], Self.decode[Int(ink.y)], Self.decode[Int(ink.z)])
-                        let tone = VillageTone(rawValue: ink.w) ?? .still
-                        if look != .clear, tone != .still {
-                            let seed = VillageNoise.hash(column, row, 99), patch = VillageNoise.smooth(Float(column) / 9, Float(row) / 9, 98)
-                            color = look.paint(color, tone: tone, up: true, open: open, seed: look == .cold ? patch * 0.8 + seed * 0.3 : seed)
-                            // 비가 오면 낮은 자리에 물이 고여 하늘이 비친다.
-                            if look == .rain, tone == .matter, open > 0.5, patch > 0.68 { color = VillageColor.mix(color, puddle, patch > 0.71 ? 0.5 : 0.2) }
+            inks.withUnsafeBufferPointer { inks in
+                lights.withUnsafeBufferPointer { lights in
+                    Self.decode.withUnsafeBufferPointer { decode in
+                        Self.encode.withUnsafeBufferPointer { encode in
+                            nonisolated(unsafe) let bytes = bytes.baseAddress!, inks = inks, lights = lights, decode = decode, encode = encode
+                            VillageWork.each(size / 8) { band in
+                                for at in band * 8 * size..<(band + 1) * 8 * size {
+                                    let ink = inks[at], light = Float(lights[at].x) / 255 / 0.8
+                                    var color = V3(decode[Int(ink.x)], decode[Int(ink.y)], decode[Int(ink.z)])
+                                    if look != .clear, ink.w != VillageTone.still.rawValue, let tone = VillageTone(rawValue: ink.w) {
+                                        let column = at % size, row = at / size, open = Float(lights[at].y) / 255
+                                        let seed = VillageNoise.hash(column, row, 99), patch = VillageNoise.smooth(Float(column) / 9, Float(row) / 9, 98)
+                                        color = look.paint(color, tone: tone, up: true, open: open, seed: look == .cold ? patch * 0.8 + seed * 0.3 : seed)
+                                        // 비가 오면 낮은 자리에 물이 고여 하늘이 비친다.
+                                        if look == .rain, tone == .matter, open > 0.5, patch > 0.68 { color = VillageColor.mix(color, puddle, patch > 0.71 ? 0.5 : 0.2) }
+                                    }
+                                    let red = color.x * light, green = color.y * light, blue = color.z * light, out = bytes + at * 4
+                                    out[0] = encode[Int((red > 0 ? red < 1 ? red : 1 : 0) * 4096)]
+                                    out[1] = encode[Int((green > 0 ? green < 1 ? green : 1 : 0) * 4096)]
+                                    out[2] = encode[Int((blue > 0 ? blue < 1 ? blue : 1 : 0) * 4096)]
+                                }
+                            }
                         }
-                        color = simd_clamp(color * light, V3.zero, V3(repeating: 1)) * 4096
-                        bytes[at * 4] = Self.encode[Int(color.x)]
-                        bytes[at * 4 + 1] = Self.encode[Int(color.y)]
-                        bytes[at * 4 + 2] = Self.encode[Int(color.z)]
                     }
                 }
             }
@@ -292,9 +347,10 @@ nonisolated struct VillageCanvas: Sendable {
         return VillageBuffer.picture(bytes, width: size, height: size)
     }
 
-    // 셰이더가 자리마다 찾아보는 그림(두 칸에 1픽셀): 등불이 비추는 정도(빨강), 바다의 깊이(초록), 바다에서 물가까지의 거리(파랑).
+    // 셰이더가 자리마다 찾아보는 그림(두 칸에 1픽셀): 등불이 비추는 정도(빨강), 바다의 깊이(초록), 바다에서 물가까지의 거리(파랑), 모닥불(fire)의 온기가 닿는 정도(알파).
     static let fieldReach: Float = 64
-    static func field(_ terrain: VillageTerrain, lamps: [SIMD4<Float>]) -> (any MTLTexture)? {
+    private static let hearth: Float = 58
+    static func field(_ terrain: VillageTerrain, lamps: [SIMD4<Float>], fire: SIMD3<Float>) -> (any MTLTexture)? {
         let count = VillageTerrain.posts, size = count * 2
         // 물가까지의 거리. 두 번 훑어 이웃의 값을 물려받는다.
         var far = [Float](repeating: fieldReach, count: count * count)
@@ -325,6 +381,8 @@ nonisolated struct VillageCanvas: Sendable {
                 bytes[at] = UInt8(min(1, glow[row * size + column]) * 255)
                 bytes[at + 1] = UInt8(min(1, max(0, (VillageTerrain.sea - smooth(terrain.levels, column, row)) / 27.5)) * 255)
                 bytes[at + 2] = UInt8(min(1, smooth(far, column, row) / fieldReach) * 255)
+                let warm = max(0, 1 - simd_length(V2(Float(column) * 2 + 1 - VillageTerrain.half - fire.x, Float(row) * 2 + 1 - VillageTerrain.half - fire.z)) / hearth)
+                bytes[at + 3] = UInt8(warm * warm * (3 - 2 * warm) * 255)
             }
         }
         return VillageBuffer.picture(bytes, width: size, height: size, linear: true)

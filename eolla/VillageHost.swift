@@ -36,8 +36,8 @@ final class VillageHost: ObservableObject {
     private var link: AnyCancellable?
     private var building = false
     private var opening = 0
-    // 창을 닫을 때 남긴 자리. 창을 닫았다 열어도, 앱을 껐다 켜도 있던 자리에서 이어진다(VillageGlimpse).
-    private var memo: VillageGlimpse.Memo?
+    // 창을 닫을 때 남긴 자리. 창을 닫았다 열어도, 앱을 껐다 켜도 있던 자리에서 이어진다(VillageGlimpse). 처음 자리에서 시작해야 하는 검사(scripts/check-village.swift)는 비우고 연다.
+    var memo: VillageGlimpse.Memo?
     // 스크롤로 맞춘 거리. 사람마다 편한 거리가 달라서 앱을 껐다 켜도 이어진다. 이 Mac에만 남긴다.
     private static let zoomKey = "eolla.village.zoom"
     private var keep: DispatchWorkItem?
@@ -57,6 +57,13 @@ final class VillageHost: ObservableObject {
         let pet: UUID?
         let model: String
         let outfits: [PetWornOutfit]
+
+        // 같은 펫이 그 자리에서 갈아입었는지. 어느 화면에서 입혔든 연출이 나오고, 펫을 바꾸거나 처음 열거나 크기만 고쳤을 때는 나오지 않는다.
+        func change(from old: Clothes) -> VillageWorld.Change? {
+            guard pet == old.pet, model == old.model else { return nil }
+            let now = Set(outfits.map(\.item)), before = Set(old.outfits.map(\.item))
+            return now == before ? nil : now.isSubset(of: before) ? .off : .on
+        }
     }
     private var told: Told?
     // 마을 위에 떠 있는 글과 버튼의 자리(villageCover).
@@ -86,6 +93,7 @@ final class VillageHost: ObservableObject {
         }
         guard world == nil, !building, let current = store.current else { sync(); return }
         building = true
+        walked = false
         opening += 1
         let turn = opening, look = VillageLook(store.weather), hour = hour, shadow = VillageGear.current.shadow, zoom = UserDefaults.standard.object(forKey: Self.zoomKey) as? Double ?? 1
         let saved = VillageGlimpse.last(), folks = store.allPets.map { VillageFolk($0) }
@@ -120,7 +128,6 @@ final class VillageHost: ObservableObject {
         goods = nil
         // 열기 전에 먹기 시작한 것은 다시 차리지 않는다.
         meal = store?.meal?.id
-        walked = false
         next.onReady = { [weak self, weak next] in
             DispatchQueue.main.async { MainActor.assumeIsolated { if let self, let next, self.world === next { self.appear() } } }
         }
@@ -156,6 +163,7 @@ final class VillageHost: ObservableObject {
         pointed = false
         (chest, chestBlock) = (nil, nil)
         frame?.show(nil)
+        VillageGear.rest()
         if seen, let world, let look, let place = world.depart(), let folk = told?.folks.first(where: { $0.id == place.id }) {
             let memo = VillageGlimpse.Memo(hero: VillageCaster.key(folk.modelID, folk.color, folk.rare), look: look, hour: hour ?? VillageSunlight.clock(Date()), place: place)
             self.memo = memo
@@ -200,7 +208,7 @@ final class VillageHost: ObservableObject {
         furnish(world, store)
         if store.meal?.id != meal {
             meal = store.meal?.id
-            // 다른 화면이 덮고 있거나 창이 보이지 않는 동안 먹은 것은 돌아왔을 때 다시 차리지 않는다.
+            // 창이 보이지 않거나 보물상자를 여는 동안 먹은 것은 돌아왔을 때 다시 차리지 않는다. 판을 펼쳐 둔 동안에는 뒤의 마을이 살아 있어 그대로 차린다.
             if let meal = store.meal, frame?.stage?.open == true { serve(meal, world) }
         }
     }
@@ -241,11 +249,18 @@ final class VillageHost: ObservableObject {
         onChange?()
     }
 
+    // 아직 마을에 없지만 곧 나올 것: 음식 하나와 옷 하나. 처음 나타날 때 멈칫하지 않게 미리 그려 본다(VillageRehearsal).
+    func extras() -> [SCNNode] {
+        var list = [FoodModel.all.first?.node()].compactMap { $0 }
+        if let store, let base = PetSceneController.model(store.modelID), let made = PetOutfits.all.lazy.compactMap({ PetOutfits.node($0, base: base) }).first { list.append(made.node) }
+        return list
+    }
+
     // 치장은 지금 데리고 있는 펫만 한다(PetStore.sceneOutfits). 자세마다 목과 머리 자리가 달라 따로 맞춘다(PetOutfits.fitsPose).
     private func dress(_ world: VillageWorld, _ store: PetStore) {
         let next = Clothes(pet: store.current?.id, model: store.modelID, outfits: store.sceneOutfits)
         guard next != clothes else { return }
-        let bare = clothes?.outfits.isEmpty != false
+        let bare = clothes?.outfits.isEmpty != false, change = clothes.flatMap { next.change(from: $0) }
         clothes = next
         if next.outfits.isEmpty, bare { return }
         var wears: [VillageWorld.Wear] = []
@@ -259,7 +274,7 @@ final class VillageHost: ObservableObject {
                 }
             }
         }
-        world.post(.wear(wears, model: next.model))
+        world.post(.wear(wears, model: next.model, change: change))
         onChange?()
     }
 
@@ -325,7 +340,6 @@ final class VillageHost: ObservableObject {
             switch thing.act {
             case .wear:
                 store.toggleWear(record: thing.record, source: "village")
-                if let id = store.current?.id { world?.post(.greet(id)) }
                 AccessibilityNotification.Announcement(String(localized: "\(thing.name) 입었어요")).post()
             case .takeOff:
                 store.toggleWear(record: thing.record, source: "village")
@@ -436,7 +450,7 @@ final class VillageMenu: NSObject {
     @objc private func pick() { choose() }
 }
 
-// 마을을 얼마나 곱게 그릴지. 그림이 밀리면 한 단계씩 낮추고, 앱을 끌 때까지 그대로 둔다.
+// 마을을 얼마나 곱게 그릴지. 그림이 밀리면 한 단계씩 낮추고, 창을 닫을 때까지 그대로 둔다.
 struct VillageGear {
     let samples: SCNAntialiasingMode
     let shadow: Int
@@ -452,9 +466,20 @@ struct VillageGear {
     ]
     // Intel Mac은 한 단계 가볍게 시작한다.
     #if arch(x86_64)
-    static var level = 1
+    private static let first = 1
     #else
-    static var level = 0
+    private static let first = 0
     #endif
+    private(set) static var level = first
     static var current: VillageGear { all[level] }
+
+    // 지금까지 낮춘 횟수.
+    private static var drops = 0
+    static func lower() {
+        guard level < all.count - 1 else { return }
+        level += 1
+        drops += 1
+    }
+    // 창을 닫으면 처음 등급으로 돌아간다. 다른 앱이 잠깐 바빴던 탓일 수 있다. 여러 번 낮췄으면 이 Mac에 버거운 것이라 그대로 둔다.
+    static func rest() { if drops < 4 { level = first } }
 }

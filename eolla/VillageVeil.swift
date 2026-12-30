@@ -13,20 +13,20 @@ nonisolated struct VillageThing: Sendable {
     // 꼭짓점에 적힌 번호. 1부터 센다. 앞의 다섯은 큰 집의 벽과 살림이다(VillageHome.Piece).
     let id: UInt8
     var parts: [Part] = []
-    // 차지한 자리. 칸마다 채운 높이를 VillageGrid와 같은 비트로 적는다.
+    // 차지한 자리.
     private(set) var low = V3(repeating: .infinity)
     private(set) var high = V3(repeating: -.infinity)
-    private(set) var cells: [Int: UInt64] = [:]
+    private(set) var columns: [Int: VillageGrid.Column] = [:]
 
     init(id: UInt8) { self.id = id }
 
     mutating func fill(_ mesh: VillageMesh, _ range: Range<Int>) {
-        VillageGrid.layers(mesh, range) { at, bits in cells[at, default: 0] |= bits }
-        mesh.faces(range) { low = simd_min(low, $0); high = simd_max(high, $1) }
+        VillageGrid.layers(mesh, range) { at, bits, high, up in columns[at, default: VillageGrid.Column()].mark(bits, high, up) }
+        mesh.faces(range) { from, to, _ in low = simd_min(low, from); high = simd_max(high, to) }
     }
 
     func hides(_ p: V3) -> Bool {
-        guard let level = VillageGrid.level(p.y), let at = VillageGrid.index(p.x, p.z), let bits = cells[at] else { return false }
+        guard let level = VillageGrid.level(p.y), let at = VillageGrid.index(p.x, p.z), let bits = columns[at]?.bits else { return false }
         return bits >> UInt64(level) & 1 == 1
     }
     // 두 자리를 귀퉁이로 하는 네모에 걸치는지.
@@ -59,23 +59,19 @@ nonisolated final class VillageVeil: @unchecked Sendable {
     // 비켜난 뒤로 그 자리를 지키는 남은 시간. 나무 사이를 지날 때 깜빡이지 않는다.
     private var stays: [UInt8: Float] = [:]
     private var look: VillageLook
-    // 처음 비켜날 때 화면이 멈칫하지 않게, 보이기 전에 한 번 그려 그래픽 장치가 준비하게 한다.
-    private var warm: SCNNode?
-    private var frames = 0
 
     init(_ things: [VillageThing], scenery: VillageScenery, followers: [UInt8: SCNNode] = [:]) {
         self.things = Dictionary(uniqueKeysWithValues: things.map { ($0.id, $0) })
         self.scenery = scenery
         self.followers = followers
         look = scenery.look
-        warm = things.first { thing in thing.parts.contains { $0.sheet == .glow } }.map { ghost($0, everywhere: true) }
-        if let warm { warm.opacity = 0.01; node.addChildNode(warm) }
     }
+
+    // 옅어지는 물건 하나. 처음 비켜날 때 멈칫하지 않게 미리 그려 보는 데 쓴다(VillageRehearsal).
+    var sample: SCNNode? { things.values.filter { thing in thing.parts.contains { $0.sheet == .glow } }.min { $0.id < $1.id }.map(ghost) }
 
     // leaving은 지금 가리는 물건이다. dt가 0이거나 움직임을 줄였으면 바로 바뀐다.
     func step(_ dt: Float, leaving: Set<UInt8>, hero: SIMD3<Float>, eye: SIMD3<Float>, calm: Bool) {
-        frames += 1
-        if frames > 3, let old = warm { old.removeFromParentNode(); warm = nil }
         (clearing.hero, clearing.eye) = (hero, eye)
         if look != scenery.look { repaint() }
         let quick = dt == 0 || calm
@@ -99,9 +95,9 @@ nonisolated final class VillageVeil: @unchecked Sendable {
         ghost.opacity = left
     }
 
-    // 물건 하나만 그리는 도형. everywhere면 화면 밖에 있어도 그린다.
-    private func ghost(_ thing: VillageThing, everywhere: Bool = false) -> SCNNode {
-        let root = SCNNode(), skirt = SIMD3<Float>(repeating: 4), box = everywhere ? (SCNVector3(-6000, -6000, -6000), SCNVector3(6000, 6000, 6000)) : (SCNVector3(thing.low - skirt), SCNVector3(thing.high + skirt))
+    // 물건 하나만 그리는 도형.
+    private func ghost(_ thing: VillageThing) -> SCNNode {
+        let root = SCNNode(), skirt = SIMD3<Float>(repeating: 4), box = (SCNVector3(thing.low - skirt), SCNVector3(thing.high + skirt))
         for part in thing.parts {
             for (material, order) in [(scenery.shade.depth, 6), (part.sheet == .glow ? scenery.shade.paleGlow : scenery.shade.pale, 7)] {
                 guard let geometry = scenery.part(part, material) else { continue }

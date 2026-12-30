@@ -136,14 +136,15 @@ nonisolated final class VillageTag: @unchecked Sendable {
     }
 }
 
-// 잠깐 떠올랐다 사라지는 작은 그림: 반길 때의 하트, 깨어나고 자랄 때의 반짝임, 잘 때의 숨, 먹거나 달릴 때의 부스러기, 물이 튈 때의 방울.
+// 잠깐 떠올랐다 사라지는 작은 그림: 반길 때의 하트, 깨어나고 자랄 때의 반짝임, 잘 때의 숨, 먹거나 달릴 때의 부스러기, 물이 튈 때의 방울, 옷을 갈아입을 때의 구름.
 // 노드를 넉넉히 만들어 두고 돌려 쓴다. 그리는 동안 장면에서 노드를 빼지 않는다.
 nonisolated final class VillageSparks: @unchecked Sendable {
     typealias V3 = SIMD3<Float>
-    enum Kind: CaseIterable { case heart, star, sleep, dust, drop }
+    enum Kind: CaseIterable { case heart, star, sleep, dust, drop, cloud }
 
     let node = SCNNode()
-    private struct Spark { let node: SCNNode; var at = V3.zero, speed = V3.zero; var size: Float = 1, age: Float = 9, life: Float = 1, pull: Float = 0 }
+    // melts면 옅어지지 않고 작아지며 사라진다. 큰 구름이 옅어지면 유리판처럼 보인다.
+    private struct Spark { let node: SCNNode; var at = V3.zero, speed = V3.zero; var size: Float = 1, age: Float = 9, life: Float = 1, pull: Float = 0; var melts = false }
     private var sparks: [Spark] = []
     private var next = 0
     private let shapes: [Kind: SCNGeometry]
@@ -162,6 +163,16 @@ nonisolated final class VillageSparks: @unchecked Sendable {
         }
     }
 
+    // 한 종류씩 모아 세운 것. 처음 튈 때 멈칫하지 않게 미리 그려 보는 데 쓴다(VillageRehearsal).
+    var sample: SCNNode {
+        let node = SCNNode()
+        for shape in shapes.values { let child = SCNNode(geometry: shape); child.castsShadow = false; node.addChildNode(child) }
+        return node
+    }
+
+    // 구름 한 송이. 아래쪽(+)은 조금 그늘졌다. 바탕화면 펫의 구름(PetEffects.cloud)도 이 그림을 쓴다.
+    static let puffy = [".###.", "#####", "#####", "+###+", ".+++."]
+
     // 글자 그림을 네모로 찍는다. 펫처럼 블록으로 되어 있다.
     private static func shape(_ kind: Kind) -> SCNGeometry {
         let (rows, hex): ([String], Int) = switch kind {
@@ -170,14 +181,15 @@ nonisolated final class VillageSparks: @unchecked Sendable {
         case .sleep: (["#####", "...#.", "..#..", ".#...", "#####"], 0xF2F6FF)
         case .dust: (["##", "##"], 0xF1E4C8)
         case .drop: (["##", "##"], 0xDDF5FD)
+        case .cloud: (puffy, 0xFFFCF5)
         }
         var positions: [V3] = [], colors: [SIMD4<Float>] = [], indices: [UInt32] = []
-        let tint = SIMD4(VillageColor.hex(hex), 1), w = Float(rows[0].count), h = Float(rows.count)
+        let tint = SIMD4(VillageColor.hex(hex), 1), shade = SIMD4(VillageColor.hex(hex) * V3(0.90, 0.90, 0.96), 1), w = Float(rows[0].count), h = Float(rows.count)
         for (row, line) in rows.enumerated() {
-            for (column, mark) in line.enumerated() where mark == "#" {
+            for (column, mark) in line.enumerated() where mark != "." {
                 let x = (Float(column) - w / 2) / w, y = (h / 2 - Float(row) - 1) / w, s = 1 / w, base = UInt32(positions.count)
                 positions += [V3(x, y, 0), V3(x + s, y, 0), V3(x + s, y + s, 0), V3(x, y + s, 0)]
-                colors += Array(repeating: tint, count: 4)
+                colors += Array(repeating: mark == "+" ? shade : tint, count: 4)
                 indices += [base, base + 1, base + 2, base, base + 2, base + 3]
             }
         }
@@ -199,6 +211,7 @@ nonisolated final class VillageSparks: @unchecked Sendable {
         sparks[index].life = life
         sparks[index].pull = pull
         sparks[index].age = 0
+        sparks[index].melts = kind == .cloud
         if let shape = shapes[kind] { sparks[index].node.geometry = shape }
     }
 
@@ -206,6 +219,17 @@ nonisolated final class VillageSparks: @unchecked Sendable {
         for index in 0..<count {
             let a = Float(index) / Float(count) * 2 * .pi, up = 0.4 + Float(index % 3) * 0.35
             emit(.star, at: point, speed: V3(cos(a) * reach, up * reach * 1.5, sin(a) * reach) * scale, size: (2.6 + Float(index % 3) * 0.8) * scale, life: 0.8 + Float(index % 4) * 0.12, pull: 46 * scale)
+        }
+    }
+
+    // 옷을 갈아입는 몸을 덮었다가 흩어지는 구름. at은 몸의 한가운데, half는 보이는 너비와 높이의 반, ahead는 꼬리까지 덮게 카메라(eye) 쪽으로 당기는 거리다. 둥글게 모여 바깥으로 퍼지며 작아진다.
+    func cloud(at point: V3, half: SIMD2<Float>, ahead: Float, eye: V3, count: Int) {
+        let toward = simd_normalize(eye - point), right = simd_normalize(simd_cross(V3(0, 1, 0), toward)), up = simd_cross(toward, right), size = (half.x + half.y) * 0.41
+        for index in 0..<count {
+            // 해바라기 씨처럼 고르게 채운다.
+            let far = sqrt((Float(index) + 0.6) / Float(count)), a = Float(index) * 2.399963, way = right * cos(a) + up * sin(a)
+            let spot = point + toward * (ahead + Float(index % 4) * 0.35) + right * (cos(a) * far * half.x) + up * (sin(a) * far * half.y)
+            emit(.cloud, at: spot, speed: way * (size * (0.6 + 1.5 * far)) + V3(0, size * 0.6, 0), size: size * (1.02 - 0.26 * far), life: 0.42 + 0.05 * Float(index % 5))
         }
     }
 
@@ -228,6 +252,11 @@ nonisolated final class VillageSparks: @unchecked Sendable {
             sparks[index].at += sparks[index].speed * dt
             spark.node.simdPosition = sparks[index].at
             spark.node.simdOrientation = facing
+            if spark.melts {
+                spark.node.simdScale = V3(repeating: max(0.01, spark.size * VillageActor.ease(t / 0.2) * (1 - VillageActor.ease((t - 0.42) / 0.58))))
+                spark.node.opacity = 1
+                continue
+            }
             spark.node.simdScale = V3(repeating: spark.size * min(1, t / 0.14) * (t > 0.75 ? 1 - (t - 0.75) * 1.2 : 1))
             spark.node.opacity = CGFloat(t > 0.6 ? 1 - (t - 0.6) / 0.4 : 1)
         }

@@ -119,15 +119,19 @@ nonisolated final class VillagePhoto: @unchecked Sendable {
         let low = corners.reduce(V3(repeating: .infinity), simd_min), high = corners.reduce(V3(repeating: -.infinity), simd_max), center = corners.isEmpty ? stand : (low + high) / 2
         let tall = tan(fov / 2), wide = tall * aspect, pitch: Float = guests.count > 9 ? 0.27 : 0.21, spin = simd_quatf(angle: turn, axis: V3(0, 1, 0))
         var best = (eye: center, facing: spin)
-        for far in stride(from: Float(34), through: 420, by: 3) {
-            let eye = center + V3(way.x * cos(pitch), sin(pitch), way.y * cos(pitch)) * far, back = spin.inverse
-            let local = corners.map { back.act($0 - eye) }
-            guard local.allSatisfy({ $0.z < -8 }) else { continue }
+        let away = V3(way.x * cos(pitch), sin(pitch), way.y * cos(pitch)), back = spin.inverse
+        // 이만큼 물러서면 모두 담기는지.
+        func fits(_ far: Float) -> Bool {
+            let eye = center + away * far, local = corners.map { back.act($0 - eye) }
+            guard local.allSatisfy({ $0.z < -8 }) else { return false }
             // 가장 낮은 발끝이 화면 아래에서 조금 위에 오게 고개를 든다.
             let least = local.map { atan2($0.y, -$0.z) }.min() ?? 0, nod = least + atan(0.74 * tall), lean = spin * simd_quatf(angle: nod, axis: V3(1, 0, 0)), up = lean.inverse
             best = (eye, lean)
-            if corners.allSatisfy({ let p = up.act($0 - eye); return abs(p.x) < -p.z * wide * 0.84 && p.y < -p.z * tall * 0.46 }) { break }
+            return corners.allSatisfy { let p = up.act($0 - eye); return abs(p.x) < -p.z * wide * 0.84 && p.y < -p.z * tall * 0.46 }
         }
+        // 성큼성큼 물러서다가 다 담기면 한 걸음 앞에서부터 다시 좁혀 본다.
+        let rough = stride(from: Float(34), through: 418, by: 24).first(where: fits) ?? 418
+        _ = stride(from: max(34, rough - 21), through: 418, by: 3).first(where: fits)
         return best
     }
 

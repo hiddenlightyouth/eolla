@@ -119,8 +119,8 @@ nonisolated enum VillageBuffer {
 
     // -1에서 1 사이의 값을 한 바이트로.
     static func small(_ value: SIMD3<Float>) -> SIMD4<Int8> {
-        let scaled = simd_clamp(value, SIMD3(repeating: -1), SIMD3(repeating: 1)) * 127
-        return SIMD4(Int8(scaled.x.rounded()), Int8(scaled.y.rounded()), Int8(scaled.z.rounded()), 0)
+        func byte(_ value: Float) -> Int8 { Int8(((value > -1 ? value < 1 ? value : 1 : -1) * 127).rounded()) }
+        return SIMD4(byte(value.x), byte(value.y), byte(value.z), 0)
     }
     // 0에서 1 사이의 값을 두 바이트로.
     private static func fine(_ value: SIMD4<Float>) -> SIMD4<UInt16>.Packed {

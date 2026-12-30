@@ -38,7 +38,7 @@ enum PetHomePage { case settings, collection, shop, pets, feedback, items, event
 
 struct ContentView: View {
     @EnvironmentObject private var store: PetStore
-    // 설정, 도감, 상점, 내 펫, 아이템, 이벤트는 따로 작은 창을 띄우지 않고 이 창 전체에 펼친다(사용자 결정, 2026-11-12).
+    // 설정, 도감, 상점, 내 펫, 아이템, 이벤트는 따로 작은 창을 띄우지 않고 이 창 안에 펼친다(사용자 결정, 2026-11-12). 창 전체를 덮지 않고 마을 위에 판으로 띄운다(PetPanel, 2026-12-30).
     private var page: PetHomePage? {
         get { store.homePage }
         nonmutating set { store.homePage = newValue }
@@ -58,7 +58,7 @@ struct ContentView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     private var plated: Bool { reduceTransparency || contrast == .increased }
-    // 다른 화면이나 튜토리얼이 마을을 덮고 있는지. 그동안 마을과 게이지를 멈춘다.
+    // 다른 화면이나 튜토리얼, 보물상자가 마을 위에 떠 있는지. 그동안 마을은 뒤에서 계속 살지만 키와 마우스는 받지 않는다.
     private var covered: Bool { page != nil || store.guide != nil || chestOpen }
     // 마을의 큰 집에서 보물상자를 여는 중인지(VillageHost.chest). 마을 전체를 지켜보면 커서만 움직여도 이 화면을 다시 그리므로 이것만 듣는다.
     @State private var chestOpen = false
@@ -71,7 +71,8 @@ struct ContentView: View {
                 // 창 전체가 마을이다(VillageView, docs/feature-village.md). 지금 펫을 움직이고, 만난 펫들이 같이 산다.
                 // 네 모서리의 글과 버튼은 예전 자리 그대로 마을 위에 띄운다(사용자 요청, 2026-12-27). 글 묶음은 상자로 받치지 않고 외곽선(petOutline)으로 읽히게 한다. 버튼은 흰 알약이다(PetPill, 사용자 요청 2026-12-28).
                 ZStack(alignment: .bottomLeading) {
-                    VillageView(paused: covered)
+                    // 보물상자를 여는 연출은 창을 거의 가리므로 그동안은 멈춘다.
+                    VillageView(paused: chestOpen, behind: covered)
                     introduction.frame(width: 320).villageCover("care").villageCorner().padding(.leading, Self.margin).padding(.bottom, 48)
                 }
                 // 걷는 동안에는 네 묶음을 모두 비우고 멈춰 서면 다시 보인다(villageCorner, 사용자 요청 2026-12-28).
@@ -93,17 +94,19 @@ struct ContentView: View {
                 .overlay { if !covered { VillagePhotoMark() } }
                 // 처음에만 뜨는 조작 안내. 펫이 가운데 아래에 있으므로 겹치지 않게 오른쪽 아래의 링크 위에 둔다.
                 .overlay(alignment: .bottomTrailing) {
-                    VillageHint(hasOthers: store.allPets.count > 1).villageCover("hint").villageCorner().padding(.trailing, Self.margin).padding(.bottom, 66)
+                    VillageHint(hasOthers: store.allPets.count > 1, flies: store.current.map { VillageWings.flies(VillageFolk($0)) } ?? false).villageCover("hint").villageCorner().padding(.trailing, Self.margin).padding(.bottom, 66)
                 }
                 .foregroundStyle(.white)
                 .modifier(VillageSunlight(look: VillageLook(store.weather), calm: store.reducedMotion))
                 .environment(\.petGround, plated ? .plate : .village)
-                // 다른 화면을 펼친 동안에도 마을은 그대로 두고 가리기만 한다(다시 지으면 처음부터 시작된다).
-                .opacity(page == nil ? 1 : 0).allowsHitTesting(page == nil).accessibilityHidden(covered)
+                // 판이 떠 있는 동안에는 모서리를 비우고 마을만 남긴다.
+                .environment(\.petCovered, page != nil)
+                .allowsHitTesting(page == nil).accessibilityHidden(covered)
                 .transition(.opacity)
             }
+            if page != nil { PetPanelShade { page = nil }.transition(.opacity) }
             if let page {
-                Group {
+                PetPanel(limit: page.limit) {
                     switch page {
                     case .settings: PetSettingsView { self.page = nil }
                     case .collection: PetCollectionView(onShop: { self.page = .shop }) { self.page = nil }
@@ -115,9 +118,11 @@ struct ContentView: View {
                     case .feedback: PetFeedbackView { self.page = feedbackReturn }
                     }
                 }
-                .transition(.opacity)
+                // 판이 살짝 떠오르며 나타난다. 그 위에 다른 것이 덮이면 Esc를 넘겨준다.
+                .disabled(chestOpen || store.guide != nil)
+                .transition(store.reducedMotion ? .opacity : .offset(y: 14).combined(with: .opacity))
             }
-            // 마을의 큰 집에서 누른 보물상자를 여는 연출. 창 전체를 덮는다.
+            // 보물상자를 여는 연출. 마을의 큰 집과 아이템 화면이 같이 쓰고, 창 전체를 덮는다.
             VillageChestLayer(calm: store.reducedMotion).onReceive(VillageHost.shared.$chest) { chestOpen = $0 != nil }
             // 펫 다루는 법 튜토리얼(EOLLA-46). 창 전체를 어둡게 덮는다.
             if store.guide != nil, store.current != nil {
@@ -929,7 +934,7 @@ struct PetSettingsView: View {
                     toggle("업데이트 알림", $update.alertsEnabled)
                 }
             }
-            // 피드백 보내기(EOLLA-213). 누르면 관리 창 전체에 피드백 화면을 펼치고, 닫으면 설정으로 돌아온다.
+            // 피드백 보내기(EOLLA-213). 누르면 같은 판에 피드백 화면을 펼치고, 닫으면 설정으로 돌아온다.
             card("피드백") {
                 row("피드백 보내기", detail: "불편한 점이나 바라는 점을 Eolla 개발팀에 보냅니다.") {
                     Button("보내기") { store.homePage = .feedback }.petPointer()
@@ -1373,7 +1378,7 @@ private struct SpeciesCard: View {
 #Preview("재설정 확인") { PetResetSheet {} }
 #Preview("설정") { PetSettingsView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
 #Preview("도감") { PetCollectionView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }
-// 창 전체를 쓰는 화면의 틀(설정, 도감, 상점, 내 펫). 왼쪽 위의 둥근 X나 Esc로 닫고, 내용은 가운데 폭 안에서 위아래로 스크롤한다.
+// 마을 위의 판(PetPanel)에 여는 화면의 틀(설정, 도감, 상점, 내 펫 등). 왼쪽 위의 둥근 X나 Esc로 닫고, 내용은 가운데 폭 안에서 위아래로 스크롤한다.
 struct PetPage<Content: View, Trailing: View>: View {
     let title: LocalizedStringKey
     var width: CGFloat = 520

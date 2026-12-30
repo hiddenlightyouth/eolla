@@ -14,9 +14,13 @@ nonisolated struct VillagePaths: Sendable {
     // 블록마다 지나갈 수 있는지와 높이. 물에서는 물 높이다.
     private(set) var ground: [Ground]
     private(set) var level: [Float]
+    // 처음 자리에서 걸어서 오갈 수 있는 마을 땅.
+    private var mainland: [Bool] = []
     // 처음 자리에서 걸어갈 수 있는 온 섬의 땅(풀밭, 언덕, 모래밭)과, 그 가운데 쉬기 좋은 고른 땅.
     private(set) var lands: [V2] = []
     private(set) var lawns: [V2] = []
+    // 그 가운데 머리 위가 트여 새가 뜨고 내리는 자리.
+    private(set) var skies: [V2] = []
     // 비를 피할 그늘, 헤엄칠 물, 물에서 올라와 쉬는 모래밭.
     private(set) var shades: [V2] = []
     private(set) var waters: [V2] = []
@@ -39,8 +43,6 @@ nonisolated struct VillagePaths: Sendable {
         level = Array(repeating: -32, count: size * size)
         for at in 0..<size * size {
             let center = Self.spot(at)
-            // 이웃은 섬에서 너무 멀리 나가지 않는다.
-            guard simd_length(center) < Self.rim else { continue }
             var open = true, floor: Float = 0, low = Float.infinity, high = -Float.infinity, wet = 0, surface: Float = -32
             for (x, z) in [(-2, -2), (2, -2), (-2, 2), (2, 2)] as [(Float, Float)] {
                 let p = center + V2(x, z)
@@ -51,11 +53,11 @@ nonisolated struct VillagePaths: Sendable {
                 if let water = grid.water(p.x, p.y), water - grid.floor(p.x, p.y) > 3 { wet += 1; surface = max(surface, water) }
             }
             level[at] = wet > 0 ? surface : floor
-            // 한 블록 안에 오르지 못할 낭떠러지가 있는 곳도 지나지 못한다.
-            guard open, high - low < Self.step else { continue }
+            // 이웃은 섬에서 너무 멀리 나가지 않고, 한 블록 안에 오르지 못할 낭떠러지가 있는 곳도 지나지 못한다.
+            guard open, simd_length(center) < Self.rim, high - low < Self.step else { continue }
             ground[at] = wet >= 3 ? .water : wet == 0 ? .land : .edge
         }
-        let reached = flood(from: V2(VillagePlan.spawn.x, VillagePlan.spawn.z))
+        mainland = flood(from: V2(VillagePlan.spawn.x, VillagePlan.spawn.z))
         // 넓은 마을 나무 밑에만 몰리지 않게, 그늘은 네 블록마다 두 자리만 둔다.
         var shaded: [Int: Int] = [:]
         for at in 0..<size * size {
@@ -67,14 +69,19 @@ nonisolated struct VillagePaths: Sendable {
             switch ground[at] {
             case .land:
                 func gentle(_ most: Float) -> Bool { around.allSatisfy { ground[$0] == .land && abs(level[$0] - level[at]) < most } }
-                guard reached[at], gentle(Self.step) else { continue }
+                guard mainland[at], gentle(Self.step) else { continue }
                 if level[at] > -1.2 { lands.append(center) }
                 guard gentle(4.5) else { continue }
                 if plan.terrain.cover[at] > 0.34, shaded[k / 4 * size + i / 4, default: 0] < 2 {
                     shaded[k / 4 * size + i / 4, default: 0] += 1
                     shades.append(center)
                 }
-                if level[at] >= 4 { lawns.append(center) }
+                if level[at] >= 4 {
+                    lawns.append(center)
+                    // 둘레 여덟 칸이 대각선까지 모두 트여 있어야 한다. 나뭇잎 끝에 붙은 자리로 내려오던 새는 잎 위에 내려앉았다.
+                    let open = ([-7, -3, 3, 7] as [Float]).allSatisfy { x in ([-7, -3, 3, 7] as [Float]).allSatisfy { grid.crest(center.x + x, center.y + $0) == nil && !grid.perilous(center.x + x, center.y + $0) } }
+                    if open { skies.append(center) }
+                }
                 if level[at] < 8, plan.terrain.kind(i, k) == .sand, (-4...4).contains(where: { ground[at + $0] == .water || ground[at + $0 * size] == .water }) { shores.append(center) }
             case .water:
                 if around.allSatisfy({ ground[$0] == .water }), level[at] - grid.floor(center.x, center.y) > 9 { waters.append(center) }
@@ -96,6 +103,9 @@ nonisolated struct VillagePaths: Sendable {
         }
         return reached
     }
+
+    // 걸어서 닿을 수 있는 땅인지. 길은 블록 단위로 찾으므로 벽이나 그루터기에 걸친 블록은 빈 데가 있어도 닿지 못한다.
+    func opens(_ at: V2) -> Bool { ground[Self.index(at)] == .land }
 
     // 서서 쉬거나 앉을 만큼 고른 자리인지.
     func flat(_ at: V2) -> Bool {
@@ -123,8 +133,8 @@ nonisolated struct VillagePaths: Sendable {
             let p = a + way * step, floor = max(grid.floor(p.x, p.y), swims ? VillageTerrain.sea - 4 : -32)
             if abs(floor - last) > 8.5 { return false }
             for q in [p, p + side, p - side] {
-                // 어깨가 닿을 만큼 가까운 낭떠러지도 벽이다.
-                if grid.solid(q.x, q.y) || grid.floor(q.x, q.y) - floor > 8.5 { return false }
+                // 어깨가 닿을 만큼 가까운 낭떠러지도 벽이다. 오르막에서는 아직 오르지 않은 높이에서 어깨가 먼저 닿는다.
+                if grid.solid(q.x, q.y) || grid.floor(q.x, q.y) - min(floor, last) > 8.5 { return false }
                 if !swims, let water = grid.water(q.x, q.y), water - grid.floor(q.x, q.y) > 3 { return false }
             }
             // 옆구리가 스칠 벽도 피한다. 떠나는 자리와 닿는 자리는 이미 좁을 수 있어 그 사이만 본다.
@@ -133,6 +143,58 @@ nonisolated struct VillagePaths: Sendable {
             last = floor
             step = min(length, step + 3)
         }
+    }
+
+    // 이웃이 갈 길. 모래톱이나 낭떠러지 중턱처럼 마을 땅과 이어지지 않은 데나, 물건과 턱 사이의 좁은 틈에 서 있으면 먼저 가장 가까운 마을 땅으로 나온 다음에 간다. 못 가면 nil이다.
+    func way(from a: V2, to b: V2, swims: Bool, whim: Int = 0, room: Float = 0) -> [V2]? {
+        let near = route(from: a, to: b, swims: swims, whim: whim, room: room)
+        if let near, strides(a, near[0]) { return near }
+        guard near != nil || !mainland[Self.index(a)], let out = exit(from: a), let last = out.last, let rest = route(from: last, to: b, swims: swims, whim: whim, room: room) else { return near }
+        return out + rest
+    }
+
+    // 블록이 아니라 몸이 지나갈 수 있는지로 본다(VillageActor.free). 헤엄치거나 뛰어내려도 되고, 이미 걸친 데는 빠져나갈 수 있게 세지 않는다.
+    private func passes(_ a: V2, _ b: V2) -> Bool {
+        let foot = foot(a)
+        return !VillageActor.probes.contains { stops(b + $0, foot) && !stops(a + $0, foot) }
+    }
+    private func foot(_ p: V2) -> Float { max(grid.floor(p.x, p.y), (grid.water(p.x, p.y) ?? -99) - 4) }
+    private func stops(_ p: V2, _ foot: Float) -> Bool { grid.solid(p.x, p.y) || grid.floor(p.x, p.y) - foot > Self.step }
+    // 첫 걸음 몇을 곧장 디딜 수 있는지. 그 너머는 가면서 본다.
+    func strides(_ a: V2, _ b: V2, _ most: Float = 14) -> Bool {
+        let gap = b - a, length = simd_length(gap)
+        guard length > 0.1 else { return true }
+        let steps = stride(from: Float(0), to: min(length, most), by: 1).map { a + gap / length * $0 }
+        return zip(steps, steps.dropFirst() + [a + gap / length * min(length, most)]).allSatisfy { passes($0, $1) }
+    }
+
+    private static let around: [SIMD2<Int>] = (0..<25).map { SIMD2<Int>($0 % 5 - 2, $0 / 5 - 2) }.sorted { ($0 &* $0).wrappedSum() < ($1 &* $1).wrappedSum() }
+    // 가장 가까운 마을 땅까지 두 칸씩 나가는 걸음.
+    private func exit(from a: V2) -> [V2]? {
+        typealias Cell = SIMD2<Int>
+        func spot(_ cell: Cell) -> V2 { V2(Float(cell.x), Float(cell.y)) * 2 }
+        let start = Cell(Int((a.x / 2).rounded()), Int((a.y / 2).rounded()))
+        var came = [start: start], queue = [start], next = 0
+        while next < queue.count {
+            let cell = queue[next], here = cell == start ? a : spot(cell)
+            next += 1
+            if cell != start, mainland[Self.index(here)], !VillageActor.probes.contains(where: { stops(here + $0, foot(here)) }) {
+                var cells = [here], at = cell
+                while let from = came[at], from != start { cells.append(spot(from)); at = from }
+                // 곧장 갈 수 있는 걸음은 건너뛴다.
+                var way: [V2] = [], from = a
+                for index in cells.indices.reversed() where index == 0 || !strides(from, cells[index - 1], .infinity) { way.append(cells[index]); from = cells[index] }
+                return way
+            }
+            // 떠나는 자리는 두 칸 간격에 딱 맞지 않으므로 둘레를 넓게 본다.
+            for turn in cell == start ? Self.around : [Cell(1, 0), Cell(-1, 0), Cell(0, 1), Cell(0, -1)] {
+                let step = cell &+ turn
+                guard came[step] == nil, simd_length(spot(step)) < Self.rim + 24, passes(here, spot(step)) else { continue }
+                came[step] = cell
+                queue.append(step)
+            }
+        }
+        return nil
     }
 
     // 막힌 곳을 돌아가는 길. 못 가면 nil이다. 끝에는 가려던 자리 그대로를 넣는다.

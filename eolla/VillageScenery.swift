@@ -17,39 +17,56 @@ nonisolated final class VillageScenery: @unchecked Sendable {
     private var sheets: [VillageThing.Sheet: Int] = [:]
     private(set) var look = VillageLook.clear
 
+    // 장면에 올릴 덩어리 하나와 그 재질. 땅의 윗면은 색이 땅 그림에서 오므로 겉옷(coat)이 없다.
+    private struct Lump: @unchecked Sendable { let shape: VillageBuffer.Shape; var coat: VillageCoat?; var tint: SCNGeometrySource? }
+    private struct Job: Sendable { let mesh: VillageMesh; let material: Coating; let shadow: Bool; var sheet: VillageThing.Sheet? }
+    private enum Coating: Sendable { case wall, solid, plant, glow }
+
     init(plan: VillagePlan, look: VillageLook = .clear) {
         self.look = look
         canvas = plan.canvas
-        shade = VillageShade(canvas: plan.canvas.image(look), atlas: VillageAtlas.image(), field: VillageCanvas.field(plan.terrain, lamps: plan.lamps))
-        for cz in 0..<VillageTerrain.chunks {
-            for cx in 0..<VillageTerrain.chunks {
-                let top = SCNNode(geometry: plan.terrain.tops(cx, cz).shape.geometry(nil, shade.ground))
-                top.castsShadow = false
-                node.addChildNode(top)
-                add(plan.terrain.sides(cx, cz, canvas: plan.canvas), shade.wall, shadow: false)
+        let jobs = plan.props.enumerated().map { Job(mesh: $1, material: .solid, shadow: true, sheet: .props($0)) } + [Job(mesh: plan.home, material: .solid, shadow: true, sheet: .home)]
+            + plan.plants.map { Job(mesh: $0, material: .plant, shadow: false) }
+            + [Job(mesh: plan.glow, material: .glow, shadow: false, sheet: .glow), Job(mesh: plan.isles, material: .wall, shadow: false), Job(mesh: plan.islet, material: .wall, shadow: true)]
+        // 그림과 도형은 서로 기대지 않는다. 여러 스레드에서 한꺼번에 만들어 두고 장면에는 차례대로 올린다.
+        let side = VillageTerrain.chunks, tiles = side * side
+        nonisolated(unsafe) var pictures: [(any MTLTexture)?] = [], lumps: [Lump?] = [], waters: [VillageWater] = []
+        let lump = { @Sendable (mesh: VillageMesh) -> Lump? in
+            guard !mesh.isEmpty else { return nil }
+            let coat = mesh.coat
+            return Lump(shape: mesh.shape, coat: coat, tint: coat.colors(look))
+        }
+        VillageWork.each(3) { part in
+            switch part {
+            case 0: pictures = VillageWork.map(3) { $0 == 0 ? plan.canvas.image(look) : $0 == 1 ? VillageAtlas.image() : VillageCanvas.field(plan.terrain, lamps: plan.lamps, fire: plan.fire) }
+            case 1: waters = VillageWork.map(2) { $0 == 0 ? .sea() : .fresh(plan.terrain) }
+            default:
+                lumps = VillageWork.map(tiles * 2 + jobs.count) { at in
+                    if at >= tiles * 2 { return lump(jobs[at - tiles * 2].mesh) }
+                    if at < tiles { return Lump(shape: plan.terrain.tops(at % side, at / side).shape) }
+                    return lump(plan.terrain.sides(at % side, at / side - side, canvas: plan.canvas))
+                }
             }
         }
-        for (index, mesh) in plan.props.enumerated() { add(mesh, shade.solid, shadow: true, as: .props(index)) }
-        add(plan.home, shade.solid, shadow: true, as: .home)
-        for mesh in plan.plants { add(mesh, shade.plant, shadow: false) }
-        add(plan.glow, shade.glow, shadow: false, as: .glow)
-        add(plan.isles, shade.wall, shadow: false)
-        add(plan.islet, shade.wall, shadow: true)
-        water(.sea(), shade.sea)
-        var fresh = VillageWater.fresh(plan.terrain)
-        for basin in VillageBuildings.basins { fresh.basin(VillagePlan.fountain + SIMD3(0, basin.level, 0), radius: basin.radius) }
-        water(fresh, shade.fresh)
+        shade = VillageShade(canvas: pictures[0], atlas: pictures[1], field: pictures[2])
+        for at in 0..<tiles * 2 { add(lumps[at], at < tiles ? shade.ground : shade.wall, shadow: false) }
+        for (job, lump) in zip(jobs, lumps.dropFirst(tiles * 2)) {
+            add(lump, [.wall: shade.wall, .solid: shade.solid, .plant: shade.plant, .glow: shade.glow][job.material]!, shadow: job.shadow, as: job.sheet)
+        }
+        water(waters[0], shade.sea)
+        for basin in VillageBuildings.basins { waters[1].basin(VillagePlan.fountain + SIMD3(0, basin.level, 0), radius: basin.radius) }
+        water(waters[1], shade.fresh)
         halos(plan.halos)
     }
 
-    private func add(_ mesh: VillageMesh, _ material: SCNMaterial, shadow: Bool, as sheet: VillageThing.Sheet? = nil) {
-        guard !mesh.isEmpty else { return }
-        if let sheet { sheets[sheet] = painted.count }
-        let shape = mesh.shape, coat = mesh.coat
-        let child = SCNNode(geometry: shape.geometry(coat.colors(look), material))
+    private func add(_ lump: Lump?, _ material: SCNMaterial, shadow: Bool, as sheet: VillageThing.Sheet? = nil) {
+        guard let lump else { return }
+        let child = SCNNode(geometry: lump.shape.geometry(lump.tint, material))
         child.castsShadow = shadow
         node.addChildNode(child)
-        painted.append(Painted(coat: coat, shape: shape, node: child, material: material))
+        guard let coat = lump.coat else { return }
+        if let sheet { sheets[sheet] = painted.count }
+        painted.append(Painted(coat: coat, shape: lump.shape, node: child, material: material))
     }
 
     // 도형 덩어리에서 물건 하나만 떼어 다른 재질로 그리는 도형.

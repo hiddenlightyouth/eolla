@@ -77,12 +77,14 @@ nonisolated final class VillageShade: @unchecked Sendable {
     // 하늘빛, 되비친 빛, 등불. SceneKit의 사방 빛(펫이 받는 것)은 빼고 여기서 따로 셈한다.
     // 넓은 구름 그늘이 천천히 지나간다. 구름 그늘은 SceneKit의 빛 전체에 곱해지는 ambientOcclusion으로 넣고 사방의 빛은 따로 되돌린다.
     // 얇은 풀잎은 뒤에서 보아도 땅처럼 위를 보고 빛을 받는다. 창문과 등불은 lamps만큼 빛나고, 불꽃(leafy)은 낮에도 빛난다.
-    // 큰 집의 방 안(homely)은 하늘과 해 대신 늘 따뜻한 불빛을 고르게 받고, 구석으로 갈수록 조금 어둡다.
+    // 큰 집의 방 안(homely)은 하늘과 해 대신 창으로 드는 빛을 고르게 받고, 등(VillageHome.pools) 가까이는 더 밝고 구석으로 갈수록 조금 어둡다. 창유리에는 그때의 하늘빛이 비치고, 등은 늘 켜져 있다.
     private static func surface(thin: Bool = false, lit: Bool = false, homely: Bool = false) -> String { """
     #pragma arguments
-    \(homely ? "float3 roomGlow;" : "")
+    \(homely ? "float3 roomGlow;\nfloat3 roomLamp;" : "")
+    \(lit ? "float3 roomPane;" : "")
     float clock;
     float lamps;
+    float hearth;
     float veil;
     float3 flatGlow;
     float3 skyGlow;
@@ -113,6 +115,10 @@ nonisolated final class VillageShade: @unchecked Sendable {
     float villageCloud = smoothstep(0.54, 0.74, villageNoise(villageDrift) * 0.68 + villageNoise(villageDrift * 2.7 + 5.0) * 0.32) * veil;
     _surface.ambientOcclusion = 1.0 - villageCloud;
     float3 villageShine = villageDome * (1.0 - villageCloud * 0.35) - flatGlow * (1.0 - villageCloud) + lampTint * villageLamp;
+    // 추운 날의 모닥불. 밝은 낮에는 빛을 더하면 하얗게 날아가므로 색을 따뜻하게 물들이고 조금만 밝힌다.
+    float villageWarm = villageField.a * hearth * (1.0 + 0.06 * sin(clock * 6.7) + 0.04 * sin(clock * 11.3));
+    _surface.diffuse.rgb *= mix(float3(1.0), float3(1.04, 0.86, 0.60), villageWarm * 0.8);
+    villageShine += lampTint * villageWarm * 0.22;
     if (in.drowned > 0.5) {
         // 물 밑에 일렁이는 빛.
         float2 cell = floor(villageAt.xz) * 0.09;
@@ -127,7 +133,14 @@ nonisolated final class VillageShade: @unchecked Sendable {
         float3 roomNook = mix(smoothstep(-1.0, 15.0, roomGap), float3(1.0), step(0.5, roomFace));
         float roomLit = dot(roomFace, float3(0.93, villageUp.y > 0.0 ? 1.0 : 0.86, 0.97)) * (0.8 + 0.2 * roomNook.x * roomNook.y * roomNook.z);
         _surface.ambientOcclusion = 1.0;
-        villageShine = \(lit ? "max(villageShine, roomGlow)" : "roomGlow") * roomLit - flatGlow;
+        \(lit ? """
+        bool roomBulb = in.leafy > 0.5;
+        if (!roomBulb) _surface.diffuse.rgb = roomPane;
+        villageShine = (roomBulb ? float3(1.16, 1.04, 0.86) : float3(1.0)) - flatGlow;
+        """ : """
+        \(VillageHome.pools("roomPool", at: "villageAt", up: "villageUp"))
+        villageShine = roomGlow * roomLit + roomLamp * roomPool - flatGlow;
+        """)
     }
     """ : "")
     _surface.emission.rgb += _surface.diffuse.rgb * villageShine;
@@ -313,8 +326,8 @@ nonisolated final class VillageShade: @unchecked Sendable {
         let map = SCNMaterialProperty(contents: field as Any)
         for material in all {
             material.setValue(map, forKey: "field")
-            for key in ["clock", "breeze", "lamps", "open", "veil"] { material.setValue(NSNumber(value: Float(0)), forKey: key) }
-            for key in ["hero", "watcher", "flatGlow", "skyGlow", "earthGlow", "lampTint", "sunTint", "sunHaze", "sunWay", "horizon", "zenith", "roomGlow"] { material.setValue(NSValue(scnVector3: SCNVector3(0, 1, 0)), forKey: key) }
+            for key in ["clock", "breeze", "lamps", "hearth", "open", "veil"] { material.setValue(NSNumber(value: Float(0)), forKey: key) }
+            for key in ["hero", "watcher", "flatGlow", "skyGlow", "earthGlow", "lampTint", "sunTint", "sunHaze", "sunWay", "horizon", "zenith", "roomGlow", "roomLamp", "roomPane"] { material.setValue(NSValue(scnVector3: SCNVector3(0, 1, 0)), forKey: key) }
         }
         clear(VillageClearing())
         sea.setValue(NSNumber(value: Float(1)), forKey: "open")
@@ -342,8 +355,11 @@ nonisolated final class VillageShade: @unchecked Sendable {
         set(horizon, "horizon")
         set(VillageColor.linear(light.sky), "zenith")
         set(light.lamps, "lamps", all)
-        // 방 안은 낮에는 밝은 햇살빛, 밤에는 등불빛이다.
-        set(VillageColor.mix(V3(1.02, 0.97, 0.90), V3(0.94, 0.74, 0.50), light.lamps), "roomGlow")
+        set(light.hearth, "hearth", [ground, wall, solid, plant, glow, pale, paleGlow])
+        // 방 안은 낮에는 밝은 햇살빛이다. 밤에는 가라앉고 등 가까이가 밝다.
+        set(VillageColor.mix(V3(0.98, 0.93, 0.86), V3(0.55, 0.43, 0.33), light.lamps), "roomGlow")
+        set(VillageColor.mix(V3(0.10, 0.07, 0.03), V3(0.64, 0.45, 0.24), light.lamps), "roomLamp")
+        set(VillageColor.linear(VillageColor.mix(light.horizon, light.sky, 0.35)), "roomPane")
     }
 
     // 바람의 세기. 움직임을 줄이면 0이다.

@@ -82,13 +82,17 @@ nonisolated enum VillageProps {
         return mesh
     }
 
+    // 모닥불 둘레의 그루터기(불에서 떨어진 칸)와 앉는 높이. 광장과 처음 화면이 보는 동남쪽은 비워 불꽃이 바로 보이게 한다. 막는 칸(VillageGrid)과 길을 찾는 칸(VillagePaths)에 꼭 맞는 자리다.
+    static let stumps = [SIMD2<Float>(16, -12), SIMD2(-8, -20), SIMD2(-24, 4)], stool: Float = 7.15
     static func campfire() -> VillageModel {
-        var model = VillageModel()
-        for index in 0..<9 { let turn = spin(Float(index) * 2 * .pi / 9); model.solid.box(at: turn.act(V3(0, 1.3 + Float(index % 3) * 0.1, 7.4)), size: V3(4, 2.6 + Float(index % 3) * 0.2, 3), paint: Paint(0xC6C8C4, .stone), turn: turn) }
-        for index in 0..<3 { let turn = spin(Float(index) * 1.05); model.solid.box(at: V3(0, 2.4 + Float(index) * 0.7, 0), size: V3(2.2, 2.2, 12), paint: Paint(0x9C7355, .plain), turn: turn * nod(0.2)) }
+        var model = VillageModel(), pit = VillageMesh()
+        for index in 0..<9 { let turn = spin(Float(index) * 2 * .pi / 9); pit.box(at: turn.act(V3(0, 1.3 + Float(index % 3) * 0.1, 7.4)), size: V3(4, 2.6 + Float(index % 3) * 0.2, 3), paint: Paint(0xC6C8C4, .stone), turn: turn) }
+        for index in 0..<3 { let turn = spin(Float(index) * 1.05); pit.box(at: V3(0, 2.4 + Float(index) * 0.7, 0), size: V3(2.2, 2.2, 12), paint: Paint(0x9C7355, .plain), turn: turn * nod(0.2)) }
         for (at, size, hex) in [(V3(0, 5, 0), V3(4, 5, 4), 0xFF9E4A), (V3(0.6, 8, 0.4), V3(2.8, 4, 2.8), 0xFFC25C), (V3(-0.4, 10.6, 0), V3(1.6, 3, 1.6), 0xFFE58A)] as [(V3, V3, Int)] { model.glow.box(at: at, size: size, paint: Paint(hex, .plain, .still, grain: 0), turn: spin(0.6)) }
         model.glow.sway(0.8, from: 3, over: 9, leaf: 1)
-        for angle in [0.6, 2.7, 4.4] as [Float] { model.solid.stamp(VillageTrees.stump(), at: V3(sin(angle) * 21, 0, cos(angle) * 21)) }
+        // 불가의 돌과 장작에는 눈이 앉지 않는다.
+        model.solid.stamp(pit, at: .zero, open: 0)
+        for (index, spot) in stumps.enumerated() { model.solid.stamp(VillageTrees.stump(), at: V3(spot.x, 0, spot.y), turns: index, open: 0.24) }
         return model
     }
 

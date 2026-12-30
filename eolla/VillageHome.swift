@@ -28,6 +28,25 @@ nonisolated enum VillageHome {
         """
     }
 
+    // 방 안의 등(사용자 요청, 2026-12-30). 용마루에서 내려온 한지등 하나와, 양 옆벽과 진열대 옆의 벽등, 책상 위의 작은 등이다. 옆벽의 등은 가장 큰 펫의 머리보다 높다.
+    // at은 등의 가운데(집 가운데에서), reach는 빛이 반으로 줄어드는 거리, power는 등 가까이의 밝기다.
+    struct Lamp: Sendable { let at: V3; let reach: Float; let power: Float }
+    static let pendant = Lamp(at: V3(0, tall + 11, 0), reach: 40, power: 0.8)
+    static let sconces: [(piece: Piece, lamp: Lamp)] = [(.west, side(-1)), (.east, side(1)), (.north, Lamp(at: V3(27.8, 35, 4.4 - room.y), reach: 17, power: 0.8))]
+    static let reading = Lamp(at: V3(57, desk.y + 7.6, -34.4), reach: 11, power: 0.6)
+    private static func side(_ sign: Float) -> Lamp { Lamp(at: V3(sign * (room.x - 4.4), 40, 0), reach: 22, power: 0.8) }
+
+    // 그 자리(at)의 up을 보는 면이 방 안의 등에서 받는 빛의 합. 셰이더가 쓴다. 등이 몇 개 안 되므로 자리를 그대로 적는다.
+    static func pools(_ name: String, at: String, up: String) -> String {
+        "float \(name) = 0.0;\n" + ([pendant, reading] + sconces.map(\.lamp)).map { lamp in
+            """
+            { float3 gap = float3(\(center.x + lamp.at.x), \(center.y + lamp.at.y), \(center.z + lamp.at.z)) - \(at); float far = dot(gap, gap);
+            \(name) += \(lamp.power) * (0.62 + 0.38 * dot(\(up), gap) / sqrt(far + 0.01)) / (1.0 + far / \(lamp.reach * lamp.reach)); }
+
+            """
+        }.joined()
+    }
+
     // 번호는 꼭짓점에 적어 셰이더가 알아본다(VillageThing). 네 벽과 북쪽 벽에 붙은 살림(stand)은 카메라를 막을 때 비켜나고, 지붕과 마루는 늘 그대로다.
     enum Piece: Int, CaseIterable, Sendable { case north = 1, south, west, east, stand, top, floor }
 
@@ -51,6 +70,16 @@ nonisolated enum VillageHome {
 
     // 방에서 올려다본 천장의 높이. q는 집 가운데에서 센 자리다.
     private static func slope(_ q: V3) -> Float { tall + room.y - abs(q.z) }
+    // 그 자리의 천장(세상의 높이). 용마루까지 트여 있어 새는 벽보다 높이 날아오르기도 한다.
+    static func ceiling(_ p: V3) -> Float { center.y + max(tall, slope(p - center)) }
+    // 방 안에서 나는 새의 몸 가운데가 오르는 높이(세상의 높이). 비스듬한 천장 밑에서도 카메라가 way 쪽으로 far만큼 떨어져 조금 밑에서 올려다볼 자리를 남긴다(VillageWorld.stoop).
+    static func perch(_ p: V3, way: V3, far: Float) -> Float {
+        let q = p - center
+        func under(_ sign: Float) -> Float { tall + room.y - 5.5 - sign * q.z - max(0, far * (way.y + sign * way.z)) }
+        return center.y + min(under(1), under(-1))
+    }
+    // 천장 가까이 나는 새를 밑에서 올려다보는 가장 큰 각도.
+    static let lookup: Float = 0.36
 
     // 방 안에서 그쪽으로 갈 수 있는 거리. wall은 벽이나 천장까지, roof는 벽을 지나쳤을 때 처마 높이까지다. 카메라가 벽에 스치지 않을 만큼 띄운다.
     // 방이 볼록해서 주인공이 움직이거나 카메라를 돌려도 이 거리는 끊기지 않고 이어진다.
@@ -130,6 +159,7 @@ nonisolated enum VillageHome {
         line(&north, V2(-x, -z), V2(x, -z), face: V2(0, 1))
         for side in [-x - 2, x + 2] { post(&north, side, -z - 2) }
         VillageBuildings.window(&north, at: V3(44, 26, -z + 0.4), size: V2(18, 12))
+        hang(&north, .north)
         for at in [-34, 0, 34] as [Float] { VillageBuildings.window(&north, at: V3(at, 15, -z - thick), size: V2(14, 15), turn: .pi) }
 
         var south = VillageModel()
@@ -166,6 +196,7 @@ nonisolated enum VillageHome {
                 VillageBuildings.window(&model, at: V3(side * (x + thick), 14, at), size: V2(14, 16), side: side)
                 VillageBuildings.window(&model, at: V3(side * (x - 0.4), 15, at), size: V2(14, 15), side: -side)
             }
+            hang(&model, side < 0 ? .west : .east)
             return model
         }
         return [(.north, north), (.south, south), (.west, flank(-1)), (.east, flank(1)), (.top, roof())]
@@ -204,6 +235,42 @@ nonisolated enum VillageHome {
     // 연기가 오르는 굴뚝 끝(집 가운데에서). 옆면이 지붕의 층과 한 평면에 놓이지 않게 조금 비켜 둔다.
     static let chimney = V3(44, tall + 58, -16.4)
 
+    // MARK: 방 안의 등
+
+    // 늘 켜 둔 등이다. 유리와 달리 낮에도 빛나는 것을 leaf에 적는다(VillageShade).
+    private static func shine(_ model: inout VillageModel, _ lamp: VillageModel) {
+        var lamp = lamp
+        lamp.glow.sway(0, over: 1, leaf: 1)
+        model.stamp(lamp, at: .zero)
+    }
+    private static let paper = Paint(0xFFE3AC, .plain, .still, grain: 0), dark = Paint(0x8A6A52, .plain, .still, grain: 0)
+
+    // 벽에서 나온 팔에 매단 등. 그 벽과 함께 비켜난다.
+    private static func hang(_ model: inout VillageModel, _ piece: Piece) {
+        for sconce in sconces where sconce.piece == piece {
+            let at = sconce.lamp.at, out = piece == .north ? V3(0, 0, 1) : V3(at.x < 0 ? 1 : -1, 0, 0), aside = V3(abs(out.z), 0, abs(out.x)), wall = at - out * 4
+            var lamp = VillageModel()
+            VillageTrees.lantern(&lamp, at: at)
+            lamp.solid.box(at: wall + V3(0, 3.6, 0), size: aside * 3.2 + V3(0, 7.2, 0) + simd_abs(out) * 0.9, paint: dark)
+            lamp.solid.box(at: wall + out * 2.2 + V3(0, 5.5, 0), size: aside * 1.1 + V3(0, 1.1, 0) + simd_abs(out) * 5.4, paint: dark)
+            lamp.solid.box(at: at + V3(0, 4.6, 0), size: V3(0.8, 1.4, 0.8), paint: dark)
+            shine(&model, lamp)
+        }
+    }
+
+    // 용마루에서 늘어뜨린 한지등. 카메라를 가리면 저 혼자 비켜나므로 벽이나 지붕과 따로 담는다.
+    static func chandelier() -> VillageModel {
+        var lamp = VillageModel(), model = VillageModel()
+        let at = pendant.at, top = tall + room.y - 3
+        for (y, wide, high) in [(-4.6, 11, 2.6), (0, 17, 6.6), (4.6, 11, 2.6)] as [(Float, Float, Float)] { lamp.glow.box(at: at + V3(0, y, 0), size: V3(wide, high, wide), paint: paper) }
+        // 살과 위아래의 테.
+        for y in [-3.4, 3.4] as [Float] { lamp.solid.box(at: at + V3(0, y, 0), size: V3(17.8, 0.8, 17.8), paint: dark) }
+        for y in [-6.3, 6.3] as [Float] { lamp.solid.box(at: at + V3(0, y, 0), size: V3(7, 1.2, 7), paint: dark) }
+        lamp.solid.box(at: V3(at.x, (at.y + 6 + top) / 2, at.z), size: V3(0.8, top - at.y - 6, 0.8), paint: dark)
+        shine(&model, lamp)
+        return model
+    }
+
     // MARK: 방 안
 
     // 진열대의 두 단(윗면의 높이와 가운데의 z)과 놓이는 자리. 위 단부터 채우고, 아래 단은 반 칸씩 어긋나 이름이 겹치지 않는다.
@@ -221,17 +288,17 @@ nonisolated enum VillageHome {
         let seat = seat(index, of: count), up = index < tiers[0].seats
         return (up ? seat + V3(0, top + 1.2, 0) : seat + V3(0, -2, 4.6), up)
     }
-    // 책상 위 맥북의 자리. 뒤로 젖힌 뚜껑이 벽에 닿지 않게 앞으로 당겨 둔다.
-    static let desk = V3(44, deck + 11, -28.4)
+    // 책상 상판의 가운데와 그 위에 놓인 맥북의 자리. 맥북은 뒤로 젖힌 뚜껑이 벽에 닿지 않게 앞으로 당기고, 오른쪽의 등갓을 뚫지 않게 왼쪽으로 비켜 둔다.
+    static let desk = V3(44, deck + 11, -30), laptop = desk + V3(-3, 0, 1.6)
 
     // 방석의 네모 셋(가운데와 반 크기)과 마루에서 센 높이. 펫이 그 위에 올라앉으므로 딛는 판에도 같은 높이로 적는다(VillagePlan.hall).
     static let cushion: [(at: V2, half: V2)] = [(V2(-44, 16), V2(12, 8)), (V2(-44, 6), V2(8, 2)), (V2(-44, 26), V2(8, 2))], plump: Float = 2.4
 
     // 막는 살림의 자리(가운데와 반 크기)와 높이.
-    static let blocks: [(at: V2, half: V2, top: Float)] = [(V2(stand.x, -32), V2(42, 8), 21), (V2(desk.x, -30), V2(16, 10), desk.y)]
+    static let blocks: [(at: V2, half: V2, top: Float)] = [(V2(stand.x, -32), V2(42, 8), 21), (V2(desk.x, desk.z), V2(16, 10), desk.y)]
 
-    // 마루, 진열대, 책상, 깔개, 방석. 벽에 붙은 것은 카메라가 그 속에 들어서면 비켜나게 따로 담는다.
-    static func furniture() -> (open: VillageMesh, wall: VillageMesh) {
+    // 마루, 진열대, 책상과 그 위의 등, 깔개, 방석. 벽에 붙은 것은 카메라가 그 속에 들어서면 비켜나게 따로 담는다.
+    static func furniture() -> (open: VillageMesh, wall: VillageModel) {
         var open = VillageMesh(), wall = VillageMesh()
         // 벽 밑까지 이어진 주춧돌 위에 널마루를 깐다.
         open.box(at: V3(0, 0.6, 0), size: V3(outer.x * 2, 1.2, outer.y * 2), paint: Paint(VillageBuildings.stone, .stone, .still))
@@ -253,8 +320,15 @@ nonisolated enum VillageHome {
             wall.box(at: V3(stand.x, tier.top - 0.8, tier.z), size: V3(stand.wide, 1.6, deep), paint: Paint(0xF1D6AE, .plain, .still, grain: 0))
         }
         // 책상.
-        wall.box(at: V3(desk.x, desk.y - 0.8, -30), size: V3(33, 1.6, 19.6), paint: Paint(0xF1D6AE, .plain, .still, grain: 0))
-        for x in [-14, 14] as [Float] { for z in [-7.6, 7.6] as [Float] { wall.box(at: V3(desk.x + x, (desk.y - 1.6 + deck) / 2, -30 + z), size: V3(2.4, desk.y - 1.6 - deck, 2.4), paint: beam) } }
-        return (open, wall)
+        wall.box(at: V3(desk.x, desk.y - 0.8, desk.z), size: V3(33, 1.6, 19.6), paint: Paint(0xF1D6AE, .plain, .still, grain: 0))
+        for x in [-14, 14] as [Float] { for z in [-7.6, 7.6] as [Float] { wall.box(at: V3(desk.x + x, (desk.y - 1.6 + deck) / 2, desk.z + z), size: V3(2.4, desk.y - 1.6 - deck, 2.4), paint: beam) } }
+        var fixed = VillageModel(solid: wall), lamp = VillageModel()
+        let at = reading.at
+        lamp.solid.box(at: V3(at.x, desk.y + 0.4, at.z), size: V3(4.6, 0.8, 4.6), paint: dark)
+        lamp.solid.box(at: V3(at.x, desk.y + 3, at.z), size: V3(0.9, 5, 0.9), paint: dark)
+        lamp.glow.box(at: at, size: V3(5.2, 4.2, 5.2), paint: paper)
+        for y in [-2.3, 2.3] as [Float] { lamp.solid.box(at: at + V3(0, y, 0), size: V3(5.8, 0.6, 5.8), paint: dark) }
+        shine(&fixed, lamp)
+        return (open, fixed)
     }
 }

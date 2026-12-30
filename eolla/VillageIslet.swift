@@ -33,6 +33,11 @@ nonisolated enum VillageIslet {
     }
     // 등대가 선 칸.
     static func tower(_ x: Float, _ z: Float) -> Bool { step(x, z).map { round($0.i, $0.k, 4.3) } ?? false }
+    // 등대의 그 자리에서 가장 높은 데. 나는 새가 넘어가고 내려앉는 높이다(VillageGrid.crest). 등대가 아니면 nil이다.
+    static func crest(_ x: Float, _ z: Float) -> Float? {
+        guard let (i, k) = step(x, z), round(i, k, 4.3) else { return nil }
+        return top.y + (round(i, k, 1.4) ? 96 : round(i, k, 2.5) ? 92 : round(i, k, 3.6) ? 88 : 76)
+    }
     private static func round(_ i: Int, _ k: Int, _ radius: Float) -> Bool { simd_length(V2(Float(i), Float(k))) < radius }
 
     // 섬과 등대. 원점은 세상의 원점이다. 불빛은 밤에 켜진다.

@@ -3,12 +3,12 @@ import simd
 
 // 마을에 사는 펫의 마음(docs/feature-village.md). 무엇을 할지 스스로 정한다: 산책, 앉아 쉬기, 낮잠, 이웃 만나기, 헤엄.
 // 정해진 집 없이 온 섬을 돌아다닌다. 갈 곳은 남들이 있거나 가고 있는 데서 먼 쪽으로 골라 한곳에 뭉치지 않는다.
-// 밤에는 자고, 비가 오면 나무 밑을 찾고, 주인공이 다가오면 쳐다본다. 그리는 스레드에서만 쓴다.
+// 밤에는 자고, 비가 오면 나무 밑을 찾고, 추우면 모닥불에 둘러앉고(VillageHearth), 주인공이 다가오면 쳐다본다. 새는 먼 데로 갈 때 이따금 날아간다. 그리는 스레드에서만 쓴다.
 nonisolated final class VillageMind: @unchecked Sendable {
     typealias V2 = SIMD2<Float>
     typealias V3 = SIMD3<Float>
 
-    enum Act { case idle, seek, stroll, sit, nap, meet, follow, pose }
+    enum Act { case idle, seek, stroll, sit, nap, meet, follow, pose, warm, fly }
 
     // 마음이 알아야 하는 세상.
     struct Around {
@@ -17,6 +17,8 @@ nonisolated final class VillageMind: @unchecked Sendable {
         // 잘 시간인지, 비가 오는지, 추운지, 더운지.
         var night: Bool
         var look: VillageLook
+        // 추운 날의 모닥불. 춥지 않으면 없다.
+        var hearth: VillageHearth?
         var hero: VillageActor?
         // 주인공이 있는 자리와 카메라가 있는 자리. 주인공이 아직 들어오지 않았으면 곧 설 자리다. wide는 카메라에서 1만큼 떨어진 곳의 화면 반 너비다.
         var center: V2
@@ -44,6 +46,8 @@ nonisolated final class VillageMind: @unchecked Sendable {
     private var sniffing = false
     // 비켜 주러 가는 길이라 바로 떠나는지.
     private var hasty = false
+    // 날아가서 내려앉을 자리.
+    private var flight: V2?
     // 지금 가는 마디까지 남은 마디의 수와 가장 가까이 다가간 거리, 그 뒤로 더 다가가지 못한 시간(초).
     private var nearest: (left: Int, far: Float) = (0, 0)
     private var stuck: Float = 0
@@ -54,6 +58,15 @@ nonisolated final class VillageMind: @unchecked Sendable {
     private var hiding: Float = 0
     // 밤에 자다 깨서 다른 자리로 옮기려는지.
     private var restless = false
+    // 불가의 제자리(걸어가는 동안에도 가지고 있다)와 그리로 몸을 다 돌리고 앉을 시각, 밤에 앉은 채로 졸다가 엎드릴 시각.
+    private var cosy: VillageHearth.Seat?
+    private var perchAt: Double = 0
+    private var drowsyAt: Double = 0
+    // 그루터기에 올라앉았는지. 그동안에는 내려 주지 않는다(VillageActor.alight).
+    private(set) var perched = false
+    // 불가를 막 떠나 한 바퀴 돌고 올 참인지와, 지난번에 본 날씨가 추웠는지.
+    private var stretched = false
+    private var chilled: Bool?
     private var random: VillageRandom
 
     init(_ actor: VillageActor) {
@@ -72,7 +85,13 @@ nonisolated final class VillageMind: @unchecked Sendable {
     private func chance(_ value: Float) -> Bool { random.unit() < value }
     private func rest(_ around: Around, _ low: Float, _ high: Float) {
         act = .idle
+        rise()
         until = around.now + Double(random.range(low, high))
+    }
+    // 불가의 자리를 내놓는다.
+    private func rise() {
+        (cosy, perched) = (nil, false)
+        actor.shut = false
     }
 
     // MARK: 갈 곳 고르기
@@ -134,6 +153,15 @@ nonisolated final class VillageMind: @unchecked Sendable {
     // 마을에 들어오는 순간의 모습. 다들 이미 살고 있던 것처럼 온 섬에 흩어져 저마다 제 할 일을 한다. 처음 보는 화면에도 몇 마리는 보이게 한다.
     // late면 창을 열어 둔 사이에 온 식구라 주인공 앞에 나타난다. few면 식구가 몇 안 된다.
     func settle(_ around: Around, late: Bool, few: Bool) {
+        // 추운 날에는 처음부터 불가에 둘러앉아 있다.
+        if !late, let hearth = around.hearth, let habit = warmth(around), drawn(habit, around), let seat = nook(hearth, habit, around) {
+            actor.put(V3(seat.at.x, 0, seat.at.y), yaw: seat.yaw, grid: around.paths.grid)
+            if actor.gait == .egg { return }
+            if let stool = seat.stool { actor.perch(on: stool, hopping: false) }
+            // 다들 저마다 다른 때에 와서 앉은 것처럼 일어날 때도 다르다.
+            nestle(seat, around, stay: habit.stay.lowerBound * 0.2...habit.stay.upperBound)
+            return
+        }
         let egg = actor.gait == .egg, paths = around.paths, line = around.center - V2(around.eye.x, around.eye.z), north = line / max(1, simd_length(line))
         let shown = around.others.filter { $0 !== actor && ahead(V2($0.at.x, $0.at.z), around) }.count, front = late || !egg && shown < 3 && (few || !swims)
         let spots = front || egg ? paths.lawns : !swims ? paths.lands : chance(0.6) ? paths.waters : paths.shores
@@ -165,9 +193,10 @@ nonisolated final class VillageMind: @unchecked Sendable {
         actor.bow = 0
         actor.bound = nil
         path = []
-        friend = nil
-        (seat, seated, home, farewell) = (nil, false, nil, false)
+        (friend, flight) = (nil, nil)
+        (seat, seated, home, farewell, stretched) = (nil, false, nil, false, false)
         (actor.posed, actor.ghost) = (false, false)
+        rise()
         until = now + Double(stance == .stand ? random.range(1.6, 4) : stance == .sit ? random.range(4, 14) : random.range(20, 200))
     }
 
@@ -185,6 +214,7 @@ nonisolated final class VillageMind: @unchecked Sendable {
 
     private func walk(to spot: V2, _ around: Around, pace: Float) {
         actor.turn(to: .stand)
+        rise()
         actor.bound = spot
         self.pace = pace
         hasty = false
@@ -227,8 +257,9 @@ nonisolated final class VillageMind: @unchecked Sendable {
     private var sitAt: Double = 0
     // 오다가 막힌 횟수.
     private var snags = 0
-    // 알은 저 혼자 돌아다니지 않으므로 찍고 나면 있던 자리로 굴러간다.
+    // 알은 저 혼자 돌아다니지 않으므로 찍고 나면 있던 자리로 굴러간다. den은 추워서 불가로 오기 전에 있던 자리다.
     private var home: V2?
+    private var den: V2?
     // 막 흩어지는 참인지.
     private var farewell = false
 
@@ -298,8 +329,13 @@ nonisolated final class VillageMind: @unchecked Sendable {
         } else if advance(around), far > 6 { (path, lost, until) = ([], true, around.now) }
     }
 
-    // 사진을 찍고 난 알은 있던 자리로 굴러간다. 그 밖에는 자리를 지킨다.
+    // 사진을 찍고 난 알은 있던 자리로 굴러간다. 추운 날에는 불가로 굴러가 있다가 날이 풀리면 돌아온다. 그 밖에는 자리를 지킨다.
     private func roll(_ around: Around) {
+        if home == nil, act != .seek, act != .stroll, around.now > until {
+            if let hearth = around.hearth {
+                if den == nil, simd_length(hearth.center - here) > 34, let habit = warmth(around), let seat = nook(hearth, habit, around) { (den, home) = (here, seat.at) }
+            } else if let back = den { (den, home) = (nil, back) }
+        }
         guard let home else { stand(around); return }
         let far = simd_length(home - here)
         switch act {
@@ -334,6 +370,7 @@ nonisolated final class VillageMind: @unchecked Sendable {
             let spots = land ? around.paths.shores : around.paths.waters
             if let spot = spots.min(by: { simd_length($0 - here) < simd_length($1 - here) }) { walk(to: spot, around, pace: 1.2); return }
         }
+        if gather(around) { return }
         if around.night, !nocturnal {
             // 잘 시간. 물에 있으면 뭍으로 올라오고, 자다 깬 펫은 다른 자리로 옮겨 다시 잔다.
             if actor.wet > 0.5 { if let spot = pick(around.paths.shores, near: here, low: 0, high: 260, tries: 60) { walk(to: spot, around, pace: 0.8) } else { rest(around, 6, 14) }; return }
@@ -359,8 +396,26 @@ nonisolated final class VillageMind: @unchecked Sendable {
         if roll < 0.19, !close, !wet { nap(around, 15, 35); return }
         if roll < 0.27, visit(around) { return }
         // 섬 이곳저곳을 돌아다닌다. 어린 펫과 강아지는 이따금 신이 나서 뛰어간다.
-        let lively = actor.folk.stage != "grown" || kind == "dog"
-        if let spot = roam(around.paths.lands, around, high: chance(0.2) ? 480 : 240) { walk(to: spot, around, pace: chance(lively ? 0.34 : 0.12) ? random.range(1.35, 2.1) : random.range(0.75, 1.05)) } else { rest(around, 1, 3) }
+        // 추위를 타면 멀리 가지 않고 곧 불가로 돌아오고, 눈을 좋아하는 개는 눈밭을 내달린다.
+        let lively = actor.folk.stage != "grown" || kind == "dog", habit = warmth(around), frisky = habit?.frisky == true
+        if habit == nil, chance(0.4), takeOff(around, low: 110, high: 460) { return }
+        if let spot = roam(around.paths.lands, around, high: habit != nil && !frisky ? 130 : chance(0.2) ? 480 : 240) { walk(to: spot, around, pace: chance(frisky ? 0.7 : lively ? 0.34 : 0.12) ? random.range(1.35, 2.1) : random.range(0.75, 1.05)) } else { rest(around, 1, 3) }
+    }
+
+    // 새는 먼 데로 갈 때 이따금 날아간다. 머리 위가 트인 데서만 뜨고, 비가 오면 날지 않는다. 날지 않기로 했으면 false다.
+    private func takeOff(_ around: Around, low: Float, high: Float) -> Bool {
+        guard actor.wings?.flies == true, around.look != .rain, actor.wet < 0.5, around.paths.grid.crest(here.x, here.y) == nil, let spot = roam(around.paths.skies, around, low: low, high: high) else { return false }
+        actor.turn(to: .stand)
+        guard actor.launch() else { return false }
+        rise()
+        sniff(false)
+        (flight, actor.bound, path, act, until) = (spot, spot, [], .fly, around.now + 40)
+        return true
+    }
+    // 앞을 보고 날아가 내려앉으면 잠깐 쉬었다가 제 할 일을 한다. 너무 오래 걸리면 그만두고, 가까운 풀밭에 내려앉는다(VillageWorld.ferry).
+    private func cruise(_ around: Around) {
+        (actor.gaze, actor.glance) = (nil, .zero)
+        guard let spot = flight, around.now < until, !actor.wing(to: spot, around.dt, around.paths.grid) else { flight = nil; rest(around, 1, 4); return }
     }
 
     // 물범과 바다거북은 바다를 돌며 헤엄치다가 이따금 뭍에 올라와 쉬고, 섬 안쪽까지도 들어온다.
@@ -406,16 +461,19 @@ nonisolated final class VillageMind: @unchecked Sendable {
 
     func tick(_ around: Around) {
         if let seat { pose(seat, around); return }
+        if act == .fly { cruise(around); return }
+        notice(around)
         if actor.gait == .egg { roll(around); return }
         look(around)
         if makeWay(around) { return }
         if act != .seek, act != .stroll { actor.bound = nil }
+        if act == .sit || act == .nap, sinks(around) { return }
         switch act {
         case .idle:
             stand(around)
             if around.now > until {
                 sniff(false)
-                if farewell, let spot = roam(actor.habit == .sea ? around.paths.waters : around.paths.lands, around, low: 90, high: 340) { walk(to: spot, around, pace: random.range(1.1, 1.9)); hasty = true } else { decide(around) }
+                if farewell, gather(around) { hasty = true } else if farewell, chance(0.7), takeOff(around, low: 90, high: 400) {} else if farewell, let spot = roam(actor.habit == .sea ? around.paths.waters : around.paths.lands, around, low: 90, high: 340) { walk(to: spot, around, pace: random.range(1.1, 1.9)); hasty = true } else { decide(around) }
                 farewell = false
             } else if !farewell { idle(around) }
         case .seek:
@@ -430,29 +488,133 @@ nonisolated final class VillageMind: @unchecked Sendable {
             if around.now > until { if around.night, !nocturnal, !chance(0.45) { until = around.now + Double(random.range(60, 240)) } else { restless = true; stir(around) } }
         case .stroll:
             if linger(around) { return }
-            if advance(around) { rest(around, 0.8, 3.6) }
+            if advance(around) {
+                if let cosy, reaches(cosy.at, around), let habit = warmth(around) { nestle(cosy, around, stay: habit.stay) } else { rest(around, 0.8, 3.6) }
+            }
         case .meet: meet(around)
         case .follow: follow(around)
-        case .pose: rest(around, 0.5, 2)
+        case .warm: bask(around)
+        case .pose, .fly: rest(around, 0.5, 2)
         }
     }
 
+    // MARK: 모닥불
+
+    // 이 날씨에 불을 찾는 버릇. 춥지 않거나 추위를 타지 않는 종이면 없다.
+    private func warmth(_ around: Around) -> VillageWarmth? {
+        guard around.hearth != nil, var habit = VillageWarmth.of(actor.folk, snow: around.look == .snow) else { return nil }
+        // 밤에 깨어 있는 종은 밤에는 앉아서 불을 지킨다.
+        if around.night, nocturnal { habit.doze *= 0.2 }
+        return habit
+    }
+    // 이번에 불가로 갈 마음이 나는지. 밤에는 추위를 덜 타는 종도 대체로 불가에서 잔다.
+    private func drawn(_ habit: VillageWarmth, _ around: Around) -> Bool { chance(around.night && !nocturnal ? max(0.85, habit.need) : habit.need) }
+    private func nook(_ hearth: VillageHearth, _ habit: VillageWarmth, _ around: Around) -> VillageHearth.Seat? {
+        hearth.seat(for: actor, habit, others: around.others, hero: around.hero, eye: V2(around.eye.x, around.eye.z), paths: around.paths, random: &random) { self.veil(around, at: $0) != nil }
+    }
+
+    // 추워졌거나 날이 풀렸다. 다 같이 한꺼번에 움직이지 않고 하나둘 하던 일을 마친다.
+    private func notice(_ around: Around) {
+        let cold = around.hearth != nil
+        defer { chilled = cold }
+        guard let chilled, chilled != cold else { return }
+        if actor.gait == .egg || act == .warm || !around.night && (act == .idle || act == .sit || act == .nap) { until = min(max(until, around.now), around.now + Double(random.range(0.6, 12))) }
+    }
+
+    // 추우면 불가로 간다. 추위를 타지 않거나, 막 불가에서 일어났거나, 이번에는 마음이 없거나, 빈자리가 없으면 false다.
+    private func gather(_ around: Around) -> Bool {
+        guard let hearth = around.hearth, let habit = warmth(around) else { return false }
+        if stretched { stretched = false; return false }
+        guard drawn(habit, around), let seat = nook(hearth, habit, around) else { return false }
+        // 멀리 있을수록 종종걸음을 친다.
+        walk(to: seat.at, around, pace: simd_length(seat.at - here) > 90 ? random.range(1.15, habit.frisky ? 2 : 1.6) : random.range(0.85, 1.1))
+        cosy = seat
+        return true
+    }
+
+    // 다 온 자리로 곧장 미끄러져 갈 수 있는지. 가로등 너머에 멈췄으면 다른 자리를 고른다.
+    private func reaches(_ seat: V2, _ around: Around) -> Bool {
+        simd_length(seat - here) < 9 && stride(from: Float(0), through: 1, by: 0.1).allSatisfy { let p = here + (seat - here) * $0; return !around.paths.grid.solid(p.x, p.y) }
+    }
+
+    private func nestle(_ seat: VillageHearth.Seat, _ around: Around, stay: ClosedRange<Float>) {
+        act = .warm
+        cosy = seat
+        path = []
+        sniff(false)
+        (until, perchAt, drowsyAt) = (around.now + Double(random.range(stay.lowerBound, stay.upperBound)), around.now + Double(random.range(0.2, 1.2)), around.now + Double(random.range(10, 40)))
+        (lookUntil, friend, perched) = (0, nil, seat.stool != nil)
+        if let stool = seat.stool, simd_length(V3(stool.x, stool.y, stool.z) - actor.at) > 2 { actor.perch(on: stool) }
+    }
+
+    // 지난번에 불가에서 쉬던 채로 이어졌으면 일어났다 다시 앉지 않고 그 자리에 눌러앉는다.
+    private func sinks(_ around: Around) -> Bool {
+        guard actor.stance != .stand, let hearth = around.hearth, let habit = warmth(around), hearth.warms(here), abs(VillageActor.wrap(hearth.facing(here) - actor.yaw)) < 1.2 else { return false }
+        nestle(.init(at: here, yaw: actor.yaw, dozes: actor.stance == .sleep), around, stay: habit.stay)
+        return true
+    }
+
+    // 불가에서 취할 자세. 불가에 있지 않으면 nil이다. 처음 들어올 때 세상이 이 몸부터 굽는다(VillageWorld.arrive).
+    // 그루터기가 몸보다 좁으면 그 위에서는 엎드리지 않고 밤에도 앉은 채로 존다.
+    func lying(_ night: Bool) -> VillageActor.Stance? {
+        guard act == .warm, actor.gait != .egg, let cosy else { return nil }
+        return (cosy.dozes || night && !nocturnal) && (cosy.stool == nil || actor.reach < 5) ? .sleep : .sit
+    }
+
+    // 불가의 제자리에서 불을 쬔다. 불을 보고 앉거나 엎드려 졸다가, 몸이 녹으면 일어나 한 바퀴 돌고 온다. 밤에는 아침까지 잔다.
+    private func bask(_ around: Around) {
+        guard let cosy else { rest(around, 0.5, 2); return }
+        let now = around.now
+        actor.move(.zero, 0, swim: 0, dt: around.dt, grid: around.paths.grid, quick: false, settling: actor.stance == .stand)
+        // 그루터기로 뛰어오르는 중이다.
+        if actor.diving { actor.gaze = nil; return }
+        let sleepy = around.night && !nocturnal
+        if now > until {
+            guard around.hearth != nil, sleepy else {
+                actor.turn(to: .stand)
+                rest(around, 0.8, 2.6)
+                stretched = true
+                return
+            }
+            until = now + Double(random.range(60, 240))
+        }
+        if actor.stance == .stand {
+            let there = perched || actor.slip(to: cosy.at, dt: around.dt), off = VillageActor.wrap(cosy.yaw - actor.yaw)
+            if abs(off) > 0.04 { actor.face(cosy.yaw, dt: around.dt, rate: 2.8) }
+            // 낮에 온 펫은 밤이 되어도 한동안 앉아 있다가 엎드린다.
+            if there, abs(off) < 0.3, now > perchAt, let next = lying(around.night), !actor.turn(to: next) { perchAt = now + 0.5 }
+        } else if sleepy, actor.stance == .sit, now > drowsyAt, lying(true) == .sleep, !actor.turn(to: .sleep) { drowsyAt = now + 0.5 }
+        guard actor.stance != .sleep else { (actor.gaze, actor.shut) = (nil, false); return }
+        if sleepy { (actor.gaze, actor.shut, friend) = (nil, now > drowsyAt, nil); return }
+        // 누가 와서 말을 걸면 그쪽을 본다. 대체로 불꽃을 보다가 이따금 곁의 이웃이나 주인공을 돌아보고, 지그시 눈을 감기도 한다.
+        if let caller = actor.called { (actor.called, friend, actor.shut, lookUntil) = (nil, caller, false, now + Double(random.range(2.5, 5))) }
+        if now > lookUntil {
+            let roll = random.unit(), hero = around.hero.flatMap { simd_length($0.at - actor.at) < 70 ? $0 : nil }
+            friend = roll < 0.24 ? hero : roll < 0.42 ? around.others.filter { $0 !== actor && simd_length($0.at - actor.at) < 34 }.randomElement(using: &random) : nil
+            actor.shut = friend == nil && chance(0.34)
+            actor.glance = .zero
+            lookUntil = now + Double(actor.shut ? random.range(3, 8) : friend != nil ? random.range(1.8, 4) : random.range(4, 10))
+        }
+        actor.gaze = friend?.eyes ?? around.hearth?.flame
+    }
+
     // 카메라와 주인공 사이에서 주인공을 가리거나 카메라 코앞에서 화면을 크게 가리는 자리면, 주인공에게서 카메라 쪽으로 떨어진 거리(along)와 옆으로 떨어진 거리(off)와 비켜야 하는 너비(room)를 준다.
-    private func veil(_ around: Around) -> (center: V2, way: V2, side: V2, along: Float, off: Float, room: Float)? {
+    // spot을 주면 거기 앉았을 때를 본다.
+    private func veil(_ around: Around, at spot: V2? = nil) -> (center: V2, way: V2, side: V2, along: Float, off: Float, room: Float)? {
         guard actor.wet < 0.5, let hero = around.hero else { return nil }
         let center = V2(hero.at.x, hero.at.z), line = V2(around.eye.x, around.eye.z) - center, far = simd_length(line)
         guard far > 1 else { return nil }
-        let way = line / far, side = V2(way.y, -way.x), gap = here - center, along = simd_dot(gap, way), off = simd_dot(gap, side)
+        let way = line / far, side = V2(way.y, -way.x), gap = (spot ?? here) - center, along = simd_dot(gap, way), off = simd_dot(gap, side)
         // 카메라에 가까울수록 옆으로 더 떨어져 있어도 화면에 크게 들어온다.
         let room = actor.bulk + hero.bulk * 0.8 + max(0, 56 - (far - along)) * 0.45
         return along > 0 && along < far + actor.reach && abs(off) < room ? (center, way, side, along, off, room) : nil
     }
 
-    // 그런 자리에 멈춰 서 있으면 곧 가까운 쪽 옆으로 비켜 준다. 지나가는 것과 자는 것은 그대로 둔다.
+    // 그런 자리에 멈춰 서 있으면 곧 가까운 쪽 옆으로 비켜 준다. 지나가는 것과 자는 것은 그대로 둔다. 불가에 앉은 펫은 주인공이 지나가기를 조금 더 기다린다.
     private func makeWay(_ around: Around) -> Bool {
-        guard act == .idle || act == .sit || act == .meet, let veil = veil(around) else { hiding = 0; return false }
+        guard act == .idle || act == .sit || act == .meet || act == .warm && actor.stance != .sleep, let veil = veil(around) else { hiding = 0; return false }
         hiding += around.dt
-        guard hiding > 0.6 else { return false }
+        guard hiding > (act == .warm ? 2.2 : 0.6) else { return false }
         hiding = 0
         for turn in [veil.off < 0 ? Float(-1) : 1, veil.off < 0 ? 1 : -1] {
             let spot = veil.center + veil.way * veil.along + veil.side * turn * (veil.room + random.range(5, 14))
@@ -522,10 +684,29 @@ nonisolated final class VillageMind: @unchecked Sendable {
 
     // 길을 따라 걷는다. 다 왔으면 true다. 모퉁이에 가까워지면 그다음 마디 쪽을 미리 바라보고 둥글게 돈다.
     private func advance(_ around: Around) -> Bool {
-        // 마디 바로 뒤에 울타리나 기둥이 있으면 코가 닿아 더 다가가지 못하므로, 코가 닿을 만큼이면 지난 것으로 친다.
-        while let next = path.first, simd_length(next - here) < (path.count == 1 ? 2.5 : max(6, actor.snout * 0.95)) { path.removeFirst() }
+        // 마디 가까이 오면 지난 것으로 친다. 바로 뒤에 울타리나 기둥이 있으면 코가 닿아 더 다가가지 못하기 때문이다. 다만 턱을 비켜 가는 마디면(다음 마디 쪽으로 첫걸음을 디딜 수 없으면) 그 자리까지 간다. 달리던 몸은 바로 서지 못하므로, 밀려 나갈 자리에서도 디딜 수 있어야 한다.
+        let drift = here + actor.forward * actor.speed * 0.35
+        while let next = path.first {
+            let far = simd_length(next - here)
+            if path.count == 1 { guard far < 2.5 else { break } } else {
+                guard far < 0.05 || far < max(6, actor.snout * 0.95) && (stuck > 1.5 || around.paths.strides(here, path[1]) && (actor.speed < 1 || around.paths.strides(drift, path[1]))) else { break }
+                if stuck > 1.5 { stuck = 0 }
+            }
+            path.removeFirst()
+        }
+        // 달리다 마디를 스쳐 지나갔으면 되돌아가지 않고, 곧장 갈 수 있는 그다음 마디로 간다. 되돌아가면 크게 도는 몸이 그 둘레를 맴돈다.
+        if path.count > 1, stuck > 0.2, around.paths.clear(here, path[1], swims: swims, room: actor.girth) { path.removeFirst() }
         guard let next = path.first else { stand(around); return true }
         let gap = next - here, far = simd_length(gap), last = path.count == 1
+        // 턱을 비켜 가는 마디에 걸음이 맞지 않으면 옆걸음으로 딱 맞춰 들어선다. 반 칸만 어긋나도 막히는 턱이 있어, 걸어서 맞추려던 덩치 큰 거북은 지나쳤다가 되돌아오기를 되풀이했다.
+        if !last, far < 6, stuck > 0.3 || far < 0.8, around.paths.strides(here, next), !around.paths.strides(here, path[1]) {
+            let on = path[1] - next
+            actor.move(.zero, 0, swim: 0, dt: around.dt, grid: around.paths.grid, quick: false, settling: true)
+            actor.face(atan2(on.x, on.y), dt: around.dt)
+            _ = actor.slip(to: next, dt: around.dt)
+            stuck += around.dt * 0.3
+            return false
+        }
         var way = gap / far
         let bend = 9 + actor.speed * 0.35
         if !last, far < bend {
@@ -582,7 +763,7 @@ nonisolated final class VillageMind: @unchecked Sendable {
     // 둘러보기. 주인공이 가까이 오면 대체로 쳐다보고, 가끔 폴짝 반긴다.
     private func look(_ around: Around) {
         guard actor.stance != .sleep else { actor.gaze = nil; return }
-        if act == .meet || act == .follow { return }
+        if act == .meet || act == .follow || act == .warm { return }
         if let caller = actor.called {
             actor.called = nil
             join(caller, until: around.now + Double(random.range(3, 6)))

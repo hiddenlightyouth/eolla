@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import SceneKit
 
-// 아이템 화면(EOLLA-292, docs/pet-development.md). 관리 창 전체에 펼친다.
+// 아이템 화면(EOLLA-292, docs/pet-development.md). 마을 위의 판에 펼친다(PetPanel).
 // 왼쪽은 종류 단추(전체, 머리, 목, 몸통, 다리, 음식, 기타)와 내 아이템 칸(게임 가방처럼 그림과 짧은 표시만), 오른쪽은 지금 펫의 큰 무대다. "전체"는 종류마다 제목을 붙여 나눠 보인다.
 // 선물함은 위쪽 버튼에서 연다. 프로모션 코드 입력란은 1.2.0 제출 전에 뺐다(App Store 심사 지침 3.1.1, EOLLA-346).
 // 치장 카드를 누르면 확인 없이 바로 입고 바탕화면 펫에도 보인다. 자리(머리, 목, 몸통, 다리)마다 하나씩 동시에 입고, 입은 카드를 다시 누르면 벗는다.
@@ -24,8 +24,6 @@ struct PetItemsView: View {
     @State private var spinResets = 0
     @State private var deleting: PetItemCard?
     @State private var copied = false
-    // 여는 중인 보물상자(EOLLA-295). 있으면 화면 전체에 여는 연출을 띄운다.
-    @State private var openingChest: PetItemCard?
     // 열 수 없어 띄운 안내(자라는 펫이 셋 등).
     @State private var chestBlock: PetChestBlock?
     // 확률 전체를 보는 보물상자 카드(오른쪽 클릭의 "확률 보기").
@@ -34,6 +32,8 @@ struct PetItemsView: View {
     // 왼쪽 목록 폭. 칸 네 열(PetItemSlot)이 들어간다. 나머지는 무대가 채운다.
     private static let listWidth: CGFloat = 440
     private static let gutter: CGFloat = 40
+    // 판 아래 끝에서 무대까지. 목록은 다른 화면처럼 판 끝까지 이어지고, 끝까지 넘기면 이만큼 떨어진다.
+    private static let foot: CGFloat = 32
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -45,9 +45,9 @@ struct PetItemsView: View {
                 }
                 .frame(width: Self.listWidth)
                 .frame(maxHeight: .infinity, alignment: .top)
-                preview
+                preview.padding(.bottom, Self.foot)
             }
-            .padding(.horizontal, Self.gutter).padding(.bottom, 32)
+            .padding(.horizontal, Self.gutter)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(HabitatStyle.ink)
@@ -85,14 +85,6 @@ struct PetItemsView: View {
         .sheet(item: $oddsCard) { card in
             if let chest = card.chest { PetChestOddsSheet(name: card.name, chest: chest) { oddsCard = nil } }
         }
-        // 보물상자 여는 연출. 아이템 화면 전체를 덮는다.
-        .overlay {
-            if case let .consumable(chest, _, grant)? = openingChest {
-                PetChestOpeningView(item: chest, grantID: grant.id, grantedName: openingChest?.name) { openingChest = nil }
-                    .transition(.opacity)
-            }
-        }
-        .animation(store.reducedMotion ? nil : .easeOut(duration: 0.25), value: openingChest?.id)
     }
 
     // 다른 화면(PetPage)과 같은 제목 줄. 닫기는 Esc로도 된다.
@@ -311,7 +303,7 @@ struct PetItemsView: View {
                         }
                     }
                 }
-                .padding(.bottom, 8)
+                .padding(.bottom, Self.foot + 8)
             }
             .scrollIndicators(.never)
         }
@@ -334,12 +326,12 @@ struct PetItemsView: View {
                            action: {
                                switch card {
                                case .outfit(let record, _): store.toggleWear(record: record.id)
-                               case .consumable(let item, _, _) where item.isChest:
-                                   // 열 수 있으면 여는 연출을 띄우고, 아니면 까닭을 알린다. 상자를 실제로 여는 것은 연출 안에서 누를 때다.
+                               case .consumable(let item, _, let grant) where item.isChest:
+                                   // 열 수 있으면 창 전체에 여는 연출을 띄우고(VillageChestLayer), 아니면 까닭을 알린다. 상자를 실제로 여는 것은 연출 안에서 누를 때다.
                                    if let block = card.block(in: store) {
                                        store.trackChestBlocked(item.id, block)
                                        chestBlock = block
-                                   } else { openingChest = card }
+                                   } else { VillageHost.shared.chest = .init(item: item, grant: grant.id, name: card.name) }
                                case .consumable(let item, _, _):
                                    if store.useConsumable(item.id, grantID: card.hideKey) {
                                        // 먹이가 아닌 효과는 "먹였어요"라고 알리지 않는다.

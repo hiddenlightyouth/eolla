@@ -1,7 +1,7 @@
 import SwiftUI
 
 // 공지사항 화면(EOLLA-339, docs/feature-notices.md). 첫 화면 오른쪽 아래 "공지사항" 링크로 연다.
-// 목록은 고정 공지 먼저, 그다음 게시가 늦은 순서의 줄이고, 줄을 누르면 같은 창 안에서 본문(마크다운)을 연다. X나 Esc로 목록으로 돌아간다.
+// 목록은 고정 공지 먼저, 그다음 게시가 늦은 순서의 줄이고, 줄을 누르면 같은 판 안에서 본문(마크다운)을 연다. X나 Esc로 목록으로 돌아간다.
 // 안 읽은 공지는 줄 왼쪽에 금빛 점을 찍고 VoiceOver 값에 "새 공지"를 적는다. 목록은 서버가 주고(PetNoticeBoard) 이 Mac에 기억한다.
 struct PetNoticesView: View {
     @ObservedObject private var board = PetNoticeBoard.shared

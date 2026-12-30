@@ -131,18 +131,15 @@ nonisolated final class VillageGoods: @unchecked Sendable {
     // 방 안의 불빛. 진열대와 맥북만 비춘다. 방이 늘 환하므로 밤에 문밖에서 보아도 아이템이 어둡지 않다.
     static let mask = 8
 
-    init() {
+    init(_ beams: [SCNNode]) {
         node.isHidden = true
         node.addChildNode(shelf)
         node.addChildNode(empty.node)
-        for (from, color) in [(V3(0.35, 1, 0.8), V3(1, 0.94, 0.84) * 0.5), (V3(-0.8, 0.3, 0.6), V3(1, 0.94, 0.84) * 0.34), (V3(0, -1, 0.3), V3(1, 0.78, 0.52) * 0.2)] {
-            let light = SCNNode()
-            light.light = SCNLight()
-            light.light?.type = .directional
-            light.light?.categoryBitMask = Self.mask
-            light.light?.shine(color)
-            light.simdOrientation = simd_quatf(from: V3(0, 0, -1), to: -simd_normalize(from))
-            node.addChildNode(light)
+        let glows = [(V3(0.35, 1, 0.8), V3(1, 0.94, 0.84) * 0.5), (V3(-0.8, 0.3, 0.6), V3(1, 0.94, 0.84) * 0.34), (V3(0, -1, 0.3), V3(1, 0.78, 0.52) * 0.2)]
+        for (beam, (from, color)) in zip(beams, glows) {
+            beam.light?.categoryBitMask = Self.mask
+            beam.light?.shine(color)
+            beam.simdOrientation = simd_quatf(from: V3(0, 0, -1), to: -simd_normalize(from))
         }
     }
 
@@ -174,7 +171,7 @@ nonisolated final class VillageGoods: @unchecked Sendable {
 
     func place(_ laptop: Laptop) {
         guard lines.isEmpty else { return }
-        laptop.node.simdPosition = VillageHome.center + VillageHome.desk
+        laptop.node.simdPosition = VillageHome.center + VillageHome.laptop
         // 화면이 방 가운데를 본다. 만든 그대로는 -x를 본다(PetLaptop).
         laptop.node.simdOrientation = simd_quatf(angle: .pi / 2 - 0.1, axis: V3(0, 1, 0))
         laptop.node.simdScale = V3(repeating: 3.3)

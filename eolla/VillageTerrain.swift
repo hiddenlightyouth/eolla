@@ -75,12 +75,12 @@ nonisolated struct VillageTerrain: Sendable {
     // 풍차가 선 언덕 꼭대기.
     static let mill = SIMD2<Float>(22, -19)
 
-    // 길. 광장에서 부두, 꽃밭, 풍차, 숲, 언덕, 큰 집의 문으로 이어진다(블록 좌표). 언덕으로 가는 길은 큰 집을 동쪽으로 돌아간다.
+    // 길. 광장에서 부두, 꽃밭, 풍차, 숲을 지난 서쪽 바닷가, 언덕, 큰 집의 문으로 이어진다(블록 좌표). 언덕으로 가는 길은 큰 집을 동쪽으로 돌아간다.
     static let trails: [[SIMD2<Float>]] = [
         [SIMD2(0, 6), SIMD2(0.2, 10), SIMD2(1.6, 16), SIMD2(2.6, 23), SIMD2(4.5, 30), SIMD2(4.5, 34)],
         [SIMD2(6, 0.8), SIMD2(12, 0.8), SIMD2(18, 1.6), SIMD2(24, 4.8), SIMD2(30.5, 9)],
         [SIMD2(20.4, 2.8), SIMD2(23.6, -2.4), SIMD2(23.6, -8), SIMD2(21.5, -14.4)],
-        [SIMD2(-6, 1.2), SIMD2(-11, 1.4), SIMD2(-17, 2.8), SIMD2(-23, 4), SIMD2(-28.8, 5.4)],
+        [SIMD2(-6, 1.2), SIMD2(-11, 1.4), SIMD2(-17, 2.8), SIMD2(-23, 4), SIMD2(-28.8, 5.4), SIMD2(-34.4, 4.6)],
         [SIMD2(7, -3), SIMD2(11.4, -7.4), SIMD2(11.8, -17), SIMD2(7.6, -22.4), SIMD2(-1, -23.4), SIMD2(-8, -27.4)],
         [SIMD2(0, -6), SIMD2(0, -9)]
     ]
@@ -89,26 +89,29 @@ nonisolated struct VillageTerrain: Sendable {
     // 숲길이 시냇물을 건너는 다리의 가운데(블록 좌표).
     static let bridge = SIMD2<Float>(-23, 4)
 
-    static func distance(_ p: SIMD2<Float>, to line: [SIMD2<Float>]) -> Float {
-        var near = Float.infinity
-        for (a, b) in zip(line, line.dropFirst()) {
-            let ab = b - a, t = min(1, max(0, simd_dot(p - a, ab) / simd_length_squared(ab)))
-            near = min(near, simd_length_squared(p - a - ab * t))
-        }
-        return near.squareRoot()
-    }
+    // 꺾인 줄을 이루는 토막 하나. 땅을 짓는 동안 수십만 번 찾아보므로 미리 펴 둔다.
+    private struct Piece: Sendable {
+        let from: SIMD2<Float>, way: SIMD2<Float>, span: Float
 
-    // 길 가운데까지의 거리(블록). 땅 그림을 칠할 때 수십만 번 불러 토막을 한 줄로 펴 둔다.
-    private static let pieces = trails.flatMap { trail in zip(trail, trail.dropFirst()).map { (from: $0, way: $1 - $0, span: simd_length_squared($1 - $0)) } }
-    static func trailDistance(_ u: Float, _ v: Float) -> Float {
-        let p = SIMD2(u, v)
-        var near = Float.infinity
-        for piece in pieces { near = min(near, simd_length_squared(p - piece.from - piece.way * min(1, max(0, simd_dot(p - piece.from, piece.way) / piece.span)))) }
-        return near.squareRoot()
+        static func line(_ spots: [SIMD2<Float>]) -> [Piece] { zip(spots, spots.dropFirst()).map { Piece(from: $0, way: $1 - $0, span: simd_length_squared($1 - $0)) } }
+        static func distance(_ p: SIMD2<Float>, to pieces: [Piece]) -> Float {
+            var near = Float.infinity
+            pieces.withUnsafeBufferPointer { pieces in
+                VillageWork.loop(pieces.count) { at in
+                    let piece = pieces[at], off = p - piece.from
+                    near = min(near, simd_length_squared(off - piece.way * min(1, max(0, simd_dot(off, piece.way) / piece.span))))
+                }
+            }
+            return near.squareRoot()
+        }
     }
+    private static let trailPieces = trails.flatMap(Piece.line), streamPieces = Piece.line(stream)
+
+    // 길 가운데까지의 거리(블록).
+    static func trailDistance(_ u: Float, _ v: Float) -> Float { Piece.distance(SIMD2(u, v), to: trailPieces) }
     // 시냇물 자리(1이면 물가).
     static func streamReach(_ u: Float, _ v: Float) -> Float {
-        distance(SIMD2(u, v), to: stream) / (1.3 + (VillageNoise.smooth(u / 2.4, v / 2.4, 12) - 0.5) * 0.7)
+        Piece.distance(SIMD2(u, v), to: streamPieces) / (1.3 + (VillageNoise.smooth(u / 2.4, v / 2.4, 12) - 0.5) * 0.7)
     }
 
     // 섬 가장자리까지의 거리(블록). 바다 쪽이면 음수다.
@@ -174,17 +177,16 @@ nonisolated struct VillageTerrain: Sendable {
 
     init() {
         let count = Self.posts
-        var levels = [Float](repeating: Self.deep, count: count * count), skins = [Kind](repeating: .bed, count: count * count), waters = [Float](repeating: Self.dry, count: count * count)
-        for b in 0..<count {
+        levels = [Float](repeating: Self.deep, count: count * count)
+        skins = [Kind](repeating: .bed, count: count * count)
+        waters = [Float](repeating: Self.dry, count: count * count)
+        cover = [Float](repeating: 0, count: Self.size * Self.size)
+        // 한 줄은 다른 줄에 기대지 않으므로 나눠서 한꺼번에 셈한다.
+        rows { b, levels, skins, _ in
             for a in 0..<count { (levels[b * count + a], skins[b * count + a]) = Self.shape(Self.middle(a) / 8, Self.middle(b) / 8) }
         }
-        self.levels = levels
-        self.skins = skins
-        self.waters = waters
-        cover = [Float](repeating: 0, count: Self.size * Self.size)
         soften()
-        levels = self.levels
-        for b in 0..<count {
+        rows { b, levels, skins, waters in
             for a in 0..<count {
                 let at = b * count + a, x = Self.middle(a), z = Self.middle(b), u = x / 8, v = z / 8, natural = levels[at]
                 // 연못은 가운데로 갈수록 깊다.
@@ -228,9 +230,18 @@ nonisolated struct VillageTerrain: Sendable {
                 if waters[at] == Self.dry, levels[at] < Self.sea { waters[at] = Self.sea }
             }
         }
-        self.levels = levels
-        self.skins = skins
-        self.waters = waters
+    }
+
+    // 기둥 한 줄(b)씩 나눠 여러 스레드에서 한꺼번에 고친다.
+    private mutating func rows(_ body: @Sendable (_ b: Int, _ levels: UnsafeMutablePointer<Float>, _ skins: UnsafeMutablePointer<Kind>, _ waters: UnsafeMutablePointer<Float>) -> Void) {
+        levels.withUnsafeMutableBufferPointer { levels in
+            skins.withUnsafeMutableBufferPointer { skins in
+                waters.withUnsafeMutableBufferPointer { waters in
+                    nonisolated(unsafe) let levels = levels.baseAddress!, skins = skins.baseAddress!, waters = waters.baseAddress!
+                    VillageWork.each(Self.posts) { body($0, levels, skins, waters) }
+                }
+            }
+        }
     }
 
     // 폭포 벼랑 말고는 기둥 하나에 네 칸보다 높이 오르지 않게 다듬는다. 펫이 막히지 않고 언덕을 오른다.
@@ -291,6 +302,44 @@ nonisolated struct VillageTerrain: Sendable {
         let i = Int(u.rounded(.down)), k = Int(v.rounded(.down)), s = u - Float(i), t = v - Float(k)
         let top = cover[Self.index(i, k)] * (1 - s) + cover[Self.index(i + 1, k)] * s, low = cover[Self.index(i, k + 1)] * (1 - s) + cover[Self.index(i + 1, k + 1)] * s
         return top * (1 - t) + low * t
+    }
+
+    // 읽기만 하는 땅. 여러 스레드가 배열을 같이 쥐면 서로 셈을 고치느라 기다리므로(최적화하지 않은 빌드에서는 땅 그림 한 장이 3초를 넘었다) 자리만 넘겨 읽는다. read 안에서만 쓴다.
+    struct View: @unchecked Sendable {
+        fileprivate let levels: UnsafePointer<Float>, skins: UnsafePointer<Kind>, waters: UnsafePointer<Float>, cover: UnsafePointer<Float>
+
+        func level(_ a: Int, _ b: Int) -> Float { a >= 0 && b >= 0 && a < VillageTerrain.posts && b < VillageTerrain.posts ? levels[b * VillageTerrain.posts + a] : VillageTerrain.deep }
+        func skin(_ a: Int, _ b: Int) -> Kind { skins[min(VillageTerrain.posts - 1, max(0, b)) * VillageTerrain.posts + min(VillageTerrain.posts - 1, max(0, a))] }
+        // 물 높이. 땅이 물 위로 나와 있으면 dry다.
+        func water(_ a: Int, _ b: Int) -> Float { a >= 0 && b >= 0 && a < VillageTerrain.posts && b < VillageTerrain.posts ? waters[b * VillageTerrain.posts + a] : VillageTerrain.sea }
+        // 여덟 이웃과 높이가 같은지, 두 기둥 안에 물이 없는지.
+        func even(_ a: Int, _ b: Int) -> Bool {
+            let level = level(a, b)
+            var same = true
+            VillageWork.loop(9) { cell in if self.level(a + cell % 3 - 1, b + cell / 3 - 1) != level { same = false } }
+            return same
+        }
+        func arid(_ a: Int, _ b: Int) -> Bool {
+            var dry = true
+            VillageWork.loop(25) { cell in if water(a + cell % 5 - 2, b + cell / 5 - 2) > VillageTerrain.dry { dry = false } }
+            return dry
+        }
+        // 칸 좌표에서 하늘이 가려진 정도. 블록 사이를 부드럽게 잇는다.
+        func shade(_ x: Float, _ z: Float) -> Float {
+            let u = x / VillageTerrain.block + Float(VillageTerrain.size) / 2 - 0.5, v = z / VillageTerrain.block + Float(VillageTerrain.size) / 2 - 0.5
+            let i = Int(u.rounded(.down)), k = Int(v.rounded(.down)), s = u - Float(i), t = v - Float(k)
+            let top = cover[VillageTerrain.index(i, k)] * (1 - s) + cover[VillageTerrain.index(i + 1, k)] * s, low = cover[VillageTerrain.index(i, k + 1)] * (1 - s) + cover[VillageTerrain.index(i + 1, k + 1)] * s
+            return top * (1 - t) + low * t
+        }
+    }
+    func read<Result>(_ body: (View) -> Result) -> Result {
+        levels.withUnsafeBufferPointer { levels in
+            skins.withUnsafeBufferPointer { skins in
+                waters.withUnsafeBufferPointer { waters in
+                    cover.withUnsafeBufferPointer { cover in body(View(levels: levels.baseAddress!, skins: skins.baseAddress!, waters: waters.baseAddress!, cover: cover.baseAddress!)) }
+                }
+            }
+        }
     }
 
     // MARK: 도형

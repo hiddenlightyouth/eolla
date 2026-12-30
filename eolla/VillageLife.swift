@@ -18,6 +18,8 @@ nonisolated final class VillageLife: @unchecked Sendable {
     private var random = VillageRandom(4242)
     private var critters: [Critter] = []
     private var fishes: [Fish] = []
+    // 물속으로 들어가며 옅어지는 것(VillageRehearsal).
+    var swimmers: [SCNNode] { fishes.prefix(1).map(\.node) }
     // 풍차의 날개. 풍차가 카메라를 가려 비켜날 때 같이 옅어진다(VillageVeil).
     let sails = SCNNode()
     private let boat = SCNNode()

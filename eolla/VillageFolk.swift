@@ -46,7 +46,6 @@ extension VillageFolk {
     }
 }
 
-// 종마다 다른 빠르기(초당 칸). 걷기, 달리기, 헤엄, 빠른 헤엄이다. 새도 마을에서는 날지 않고 걷고 달린다.
 // 마을에서 서로 견준 몸의 크기. 모델은 어느 종이나 비슷한 키로 그려져 있어, 그대로 세우면 참새와 바다코끼리가 같은 크기로 보인다.
 // 고양이(1)에 견준 실제 몸길이와 키의 비율이다(사용자 요청, 2026-12-29). 도마뱀붙이는 너무 작아 보이지 않으므로 조금 키우고(실제 0.27), 바다코끼리는 큰 집의 문을 지나도록 줄였다(실제 5.6).
 // 자라는 비율이 달라지지 않게 단계마다 같은 값을 쓴다.
@@ -66,6 +65,7 @@ nonisolated enum VillageSize {
     static func scale(_ folk: VillageFolk) -> Float { base * ratio(folk) }
 }
 
+// 종마다 다른 빠르기(초당 칸). 걷기, 달리기, 헤엄, 빠른 헤엄이다. 새가 나는 빠르기는 VillageWings에 있다.
 nonisolated struct VillagePace: Sendable {
     var walk: Float = 18
     var run: Float = 44

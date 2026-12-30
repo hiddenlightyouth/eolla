@@ -211,7 +211,7 @@ private struct PetEventCard: View {
     }
 }
 
-// 이벤트의 자세한 화면. 그림을 창의 왼쪽 끝부터 오른쪽 끝까지, 위로는 제목 막대 밑까지 펼치고(사용자 요청, 2026-12-17)
+// 이벤트의 자세한 화면. 그림을 판의 왼쪽 끝부터 오른쪽 끝까지, 위로는 판의 맨 위까지 펼치고(사용자 요청, 2026-12-17)
 // 그 위 왼쪽에 "이벤트" 표시, 제목, 상태와 기간을 둔다. 아래로 소개 글과 보상이 이어진다. 왼쪽 위 X나 Esc로 목록으로 돌아간다.
 private struct PetEventDetail: View {
     @EnvironmentObject private var store: PetStore
@@ -224,7 +224,8 @@ private struct PetEventDetail: View {
 
     // 글과 보상이 놓이는 폭. 그림 속 나무와 선물 상자도 이 폭 안의 오른쪽에 선다(PetEventArt.column).
     static let column: CGFloat = 760
-    static let heroHeight: CGFloat = 470
+    // 그림 아래로 소개 글과 보상의 첫 줄이 스크롤하지 않아도 보이는 높이. 판은 창보다 낮다(PetPanel).
+    static let heroHeight: CGFloat = 380
 
     var body: some View {
         let status = event.status(at: now)
@@ -253,8 +254,7 @@ private struct PetEventDetail: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.never)
-            // 그림을 제목 막대(신호등 단추) 밑까지 올린다. 닫기 단추는 이 밖에 두어 제목 막대 아래 제자리에 선다.
-            .ignoresSafeArea(edges: .top)
+            // 닫기 단추는 스크롤 밖에 두어 늘 제자리에 선다.
             closeButton.padding(.leading, 40).padding(.top, 20)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -265,7 +265,7 @@ private struct PetEventDetail: View {
         PetEventArt(event: event, compact: false, moving: moving)
             .frame(height: Self.heroHeight)
             .saturation(status == .ended ? 0 : 1)
-            // 위쪽을 조금 어둡게 해 신호등 단추와 닫기 단추가 그림 위에서도 잘 보이게 한다.
+            // 위쪽을 조금 어둡게 해 닫기 단추가 그림 위에서도 잘 보이게 한다.
             .overlay(alignment: .top) {
                 LinearGradient(colors: [.black.opacity(0.4), .clear], startPoint: .top, endPoint: .bottom).frame(height: 130)
                     .allowsHitTesting(false).accessibilityHidden(true)
@@ -273,7 +273,7 @@ private struct PetEventDetail: View {
             .overlay(alignment: .bottomLeading) {
                 heading(status)
                     .frame(maxWidth: Self.column, alignment: .leading)
-                    .padding(.horizontal, 40).padding(.bottom, 104)
+                    .padding(.horizontal, 40).padding(.bottom, 76)
                     .frame(maxWidth: .infinity)
             }
     }
@@ -547,7 +547,7 @@ private struct PetEventRewardRow: View {
     }
 }
 
-// 이벤트마다의 그림. compact는 목록 칸의 작은 그림이다. 큰 그림은 바탕(색, 눈, 언덕)을 창 폭 끝까지 펼치고
+// 이벤트마다의 그림. compact는 목록 칸의 작은 그림이다. 큰 그림은 바탕(색, 눈, 언덕)을 판의 폭 끝까지 펼치고
 // 나무와 선물 상자는 글 폭(PetEventDetail.column) 안의 오른쪽에 세운다. 제목은 그림 위에 PetEventDetail이 얹는다.
 private struct PetEventArt: View {
     let event: PetServerEvent
@@ -581,7 +581,7 @@ private enum Christmas {
     static let snow = Color(red: 0.95, green: 0.96, blue: 0.97)
 }
 
-// 붉은 밤, 내리는 눈, 눈 언덕 위의 트리. 큰 그림은 창 폭 끝까지 펼치고 트리는 글 폭 안의 오른쪽에 둔다.
+// 붉은 밤, 내리는 눈, 눈 언덕 위의 트리. 큰 그림은 판의 폭 끝까지 펼치고 트리는 글 폭 안의 오른쪽에 둔다.
 private struct ChristmasScene: View {
     let compact: Bool
     let moving: Bool
@@ -600,11 +600,11 @@ private struct ChristmasScene: View {
             } else {
                 HStack(alignment: .bottom, spacing: 0) {
                     Spacer(minLength: 0)
-                    tree.frame(height: 360).padding(.bottom, 14)
+                    tree.frame(height: 300).padding(.bottom, 14)
                         // 트리 뒤를 조금 밝혀 붉은 배경에서 트리가 떠 보이게 한다.
                         .background {
-                            RadialGradient(colors: [Christmas.warm.opacity(0.38), .clear], center: .center, startRadius: 10, endRadius: 280)
-                                .frame(width: 600, height: 600)
+                            RadialGradient(colors: [Christmas.warm.opacity(0.38), .clear], center: .center, startRadius: 10, endRadius: 250)
+                                .frame(width: 520, height: 520)
                         }
                 }
                 .frame(maxWidth: PetEventArt.column)
@@ -690,7 +690,7 @@ private struct PlainEventScene: View {
             } else {
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    gift(size: 160).padding(.trailing, 60).padding(.top, 40)
+                    gift(size: 136).padding(.trailing, 60).padding(.top, 32)
                         .background {
                             RadialGradient(colors: [HabitatStyle.gold.opacity(0.3), .clear], center: .center, startRadius: 8, endRadius: 260)
                                 .frame(width: 560, height: 560).padding(.trailing, 60)
@@ -739,5 +739,5 @@ private extension PetServerEvent {
         .environmentObject(PetStore(startTimer: false))
         .frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() }
 }
-#Preview("기본 그림") { PlainEventScene(compact: false).frame(width: 1000, height: 470) }
+#Preview("기본 그림") { PlainEventScene(compact: false).frame(width: 1000, height: PetEventDetail.heroHeight) }
 #Preview("이벤트") { PetEventsView().environmentObject(PetStore(startTimer: false)).frame(width: HabitatStyle.window.width, height: HabitatStyle.window.height).background { HabitatSurface() } }

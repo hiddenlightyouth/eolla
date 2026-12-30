@@ -21,6 +21,8 @@ nonisolated struct VillageLight: Equatable, Sendable {
     var shade: Float = 0.86
     var veil: Float = 0
     var disc: Float = 1
+    // 추운 날 모닥불이 낮에도 둘레를 물들이는 정도. 등불이 켜진 만큼은 등불의 빛(lamps)이 맡는다.
+    var hearth: Float = 0
 
     private static func rgb(_ value: Int) -> SIMD3<Float> { SIMD3(Float((value >> 16) & 255), Float((value >> 8) & 255), Float(value & 255)) / 255 }
 
@@ -64,6 +66,7 @@ nonisolated struct VillageLight: Equatable, Sendable {
         light.shade += (b.shade - a.shade) * t
         light.veil += (b.veil - a.veil) * t
         light.disc += (b.disc - a.disc) * t
+        light.hearth += (b.hearth - a.hearth) * t
         return light
     }
 
@@ -71,7 +74,7 @@ nonisolated struct VillageLight: Equatable, Sendable {
     func near(_ other: VillageLight, within: Float = 0.002) -> Bool {
         func gap(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float { simd_reduce_max(simd_abs(a - b)) }
         return max(gap(sky, other.sky), gap(horizon, other.horizon), gap(beam, other.beam), gap(around, other.around)) < within
-            && max(abs(power - other.power), abs(fill - other.fill), abs(lamps - other.lamps), abs(stars - other.stars), abs(shade - other.shade), abs(veil - other.veil), abs(disc - other.disc)) < within
+            && max(abs(power - other.power), abs(fill - other.fill), abs(lamps - other.lamps), abs(stars - other.stars), abs(shade - other.shade), abs(veil - other.veil), abs(disc - other.disc), abs(hearth - other.hearth)) < within
     }
 
     static func at(hour: Float, look: VillageLook) -> VillageLight {
@@ -110,6 +113,7 @@ nonisolated struct VillageLight: Equatable, Sendable {
             light.beam += (rgb(0xFFE3AE) - light.beam) * 0.35 * min(1, light.power)
             light.power *= 1.1
         }
+        if look.chilly { light.hearth = 1 - light.lamps }
         return light
     }
 
@@ -159,18 +163,77 @@ extension SCNLight {
     }
 }
 
+// 한쪽에서 비추는 빛들을 SceneKit이 세는 차례대로 세운다.
+// SceneKit은 빛을 메모리 주소에 따라 뒤섞어 세고 그 번호를 셰이더의 글에 적는다. 앱을 켤 때마다 번호가 달라지면 디스크에 남은 셰이더를 쓰지 못해, 첫 장을 그리는 데 0.6초가 더 걸렸다. 빛 하나를 감추기만 해도 번호가 밀려 그 자리에서 셰이더를 새로 만들었다.
+// 그래서 마을에서 쓸 빛을 모두 똑같이 먼저 세워 한 점을 그려 보고, 알아낸 차례대로 할 일을 맡긴다. 그 뒤로는 빛을 더하거나 빼거나 감추지 않는다.
+nonisolated enum VillageBeams {
+    static func line(_ count: Int, in scene: SCNScene) -> [SCNNode] {
+        let beams = (0..<count).map { index in
+            let beam = SCNNode(), light = SCNLight()
+            light.type = .directional
+            light.intensity = CGFloat(index + 1) * 1000
+            beam.light = light
+            scene.rootNode.addChildNode(beam)
+            return beam
+        }
+        let order = order(count, in: scene)
+        // 알아내지 못했으면 만든 차례 그대로 쓴다. 보이는 모습은 같고 처음에 조금 더 걸릴 뿐이다.
+        return order.sorted() == Array(0..<count) ? order.map { beams[$0] } : beams
+    }
+
+    // 빛의 세기에 적어 둔 번호를 재질이 받는 차례대로 한 숫자에 쌓아 그린다. 나누는 수가 2의 거듭제곱이라 자리가 뭉개지지 않는다.
+    private static func order(_ count: Int, in scene: SCNScene) -> [Int] {
+        guard count <= 8, let device = VillageBuffer.device, let queue = device.makeCommandQueue(), let buffer = queue.makeCommandBuffer(), let result = device.makeBuffer(length: 16, options: .storageModeShared) else { return [] }
+        let plan = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba32Float, width: 1, height: 1, mipmapped: false), pass = MTLRenderPassDescriptor()
+        (plan.usage, plan.storageMode) = (.renderTarget, .private)
+        guard let picture = device.makeTexture(descriptor: plan) else { return [] }
+        pass.colorAttachments[0].texture = picture
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        let plane = SCNPlane(width: 9, height: 9), paint = SCNMaterial(), board = SCNNode(geometry: plane), eye = SCNNode()
+        paint.lightingModel = .lambert
+        paint.shaderModifiers = [.lightingModel: "_lightingContribution.diffuse = (_lightingContribution.diffuse + round(_light.intensity.r) - 1.0) / 8.0;"]
+        plane.firstMaterial = paint
+        eye.camera = SCNCamera()
+        eye.simdPosition = SIMD3(0, 0, 3)
+        for node in [board, eye] { scene.rootNode.addChildNode(node) }
+        SCNTransaction.flush()
+        let renderer = SCNRenderer(device: device, options: nil)
+        renderer.scene = scene
+        renderer.pointOfView = eye
+        renderer.render(atTime: 0, viewport: CGRect(x: 0, y: 0, width: 1, height: 1), commandBuffer: buffer, passDescriptor: pass)
+        if let copy = buffer.makeBlitCommandEncoder() {
+            copy.copy(from: picture, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(), sourceSize: MTLSize(width: 1, height: 1, depth: 1), to: result, destinationOffset: 0, destinationBytesPerRow: 16, destinationBytesPerImage: 16)
+            copy.endEncoding()
+        }
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        for node in [board, eye] { node.removeFromParentNode() }
+        // 맨 앞자리가 마지막에 받은 빛이다.
+        var value = result.contents().load(as: Float.self), digits: [Int] = []
+        guard value.isFinite, value > 0, value < 1 else { return [] }
+        for _ in 0..<count {
+            value *= 8
+            digits.append(Int(value))
+            value -= value.rounded(.down)
+        }
+        return digits.reversed()
+    }
+}
+
 // 해와 달이 비추는 빛, 그리고 펫이 받는 사방의 빛. 그림자는 카메라 앞쪽만 촘촘히 그린다.
 nonisolated final class VillageSun: @unchecked Sendable {
-    let node = SCNNode()
-    let around = SCNNode()
+    private let node: SCNNode
+    private let around: SCNNode
     // 그림자를 그리는 반지름(칸)과 그림자 그림의 크기.
     static let reach: Float = 270
     private var grain: Float = 1
     private var toward = SIMD3<Float>(0, 1, 0)
 
-    init(size: Int = 2048) {
-        let sun = SCNLight(), sky = SCNLight()
-        sun.type = .directional
+    // around는 사방에서 고르게 받는 빛이다.
+    init(_ beam: SCNNode, around: SCNNode, size: Int = 2048) {
+        (node, self.around) = (beam, around)
+        let sun = beam.light!
         sun.castsShadow = true
         sun.shadowMode = .forward
         sun.shadowSampleCount = 8
@@ -181,9 +244,7 @@ nonisolated final class VillageSun: @unchecked Sendable {
         sun.orthographicScale = CGFloat(Self.reach)
         sun.zNear = 40
         sun.zFar = 1400
-        node.light = sun
-        sky.type = .ambient
-        around.light = sky
+        around.light?.type = .ambient
         resolution(size)
     }
 
@@ -223,20 +284,14 @@ nonisolated final class VillageSun: @unchecked Sendable {
 nonisolated final class VillageStudio: @unchecked Sendable {
     // 이 빛을 받는 것의 이름표. 펫의 몸에 달고, 치장과 음식은 처음부터 달고 있다(PetEffects.foodMask와 같은 값).
     static let mask = 4
-    let node = SCNNode()
-    private let key = SCNLight()
-    private let side = SCNLight()
-    private let bounce = SCNLight()
+    // 오른쪽 앞 위, 왼쪽 앞, 아래의 차례다.
+    private let beams: [SCNNode]
+    private static let ways = [SIMD3<Float>(0.35, 1, 0.8), SIMD3(-0.8, 0.3, 0.6), SIMD3(0, -1, 0.3)].map { simd_quatf(from: SIMD3(0, 0, -1), to: -simd_normalize($0)) }
 
-    init() {
-        for (light, from) in [(key, SIMD3(0.35, 1, 0.8)), (side, SIMD3(-0.8, 0.3, 0.6)), (bounce, SIMD3(0, -1, 0.3))] as [(SCNLight, SIMD3<Float>)] {
-            light.type = .directional
-            light.categoryBitMask = Self.mask
-            let child = SCNNode()
-            child.light = light
-            child.simdOrientation = simd_quatf(from: SIMD3(0, 0, -1), to: -simd_normalize(from))
-            node.addChildNode(child)
-        }
+    init(_ beams: [SCNNode]) {
+        self.beams = beams
+        for beam in beams { beam.light?.categoryBitMask = Self.mask }
+        face(0)
     }
 
     // 해를 따라 빛깔이 조금 물들고, 밤과 흐린 날에는 약해진다. 아래에서 되비치는 빛은 늘 따뜻하다.
@@ -245,13 +300,15 @@ nonisolated final class VillageStudio: @unchecked Sendable {
         let night = light.stars, tone = VillageColor.mix(SIMD3(1, 1, 1), VillageColor.linear(light.beam), 0.6 - 0.5 * night)
         func level(_ day: Float, _ dark: Float) -> Float { (day + (dark - day) * night) * (1 - light.veil * 0.3) }
         let warm = VillageColor.mix(SIMD3(1, 0.97, 0.9), SIMD3(1, 0.8, 0.56), light.lamps)
-        key.shine(VillageColor.mix(tone * level(0.24, 0.13), warm * 0.62, home))
-        side.shine(VillageColor.mix(tone * level(0.16, 0.09), warm * 0.4, home))
-        bounce.shine(SIMD3(1, 0.78, 0.52) * (level(0.2, 0.1) * (1 - home) + 0.24 * home))
+        let glows = [VillageColor.mix(tone * level(0.24, 0.13), warm * 0.62, home), VillageColor.mix(tone * level(0.16, 0.09), warm * 0.4, home), SIMD3(1, 0.78, 0.52) * (level(0.2, 0.1) * (1 - home) + 0.24 * home)]
+        for (beam, glow) in zip(beams, glows) { beam.light?.shine(glow) }
     }
 
     // 카메라가 보는 쪽(VillageWorld.turn)에 맞춘다.
-    func face(_ turn: Float) { node.simdOrientation = simd_quatf(angle: turn, axis: SIMD3(0, 1, 0)) }
+    func face(_ turn: Float) {
+        let spin = simd_quatf(angle: turn, axis: SIMD3(0, 1, 0))
+        for (beam, way) in zip(beams, Self.ways) { beam.simdOrientation = spin * way }
+    }
 }
 
 // 하늘에 보이는 것: 그라데이션 돔, 네모난 해와 달, 별, 떠가는 구름. 돔은 카메라를 따라다니고 땅보다 먼저 그린다.
