@@ -500,7 +500,7 @@ final class PetSceneController {
     private let tumble = SCNNode()
     // turn과 body 사이. 앉거나 자며 쉬는 몸의 숨쉬기, 웅크림, 기지개, 털 부풀리기, 폴짝을 프레임마다 여기에 준다(stepRest, EOLLA-304).
     // 전에는 몸(body)에 동작(SCNAction)으로 걸어 기분이 바뀔 때마다 숨이 처음부터 다시 시작했고(몸이 한 번에 1px쯤 줄어 숨이 끊겨 보였다),
-    // 졸 때와 추울 때의 웅크림은 한 프레임에 줄었다 펴졌다. 기지개와 털 부풀리기는 숨쉬기와 같은 몸 크기를 서로 덮어써 0.45초 만에 4% 튀었다.
+    // 졸 때의 웅크림은 한 프레임에 줄었다 펴졌다. 기지개와 털 부풀리기는 숨쉬기와 같은 몸 크기를 서로 덮어써 0.45초 만에 4% 튀었다.
     // 원점이 바닥이라 발은 바닥에 붙은 채 커지고 줄어든다. 자세 모델을 바꿔도 이 노드는 그대로라 이어 주기(beginMorph)는 이 노드 좌표에서 잇는다.
     // 책상은 turn에 붙어 있어 숨쉬기와 폴짝을 따라가지 않는다.
     private let bounce = SCNNode()
@@ -973,7 +973,7 @@ final class PetSceneController {
     private weak var poseBody: SCNNode?
     // 지난 프레임에 sitPose가 앉은 자세를 맞췄는지. 아니면 다음에 맞출 때 부위의 지금 각도에서 다시 시작한다.
     private var sitPosing = false
-    // sitPose가 마지막으로 쓴 몸 기울기와 높이. 바뀔 때만 써서, 추위 떨림처럼 몸에 거는 동작을 매 프레임 0으로 덮지 않는다.
+    // sitPose가 마지막으로 쓴 몸 기울기와 높이. 바뀔 때만 써서, 몸에 거는 동작을 매 프레임 0으로 덮지 않는다.
     private var tiltWritten = SCNVector3Zero
     private var liftWritten: CGFloat = 0
     // 털 부풀리기(버릇 puff)의 지금 크기. 먹이나 걷기로 버릇이 갑자기 끝나도 0.08초에 걸쳐 돌아온다.
@@ -994,11 +994,9 @@ final class PetSceneController {
     // 책상 앞에서 치느라 몸이 기울고 들썩인 정도. 책상을 접으면 이어서 제자리로 옮긴다.
     private var workLean = SCNVector3Zero
     private var workLift: CGFloat = 0
-    // 하품, 기지개 같은 쉬는 동작과 추울 때 떨림의 다음 때. animate가 동작을 지워도 이어서 센다(idleMoments, scheduleShiver).
+    // 하품, 기지개 같은 쉬는 동작의 다음 때. animate가 동작을 지워도 이어서 센다(idleMoments).
     private var momentAt: CFTimeInterval = 0
     private var momentStep = 0
-    private var shiverAt: CFTimeInterval = 0
-    private var bigShiverAt: CFTimeInterval = -1000
     private var wokeAt: CFTimeInterval = -10
     private var growing = false
     // 자거나 졸다가 먹이를 받았을 때의 기분. 먹이 연출 앞에 깨어나는 순간을 넣는다(startMeal, Windows PetScene.mealWake와 같다).
@@ -4068,12 +4066,12 @@ final class PetSceneController {
             if deskWaits, now >= deskLeaves, facesDesk { takeOutDesk(reduced: false) }
         } else if roaming, !petting {
             // 스스로 볼 곳을 고른다(attention). 비가 오면 고개를 조금 든 채로 비를 구경하며 둘러본다(숙이면 시무룩해 보였다).
-            // 시무룩(배고프거나 목마름): 고개를 떨구고 가끔 한숨 쉬듯 더 숙였다가 든다. 갸웃도 작다. 추우면 고개를 조금 숙여 웅크린다(x가 양수면 숙인다).
+            // 시무룩(배고프거나 목마름): 고개를 떨구고 가끔 한숨 쉬듯 더 숙였다가 든다. 갸웃도 작다. x가 양수면 숙인다.
             // 고개는 시선을 바꿀 때 정한 갸웃 각도로 옮겨 가서 멈춘다. 고개를 옆으로 돌리지는 않는다(목이 몸에서 떨어져 보인다).
             let gaze = attention(now, rest: wantYaw)
             wantYaw = gaze.yaw
             let sigh = sulky ? max(0, sin(t * 0.9)) * 0.06 : 0
-            let pitch = gaze.pitch * (sulky ? 0.4 : 1) + (liveMood == .rainy ? -0.08 : 0) + (liveMood == .cold ? 0.1 : 0) + (sulky ? 0.16 + sigh : 0)
+            let pitch = gaze.pitch * (sulky ? 0.4 : 1) + (liveMood == .rainy ? -0.08 : 0) + (sulky ? 0.16 + sigh : 0)
             gazeRest = SCNVector3(pitch, 0, headTilt * (sulky ? 0.5 : 1))
         }
         // 기뻐하면 고개를 갸웃했다가 돌아온다. 쓰다듬는 동안은 이미 기울이고 있다.
@@ -4134,7 +4132,7 @@ final class PetSceneController {
             if let armL, !armL.hasActions { Self.orient(armL, to: SCNVector3(armRest.left.x + habit.armL.x, armRest.left.y + habit.armL.y, armRest.left.z + habit.armL.z - 0.45 * stretch)) }
             if let armR, !armR.hasActions { Self.orient(armR, to: SCNVector3(armRest.right.x + habit.armR.x, armRest.right.y + habit.armR.y, armRest.right.z + habit.armR.z + 0.45 * stretch)) }
             workTail = Self.approach(workTail, 0, dt: dt, tau: 0.06)
-            // 치다가 책상을 접어도 몸이 한 프레임에 벌떡 서지 않는다. 다 서면 0으로 두어 몸에 건 동작(추위 떨림)을 덮지 않는다.
+            // 치다가 책상을 접어도 몸이 한 프레임에 벌떡 서지 않는다. 다 서면 0으로 두어 몸에 건 동작을 덮지 않는다.
             workLean = Self.approach(workLean, SCNVector3Zero, rate: (10, 10, 10), dt: dt)
             workLift = Self.approach(workLift, 0, dt: dt, tau: 0.1)
             if abs(workLean.x) + abs(workLean.z) + abs(workLift) < 0.001 { workLean = SCNVector3Zero; workLift = 0 }
@@ -4159,7 +4157,7 @@ final class PetSceneController {
             if keyUndulates { tail.eulerAngles.x = habit.tailUp }
             if tail.eulerAngles.z != habit.tailRoll { tail.eulerAngles.z = habit.tailRoll }
         }
-        // 몸 기울기와 높이. 바뀔 때만 써서 몸에 건 동작(추위 떨림)을 덮지 않는다.
+        // 몸 기울기와 높이. 바뀔 때만 써서 몸에 건 동작을 덮지 않는다.
         let tilt = SCNVector3(habit.tilt.x + workLean.x, habit.tilt.y, habit.tilt.z + workLean.z + sin(t * 3.2) * 0.04 * pet * poseSide)
         if !SCNVector3EqualToVector3(tilt, tiltWritten) {
             body.eulerAngles = tilt
@@ -4190,9 +4188,9 @@ final class PetSceneController {
         breathPace = Self.approach(breathPace, paceGoal, dt: dt, tau: 0.8)
         breathPhase = (breathPhase + dt * .pi / breathPace).truncatingRemainder(dividingBy: 2 * .pi)
         let breath = (1 - cos(breathPhase)) / 2 * breathDepth
-        // 웅크림: 졸 때 0.92, 추울 때 0.96. 먹이를 받을 때 졸거나 자던 중이면 깨기 전까지 웅크린다(mealCrouch).
+        // 웅크림: 졸 때 0.92. 먹이를 받을 때 졸거나 자던 중이면 깨기 전까지 웅크린다(mealCrouch).
         // 전에는 기분이 바뀌는 프레임에 몸 높이가 8% 툭 줄거나 펴졌다.
-        let crouchGoal: CGFloat = !breathing ? 1 : mealID != nil ? (mealCrouch ? 0.92 : 1) : liveMood == .sleepy && !keyIsSleep ? 0.92 : liveMood == .cold ? 0.96 : 1
+        let crouchGoal: CGFloat = !breathing ? 1 : mealID != nil ? (mealCrouch ? 0.92 : 1) : liveMood == .sleepy && !keyIsSleep ? 0.92 : 1
         crouch = Self.approach(crouch, crouchGoal, dt: dt, tau: 0.15)
         if abs(crouch - crouchGoal) < 0.0005 { crouch = crouchGoal }
         puffed = Self.approach(puffed, puff, dt: dt, tau: 0.08)
@@ -4316,26 +4314,12 @@ final class PetSceneController {
         } else if keyIsWalk, mood != .held {
             // 걸음은 프레임 구동(tick)이 그린다. 먹이를 향해 걸을 때도 같다.
         } else if key != "egg", mood != .held {
-            // 숨쉬기와 웅크림(졸 때, 추울 때)은 stepRest가 기분에 맞춰 이어서 옮긴다.
+            // 숨쉬기와 웅크림(졸 때)은 stepRest가 기분에 맞춰 이어서 옮긴다.
             if mood == .snowy, snowHops.isEmpty {
                 // 눈: 처음에 신나서 두 번 폴짝 뛰고, 그 뒤로는 4에서 24초마다 한 번만 뛴다(stepSnow).
                 // 3초마다 계속 뛰면 하루 종일 움직여 거슬렸다(2026-11-22 사용자 결정). 걷고 앉을 때마다 다시 두 번 뛰지는 않는다.
                 let now = CACurrentMediaTime()
                 snowHops = [now + 0.6, now + 1.17]
-            }
-            if mood == .cold {
-                // 추움: 추워지는 순간 한 번 크게 부르르 떨고, 그 뒤로는 웅크린 채 1에서 2분에 한 번만 작게 떤다. 숙인 고개는 tick이 그린다.
-                // 몇 초마다 계속 떨면 화면 구석에서 하루 종일 움직여 거슬렸다(2026-11-19 사용자 결정).
-                // 걷고 앉을 때마다 animate가 다시 도므로, 큰 떨림은 10분에 한 번만 하고 작은 떨림 때는 따로 기억한다.
-                let now = CACurrentMediaTime()
-                if now - bigShiverAt > 600 {
-                    bigShiverAt = now
-                    shiverAt = now + .random(in: 30...150)
-                    // 떨림은 0.05초마다 방향을 바꾸므로 30장이면 박자가 어긋나 들쭉날쭉 흔들린다. 떠는 동안 boost로 올린다(EOLLA-207).
-                    boost(1.5)
-                    body.runAction(.sequence([.wait(duration: 0.3), Self.shiver(0.05, 10)]), forKey: "bigShiver")
-                }
-                scheduleShiver()
             }
             // 쓰다듬는 동안에도 때를 센다. 그동안 때가 되면 그 동작은 건너뛴다(idleMoments).
             if mood.roams, liveWork == nil { idleMoments() }
@@ -4710,26 +4694,6 @@ final class PetSceneController {
         let reach = Self.envelope(CGFloat(now - at), rise: 0.45, hold: 0.4, fall: 0.4)
         guard let cut = stretchCut else { return reach }
         return reach * (1 - Self.smoothstep(CGFloat(now - cut) / 0.25))
-    }
-
-    static func shiver(_ amount: CGFloat, _ count: Int) -> SCNAction {
-        let shake = SCNAction.sequence([.rotateTo(x: 0, y: 0, z: amount, duration: 0.05), .rotateTo(x: 0, y: 0, z: -amount, duration: 0.05)])
-        return .sequence([.repeat(shake, count: count), .rotateTo(x: 0, y: 0, z: 0, duration: 0.05)])
-    }
-
-    // 추울 때의 작은 떨림. idleMoments와 같이 다음 때를 기억해 두고 남은 만큼만 기다린다.
-    private func scheduleShiver() {
-        let now = CACurrentMediaTime()
-        if shiverAt < now - 600 { shiverAt = now + .random(in: 30...150) }
-        let next = SCNAction.run { [weak self] _ in
-            DispatchQueue.main.async {
-                guard let self, self.liveMood == .cold else { return }
-                self.shiverAt = CACurrentMediaTime() + .random(in: 60...150)
-                self.scheduleShiver()
-            }
-        }
-        let speedUp = SCNAction.run { [weak self] _ in DispatchQueue.main.async { self?.boost(0.6) } }
-        body.runAction(.sequence([.wait(duration: max(1.5, shiverAt - now)), speedUp, Self.shiver(0.025, 4), next]), forKey: "shiver")
     }
 
     // 눈을 감고 뜨는 것은 여기 한 곳에서만 정한다. 졸음, 쓰다듬기, 하품, 버릇, 깜빡임 가운데 하나라도 감아야 하면 감고 모두 아니면 뜬다.
@@ -5631,7 +5595,7 @@ final class PetSceneController {
     private func arrive(reduced: Bool) {
         flash(peak: 0.4, duration: reduced ? 0.3 : 0.6, rising: false)
         guard !reduced else { return }
-        // 몸 크기만 쓰는 동작을 지운다. 모두 지우면 방금 건 쉬는 동작(하품 등)과 추위 떨림의 순서까지 지워졌다.
+        // 몸 크기만 쓰는 동작을 지운다. 모두 지우면 방금 건 쉬는 동작(하품 등)의 순서까지 지워졌다.
         body.removeAction(forKey: "arrive")
         body.removeAction(forKey: "popIn")
         body.scale = SCNVector3(0.6, 0.6, 0.6)

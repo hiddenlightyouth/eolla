@@ -89,7 +89,7 @@ Age only comes from how long the app has been on. Hiding the pet doesn't stop it
 
 1. **Lives on your desktop.** A transparent panel with only the pet on it. Clicks pass through everywhere except the pet itself, so it never gets in the way.
 2. **Reacts to your Mac.** It types on a tiny laptop while you type, gets hot when your Mac heats up, dozes off when you step away or the battery runs low, cheers when you plug in the charger, and hides during screen capture if you want.
-3. **Reacts to the world.** With your permission, it feels the rain, snow and cold through WeatherKit. Only an approximate location is used. You can switch this on or off right from the menu bar.
+3. **Reacts to the world.** With your permission, it feels the rain and snow through WeatherKit. Only an approximate location is used. You can switch this on or off right from the menu bar.
 4. **Snacks and water.** Fullness and water slowly go down. A thought bubble pops up when it's hungry or thirsty, and each family eats snacks that suit its diet. Care notifications can remind you, and you choose how often in Settings.
 5. **Pet it, pick it up.** Click to say hi, rub to pet, drag to move it somewhere else. In the main window, drag your pet to turn it around and see every side.
 6. **Up to three growing pets.** Only the pet that's out on the desktop grows. The others rest in My Pets in the main window until you bring them out again. Grown pets stay there too, and you can bring any of them back. When the pet that's out is grown, its card in My Pets lets you show it as a baby or a little one again.

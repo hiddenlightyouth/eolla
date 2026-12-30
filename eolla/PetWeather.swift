@@ -2,17 +2,14 @@ import Foundation
 import CoreLocation
 import WeatherKit
 
-// 바깥 날씨 중 펫이 반응하는 것. 맑음과 흐림은 반응하지 않는다(nil). docs/feature-weather.md
+// 바깥 날씨 중 펫이 반응하는 것. 맑음과 흐림은 기온과 상관없이 반응하지 않는다(nil, EOLLA-393). docs/feature-weather.md
 enum PetWeather: String, CaseIterable {
-    case rain, snow, cold, hot
+    case rain, snow
 
-    // 비와 눈이 기온보다 먼저다. 추움은 5도 이하, 더움은 30도 이상.
-    static func classify(condition: String, celsius: Double) -> PetWeather? {
+    static func classify(condition: String) -> PetWeather? {
         let name = condition.lowercased()
         if ["snow", "flurr", "blizzard", "sleet", "wintry", "hail"].contains(where: name.contains) { return .snow }
         if ["rain", "drizzle", "thunder", "storm", "shower", "hurricane"].contains(where: name.contains) { return .rain }
-        if celsius <= 5 { return .cold }
-        if celsius >= 30 { return .hot }
         return nil
     }
 }
@@ -121,8 +118,7 @@ final class WeatherWatcher: NSObject, CLLocationManagerDelegate {
             let current = try await WeatherService.shared.weather(for: location, including: .current)
             guard !Task.isCancelled, canFetch else { return }
             lastSuccess = Date()
-            let celsius = current.temperature.converted(to: .celsius).value
-            report(PetWeather.classify(condition: current.condition.rawValue, celsius: celsius), .ready)
+            report(PetWeather.classify(condition: current.condition.rawValue), .ready)
         } catch {
             guard !Task.isCancelled, canFetch else { return }
             PetAnalytics.shared.error("weather_fetch", error)
