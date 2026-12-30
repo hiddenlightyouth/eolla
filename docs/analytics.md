@@ -51,7 +51,7 @@
 
 ## 원칙
 
-1. 보내지 않는 것: 펫 이름(길이만 보낸다), 위치 좌표와 칸 이름, 다른 앱 이름, 키 입력 내용, 화면 내용. 날씨는 분류(비, 눈, 추위, 더위)만 보낸다. 함께 타이핑할 때 졸음과 낮잠을 미루는 판정은 기기 안에서만 한다.
+1. 보내지 않는 것: 펫 이름(길이만 보낸다), 위치 좌표와 칸 이름, 다른 앱 이름, 키 입력 내용, 화면 내용. 날씨는 분류(비, 눈)만 보낸다. 함께 타이핑할 때 졸음과 낮잠을 미루는 판정은 기기 안에서만 한다.
 2. 광고 신호는 모두 거절한다(`Analytics.setConsent`, 광고 개인 맞춤 끔). 추적 허용 팝업(ATT)은 필요 없다.
 3. 사용자가 고르기 전에는 꺼짐이다(App Store 심사 지침 5.1.1(ii), 2026-11-24, EOLLA-38). 온보딩의 "사용 통계를 보낼까요?" 단계(보내지 않기와 보내기를 같은 모양으로, 기본 단축키 없이)나 설정의 개인정보 카드 "사용 통계 보내기"에서 켠 사람만 보낸다. 켜기 전에는 `FirebaseApp.configure()`도 부르지 않아(`PetAnalytics.begin`) Firebase가 아무것도 모으거나 보내지 않는다. 켜기 전에 일어난 온보딩 이벤트(`tutorial_begin`, 앞 단계의 `onboarding_step`)는 버려진다. 저장된 선택이 없던 예전 TestFlight 설치도 꺼짐이 된다. 끄면 그 자리에서 수집을 멈추고 모아 둔 켜 둔 시간도 버린다. 선택은 이 Mac의 UserDefaults `eolla.analytics.enabled`에만 둔다. Firebase가 든 빌드에서만 카드가 보인다.
 4. 미리보기처럼 타이머 없이 만든 `PetStore`는 보내지 않는다(`PetStore.track`).
@@ -82,8 +82,8 @@ Crashlytics 같은 새 패키지는 쓰지 않는다(외부 패키지는 Firebas
 | `asleep_seconds` | 펫이 졸거나 자던 시간 |
 | `working_seconds` | 펫이 함께 일하던(책상을 편) 시간 |
 | `eating_seconds` | 먹던 시간 |
-| `weather_seconds` | 비, 눈, 추위에 반응하던 시간 |
-| `warm_seconds` | 발열이나 더위로 더워하던 시간 |
+| `weather_seconds` | 비와 눈에 반응하던 시간. 2026-12-30(EOLLA-393) 전에는 추위도 셌다 |
+| `warm_seconds` | Mac 발열로 더워하던 시간. 2026-12-30(EOLLA-393) 전에는 바깥 더위도 셌다 |
 | `hungry_seconds`, `thirsty_seconds` | 게이지가 20% 아래였던 시간 |
 | `egg_seconds` | 알이던 시간 |
 

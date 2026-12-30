@@ -246,7 +246,7 @@ final class PetAnalytics: ObservableObject {
             if pet.stage == .egg { uptime.egg += elapsed }
             switch store.mood {
             case .asleep, .sleepy: uptime.asleep += elapsed
-            case .rainy, .snowy, .cold: uptime.weather += elapsed
+            case .rainy, .snowy: uptime.weather += elapsed
             case .warm: uptime.warm += elapsed
             default: break
             }

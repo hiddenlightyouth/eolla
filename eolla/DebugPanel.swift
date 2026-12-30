@@ -78,7 +78,6 @@ private enum DebugStyle {
         case .held: Color(red: 1, green: 0.55, blue: 0.75)
         case .rainy: Color(red: 0.45, green: 0.7, blue: 1)
         case .snowy: Color(red: 0.85, green: 0.92, blue: 1)
-        case .cold: Color(red: 0.5, green: 0.85, blue: 0.9)
         }
     }
 }
@@ -250,7 +249,7 @@ struct DebugPanelView: View {
             group("날씨") {
                 pill("맑음", tint: store.weather == nil ? DebugStyle.accent : HabitatStyle.ink) { store.debugWeather(nil) }
                 ForEach(PetWeather.allCases, id: \.self) { weather in
-                    pill(["rain": "비", "snow": "눈", "cold": "추움", "hot": "더움"][weather.rawValue] ?? weather.rawValue,
+                    pill(["rain": "비", "snow": "눈"][weather.rawValue] ?? weather.rawValue,
                          tint: store.weather == weather ? DebugStyle.accent : HabitatStyle.ink) { store.debugWeather(weather) }
                 }
             }

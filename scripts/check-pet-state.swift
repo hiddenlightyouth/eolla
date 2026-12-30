@@ -585,10 +585,10 @@ struct PetStateChecks {
         precondition(store.current!.activeSeconds == grown, "경계를 넘지 않으면 기록을 바로 바꾸지 않음")
         store.save()
         precondition(store.current!.activeSeconds > grown, "저장할 때 모아 둔 성장 시간을 옮김")
-        // 날씨: 비와 눈이 기온보다 먼저, 5도 이하 추움, 30도 이상 더움. 더우면 발열과 같은 모습.
-        precondition(PetWeather.classify(condition: "heavyRain", celsius: 2) == .rain && PetWeather.classify(condition: "flurries", celsius: 10) == .snow, "비와 눈")
-        precondition(PetWeather.classify(condition: "clear", celsius: 5) == .cold && PetWeather.classify(condition: "mostlyClear", celsius: 31) == .hot && PetWeather.classify(condition: "cloudy", celsius: 18) == nil, "기온")
-        precondition(PetStore.mood(for: .hot) == .warm && PetStore.mood(for: nil) == .idle, "날씨 기분")
+        // 날씨: 비와 눈에만 반응한다. 맑고 춥거나 더운 날은 평소와 같다(EOLLA-393).
+        precondition(PetWeather.classify(condition: "heavyRain") == .rain && PetWeather.classify(condition: "freezingRain") == .rain && PetWeather.classify(condition: "flurries") == .snow && PetWeather.classify(condition: "blowingSnow") == .snow, "비와 눈")
+        precondition(["clear", "mostlyClear", "cloudy", "frigid", "hot"].allSatisfy { PetWeather.classify(condition: $0) == nil }, "춥거나 더운 맑은 날")
+        precondition(PetStore.mood(for: .rain) == .rainy && PetStore.mood(for: .snow) == .snowy && PetStore.mood(for: nil) == .idle, "날씨 기분")
         // 지운 장소 기억하기(EOLLA-185): 이전 버전이 남긴 칸별 머문 시간은 저장소를 열 때 지우고, 설정에 남은 places 값이 있어도 읽힌다.
         defaults.set(Data("{}".utf8), forKey: "eolla.places.v1")
         _ = PetStore(defaults: defaults, startTimer: false)

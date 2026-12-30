@@ -349,11 +349,11 @@ nonisolated struct SavedItems: Codable, Equatable {
 
 enum PetMood: String, CaseIterable {
     // sleepy는 앉아서 꾸벅 조는 모습, asleep은 C자로 웅크려 푹 자는 모습이다.
-    // rainy, snowy, cold는 바깥 날씨 반응이다. 바깥이 더우면 컴퓨터 발열과 같은 warm을 쓴다.
-    case idle, happy, sleepy, asleep, warm, held, rainy, snowy, cold
+    // warm은 컴퓨터 발열, rainy와 snowy는 바깥 날씨 반응이다.
+    case idle, happy, sleepy, asleep, warm, held, rainy, snowy
 
-    // 평소처럼 둘러보고 돌아다니는 기분. 비, 눈, 추위에도 가만히 굳어 있지 않고 움직인다(사용자 요청, 2026-11-14).
-    var roams: Bool { self == .idle || self == .rainy || self == .snowy || self == .cold }
+    // 평소처럼 둘러보고 돌아다니는 기분. 비와 눈에도 가만히 굳어 있지 않고 움직인다(사용자 요청, 2026-11-14).
+    var roams: Bool { self == .idle || self == .rainy || self == .snowy }
 }
 
 // 관리 화면 이름 밑의 상태 표시 하나(PetStore.statusTags). bright는 부화와 자람처럼 놓치면 아쉬운 순간이다.
@@ -826,11 +826,10 @@ final class PetStore: ObservableObject {
         case .happy: return String(localized: "지금 기분 최고예요!")
         case .sleepy: return String(localized: "꾸벅꾸벅, 졸려요")
         case .asleep: return String(localized: "쿨쿨, 자고 있어요")
-        case .warm: return weather == .hot ? String(localized: "오늘 너무 더워요") : String(localized: "Mac이 뜨거워서 저도 더워요")
+        case .warm: return String(localized: "Mac이 뜨거워서 저도 더워요")
         case .held: return String(localized: "으악, 어디 가는 거예요?")
         case .rainy: return String(localized: "밖에 비가 와요")
         case .snowy: return String(localized: "눈이 와요! 신나요!")
-        case .cold: return String(localized: "으으, 오늘 좀 추워요")
         case .idle: break
         }
         // 게이지가 20% 아래로 떨어지면 먼저 말한다.
@@ -875,11 +874,10 @@ final class PetStore: ObservableObject {
                 if sleepBatteryIsLow { tags.append(.init("battery.25percent", String(localized: "체력이 방전될 위기"))) }
                 tags.append(.init("powersleep", String(localized: "졸려요…")))
             case .asleep: tags.append(.init("moon.zzz.fill", String(localized: "쿨쿨")))
-            case .warm: tags.append(.init("thermometer.sun.fill", weather == .hot ? String(localized: "밖이 너무 더워요!") : String(localized: "집사님, Mac이 너무 뜨거워요!")))
+            case .warm: tags.append(.init("thermometer.sun.fill", String(localized: "집사님, Mac이 너무 뜨거워요!")))
             case .held: tags.append(.init("hand.raised.fingers.spread", String(localized: "집사에게 끌려가는 중")))
             case .rainy: tags.append(.init("cloud.rain.fill", String(localized: "밖에 비가 오고 있어요")))
             case .snowy: tags.append(.init("snowflake", String(localized: "밖에 눈이 오고 있어요")))
-            case .cold: tags.append(.init("thermometer.snowflake", String(localized: "밖이 너무 추워요!")))
             case .idle: break
             }
         }
@@ -2634,7 +2632,7 @@ final class PetStore: ObservableObject {
     // 먹는 중, 들려 있을 때, 푹 잘 때는 접는다. 3분 동안 입력이 없어 졸면 책상 앞에서 존다.
     // 돌아다니다 켰으면 놓아 둔 자리로 먼저 뛰어온다(DesktopPetController.advanceWandering). 그동안은 펴지 않는다.
     func updateWork() {
-        let calm: Set<PetMood> = [.idle, .happy, .warm, .rainy, .snowy, .cold, .sleepy]
+        let calm: Set<PetMood> = [.idle, .happy, .warm, .rainy, .snowy, .sleepy]
         var next: PetWork?
         if deskWanted, meal == nil, calm.contains(mood), work != nil || desktop?.settleForDesk() != false {
             next = debugWork ?? (mood == .sleepy ? .dozing : .desk)
@@ -2651,8 +2649,6 @@ final class PetStore: ObservableObject {
         switch weather {
         case .rain: .rainy
         case .snow: .snowy
-        case .cold: .cold
-        case .hot: .warm
         case nil: .idle
         }
     }

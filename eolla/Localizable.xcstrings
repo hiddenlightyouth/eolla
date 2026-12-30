@@ -5896,62 +5896,6 @@
         }
       }
     },
-    "밖이 너무 더워요!" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It's so hot outside!"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "外がとても暑いです！"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "밖이 너무 더워요!"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "外面好热！"
-          }
-        }
-      }
-    },
-    "밖이 너무 추워요!" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It's so cold outside!"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "外がとても寒いです！"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "밖이 너무 추워요!"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "外面好冷！"
-          }
-        }
-      }
-    },
     "반가워요" : {
       "localizations" : {
         "en" : {
@@ -9980,34 +9924,6 @@
         }
       }
     },
-    "오늘 너무 더워요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It's so hot today"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日はとっても暑いです"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오늘 너무 더워요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天好热"
-          }
-        }
-      }
-    },
     "오늘 종료" : {
       "localizations" : {
         "en" : {
@@ -10368,34 +10284,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "哇，要去哪里呀？"
-          }
-        }
-      }
-    },
-    "으으, 오늘 좀 추워요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brr, it's a bit cold today"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "うう、今日はちょっと寒いです"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "으으, 오늘 좀 추워요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "呜呜，今天有点冷"
           }
         }
       }
