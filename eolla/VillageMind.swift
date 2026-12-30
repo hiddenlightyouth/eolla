@@ -131,7 +131,7 @@ nonisolated final class VillageMind: @unchecked Sendable {
     }
 
     // 다음에 갈 곳. 온 섬에서 여러 군데를 떠올려 남들에게서 먼 곳을 고른다. 조금은 마음 가는 대로 골라, 늘 같은 자리만 맴돌지 않는다.
-    // 화면이 비어 있으면 눈에 보이는 쪽을 조금 더 좋아한다. 주인공에게 몰려들지는 않는다.
+    // 화면이 비어 있으면 눈에 보이는 쪽을 조금 더 좋아한다. 주인공에게 몰려들지는 않는다. 사진을 찍고 흩어질 때는 카메라 앞을 지나지 않는 쪽으로 간다.
     private func roam(_ spots: [V2], _ around: Around, low: Float = 60, high: Float = 240) -> V2? {
         let lonely = around.others.filter { $0 !== actor && ahead($0.bound ?? V2($0.at.x, $0.at.z), around) }.count < 3
         var best: (spot: V2, score: Float)?
@@ -140,9 +140,18 @@ nonisolated final class VillageMind: @unchecked Sendable {
             var score = min(room(spot, around), around.apart) + random.range(0, around.apart * 0.35)
             if lonely, ahead(spot, around), seen(spot, around) { score += around.apart * 0.45 }
             if actor.girth > 6, !around.paths.roomy(spot, actor.bulk) { score -= around.apart * 0.6 }
+            if farewell, barges(spot, around) { score -= around.apart * 2 }
             if score > best?.score ?? -.infinity { best = (spot, score) }
         }
         return best?.spot
+    }
+
+    // 거기로 가면 카메라 쪽으로 다가오거나 주인공과 카메라 사이를 가로지르는지.
+    private func barges(_ spot: V2, _ around: Around) -> Bool {
+        let line = V2(around.eye.x, around.eye.z) - around.center, far = simd_length(line), out = spot - here
+        guard far > 1 else { return false }
+        let way = line / far, side = V2(way.y, -way.x), from = here - around.center, to = spot - around.center
+        return simd_dot(out, way) > simd_length(out) * 0.3 || simd_dot(from, side) * simd_dot(to, side) < 0 && simd_dot(from, way) > -actor.reach
     }
 
     // 곁에 다른 이가 쉬고 있는지. 그러면 그 자리에 눌러앉지 않고 다른 데로 간다.
@@ -273,12 +282,12 @@ nonisolated final class VillageMind: @unchecked Sendable {
         act = .pose
     }
 
-    // 다 찍었다. 저마다 조금씩 다른 때에 떠난다.
-    func dismiss(_ now: Double) {
+    // 다 찍었다. 저마다 조금씩 다른 때에 떠난다. 주인공 곁(near)에 있던 이부터 얼른 비켜 준다.
+    func dismiss(_ now: Double, near: Bool) {
         guard seat != nil else { return }
         let back = home
         resume(now)
-        (home, farewell, until) = (back, true, now + Double(random.range(0.1, 1.6)))
+        (home, farewell, until) = (back, true, now + Double(random.range(0.1, near ? 0.6 : 1.6)))
     }
 
     // 부르면 달려오는 빠르기. 작거나 기어 다니는 몸도 이때는 서두른다.

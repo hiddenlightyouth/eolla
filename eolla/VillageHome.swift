@@ -104,6 +104,26 @@ nonisolated enum VillageHome {
         return 60 * aside * VillageActor.ease((q.z - 24) / 14)
     }
 
+    // 두 자리를 잇는 눈길이 벽과 지붕 밑을 지나는지.
+    static func crosses(_ a: V3, _ b: V3) -> Bool {
+        let from = a - center, way = b - a
+        var (start, end) = (Float(0), Float(1))
+        for (axis, wall) in [(0, outer.x), (2, outer.y)] {
+            if abs(way[axis]) < 0.001 { if abs(from[axis]) > wall { return false } } else {
+                let one = (-wall - from[axis]) / way[axis], other = (wall - from[axis]) / way[axis]
+                (start, end) = (max(start, min(one, other)), min(end, max(one, other)))
+            }
+        }
+        return start < end && from.y + min(way.y * start, way.y * end) < tall + room.y
+    }
+
+    // from에서 p 쪽으로 걸어 닿을 자리. 방의 벽 앞에서 몸(body)만큼 떨어져 멈추고, 문으로만 드나든다.
+    static func within(_ p: V3, from: V3, body: V2) -> V3 {
+        guard inside(from), !(abs(from.x - center.x) < door.x && p.z > from.z) else { return p }
+        func stop(_ to: Float, _ now: Float, _ wall: Float) -> Float { min(max(wall, now), max(min(-wall, now), to)) }
+        return V3(center.x + stop(p.x - center.x, from.x - center.x, room.x - body.x), p.y, center.z + stop(p.z - center.z, from.z - center.z, room.y - body.y))
+    }
+
     // 주인공과 카메라 사이를 막는 조각. 주인공이 벽 안쪽에 있으면 카메라가 그 벽을 넘어갔을 때, 바깥에 있으면 카메라가 방 안에 있을 때다. 열린 문으로 보이면 벽은 그대로 있다.
     // slack은 이미 비켜난 조각을 조금 더 비켜 두는 여유다. 벽 바로 앞에서 오락가락하지 않는다.
     static func parts(_ piece: Piece, eye: V3, hero: V3, slack: Float) -> Bool {
@@ -114,6 +134,8 @@ nonisolated enum VillageHome {
         case .north: return e.z < -edge.y && h.z > -outer.y || h.z < -outer.y && e.z > -outer.y
         case .south:
             guard e.z > edge.y && h.z < outer.y || h.z > outer.y && e.z < outer.y else { return false }
+            // 방 안의 펫을 문 앞을 벗어난 자리에서 보면, 펫은 문으로 보여도 문 옆의 벽이 화면 한쪽을 덮는다.
+            if h.z < room.y, abs(e.x) > door.x - 4 - slack { return true }
             let p = cross(h.z, e.z, room.y + thick / 2)
             return abs(p.x) > door.x - 5 - slack || p.y > door.y - 3 - slack
         case .west: return e.x < -edge.x && h.x > -outer.x || h.x < -outer.x && e.x > -outer.x

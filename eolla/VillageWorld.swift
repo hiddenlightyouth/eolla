@@ -1164,6 +1164,8 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
     private var view: (eye: V3, facing: simd_quatf, aspect: Float)?
     private var orbit = V2.zero
     private var closer: Float = 1
+    // 찍고 흩어지는 동안 따라가는 카메라가 더 물러나 있는 정도(1에서 0). 작은 펫에게 바로 다가서면 곁에 있던 큰 이웃이 화면을 덮는다.
+    private var party: Float = 0
 
     // 사진기를 눌렀다. 자리를 정해 모두 부른다. 움직임을 줄였으면 바로 그 자리에 세운다.
     private func call() {
@@ -1199,6 +1201,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
     private func pose(_ dt: Float) {
         let goal: Float = shoot == nil ? 0 : 1
         stage = calm || abs(goal - stage) < 0.001 ? goal : stage + max(-dt / 1.1, min(dt / 1.5, goal - stage))
+        party = calm ? 0 : shoot == nil ? max(0, party - dt / (1.2 + 3.5 * crowd)) : max(party, stage)
         guard var now = shoot else { return }
         if let view, abs(view.aspect - aspect) > 0.01 { self.view = sight(now) }
         // 다 옮겨 갔으면 따라가는 카메라도 이쪽으로 돌려 둔다. 끝나고 돌아갈 때 크게 돌지 않는다.
@@ -1283,12 +1286,27 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
                 resident.actor.gaze = nil
             } else {
                 if resident.mind.seated { resident.actor.happyUntil = clock + 1.2; resident.actor.bounce(0.6) }
-                resident.mind.dismiss(clock)
+                resident.mind.dismiss(clock, near: hero.map { simd_length(V2(resident.actor.at.x - $0.at.x, resident.actor.at.z - $0.at.z)) < 44 } ?? false)
             }
         }
         idle = 0
         if calm { cut = true }
         announce(.over)
+    }
+
+    // 흩어지는 동안 주인공에게서 떨어질 거리. 찍은 자리까지의 거리에서 시작해 이웃이 떠나는 만큼 평소 거리(full)로 다가선다.
+    private func retreat(_ full: Float) -> Float {
+        guard party > 0, let view, let current, let seat = (shoot ?? last)?.seats[current] else { return full }
+        return full + max(0, simd_length(view.eye - V3(seat.at.x, VillagePhoto.stand.y, seat.at.y)) * 0.9 - full) * VillageActor.ease(party)
+    }
+    // 주인공 바로 곁에 큰 이웃이 남아 있는 정도(0에서 1).
+    private var crowd: Float {
+        guard party > 0, let hero else { return 0 }
+        return residents.values.reduce(0) { most, one in
+            guard one.actor !== hero else { return most }
+            let gap = simd_length(V2(one.actor.at.x - hero.at.x, one.actor.at.z - hero.at.z)) - one.actor.reach
+            return max(most, min(1, one.actor.height / 20) * (1 - VillageActor.ease((gap - 12) / 40)))
+        }
     }
 
     // 찍는 자리에서 끌고 확대하면 모인 펫을 가운데 두고 조금씩 돌려 본다.
@@ -1333,6 +1351,8 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
     private var pull = V2.zero
     private var zoomGoal: Float = 1
     private var spin: Float = 0
+    // 끌기와 키로 시선이 실제로 도는 빠르기(1초에 라디안).
+    private var swing: Float = 0
     private var looking = false
     private var lookSpeed: Float = 0
     // 달리는 만큼 카메라가 조금 뒤처진 정도(0에서 1). 멈추면 다시 다가온다.
@@ -1484,8 +1504,10 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
 
     // 끌기와 확대와 시선을 돌리는 키를 받는다. 손을 따라 바로 움직이되 끝은 부드럽게 잦아든다.
     private func steer(_ dt: Float, _ input: Inbox) {
+        let was = turn
+        defer { swing = dt > 0 && !cut ? VillageActor.approach(swing, input.spin == 0 ? VillageActor.wrap(turn - was) / dt : -input.spin * 1.9, dt, 0.04) : 0 }
         pull += input.drag
-        if shoot == nil { zoomGoal = min(Self.zooms.upperBound, max(Self.zooms.lowerBound, zoomGoal * exp(input.zoom))) }
+        if shoot == nil, input.zoom != 0 { (zoomGoal, party) = (min(Self.zooms.upperBound, max(Self.zooms.lowerBound, zoomGoal * exp(input.zoom))), 0) }
         let part = cut || calm ? 1 : 1 - exp(-dt / 0.045), now = pull * part
         pull = simd_length(pull - now) < 0.05 ? .zero : pull - now
         if shoot != nil { compose(now, input); return }
@@ -1548,7 +1570,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         rush = cut || calm ? 0 : VillageActor.approach(rush, min(1, hero.speed / max(1, dash)), dt, 0.45)
         lofted = cut || calm ? (hero.flying ? 1 : 0) : VillageActor.approach(lofted, hero.flying ? 1 : 0, dt, 0.7)
         lofts = hero.lofty && !indoors ? (focus.y > VillageHome.center.y + VillageHome.tall + 2, focus.y > VillagePlan.canopy.center.y) : (false, false)
-        let full = stretch(hero) * zoom * (1 + 0.1 * rush + 0.35 * lofted), least = min(full, nearest(hero))
+        let full = retreat(stretch(hero) * zoom * (1 + 0.1 * rush + 0.35 * lofted)), least = min(full, nearest(hero))
         // 이대로 가면 곧 있을 자리도 같이 보아, 집 뒤로 들어가기 전에 다가서기 시작한다. 다른 펫에게 건너가는 동안에는 닿을 자리에서 본다.
         let from = glideAge < 1 ? wantBefore ?? focus : focus, next = from + V3(wantSpeed.x, 0, wantSpeed.z) * 0.3
         var ground = indoors ? (over: stoop(from, least, full), far: full) : slope(above(from), full, least), free = arm(from, level + over, full)
@@ -1653,7 +1675,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         guard let hero else { tucked = false; veil.step(dt, leaving: [], hero: V3(0, -999, 0), eye: eye, calm: calm); return }
         let way = simd_normalize(eye - focus), far = simd_length(eye - focus), free = open(focus, way, far + 12) { p, _ in wall(p) }
         if free < far + 2 { if VillageHome.covers(focus + way * (free + 3)) { backed = true } } else if free > far + 5 { backed = false }
-        var leaving = part(hero.at)
+        var leaving = part(hero)
         let close = min(24, reach * 0.34), things = plan.things.dropFirst(VillageHome.Piece.stand.rawValue).filter { $0.touches(simd_min(eye, hero.at) - 24, simd_max(eye, hero.at) + 24) && !$0.hides(hero.at - V3(0, 2, 0)) }
         // 다 가려지거나 한쪽만 겨우 보이는 채로 이어지면 비키고, 반이 드러나면 돌아온다. 앞을 지나는 기둥이나 낮은 덤불에는 비키지 않는다.
         let blocks = spots(hero).map { blockers($0, eye, among: things) }, count = blocks.count { !$0.isEmpty }
@@ -1674,7 +1696,7 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
         }
         let body = spots(hero).count(where: shut), lids = rays.count { shut(eye + $0 * (close * (tucked ? 1.25 : 1))) }
         tucked = tucked ? body > 1 || lids > 0 : body > 2 || lids > 2
-        // 단체 사진에서는 모인 펫을 가리는 가로등과 나무도 비킨다. 다 찍고 카메라가 돌아오는 동안에도 코앞에 불쑥 나타나지 않는다.
+        // 단체 사진에서는 모인 펫을 가리거나 그 앞에서 화면 한쪽을 덮는 가로등과 나무도 비킨다. 다 찍고 카메라가 돌아오는 동안에도 코앞에 불쑥 나타나지 않는다.
         if let shoot = shoot ?? last, stage > 0.02 {
             let things = plan.things.dropFirst(VillageHome.Piece.stand.rawValue).filter { $0.touches(simd_min(eye, focus) - 90, simd_max(eye, focus) + 90) }
             for guest in shoot.guests {
@@ -1682,15 +1704,27 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
                 let side = V2(cos(turn), -sin(turn)) * guest.girth * 0.6, floor = paths.grid.floor(at.x, at.y)
                 for up in [0.45, 0.85] as [Float] { for aside in [-1, 0, 1] as [Float] { let p = at + side * aside; leaving.formUnion(blockers(eye, V3(p.x, floor + guest.height * up, p.y), among: things)) } }
             }
+            let front = shoot.seats.values.reduce(.infinity) { min($0, simd_length($1.at - V2(eye.x, eye.z))) } - 12
+            var lids: [UInt8: Int] = [:]
+            for x in -4...4 { for y in -2...2 { for id in blockers(eye, eye + simd_normalize(facing.act(V3(Float(x) * 0.24 * wide, Float(y) * 0.45 * tall, -1))) * max(0, front), among: things) { lids[id, default: 0] += 1 } } }
+            leaving.formUnion(lids.filter { $1 > (clearing.gone[$0] == nil ? 1 : 0) }.keys)
         }
-        veil.step(dt, leaving: leaving, hero: hero.at + V3(0, hero.height * 0.5, 0), eye: eye, calm: calm)
+        veil.step(dt, leaving: leaving, haste: max(1, abs(swing) / 1.9), hero: hero.at + V3(0, hero.height * 0.5, 0), eye: eye, calm: calm)
     }
 
     // 큰 집의 벽 가운데 주인공과 카메라 사이를 막는 것과, 카메라가 들어선 진열대만 비켜난다. 지붕은 늘 그대로다(사용자 의견, 2026-12-29).
-    private func part(_ at: V3) -> Set<UInt8> {
-        guard indoors || backed else { return [] }
-        let from = V3(at.x, focus.y, at.z)
-        return Set([VillageHome.Piece.north, .south, .west, .east, .stand].filter { VillageHome.parts($0, eye: eye, hero: from, slack: clearing.gone($0) > 0 ? 3 : 0) }.map { UInt8($0.rawValue) })
+    private func part(_ hero: VillageActor) -> Set<UInt8> {
+        func parted(_ eye: V3, _ at: V3) -> Set<UInt8> { Set([VillageHome.Piece.north, .south, .west, .east, .stand].filter { VillageHome.parts($0, eye: eye, hero: V3(at.x, focus.y, at.z), slack: clearing.gone($0) > 0 ? 3 : 0) }.map { UInt8($0.rawValue) }) }
+        var leaving = indoors || backed ? parted(eye, hero.at) : []
+        // 돌거나 걷는 동안에는 곧 있을 자리도 같이 본다. 카메라가 벽 뒤에 들어선 다음에야 옅어지면 코앞의 벽이 화면을 쓸고 지나간다.
+        guard !calm, simd_length(hero.at - VillageHome.center) < 260, abs(swing) > 0.1 || simd_length(V2(wantSpeed.x, wantSpeed.z)) > 2 else { return leaving }
+        let body = simd_max(abs(hero.forward) * (hero.snout - 1), V2(4, 4))
+        for time in [0.07, 0.14, 0.2] as [Float] {
+            let way = ray(turn + swing * time, level + over), at = VillageHome.within(hero.at + V3(wantSpeed.x, 0, wantSpeed.z) * time, from: hero.at, body: body), from = focus + at - hero.at
+            let soon = from + way * (held ? min(reach, max(VillageHome.free(from, way).wall, nearest(hero))) : reach)
+            if indoors || VillageHome.crosses(soon, from) { leaving.formUnion(parted(soon, at)) }
+        }
+        return leaving
     }
 
     // 보여야 할 몸의 네 자리: 머리, 가운데, 등의 양쪽. 다리가 꽃이나 울타리에 묻히는 것은 괜찮다.

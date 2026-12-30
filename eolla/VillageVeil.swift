@@ -70,8 +70,8 @@ nonisolated final class VillageVeil: @unchecked Sendable {
     // 옅어지는 물건 하나. 처음 비켜날 때 멈칫하지 않게 미리 그려 보는 데 쓴다(VillageRehearsal).
     var sample: SCNNode? { things.values.filter { thing in thing.parts.contains { $0.sheet == .glow } }.min { $0.id < $1.id }.map(ghost) }
 
-    // leaving은 지금 가리는 물건이다. dt가 0이거나 움직임을 줄였으면 바로 바뀐다.
-    func step(_ dt: Float, leaving: Set<UInt8>, hero: SIMD3<Float>, eye: SIMD3<Float>, calm: Bool) {
+    // leaving은 지금 가리는 물건이다. dt가 0이거나 움직임을 줄였으면 바로 바뀐다. haste는 큰 집의 벽이 비켜나는 빠르기로, 시선을 빠르게 돌릴수록 크다.
+    func step(_ dt: Float, leaving: Set<UInt8>, haste: Float = 1, hero: SIMD3<Float>, eye: SIMD3<Float>, calm: Bool) {
         (clearing.hero, clearing.eye) = (hero, eye)
         if look != scenery.look { repaint() }
         let quick = dt == 0 || calm
@@ -79,8 +79,8 @@ nonisolated final class VillageVeil: @unchecked Sendable {
         for id in Set(stays.keys).union(clearing.gone.keys) {
             let left = stays[id] ?? -1
             if !leaving.contains(id) { stays[id] = left > dt && !quick ? left - dt : nil }
-            let away = stays[id] != nil, now = clearing.gone[id] ?? 0
-            let next = quick ? (away ? 1 : 0) : min(1, max(0, now + (away ? dt / 0.2 : -dt / 0.32)))
+            let away = stays[id] != nil, now = clearing.gone[id] ?? 0, hurry = id <= UInt8(VillageHome.Piece.stand.rawValue) ? haste : 1
+            let next = quick ? (away ? 1 : 0) : min(1, max(0, now + (away ? dt * hurry / 0.2 : -dt / 0.32)))
             clearing.gone[id] = next > 0 ? next : nil
             show(id, next)
         }
