@@ -176,7 +176,7 @@ struct PetPreferences: Codable, Equatable {
 enum PetGuideSource: String { case hatch, launch, replay, debug }
 
 // 튜토리얼 단계가 기다리는 실제 조작. 저장소가 그 조작을 처리할 때 알린다(PetStore.guideEvent).
-enum PetGuideAction { case greet, pet }
+enum PetGuideAction { case pet }
 
 struct PetGuideEvent: Equatable {
     let action: PetGuideAction
@@ -1887,7 +1887,6 @@ final class PetStore: ObservableObject {
         if current?.isEggWaiting == true { hatch(); return }
         guard meal == nil else { return }
         track("pet_greeted", ["stage": current?.stage.rawValue ?? "none", "mood": mood.rawValue])
-        noteGuide(.greet)
         let now = Date()
         greetLevel = current?.stage != .egg && now.timeIntervalSince(greetedAt) < 4 ? min(greetLevel + 1, 2) : 0
         greetedAt = now

@@ -8,14 +8,14 @@ import AppKit
 // 폭죽(PetFireworks)이 터지고 단계 표시에 체크가 그려지며 펫이 "좋아요!" 하고 폴짝 기뻐한 뒤 다음 단계로 넘어간다.
 // 건너뛰기(Esc)는 어느 단계에서든 튜토리얼 전체를 끝낸다. 끝까지 했든 건너뛰었든 본 것으로 남는다(PetStore.endGuide).
 enum GuideStep: Int, CaseIterable, Identifiable {
-    case intro, greet, pet, drag, menu, needs, outro
+    case intro, pet, drag, menu, work, outro
 
     var id: Int { rawValue }
     // 단계 표시에 체크가 그려지는 단계. 처음과 마지막 카드는 세지 않는다.
-    static let tasks: [GuideStep] = [.greet, .pet, .drag, .menu, .needs]
+    static let tasks: [GuideStep] = [.pet, .drag, .menu, .work]
     var isTask: Bool { Self.tasks.contains(self) }
     // 실제 조작을 기다리는 단계. "다음"은 옅은 버튼으로 두어 먼저 해 보게 한다.
-    var waitsForAction: Bool { self == .greet || self == .pet || self == .menu }
+    var waitsForAction: Bool { self == .pet || self == .menu }
     var next: GuideStep { GuideStep(rawValue: rawValue + 1) ?? .outro }
     // 사용 통계 guide_step의 name.
     var name: String { "\(self)" }
@@ -24,11 +24,10 @@ enum GuideStep: Int, CaseIterable, Identifiable {
     var line: String {
         switch self {
         case .intro: String(localized: "안녕하세요!")
-        case .greet: String(localized: "저를 클릭해 보세요")
         case .pet: String(localized: "저를 쓰다듬어 주세요")
         case .drag: String(localized: "저를 옮길 수 있어요")
         case .menu: String(localized: "저를 우클릭해 보세요")
-        case .needs: String(localized: "배고프면 알려 줄게요")
+        case .work: String(localized: "아무 키나 눌러 보세요")
         case .outro: String(localized: "또 만나요!")
         }
     }
@@ -36,11 +35,10 @@ enum GuideStep: Int, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .intro: String(localized: "튜토리얼")
-        case .greet: String(localized: "클릭해서 인사하기")
         case .pet: String(localized: "쓰다듬기")
         case .drag: String(localized: "끌어서 옮기기")
         case .menu: String(localized: "간식과 물 주기")
-        case .needs: String(localized: "배고픔과 목마름")
+        case .work: String(localized: "키보드에 반응하기")
         case .outro: String(localized: "이제 시작해 볼까요?")
         }
     }
@@ -58,13 +56,6 @@ enum GuideStep: Int, CaseIterable, Identifiable {
             case .zhHans: return "一起边做边学怎么和\(name)玩吧？"
             default: return "Let's learn how to play with \(name), step by step!"
             }
-        case .greet:
-            switch language {
-            case .ko: return "클릭하면 \(ko("과", "와")) 인사할 수 있어요"
-            case .ja: return "クリックすると\(name)にあいさつできます"
-            case .zhHans: return "点一下就能和\(name)打招呼"
-            default: return "Click to say hi to \(name)."
-            }
         case .pet:
             switch language {
             case .ko: return "마우스 커서를 이용해 \(ko("을", "를")) 쓰다듬어 주세요"
@@ -80,13 +71,18 @@ enum GuideStep: Int, CaseIterable, Identifiable {
             default: return "Is \(name) getting in your way? Drag \(name) somewhere else."
             }
         case .menu:
-            return String(localized: "우클릭하면 상세 메뉴를 볼 수 있어요")
-        case .needs:
             switch language {
-            case .ko: return "\(ko("이", "가")) 배가 고프거나 목이 마르면 이렇게 표현해요"
-            case .ja: return "\(name)はおなかがすいたりのどが渇いたりすると、こうして知らせます"
-            case .zhHans: return "\(name)饿了或渴了，就会这样表示"
-            default: return "This is how \(name) shows hunger or thirst."
+            case .ko: return "\(ko("이", "가")) 배고프거나 목마르면 우클릭해서 간식과 물을 주세요"
+            case .ja: return "\(name)がおなかをすかせたり、のどが渇いたりしたら、右クリックでおやつや水をあげてください"
+            case .zhHans: return "\(name)饿了或渴了，就点右键喂零食和水吧"
+            default: return "When \(name) is hungry or thirsty, right-click to give a snack or water."
+            }
+        case .work:
+            switch language {
+            case .ko: return "\(ko("을", "를")) 우클릭하면 언제든 켜고 끌 수 있어요"
+            case .ja: return "\(name)を右クリックすると、いつでもオンとオフを切り替えられます"
+            case .zhHans: return "右键点击\(name)，随时可以开启或关闭"
+            default: return "Right-click \(name) to turn this on or off anytime."
             }
         case .outro:
             return ""
@@ -98,6 +94,7 @@ enum GuideStep: Int, CaseIterable, Identifiable {
         switch self {
         case .pet: String(localized: "마우스로 펫 위를 좌우로 문지르면 쓰다듬어요. 다음 버튼으로 넘어갈 수도 있어요.")
         case .menu: String(localized: "마우스로 펫을 우클릭하면 메뉴가 열려요. 다음 버튼으로 넘어갈 수도 있어요.")
+        case .work: String(localized: "아무 키나 누르면 펫이 함께 타이핑해요. 켜 두기나 나중에 버튼으로 넘어가요.")
         default: String(localized: "클릭하면 반겨 줘요")
         }
     }
@@ -114,6 +111,10 @@ struct PetGuideView: View {
     // 끌어서 옮기기 연출: 펫과 커서가 함께 좌우로 옮겨진다.
     @State private var dragX: CGFloat = 0
     @State private var lifted = false
+    // 키보드에 반응하기 단계에서 누른 키. 무대의 펫이 이 횟수를 보고 같이 친다.
+    @State private var keys = GuideKeys()
+    // 우클릭 메뉴가 열려 있는 동안. 간식을 고르는 사이에 다음 단계로 넘어가지 않게 기다린다.
+    @State private var menuOpen = false
 
     private static let stageSize = CGSize(width: 556, height: 250)
     private static let praises = [String(localized: "좋아요!"), String(localized: "잘했어요!"), String(localized: "헤헤, 좋아요")]
@@ -129,17 +130,20 @@ struct PetGuideView: View {
         }
         .onChange(of: store.guideEvent) { _, event in
             guard let event else { return }
-            if event.action == .greet, step == .greet { complete(by: "action") }
             if event.action == .pet, step == .pet { complete(by: "action") }
         }
         .onChange(of: step) { _, next in
             let words = [next.title, next.detail(name: store.name)].filter { !$0.isEmpty }
             AccessibilityNotification.Announcement(words.joined(separator: " ")).post()
         }
+        .onChange(of: step, initial: true) { _, now in
+            if now == .work { keys.start() } else { keys.stop() }
+        }
         .task(id: step) { await playDrag() }
         // 창을 닫으면 건너뛴 것으로 친다. 끝내기나 건너뛰기로 이미 끝났으면 아무것도 하지 않는다.
         .onDisappear {
             advancing?.cancel()
+            keys.stop()
             store.endGuide(finished: false, step: step.rawValue, reason: "closed")
         }
     }
@@ -196,7 +200,8 @@ struct PetGuideView: View {
         ZStack {
             PetStageBackground(warm: false, cornerRadius: 22, glow: CGSize(width: 320, height: 54), card: true)
             ZStack {
-                scene
+                // 책상은 펫 발보다 앞으로 나와 말풍선과 겹치므로 그만큼 올린다.
+                scene.offset(y: step == .work ? -20 : 0)
                 GuideDemo(step: demoStep, reduced: store.reducedMotion, dragging: lifted)
                     .allowsHitTesting(false)
             }
@@ -223,10 +228,12 @@ struct PetGuideView: View {
                      reducedMotion: store.reducedMotion, rare: store.current?.isRare ?? false,
                      petKey: store.current?.sceneKey, meal: store.meal,
                      onMealEnd: { store.finishMealOffDesktop($0) },
+                     // 키보드에 반응하기 단계에서는 켜지 않았어도 책상을 펴 보여 준다. 시스템 전체의 키가 아니라 이 앱에 누른 키만 센다.
+                     work: step == .work ? .desk : nil, keyCounter: { [keys] in keys.count },
                      petting: store.petting,
                      fit: (Self.stageSize.width / Self.stageSize.height, PetStore.stageFill(store.current?.shownStage) * 0.62),
-                     // 배고픔 단계에서는 생각 풍선(고기, 물방울)을 직접 보여 준다.
-                     craving: step == .needs ? demoCraving : [],
+                     // 간식과 물 주기 단계에서는 생각 풍선(고기, 물방울)을 직접 보여 준다. 단계를 마치면 그친다.
+                     craving: step == .menu && !done.contains(.menu) ? demoCraving : [],
                      greets: store.greets, greetLevel: store.greetLevel,
                      displayOnly: true, crisp: true,
                      onRightClick: { event, view in openMenu(event, for: view) },
@@ -252,7 +259,9 @@ struct PetGuideView: View {
     // 펫 아래 말풍선. 칭찬, 인사의 한마디, 단계의 말 순서로 보인다. 쓰다듬어지는 동안은 하트만 뜬다.
     @ViewBuilder private var bubble: some View {
         let text = praise ?? (store.greeting ? store.greetingLine : step.line)
-        if !store.petting, store.meal == nil, !lifted {
+        // 움직임 줄이기에서는 펫이 같이 치지 않으므로 키를 눌러 보라고 하지 않는다.
+        let silent = step == .work && store.reducedMotion && praise == nil && !store.greeting
+        if !store.petting, store.meal == nil, !lifted, !silent {
             SpeechBubble(text: text, tailUp: true)
                 .id(text)
                 .transition(store.reducedMotion ? .opacity : .scale(scale: 0.7, anchor: .top).combined(with: .opacity))
@@ -274,24 +283,42 @@ struct PetGuideView: View {
             Spacer(minLength: 0)
             switch step {
             case .intro:
-                PetPrimaryButton(title: "시작하기", height: 36, padding: 22) { withAnimation { step = .greet } }
+                PetPrimaryButton(title: "시작하기", height: 36, padding: 22) { withAnimation { step = .pet } }
                     .fixedSize().keyboardShortcut(.defaultAction)
             case .outro:
                 PetPrimaryButton(title: "끝내기", height: 36, padding: 22) { store.endGuide(finished: true, step: step.rawValue) }
                     .fixedSize().keyboardShortcut(.defaultAction)
+            case .work where store.habitat.preferences.workDesk != true:
+                // 켜 둘지 고른다. "아무 키"로 Return을 눌러도 넘어가지 않게 기본 단축키를 두지 않는다.
+                softButton("나중에") { complete(by: keys.count > 0 ? "action" : "button") }
+                PetPrimaryButton(title: "켜 두기", height: 36, padding: 22) { keepDesk(true) }
+                    .fixedSize().disabled(advancing != nil)
+            case .work:
+                PetPrimaryButton(title: "다음", height: 36, padding: 22) { complete(by: keys.count > 0 ? "action" : "button") }
+                    .fixedSize().disabled(advancing != nil)
             case _ where step.waitsForAction:
                 // 먼저 해 보게 옅은 버튼으로 둔다. VoiceOver와 음성 명령으로는 이 버튼으로 넘어간다.
-                Button { complete(by: "button") } label: {
-                    Text("다음").petFont(13, .semibold).padding(.horizontal, 22).frame(height: 36).contentShape(Capsule())
-                }
-                .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
-                .disabled(advancing != nil)
-                .keyboardShortcut(.defaultAction)
+                softButton("다음") { complete(by: "button") }
+                    .keyboardShortcut(.defaultAction)
             default:
                 PetPrimaryButton(title: "다음", height: 36, padding: 22) { complete(by: "button") }
                     .fixedSize().disabled(advancing != nil).keyboardShortcut(.defaultAction)
             }
         }
+    }
+
+    private func softButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).petFont(13, .semibold).padding(.horizontal, 22).frame(height: 36).contentShape(Capsule())
+        }
+        .buttonStyle(.plain).petPointer().petGlass(in: Capsule())
+        .disabled(advancing != nil)
+    }
+
+    // 키보드에 반응하기 단계에서 켜고 끈다. 켜면 단계를 마친다. 바탕화면의 책상은 튜토리얼이 끝난 뒤에 나온다.
+    private func keepDesk(_ on: Bool) {
+        store.setWorkDesk(on, from: "guide")
+        if on { complete(by: keys.count > 0 ? "action" : "button") }
     }
 
     // 단계를 마쳤다: 폭죽, 체크, 칭찬, 폴짝. 1.3초 뒤에 다음 단계로 넘어간다.
@@ -306,9 +333,9 @@ struct PetGuideView: View {
         AccessibilityNotification.Announcement(String(localized: "좋아요, 다음 단계")).post()
         advancing = Task {
             try? await Task.sleep(for: .seconds(1.3))
-            // 밥과 물 주기에서 먹이를 줬으면 다 먹을 때까지 이 단계에 머문다. 먹는 채로 넘어가면
-            // 배고픔 단계의 생각 풍선과 말풍선이 먹기가 끝날 때까지 뜨지 않아 한참 비어 보였다.
-            while finished == .menu, store.meal != nil, !Task.isCancelled {
+            // 간식과 물 주기에서 메뉴를 고르는 동안과 먹이를 줬으면 다 먹을 때까지 이 단계에 머문다. 먹는 채로 넘어가면
+            // 다음 단계의 책상과 말풍선이 먹기가 끝날 때까지 나오지 않아 한참 비어 보인다.
+            while finished == .menu, menuOpen || store.meal != nil, !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(0.2))
             }
             guard !Task.isCancelled else { return }
@@ -322,9 +349,14 @@ struct PetGuideView: View {
     private func openMenu(_ event: NSEvent, for view: NSView) {
         if step == .menu { complete(by: "action") }
         // 메뉴 항목의 target은 약한 참조라 메뉴가 닫힐 때까지 이 객체를 붙잡아 둔다(EOLLA-249).
-        let menu = PetContextMenu(feed: { store.feed($0) }, useItem: { store.useMenuFood($0) }, hide: { store.updatePreferences { $0.visible = false } })
+        // 키보드에 반응하기 줄은 그 단계에서만 보인다.
+        let menu = PetContextMenu(feed: { store.feed($0) }, useItem: { store.useMenuFood($0) }, hide: { store.updatePreferences { $0.visible = false } },
+                                  work: step == .work ? { keepDesk($0) } : nil)
+        menuOpen = true
+        defer { menuOpen = false }
         withExtendedLifetime(menu) {
-            menu.pop(snacks: store.foods(.snack), drink: store.foods(.drink).first, items: store.menuFoods, canFeed: store.canFeed, with: event, for: view)
+            menu.pop(snacks: store.foods(.snack), drink: store.foods(.drink).first, items: store.menuFoods, canFeed: store.canFeed,
+                     working: step == .work ? store.habitat.preferences.workDesk == true : nil, with: event, for: view)
         }
     }
 
@@ -349,6 +381,37 @@ struct PetGuideView: View {
             side = -side
         }
         withAnimation(.easeOut(duration: 0.25)) { dragX = 0; lifted = false }
+    }
+}
+
+// 키보드에 반응하기 단계에서 누른 키의 횟수. 어떤 키인지는 남기지 않고, 이 앱의 창에 누른 키만 센다.
+// 시스템 전체의 횟수(TypingCounter)는 사용자가 켠 뒤에만 읽는다(App Store 심사 지침 2.5.14).
+private final class GuideKeys {
+    private(set) var count: UInt32 = 0
+    private var monitor: Any?
+    // Tab으로 버튼을 고르기 시작하면 그 뒤로는 키를 삼키지 않는다. Space로 버튼을 누를 수 있어야 한다.
+    private var navigating = false
+
+    func start() {
+        guard monitor == nil else { return }
+        count = 0
+        navigating = false
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
+                  // 디버그 창의 입력란처럼 글자를 쓰는 곳은 건드리지 않는다.
+                  !(event.window?.firstResponder is NSTextView) else { return event }
+            // Esc는 건너뛰기다.
+            if event.keyCode == 53 { return event }
+            if event.keyCode == 48 { self.navigating = true; return event }
+            self.count &+= 1
+            // 받을 곳이 없는 키를 그대로 넘기면 누를 때마다 경고음이 난다.
+            return self.navigating ? event : nil
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
     }
 }
 
@@ -406,8 +469,6 @@ private struct GuideDemo: View {
     var body: some View {
         ZStack {
             switch step {
-            case .greet:
-                GuideCursor(pressed: pressed, clicks: clicks)
             case .pet:
                 GuideCursor().offset(x: sweep * 34)
             case .drag:
@@ -433,7 +494,7 @@ private struct GuideDemo: View {
         sweep = 0
         guard !reduced, let step else { return }
         switch step {
-        case .greet, .menu:
+        case .menu:
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(0.9))
                 guard !Task.isCancelled else { return }

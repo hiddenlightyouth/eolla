@@ -6333,62 +6333,6 @@
         }
       }
     },
-    "배고프면 알려 줄게요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I'll tell you when I'm hungry"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "おなかがすいたら教えますね"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "배고프면 알려 줄게요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "饿了我会告诉你哦"
-          }
-        }
-      }
-    },
-    "배고픔과 목마름" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hunger and Thirst"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "空腹とのどの渇き"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "배고픔과 목마름"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "饥饿和口渴"
-          }
-        }
-      }
-    },
     "배도 고프고 목도 말라요" : {
       "localizations" : {
         "en" : {
@@ -8355,6 +8299,62 @@
         }
       }
     },
+    "아무 키나 누르면 펫이 함께 타이핑해요. 켜 두기나 나중에 버튼으로 넘어가요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press any key and your pet types along. Use the Turn On or Later button to continue."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好きなキーを押すと、ペットが一緒にタイピングします。「オンにする」か「あとで」ボタンで進みます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아무 키나 누르면 펫이 함께 타이핑해요. 켜 두기나 나중에 버튼으로 넘어가요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按任意键，宠物就会跟着打字。用“开启”或“稍后”按钮继续。"
+          }
+        }
+      }
+    },
+    "아무 키나 눌러 보세요" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press any key!"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好きなキーを押してみて"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아무 키나 눌러 보세요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随便按个键试试"
+          }
+        }
+      }
+    },
     "아이템 보기" : {
       "localizations" : {
         "en" : {
@@ -10064,34 +10064,6 @@
         }
       }
     },
-    "우클릭하면 상세 메뉴를 볼 수 있어요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Right-click to see more options."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "右クリックするとメニューが開きます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "우클릭하면 상세 메뉴를 볼 수 있어요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "右键点击可查看更多选项"
-          }
-        }
-      }
-    },
     "움직임 줄이기" : {
       "localizations" : {
         "en" : {
@@ -11550,34 +11522,6 @@
         }
       }
     },
-    "저를 클릭해 보세요" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Click me!"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クリックしてみて"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "저를 클릭해 보세요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点点我吧"
-          }
-        }
-      }
-    },
     "저장된 펫을 읽지 못했어요. 원본 데이터는 그대로 보관하고 있어요." : {
       "localizations" : {
         "en" : {
@@ -12810,6 +12754,34 @@
         }
       }
     },
+    "켜 두기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn On"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンにする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "켜 두기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启"
+          }
+        }
+      }
+    },
     "켜면 펫이 책상을 펴고, 키를 누를 때마다 함께 타이핑합니다." : {
       "localizations" : {
         "en" : {
@@ -13002,34 +12974,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "点按即可孵化"
-          }
-        }
-      }
-    },
-    "클릭해서 인사하기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Click to Say Hi"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クリックであいさつ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "클릭해서 인사하기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点击打招呼"
           }
         }
       }
