@@ -581,9 +581,7 @@ final class DesktopPetController {
             let window = Self.makePanel(size: size)
             // 창 크기는 설정의 크기 배율로 직접 정한다. 호스팅 뷰가 내용 크기에 맞춘 제약을 창에 걸지 않게 한다.
             // 걸어 두면 크기를 바꿀 때 제약 갱신이 되풀이될 수 있다.
-            let hosting = NSHostingView(rootView: DesktopPetView(store: store, motion: store.motion, controller: self))
-            hosting.sizingOptions = []
-            window.contentView = hosting
+            window.contentView = makeContent()
             panel = window
             created = true
         }
@@ -605,6 +603,12 @@ final class DesktopPetController {
         startMouseRouting()
         if store.reducedMotion { stopWandering() } else { startWandering() }
         refreshMouseRouting(force: true)
+    }
+
+    private func makeContent() -> NSView {
+        let hosting = NSHostingView(rootView: DesktopPetView(store: store, motion: store.motion, controller: self))
+        hosting.sizingOptions = []
+        return hosting
     }
 
     private static func makePanel(size: NSSize) -> NSPanel {
@@ -697,8 +701,26 @@ final class DesktopPetController {
         panel = to
     }
 
+    // 펫 화면을 새로 만들어 같은 창에 넣는다. 잠자기에서 깬 뒤 장면 뷰의 화면 갱신 신호(SceneKit이 안에서 쓰는 CVDisplayLink)가
+    // 켜진 채로 더는 오지 않는 일이 있다. 그 신호는 장면 뷰가 사라질 때까지 바뀌지 않아, 창을 옮기거나 재생을 껐다 켜거나 떼었다 붙여도
+    // 살아나지 않았고 새로 만든 뷰만 그렸다(굳어 있는 앱에 디버거를 붙여 확인, 2026-12-31).
+    private(set) var renewing = false
+    private func renew(_ panel: NSPanel) {
+        // 옛 장면이 새 장면과 함께 창을 옮기지 않게 먼저 멈춘다.
+        if let old = sceneView {
+            old.interaction = nil
+            old.isPlaying = false
+            old.controller?.stopRendering()
+        }
+        renewing = true
+        panel.contentView = makeContent()
+        panel.contentView?.layoutSubtreeIfNeeded()
+        renewing = false
+    }
+
     // 창이 보이고 장면이 멈추지 않았는데 2초 넘게 새 프레임이 오지 않거나, 프레임은 도는데 장면 뷰가 그리지 않으면
-    // 펫 화면을 다른 창으로 옮긴다(reattach, PetSceneController.stall).
+    // 펫 화면을 다른 창으로 옮기거나(tick, reattach) 새로 만든다(render, renew. PetSceneController.stall).
+    // 옮긴 지 30초 안에 또 굳으면 옮기기로는 풀리지 않는 것이므로 새로 만든다. 화면이 꺼져 있으면 그리지 않는 것이 맞으므로 기다린다.
     // 다시 보일 때 말고도 같은 굳음이 생길 수 있어(EOLLA-261: 화면이 꺼졌다 켜진 뒤 40초 굳음, EOLLA-332: 다른 창을 연 뒤 굳은 채 미끄러짐) 1초마다 살핀다.
     // 옮겨도 풀리지 않을 때 창을 계속 바꾸지 않도록 10초에 한 번만 한다. 원인을 좁힐 수 있게 풀어 준 때와 까닭을 시스템 로그에 남긴다(EOLLA-333).
     private var lastReattach: TimeInterval = 0
@@ -712,14 +734,15 @@ final class DesktopPetController {
         let now = ProcessInfo.processInfo.systemUptime
         let late = now - lastStallCheck > 1.6
         lastStallCheck = now
-        guard !late, let panel, panel.isVisible, pressedPanel == nil, !isDragging,
+        guard !late, CGDisplayIsAsleep(CGMainDisplayID()) == 0, let panel, panel.isVisible, pressedPanel == nil, !isDragging,
               sceneView?.window === panel, let stall = sceneView?.controller?.stall else { stallSeenAt = nil; return }
         guard let seen = stallSeenAt else { stallSeenAt = now; return }
         guard now - seen >= 0.9, now - lastReattach >= 10 else { return }
+        let renews = stall == .render || now - lastReattach < 30
         stallSeenAt = nil
         lastReattach = now
-        Self.log.notice("scene stalled (\(stall.rawValue, privacy: .public)), moving pet to another window. occlusion=\(panel.occlusionState.rawValue, privacy: .public) window=\(panel.windowNumber, privacy: .public)")
-        reattach(panel)
+        Self.log.notice("scene stalled (\(stall.rawValue, privacy: .public)), \(renews ? "making a new pet view" : "moving pet to another window", privacy: .public). occlusion=\(panel.occlusionState.rawValue, privacy: .public) window=\(panel.windowNumber, privacy: .public)")
+        if renews { renew(panel) } else { reattach(panel) }
         refreshMouseRouting(force: true)
     }
 

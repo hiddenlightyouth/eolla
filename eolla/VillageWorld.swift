@@ -252,7 +252,10 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
     func renderer(_ renderer: any SCNSceneRenderer, updateAtTime time: TimeInterval) {
         let gap = lastTime.map { time - $0 } ?? 0
         lastTime = time
-        if gap > 0, gap < 0.5 { tally.withLock { $0.frames += 1; $0.seconds += gap } }
+        tally.withLock {
+            $0.drawn += 1
+            if gap > 0, gap < 0.5 { $0.frames += 1; $0.seconds += gap }
+        }
         step(gap > 0 ? Float(min(gap, 0.05)) : 0)
     }
 
@@ -278,11 +281,12 @@ nonisolated final class VillageWorld: NSObject, SCNSceneRendererDelegate, @unche
     private var rehearsing = false
 
     // 마지막으로 물은 뒤 그린 장수와 걸린 시간. 그림이 밀리는 Mac에서 덜 그리게 하는 데 쓴다.
-    private let tally = OSAllocatedUnfairLock(initialState: (frames: 0, seconds: 0.0))
-    func rate() -> (frames: Int, seconds: Double) {
+    private let tally = OSAllocatedUnfairLock(initialState: (frames: 0, seconds: 0.0, drawn: 0))
+    // drawn은 아주 느린 프레임까지 센 장수다. 0이면 그리기가 멈춘 것이다.
+    func rate() -> (frames: Int, seconds: Double, drawn: Int) {
         tally.withLock { tally in
             let now = tally
-            tally = (0, 0)
+            tally = (0, 0, 0)
             return now
         }
     }

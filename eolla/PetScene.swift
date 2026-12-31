@@ -1239,7 +1239,7 @@ final class PetSceneController {
         if !paused { lastTick = CACurrentMediaTime(); restartRenderWatch() }
     }
 
-    // 장면이 굳었는지와 그 까닭. 바탕화면 펫이 이때 창을 옮겨 다시 붙인다(DesktopPetController.recoverStalledScene).
+    // 장면이 굳었는지와 그 까닭. 바탕화면 펫이 이때 창을 옮겨 다시 붙이거나 화면을 새로 만든다(DesktopPetController.recoverStalledScene).
     // 1. tick: 화면 갱신 신호(link)로 돌고 멈추지 않았는데 2초 넘게 프레임이 오지 않았다. 가장 느린 박자도 초당 10장이다(EOLLA-331).
     // 2. render: tick은 돌며 몸을 움직이는데(걷기, 들림, 숨쉬기) 장면 뷰가 2초 넘게 한 장도 그리지 않았다. 창은 tick이 옮기므로
     //    굳은 자세 그대로 미끄러지듯 걸었고, tick이 도니 1번에 걸리지 않아 앱을 다시 켜야 풀렸다(EOLLA-333, EOLLA-332).
@@ -7831,6 +7831,8 @@ struct PetSceneView: NSViewRepresentable {
         view.antialiasingMode = displayOnly && !crisp ? .multisampling2X : .multisampling4X
         view.preferredFramesPerSecond = 30
         view.autoenablesDefaultLighting = false
+        // 굳은 화면을 새로 만들 때는 이미 한 인사와 콩닥을 다시 하지 않는다(DesktopPetController.renew).
+        if interaction?.renewing == true { (context.coordinator.heartbeats, context.coordinator.greets) = (heartbeats, greets) }
         context.coordinator.displayOnly = displayOnly
         context.coordinator.silhouette = silhouette
         // 도감과 상점의 작은 칸은 여럿이 한꺼번에 움직이므로 초당 30장으로 그린다. 프레임마다 메인 스레드에서 자세를 계산하기 때문이다.

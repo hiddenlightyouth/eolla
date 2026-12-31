@@ -3,6 +3,7 @@ import Combine
 import SceneKit
 import simd
 import SwiftUI
+import os
 
 // 관리 창의 마을(docs/feature-village.md). 지금 데리고 있는 펫을 WASD나 방향키로 움직이고, 끌어서 둘러본다.
 // 지금까지 만난 펫들이 같이 살고 있고, 우클릭하면 그 펫으로 바꿀 수 있다. 커서는 가두지 않는다.
@@ -152,7 +153,20 @@ final class VillageFrame: NSView {
         stage?.removeFromSuperview()
         stage = nil
         guard let world else { keys.release(); return }
-        let next = VillageSCNView(host: host, world: world, keys: keys)
+        put(VillageSCNView(host: host, world: world, keys: keys))
+    }
+
+    // 그리던 뷰만 새로 만든다. 마을은 그대로 이어진다. 잠자기에서 깬 뒤 뷰의 화면 갱신 신호가 오지 않으면 뷰를 새로 만들어야만 다시 그린다(DesktopPetController.renew).
+    func renew() {
+        guard let old = stage, let world = old.world else { return }
+        let next = VillageSCNView(host: host, world: world, keys: keys, rehearsed: true)
+        (next.behind, next.calm, next.power, next.resting) = (old.behind, old.calm, old.power, old.resting)
+        old.leave()
+        old.removeFromSuperview()
+        put(next)
+    }
+
+    private func put(_ next: VillageSCNView) {
         next.frame = bounds
         next.autoresizingMask = [.width, .height]
         addSubview(next)
@@ -298,7 +312,8 @@ final class VillageSCNView: SCNView {
     var calm = false
     var power = PetPower.plugged
 
-    init(host: VillageHost, world: VillageWorld, keys: VillageKeys) {
+    // rehearsed는 이미 그려 본 마을인지다. 그러면 기다리지 않고 바로 그린다.
+    init(host: VillageHost, world: VillageWorld, keys: VillageKeys, rehearsed: Bool = false) {
         self.host = host
         self.world = world
         self.keys = keys
@@ -308,6 +323,7 @@ final class VillageSCNView: SCNView {
         autoenablesDefaultLighting = false
         antialiasingMode = VillageGear.current.samples
         host.onChange = { [weak self] in self?.stir() }
+        if rehearsed { begin(world); return }
         // 이 뷰와 같은 방식으로 화면 밖에서 먼저 그려 본다. 첫 장면에서도, 비가 오거나 사진을 찍을 때도 멈칫하지 않는다.
         let stage = VillageRehearsal.Stage(color: colorPixelFormat, depth: depthPixelFormat, stencil: stencilPixelFormat, samples: VillageGear.current.samples == .multisampling4X ? 4 : 2)
         nonisolated(unsafe) let extras = host.extras()
@@ -316,14 +332,17 @@ final class VillageSCNView: SCNView {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self, let world = self.world else { return }
-                    self.scene = world.scene
-                    self.pointOfView = world.camera
-                    self.delegate = world
-                    self.prepared = true
-                    self.stir()
+                    self.begin(world)
                 }
             }
         }
+    }
+    private func begin(_ world: VillageWorld) {
+        scene = world.scene
+        pointOfView = world.camera
+        delegate = world
+        prepared = true
+        stir()
     }
     required init?(coder: NSCoder) { nil }
 
@@ -380,6 +399,9 @@ final class VillageSCNView: SCNView {
     // 창 크기나 그리는 방식을 바꾼 직후의 느린 프레임은 세지 않는다.
     private var settledAt: CFTimeInterval = 0
     private var slow = 0
+    // 재생 중인데 한 장도 그리지 않은 채 지난 살피기의 수.
+    private var still = 0
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "dev.hidly.eolla", category: "village")
 
     // 창이 보이지 않으면 멈춘다. 멈추지 않으면 렌더 스레드가 다음 그림판을 기다리며 SceneKit 잠금을 쥔다(PetSCNView와 같다).
     override func viewDidMoveToWindow() {
@@ -460,7 +482,15 @@ final class VillageSCNView: SCNView {
             if now - lightAt > 120 { lightAt = now; livelyUntil = max(livelyUntil, now + 1.6) }
         }
         refresh()
-        // 한 장도 그리지 않았으면 화면이 꺼진 것이다. 느린 것과 다르다.
+        // 화면이 켜져 있는데 몇 초째 한 장도 그리지 않았으면 화면 갱신 신호가 끊긴 것이다. 뷰를 새로 만든다.
+        still = isPlaying && now > settledAt && rate.drawn == 0 && CGDisplayIsAsleep(CGMainDisplayID()) == 0 ? still + 1 : 0
+        if still >= 4 {
+            still = 0
+            Self.log.notice("village stopped drawing, making a new view")
+            (superview as? VillageFrame)?.renew()
+            return
+        }
+        // 한 장도 그리지 않았으면 느린 것과 다르다.
         guard isPlaying, now > settledAt, rate.frames > 0, VillageGear.level < VillageGear.all.count - 1 else { slow = 0; return }
         let wanted = 1 / Double(min(preferredFramesPerSecond, window?.screen?.maximumFramesPerSecond ?? 60))
         slow = rate.seconds / Double(rate.frames) > wanted * 1.34 ? slow + 1 : max(0, slow - 1)
