@@ -3,8 +3,9 @@ import WeatherKit
 
 struct HabitatStyle {
     static let ink = Color(red: 0.93, green: 0.93, blue: 0.92)
-    static let secondary = Color(red: 0.70, green: 0.71, blue: 0.71)
-    static let muted = Color(red: 0.63, green: 0.65, blue: 0.65)
+    // 마을이 비치는 판(PetPanel)에서도 작은 글자가 읽히게 정한 밝기다. 더 어둡게 하면 눈밭 위에서 4.5:1 밑으로 내려간다.
+    static let secondary = Color(red: 0.81, green: 0.82, blue: 0.82)
+    static let muted = Color(red: 0.75, green: 0.765, blue: 0.765)
     static let green = Color(red: 0.66, green: 0.76, blue: 0.65)
     static let paper = Color(red: 0.08, green: 0.09, blue: 0.10)
     static let gold = Color(red: 0.93, green: 0.76, blue: 0.39)
@@ -12,7 +13,7 @@ struct HabitatStyle {
     static let outline = Color(red: 0.20, green: 0.14, blue: 0.105)
     static let plate = Color(red: 0.07, green: 0.09, blue: 0.11)
     // 되돌리기 같은 초기화 동작에만 쓰는 붉은색.
-    static let danger = Color(red: 0.95, green: 0.42, blue: 0.40)
+    static let danger = Color(red: 1, green: 0.67, blue: 0.65)
     // 관리 창을 처음 열 때의 크기(제목 막대까지 더한 값). 마을이 한눈에 들어오는 16:9다(사용자 결정, 2026-12-27). 화면이 이보다 작으면 화면에 들어가는 만큼만 연다.
     static var opening: CGSize {
         let size = CGSize(width: 1280, height: 720)

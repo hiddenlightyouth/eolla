@@ -7,6 +7,8 @@ struct PetPanel<Content: View>: View {
     // 가장 큰 크기. 창이 작으면 둘레에 마을이 보일 만큼 남기고 줄인다.
     let limit: CGSize
     @ViewBuilder var content: Content
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
@@ -14,17 +16,33 @@ struct PetPanel<Content: View>: View {
             .frame(maxWidth: limit.width, maxHeight: limit.height)
             .clipShape(shape)
             .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.18), .white.opacity(0.07)], startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false) }
-            // 그림자는 판의 모양에만 준다. 내용에 주면 내용이 바뀔 때마다 다시 그린다.
-            .background { shape.fill(LinearGradient(colors: [Self.top, HabitatStyle.paper], startPoint: .top, endPoint: .bottom)).shadow(color: .black.opacity(0.34), radius: 28, y: 10) }
+            .background {
+                // 투명도 줄이기나 대비 증가를 켜면 비치지 않는 판이다.
+                if reduceTransparency || contrast == .increased { shape.fill(HabitatStyle.paper) } else { PetPanelGlass(shape: shape) }
+            }
             // 위는 제목 막대 아래부터 센다. 창의 끝에서 네 쪽 모두 44쯤 떨어진다.
             .padding(.horizontal, 44).padding(.top, 12).padding(.bottom, 44)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
     }
+}
 
-    // 판의 위쪽 색. 옅은 글자(HabitatStyle.muted)와 6.6:1이다.
-    private static var top: Color { Color(red: 0.115, green: 0.125, blue: 0.14) }
+// 판의 바탕. 뒤의 마을이 흐릿하게 비친다(사용자 요청, 2026-12-31). 흐리지 않으면 뒤의 이름표와 물건이 글자와 겹쳐 읽기 어렵다.
+// 짙은 막은 가장 밝은 풍경(눈밭, 낮의 하늘)에서도 카드 위의 옅은 글자(HabitatStyle.muted)가 4.5:1을 넘게 맞췄다(docs/accessibility.md의 대비 8번). 더 옅게 하려면 글자색도 같이 밝힌다.
+private struct PetPanelGlass: View {
+    let shape: RoundedRectangle
+
+    var body: some View {
+        ZStack {
+            if #available(macOS 26.0, *) {
+                Color.clear.glassEffect(.clear, in: shape)
+            } else {
+                shape.fill(.ultraThinMaterial)
+            }
+            shape.fill(HabitatStyle.paper.opacity(0.6))
+        }
+    }
 }
 
 // 판 뒤의 마을을 가라앉히는 막. 판 바깥을 누르면 닫는다. 화면 읽기와 키보드에는 X와 Esc가 있으므로 이 막은 잡히지 않게 한다.
