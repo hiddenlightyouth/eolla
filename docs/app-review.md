@@ -97,7 +97,7 @@ We also made anonymous usage statistics opt-in. Nothing is collected until the u
 7. 위치 권한 문구(`NSLocationUsageDescription`, `NSLocationWhenInUseUsageDescription`)가 한국어, 영어, 일본어, 중국어 간체로 있다. 알림과 위치 권한은 펫이 생긴 뒤에 묻는다.
 8. 암호화 신고 `ITSAppUsesNonExemptEncryption`이 NO다(HTTPS만 쓴다).
 9. 첫 실행에는 보통 앱처럼 온보딩 창이 뜨고, 메뉴 막대 메뉴에 종료(Cmd+Q)가 있다.
-10. 키 입력은 횟수만 센다(`PetWork`). 권한을 묻지 않으므로 키로거로 보일 일은 없지만 심사 메모에 적는다. 펫이 화면에 없어 노트북이 나올 수 없는 동안(알, 부화 중, 숨김)에는 세지 않는다(2.5.14, EOLLA-249). 메뉴 막대의 켜짐 표시는 1.0이 없이 통과해 뺐다(EOLLA-252). 새 측정을 더할 때도 화면에 표시가 없는 동안은 읽지 않는다.
+10. 키 입력은 횟수만 센다(`PetWork`). 권한을 묻지 않으므로 키로거로 보일 일은 없지만 심사 메모에 적는다. 펫이 화면에 없어 노트북이 나올 수 없는 동안(알, 부화 중, 숨김)에는 세지 않는다(2.5.14, EOLLA-249). 튜토리얼에서 켜 보기 전에 치는 키는 이 앱의 창에 누른 것만 센다(EOLLA-408). 메뉴 막대의 켜짐 표시는 1.0이 없이 통과해 뺐다(EOLLA-252). 새 측정을 더할 때도 화면에 표시가 없는 동안은 읽지 않는다.
 11. 앱 화면에 다른 플랫폼(Windows 등), 베타, TestFlight, "곧 나옴" 같은 말이 없다(2.3.10, 2.1). 번역이 빠진 문구는 화면에 쓰이지 않는 것뿐이다(2026-11-18 점검).
 12. 마우스 위치는 전역 이벤트 감시(`NSEvent.addGlobalMonitorForEvents`, 마우스 이동과 끌기만)로 읽는다. 손쉬운 사용이나 입력 모니터링 권한이 필요 없다. 배터리는 IOKit 전원 정보(`IOPSCopyPowerSourcesInfo`), 발열은 `ProcessInfo.thermalState`로 읽는다. 둘 다 공개 API이고 권한이 없다.
 13. `PrivacyInfo.xcprivacy`에 구입 내역(PurchaseHistory)이 남아 있다. 1.0과 1.1.0은 구입이 없어 실제로 보내지 않지만 구입 버전에서 다시 쓰고, 신고를 넉넉히 하는 것은 반려 사유가 아니다. App Store Connect 라벨과 같게 둔다.

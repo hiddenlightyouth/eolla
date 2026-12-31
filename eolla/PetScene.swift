@@ -5650,6 +5650,8 @@ struct PetSceneView: NSViewRepresentable {
     var silhouette = false
     // 함께 일하는 모습(PetWork). nil이면 책상이 없다.
     var work: PetWork? = nil
+    // 책상 앞에서 볼 키 횟수. nil이면 시스템 전체의 횟수(TypingCounter)를 읽는다. 튜토리얼은 이 앱에 누른 키만 센다.
+    var keyCounter: (() -> UInt32)? = nil
     // 쓰다듬는 중
     var petting = false
     // 화면에 펫을 맞춘다(메뉴 막대 무대). 화면의 가로 대 세로 비율과, 펫이 차지할 높이 비율이다.
@@ -5708,6 +5710,7 @@ struct PetSceneView: NSViewRepresentable {
         view.autoenablesDefaultLighting = false
         context.coordinator.displayOnly = displayOnly
         context.coordinator.silhouette = silhouette
+        if let keyCounter { context.coordinator.keyCounter = keyCounter }
         // 도감과 상점의 작은 칸은 여럿이 한꺼번에 움직이므로 초당 30장으로 그린다. 프레임마다 메인 스레드에서 자세를 계산하기 때문이다.
         context.coordinator.frameRateLimit = interaction == nil ? (displayOnly && !crisp ? 30 : 60) : nil
         if let interaction {
