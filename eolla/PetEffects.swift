@@ -53,10 +53,6 @@ final class PetEffects {
         owned[key] = mine
         return mine.clone()
     }
-    // 비와 눈을 처음 뿌린 가운데. 펫이 돌아서거나 자세가 바뀌면 recenterWeather가 이 기준에서 옮긴다.
-    private var weatherCenter: CGFloat = 0
-    private var weatherFloor: CGFloat = 0
-    private var weatherFall: CGFloat = 1
 
     init() {
         root.categoryBitMask = Self.effectMask
@@ -75,11 +71,11 @@ final class PetEffects {
         }
     }
 
-    func clear(preservingWeather: Bool = false) {
-        for node in root.childNodes where !preservingWeather || node.name != "weather" { node.removeFromParentNode() }
+    func clear() {
+        for node in root.childNodes { node.removeFromParentNode() }
     }
 
-    // 한 번 나왔다 사라지는 효과(반짝임 터짐, 하트, 거품)만 지운다. 이름 붙은 묶음(날씨, 알 둘레 깜빡임, 생각 풍선)은 계속되는 상태라 남긴다.
+    // 한 번 나왔다 사라지는 효과(반짝임 터짐, 하트, 거품)만 지운다. 이름 붙은 묶음(알 둘레 깜빡임, 생각 풍선)은 계속되는 상태라 남긴다.
     // 장면을 멈출 때 부른다. 관리 창이 뒤로 가는 순간 퍼지던 반짝임이 공중에 굳어 남았다(EOLLA-275).
     func clearBursts() {
         for node in root.childNodes where node.name == nil { node.removeFromParentNode() }
@@ -130,84 +126,6 @@ final class PetEffects {
 
     func stopTwinkle() {
         root.childNode(withName: "twinkle", recursively: false)?.removeFromParentNode()
-    }
-
-    enum Weather { case rain, snow }
-
-    // 펫 둘레에 비나 눈이 계속 내린다. 다른 날씨를 부르거나 stopWeather 전까지 이어진다.
-    // 방울마다 위치와 빠르기가 달라서 같은 모양이 반복돼 보이지 않는다. 바닥(floor)에 닿으면 사라지고 다시 위에서 떨어진다.
-    func weather(_ kind: Weather, centerX: CGFloat, floor: CGFloat, top: CGFloat, halfWidth: CGFloat, z: CGFloat) {
-        stopWeather()
-        weatherCenter = centerX
-        weatherFloor = floor
-        weatherFall = top - floor
-        let holder = SCNNode()
-        holder.name = "weather"
-        holder.categoryBitMask = Self.effectMask
-        root.addChildNode(holder)
-        // 밝은 바탕화면과 어두운 바탕화면 모두에서 보이도록 빗방울은 진한 하늘색, 눈송이는 흰 칸에 연한 파란 테두리를 둔다.
-        func flat(_ color: NSColor) -> SCNMaterial {
-            let material = SCNMaterial()
-            material.lightingModel = .constant
-            material.diffuse.contents = color
-            material.readsFromDepthBuffer = false
-            material.writesToDepthBuffer = false
-            return material
-        }
-        let pieces: [(CGFloat, CGFloat, SCNMaterial)] = kind == .rain
-            ? [(0.3, 1.5, flat(NSColor(srgbRed: 0.36, green: 0.63, blue: 0.96, alpha: 1)))]
-            : [(1.1, 1.1, flat(NSColor(srgbRed: 0.68, green: 0.79, blue: 0.95, alpha: 1))), (0.72, 0.72, flat(NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)))]
-        let count = kind == .rain ? 18 : 12
-        for index in 0..<count {
-            let drop = SCNNode()
-            drop.categoryBitMask = Self.effectMask
-            for (order, (width, height, material)) in pieces.enumerated() {
-                let box = SCNBox(width: width, height: height, length: 0.1, chamferRadius: 0)
-                box.materials = [material]
-                let piece = SCNNode(geometry: box)
-                piece.categoryBitMask = Self.effectMask
-                piece.renderingOrder = 90 + order
-                drop.addChildNode(piece)
-            }
-            // 칸을 고르게 나눈 뒤 조금씩 흔들어 한쪽에 몰리지 않게 한다.
-            let height = top - floor
-            // 빗방울은 떨어지며 왼쪽으로 기운다. 기우는 거리의 절반만큼 오른쪽에서 시작해 펫 높이에서 가운데가 되게 한다(왼쪽으로 치우쳐 보였다, 2026-11-14).
-            let slant = kind == .rain ? height * 0.06 : 0
-            let x = centerX - halfWidth + (2 * halfWidth) * (CGFloat(index) + CGFloat.random(in: 0.2...0.8)) / CGFloat(count) + slant / 2
-            let fall: SCNAction
-            if kind == .rain {
-                let duration = Double.random(in: 0.45...0.7)
-                fall = .sequence([.move(to: SCNVector3(x, top, z), duration: 0), .unhide(), .moveBy(x: -slant, y: -height, z: 0, duration: duration), .hide(), .wait(duration: 0.2, withRange: 0.3)])
-                drop.eulerAngles.z = 0.06
-            } else {
-                let duration = Double.random(in: 2.6...3.6)
-                let sway = SCNAction.sequence([.moveBy(x: 0.6, y: 0, z: 0, duration: duration / 4), .moveBy(x: -0.6, y: 0, z: 0, duration: duration / 4)])
-                sway.timingMode = .easeInEaseOut
-                fall = .sequence([.move(to: SCNVector3(x, top, z), duration: 0), .unhide(),
-                                  .group([.moveBy(x: 0, y: -height, z: 0, duration: duration), .repeat(sway, count: 2), .rotateBy(x: 0, y: 0, z: 1.6, duration: duration)]),
-                                  .hide(), .wait(duration: 0.3, withRange: 0.4)])
-            }
-            drop.isHidden = true
-            holder.addChildNode(drop)
-            drop.runAction(.sequence([.wait(duration: Double(index) / Double(count) * (kind == .rain ? 0.6 : 3)), .repeatForever(fall)]))
-        }
-    }
-
-    // 펫이 돌아서거나 자세가 바뀌어 몸의 가운데가 옮겨 가면 비와 눈도 따라 옮긴다.
-    func recenterWeather(_ centerX: CGFloat) {
-        root.childNode(withName: "weather", recursively: false)?.position.x = centerX - weatherCenter
-    }
-
-    // 펫이 의자에 앉아 높아진 만큼 위로 늘인다. 비와 눈은 머리 위에서 내려 그대로 바닥에서 사라진다.
-    func raiseWeather(_ height: CGFloat) {
-        guard let weather = root.childNode(withName: "weather", recursively: false) else { return }
-        let stretch = 1 + height / weatherFall
-        weather.scale.y = stretch
-        weather.position.y = weatherFloor * (1 - stretch)
-    }
-
-    func stopWeather() {
-        root.childNode(withName: "weather", recursively: false)?.removeFromParentNode()
     }
 
     // 쓰다듬을 때 머리 위로 떠오르는 블록 하트. 작게 나타나 커지며 살짝 흔들리며 올라가고, 위에서 쏙 작아지며 사라진다.

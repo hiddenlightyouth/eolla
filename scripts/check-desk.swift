@@ -3,7 +3,7 @@ import SceneKit
 
 // 키보드에 반응하기 책상 검사(EOLLA-355). 실행 방법은 docs/pet-development.md "그림 도구" 절의 검사와 같다. 창을 띄우지 않는다.
 // 1. 앉은 몸 모두: 책상 자리와 높이, 눈 가림, 손이 닿는 거리, 든 손의 모양, 장식품 자리. 2. 치는 움직임. 3. 들기, 먹이, 성장, 잠, 끄기 도중에 책상과 팔이 남지 않는지.
-// 4. 의자: 책상을 접으면 바닥으로 내려오는지, 모자와 하트가 창 위로 잘리지 않는지, 비가 바닥까지 내리는지. 5. 돌아앉는 중에 책상을 켜거나 접거나 기분이 바뀌어도 꼬리가 그대로인지. 6. 책상을 펴는 동안에도 창 안에 있는지.
+// 4. 의자: 책상을 접으면 바닥으로 내려오는지, 모자와 하트가 창 위로 잘리지 않는지, 책상을 펴면 비가 멎는지. 5. 돌아앉는 중에 책상을 켜거나 접거나 기분이 바뀌어도 꼬리가 그대로인지. 6. 책상을 펴는 동안에도 창 안에 있는지.
 @main
 struct DeskCheck {
     static func main() {
@@ -463,7 +463,6 @@ struct DeskCheck {
         }
         // 책상을 접는 0.5초가 지난 뒤부터 본다.
         run(0.6, live.map(\.r))
-        var rain = live.map { _ in Float.infinity }
         for _ in 0..<12 {
             run(0.1, live.map(\.r))
             for (i, pet) in live.enumerated() {
@@ -475,10 +474,10 @@ struct DeskCheck {
                     precondition(abs(bowl - floor[i]) < 2, "\(what) 그릇 높이 \(bowl - floor[i])")
                 }
                 if item.name == "쓰다듬기" { precondition(span(root, -1).high < top(pet.model), "\(what) 하트가 창 위로 잘림") }
-                if item.name == "비", let drops = find("weather", in: root) { rain[i] = min(rain[i], span(drops, -1).low) }
             }
         }
-        for i in live.indices where cases[live[i].at].name == "비" { precondition(rain[i] < floor[i] + 2, "\(live[i].model) 비가 바닥까지 내림 \(rain[i] - floor[i])") }
+        // 책상을 펴면 비와 눈이 멎는다(EOLLA-407).
+        for pet in live where cases[pet.at].name == "비" { precondition(find("weather", in: pet.c.scene.rootNode)?.childNodes.allSatisfy(\.isHidden) == true, "\(pet.model) 책상 앞에서 비가 멎음") }
     }
 
     // 바탕화면 창의 위 끝
