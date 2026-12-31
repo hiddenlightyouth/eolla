@@ -568,6 +568,16 @@ final class PetSceneController {
     }
     let effects = PetEffects()
     private var shownWeather: PetWeather?
+    // 비와 눈(PetWeatherFX). 그친 뒤에도 남은 방울과 쌓인 눈이 없어질 때까지 둔다(stepWeather).
+    private var weatherFX: PetWeatherFX?
+    // 비와 눈의 조각이 움직이고 있는지. 바뀔 때만 그리는 횟수를 다시 정한다.
+    private var weatherMoving = false
+    // 비나 눈을 털기 시작한 시각과 다른 일(쓰다듬기, 들림, 걷기, 먹이, 책상)로 끊긴 시각, 다음에 털 때, 털기 전 자세(stepShake).
+    private var shakeAt: CFTimeInterval?
+    private var shakeCut: CFTimeInterval?
+    private var nextShake: CFTimeInterval = 0
+    private var unshaken: [(node: SCNNode, angles: SCNVector3, scale: SCNVector3)] = []
+    private var thudAt: CFTimeInterval = -10
     var frameRateLimit: Int?
     var displayOnly = false
     private var fitted: (model: String, aspect: CGFloat, fill: CGFloat)?
@@ -1017,10 +1027,10 @@ final class PetSceneController {
         let lively = liveMood == .held || liveMood == .happy || liveWalking != 0 || mealID != nil || livePetting || quirk != nil
             || lean != .zero || boosted || spinLively
         // 잠깐 최대로 그리는 동안(boost)은 잠의 낮은 박자보다 앞선다. 전에는 자다 뒤척일 때 boost를 불러도 15장 그대로였다(EOLLA-207).
-        let resting = ((liveMood == .asleep || liveMood == .sleepy) && mealID == nil && !livePetting && shownWeather == nil || still) && !boosted && !spinLively
+        let resting = ((liveMood == .asleep || liveMood == .sleepy) && mealID == nil && !livePetting && !weatherMoving || still) && !boosted && !spinLively
         // 책상 앞에서 손을 내려놓고 있으면 15장만 그린다. 하루 대부분이 이 상태다.
         // 전원에서는 고개를 옮기는 동안만 평소(30장)대로 그린다. 15장에서는 고개가 끊겨 보였고, 내내 30장이면 일이 1.7배로 늘었다(2026-12-23 측정).
-        let waiting = desk != nil && !deskActive && !lively && shownWeather == nil && (power != .plugged || liveWork == .dozing || !deskGazing)
+        let waiting = desk != nil && !deskActive && !lively && !weatherMoving && (power != .plugged || liveWork == .dozing || !deskGazing)
         // 30장으로 낮추는 것은 하루 종일 떠 있는 바탕화면 펫(roams)만이다. 관리 창 무대와 첫 만남 알은 가까이 크게 보여 평소에도 60장이다.
         // 크게 움직여도 60장까지만 그린다. 들고 끌 때만 화면 최대(ProMotion 120)로 그려 커서를 바로 따라오게 한다.
         // 배터리와 저전력 모드(발열 포함)에서는 바탕화면 펫을 덜 그린다(power, PetStore.updateRendering).
@@ -1430,7 +1440,7 @@ final class PetSceneController {
             if sitPosing { turnOver() }
             else if mealGlance == nil, let head = parts["head"], !head.hasActions { head.eulerAngles.z = -head.eulerAngles.z }
             turn.scale = SCNVector3(mirrorSide, 1, 1)
-            recenterWeather()
+            fitWeather()
         }
     }
 
@@ -1537,6 +1547,7 @@ final class PetSceneController {
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
         defer { SCNTransaction.commit() }
+        undoShake()
         untuckTail()
         let t = CGFloat(now - started)
         let held = liveMood == .held
@@ -1609,7 +1620,11 @@ final class PetSceneController {
         squash *= plopSquash(now)
         if let touchdown {
             let landing = CGFloat(now - touchdown.at) / 0.22
-            if landing > 0, landing < 1 { squash = min(squash, 1 - sin(landing * .pi) * touchdown.depth) }
+            if landing > 0, landing < 1 {
+                squash = min(squash, 1 - sin(landing * .pi) * touchdown.depth)
+                // 바닥에 닿을 때 쌓인 눈이 툭 떨어진다.
+                if now - thudAt > 1 { thudAt = now; weatherFX?.thud(at: now) }
+            }
         }
         // 진자처럼 좌우로 흔들리는 움직임은 넣었다가 부자연스럽다는 사용자 의견으로 뺐다. 들면 그 자리에서 들려 올라가기만 한다.
         let settleSwap = exp(-dt / 0.09)
@@ -1657,8 +1672,10 @@ final class PetSceneController {
             stepRest(now, dt: dt, puff: 1)
             stepSeat(now, dt: dt)
             placeShadow(height: CGFloat(bounce.position.y), hidden: false, faint: false, dt: dt)
+            stepShake(now)
             stepSway(dt: dt)
             keepHatInside()
+            stepWeather(now)
             return
         }
 
@@ -1870,7 +1887,8 @@ final class PetSceneController {
         stepTears(now, walking: walkModel)
         // 발을 짚은 뒤에 방향을 바꾼다. 첫 프레임부터 빠르게 돌아서면 발이 미끄러져 보인다.
         // 손으로 돌려 본 동안은 스스로 둘러보며 몸을 돌리지 않는다. 끄는 손과 다른 쪽으로 돌면 손에 붙어 있지 않은 것처럼 보였다(EOLLA-291).
-        stepTurn(to: wantYaw, dt: dt, weight: turnWeight)
+        // 비나 눈을 터는 동안에도 돌리지 않는다. 두 동작이 겹쳐 보였다(EOLLA-407).
+        stepTurn(to: shakeAt == nil ? wantYaw : yaw, dt: dt, weight: turnWeight)
         if boostUntil > 0, now > boostUntil { boostUntil = 0; refreshFrameRate() }
         let follow = min(1, dt * 5)
         leanNow = CGPoint(x: leanNow.x + (lean.x - leanNow.x) * follow, y: leanNow.y + (lean.y - leanNow.y) * follow)
@@ -1904,9 +1922,11 @@ final class PetSceneController {
         height += CGFloat(bounce.position.y)
         stepSeat(now, dt: dt)
         placeShadow(height: max(0, height), hidden: false, faint: held, dt: dt)
+        stepShake(now)
         // 몸과 고개를 모두 옮긴 뒤에 치장의 흔들리는 마디를 따라오게 한다.
         stepSway(dt: dt)
         keepHatInside()
+        stepWeather(now)
     }
 
     // 머리에 쓴 아이템이 바탕화면 창 위로 나가면 나간 만큼 몸을 낮춘다. 폴짝 뛰거나 들릴 때 산타 모자 끝이 잘렸다(EOLLA-397).
@@ -2549,6 +2569,7 @@ final class PetSceneController {
         noteHead()
         if petting != livePetting {
             livePetting = petting
+            if petting { weatherFX?.rub(at: CACurrentMediaTime()) } else { weatherFX?.stopFling() }
             // 앉은 몸은 쓰다듬는 자세를 sitPose가 세기로 옮기므로 하던 버릇만 거둔다. 알, 먹이 연출, 움직임 줄이기에서는 전처럼 기분 동작을 다시 건다.
             // 전에는 늘 기분 동작을 다시 걸어 숨쉬기가 처음부터 다시 시작하고 하던 버릇과 하품이 한 프레임에 끊겼다(EOLLA-304).
             if driving, key != "egg", mealID == nil { pettingChanged(petting) } else { previousMood = nil }
@@ -2586,7 +2607,11 @@ final class PetSceneController {
         // 자세를 바꾸기 전에 책상을 분리해 들린 몸을 따라 올라오지 않게 한다.
         if mood == .held, liveMood != .held { dropDesk(animated: !reduced) }
         // 푹 자다 깨면 기지개를 한 번 켠다. 잠 모델에서 앉은 모델로 바로 바뀌어 깨는 순간이 없었다.
-        if liveMood == .asleep, mood != .asleep, mood != .held, mood.roams { wokeAt = CACurrentMediaTime() }
+        if liveMood == .asleep, mood != .asleep, mood != .held, mood.roams {
+            wokeAt = CACurrentMediaTime()
+            // 자는 동안 쌓인 눈이나 맞은 비는 기지개를 켠 뒤에 턴다.
+            nextShake = wokeAt + 1.3
+        }
         mealWake = liveMood == .asleep || liveMood == .sleepy ? liveMood : nil
         liveMood = mood
         if walking != 0 {
@@ -2697,6 +2722,7 @@ final class PetSceneController {
     func dress(_ list: [PetWornOutfit]) {
         guard list != outfits else { return }
         outfits = list
+        wornKey = list.map { "/\($0.item)-\($0.size.rawValue)" }.joined()
         dressHead()
         // 몸통 아이템을 입거나 벗어 앞으로 나온 정도가 달라지면 책상을 다시 맞춘다.
         if let desk, let plan = deskPlan(), plan != desk.plan {
@@ -3128,26 +3154,159 @@ final class PetSceneController {
         return (lo, hi)
     }
 
+    // MARK: 비와 눈 (EOLLA-407)
     // 날씨는 기분 및 자세와 별개로 유지해 들기와 먹기에도 끊기지 않는다.
     func updateWeather(_ weather: PetWeather?, reduced: Bool) {
         let next: PetWeather? = reduced ? nil : (weather == .rain || weather == .snow ? weather : nil)
+        // 움직임 줄이기에서는 프레임 구동이 없어 녹일 수 없으므로 바로 치운다.
+        if reduced, weatherFX != nil { clearWeather() }
         guard shownWeather != next else { return }
         shownWeather = next
-        defer { refreshFrameRate() }
-        guard let next else { effects.stopWeather(); return }
-        // 범위는 꼬리를 뺀 머리와 몸으로 잡는다. 꼬리가 한쪽으로 길게 뻗으면 비가 그쪽으로 치우쳤다.
-        let bounds = worldBounds(excludingTail: true), seated = turn.position.y
-        effects.weather(next == .rain ? .rain : .snow,
-                        centerX: (bounds.minX + bounds.maxX) / 2, floor: bounds.minY - seated,
-                        top: bounds.maxY - seated + 6, halfWidth: (bounds.maxX - bounds.minX) / 2 + 4, z: bounds.maxZ + 2)
-        effects.raiseWeather(seated)
+        weatherFX?.falling = false
+        guard let next else { return }
+        if weatherFX?.rain == (next == .rain) {
+            weatherFX?.falling = true
+        } else {
+            // 눈에서 비로 바뀌면 쌓인 눈은 이어받아 녹인다.
+            let made = PetWeatherFX(rain: next == .rain, snow: weatherFX?.snow ?? 0)
+            weatherFX?.clear()
+            weatherFX = made
+            made.hushed = liveWork != nil
+            scene.rootNode.addChildNode(made.root)
+            fitWeather()
+        }
+        nextShake = CACurrentMediaTime() + .random(in: Self.shakeGap)
+        weatherMoving = true
+        refreshFrameRate()
     }
 
-    // 자세가 바뀌거나 돌아선 뒤 비와 눈을 몸 가운데로 다시 맞춘다.
-    private func recenterWeather() {
-        guard shownWeather != nil else { return }
-        let bounds = worldBounds(excludingTail: true)
-        effects.recenterWeather((bounds.minX + bounds.maxX) / 2)
+    private func clearWeather() {
+        undoShake()
+        weatherFX?.clear()
+        weatherFX = nil
+        shakeAt = nil
+        shakeCut = nil
+        weatherMoving = false
+        refreshFrameRate()
+    }
+
+    // 자세가 바뀌거나 돌아선 뒤 비와 눈이 닿는 바닥을 다시 맞춘다. 의자에 앉은 높이는 뺀다.
+    private func fitWeather() {
+        guard let weatherFX else { return }
+        weatherFX.floor = Float(worldBounds(excludingTail: true).minY - turn.position.y)
+    }
+
+    private func stepWeather(_ now: CFTimeInterval) {
+        guard let weatherFX else { return }
+        // 책상 앞에서는 맞지 않으므로 털 때를 접은 뒤부터 다시 센다.
+        if weatherFX.hushed, liveWork == nil { nextShake = now + .random(in: Self.shakeGap) }
+        weatherFX.hushed = liveWork != nil
+        weatherFX.step(now, key: key + wornKey, parts: parts, cells: weatherRoof()) { self.snowBed() }
+        if weatherFX.finished { clearWeather() }
+        else if weatherFX.moving != weatherMoving { weatherMoving = weatherFX.moving; refreshFrameRate() }
+    }
+
+    // 입은 아이템들. 모자를 쓰고 벗으면 비가 튀는 자리와 눈이 쌓이는 자리를 다시 잰다.
+    private var wornKey = ""
+    private func hats() -> [(outfit: PetOutfit, scale: Float)] {
+        outfits.compactMap { worn in
+            guard let outfit = PetOutfits.find(worn.item), outfit.part == "head", outfit.shape.hasSuffix("hat") else { return nil }
+            return (outfit, worn.size.scale)
+        }
+    }
+
+    // 비와 눈이 닿는 윗면(부위 좌표). 쓴 모자까지 넣어 모자를 뚫고 내리지 않게 한다. 자세나 아이템이 바뀔 때만 다시 잰다.
+    private var roof: (key: String, worn: String, cells: [String: [SIMD3<Float>]]) = ("", "", [:])
+    private func weatherRoof() -> [String: [SIMD3<Float>]] {
+        if roof.key == key, roof.worn == wornKey { return roof.cells }
+        var out = topCells()
+        if let pose = Self.model(key), let base = Self.model(Self.baseID(key)) {
+            for (hat, scale) in hats() { out["head", default: []] += PetOutfits.tops(hat, base: PetOutfits.fitsPose(hat, pose: pose) ? pose : base, scale: scale) }
+        }
+        roof = (key, wornKey, out)
+        return out
+    }
+
+    // 부위마다 가로와 앞뒤 한 칸에서 가장 높은 블록의 윗면 가운데(부위 좌표).
+    private func topCells() -> [String: [SIMD3<Float>]] {
+        guard let model = Self.model(key) else { return [:] }
+        var best: [String: [SIMD2<Int>: SIMD3<Float>]] = [:]
+        for c in model.cells where !Self.headDecorations.contains(c.part) && c.s[0] >= 0.5 && c.s[2] >= 0.5 {
+            let pivot = model.pivots[c.part] ?? [0, 0, 0]
+            let spot = SIMD2(Int(c.p[0].rounded(.down)), Int(c.p[2].rounded(.down))), y = c.p[1] + c.s[1] / 2 - pivot[1]
+            if y > best[c.part, default: [:]][spot]?.y ?? -99 { best[c.part, default: [:]][spot] = SIMD3(c.p[0] - pivot[0], y, c.p[2] - pivot[2]) }
+        }
+        return best.mapValues { Array($0.values) }
+    }
+
+    // 눈이 쌓이는 자리. 쉬는 자세에서 위가 트인 윗면만이라 머리에 가린 몸통에는 쌓이지 않는다.
+    // 모자를 쓰면 머리와 모자에는 쌓이지 않는다(사용자 결정, 2026-12-31).
+    private func snowBed() -> [String: [SIMD3<Float>]] {
+        guard let model = Self.model(key) else { return [:] }
+        var over: [SIMD2<Int>: Float] = [:]
+        func span(_ c: Float, _ size: Float) -> ClosedRange<Int> {
+            let half = max(0, size - 1) / 2
+            return Int((c - half).rounded(.down))...Int((c + half).rounded(.down))
+        }
+        for c in model.cells where !["buddy", "eyesClosed", "eyesDroop", "crack", "crack2", "peek", "badge"].contains(c.part) {
+            let y = c.p[1] + c.s[1] / 2
+            for x in span(c.p[0], c.s[0]) { for z in span(c.p[2], c.s[2]) { over[SIMD2(x, z)] = max(over[SIMD2(x, z)] ?? -99, y) } }
+        }
+        var bed = topCells()
+        for (part, list) in bed {
+            let pivot = model.pivots[part] ?? [0, 0, 0]
+            bed[part] = list.filter { p in
+                p.y + pivot[1] >= (over[SIMD2(Int((p.x + pivot[0]).rounded(.down)), Int((p.z + pivot[2]).rounded(.down)))] ?? -99) - 0.2
+            }
+        }
+        if !hats().isEmpty { bed["head"] = nil }
+        return bed
+    }
+
+    // 비나 눈을 온몸으로 터는 간격(초). 자주 하면 하루 종일 떠 있는 펫이 거슬린다.
+    private static let shakeGap = 600.0...900.0
+
+    // 온몸 털기. 머리가 먼저 돌고 몸과 꼬리가 늦게 따라온다(1.35초). 다른 자세를 모두 맞춘 뒤에 더하고, 다음 프레임 첫머리에 되돌린다(undoShake).
+    // 앉아 쉴 때만 한다. 다른 일이 끼어들면 0.15초에 걸쳐 거둔다.
+    private func stepShake(_ now: CFTimeInterval) {
+        guard let weatherFX else { return }
+        let wet = liveMood == .snowy || liveMood == .rainy
+        let calm = wet && key != "egg" && !keyIsWalk && liveWork == nil && seated(now)
+        guard let at = shakeAt else {
+            // 털 눈이 없으면(막 내리기 시작했거나 쓰다듬어 떨어졌으면) 쌓일 때까지 기다린다.
+            guard calm, now >= nextShake, yawnAt + 1.6 < now, weatherFX.rain || weatherFX.snow > 0.3 else { return }
+            shakeAt = now
+            nextShake = now + .random(in: Self.shakeGap)
+            weatherFX.shake(at: now)
+            boost(1.5)
+            return
+        }
+        if shakeCut == nil, !calm { shakeCut = now; weatherFX.stopFling() }
+        let t = CGFloat(now - at), left = 1 - Self.smoothstep(CGFloat(now - (shakeCut ?? now)) / 0.15)
+        guard t < 1.35, left > 0 else {
+            shakeAt = nil
+            shakeCut = nil
+            return
+        }
+        let w = Self.envelope(t, rise: 0.16, hold: 0.65, fall: 0.3) * left, beat = t * 34
+        func bend(_ node: SCNNode?, y: CGFloat = 0, z: CGFloat = 0, tall: CGFloat = 1, wide: CGFloat = 1) {
+            guard let node else { return }
+            let angles = node.eulerAngles, scale = node.scale
+            unshaken.append((node, angles, scale))
+            if y != 0 || z != 0 { node.eulerAngles = SCNVector3(angles.x, angles.y + y, angles.z + z) }
+            if tall != 1 { node.scale = SCNVector3(scale.x * wide, scale.y * tall, scale.z * wide) }
+        }
+        bend(body, y: sin(beat - 0.7) * 0.17 * w, z: sin(beat - 0.7) * 0.07 * w)
+        bend(parts["head"], z: sin(beat) * 0.2 * w)
+        // 돌아앉는 동안 앱이 꼬리를 몸 뒤로 넘기고 있으면 그만큼 덜 흔든다. 그대로 더하면 꼬리가 튄다.
+        bend(parts["tail"], y: sin(beat - 1.5) * 0.35 * w * (1 - tuck))
+        bend(bounce, tall: 1 - 0.05 * w, wide: 1 + 0.025 * w)
+        if w > 0.25 { parts["eyesClosed"]?.isHidden = false }
+    }
+
+    private func undoShake() {
+        for (node, angles, scale) in unshaken { node.eulerAngles = angles; node.scale = scale }
+        unshaken.removeAll(keepingCapacity: true)
     }
 
     // 자세 모델이 바뀌는 순간(앉기, 걷기, 잠, 들림) 머리가 한 프레임에 2에서 9칸 튀었다(2026-11-16 측정).
@@ -3227,7 +3386,7 @@ final class PetSceneController {
             body.scale = SCNVector3(1, 1, 1)
         }
         glow.light?.removeAnimation(forKey: "glow")
-        effects.clear(preservingWeather: true)
+        effects.clear()
     }
 
     // MARK: 자세 이어 주기
@@ -3694,7 +3853,7 @@ final class PetSceneController {
         fitted = nil
         // 멈춘 장면은 presentation이 갱신되지 않아 머리 자리가 마지막으로 그린 때의 값이다. 그 값으로 맞추면 높이가 틀어지므로(EOLLA-261) 이어 주지 않는다.
         let headBefore = !sit && driving && !scene.isPaused && !arriving && !switching && id != key ? headTarget() : nil
-        effects.clear(preservingWeather: true)
+        effects.clear()
         shownThought = nil
         // 장면이 멈춰 있으면(관리 창이 뒤에 있거나 가려짐) 오므라드는 동작이 진행되지 않아 앞 모델이 새 모델과 겹친 채 남는다(EOLLA-30). 그때는 바로 지운다.
         if (arriving || switching) && !scene.isPaused {
@@ -3945,8 +4104,8 @@ final class PetSceneController {
         // 떨어진 꼬리는 새 모델에서도 바로 숨긴다. 다음 프레임까지 기다리면 꼬리가 잠깐 나타났다 사라진다.
         applyTail(CACurrentMediaTime())
         frame(scale: Self.viewScale(id), height: Self.viewHeight(id), animated: arriving || growing)
-        // 자세(앉기, 걷기, 잠)가 바뀌면 몸 가운데도 바뀌므로 비와 눈을 다시 맞춘다.
-        recenterWeather()
+        // 자세(앉기, 걷기, 잠)가 바뀌면 비와 눈이 닿는 바닥을 다시 맞춘다.
+        fitWeather()
     }
 
     // MARK: 쉬는 몸 (EOLLA-304)
@@ -4211,7 +4370,13 @@ final class PetSceneController {
         Self.place(bounce, at: SCNVector3(0, hop.height + shuffle, 0))
     }
 
-    // 눈 오는 날의 폴짝. 눈이 오기 시작하면 신나서 두 번 뛰고(animate), 그 뒤로는 4에서 24초마다 한 번 뛴다.
+    // 가만히 앉아 있는지. 걷거나 쓰다듬거나 다른 동작을 하는 동안은 폴짝도 털기도 하지 않는다.
+    private func seated(_ now: CFTimeInterval) -> Bool {
+        !keyIsSleep && mealID == nil && !livePetting && desk == nil && quirk == nil && plop == nil && morphTracks.isEmpty
+            && stretchAt == nil && now - hopAt > (hopBig ? 0.75 : 0.4)
+    }
+
+    // 눈 오는 날의 폴짝. 눈이 오기 시작하면 신나서 두 번 뛰고(animate), 그 뒤로는 3에서 5분마다 한 번 뛴다(EOLLA-407).
     // 걷거나 쓰다듬거나 다른 동작을 하는 동안 때가 되면 조금 미뤘다가 뛴다.
     private func stepSnow(_ now: CFTimeInterval, sitting: Bool) {
         guard liveMood == .snowy else {
@@ -4220,10 +4385,7 @@ final class PetSceneController {
             return
         }
         guard let next = snowHops.first, now >= next else { return }
-        let landed = now - hopAt > (hopBig ? 0.75 : 0.4)
-        let free = sitting && !keyIsSleep && mealID == nil && !livePetting && desk == nil && quirk == nil
-            && plop == nil && morphTracks.isEmpty && stretchAt == nil && landed
-        guard free else {
+        guard sitting, seated(now), shakeAt == nil else {
             snowHops[0] = now + 1.5
             return
         }
@@ -4231,7 +4393,7 @@ final class PetSceneController {
         hopAt = now
         hopBig = false
         boost(0.5)
-        if snowHops.isEmpty { snowHops = [now + .random(in: 4...24)] }
+        if snowHops.isEmpty { snowHops = [now + .random(in: 180...300)] }
     }
 
     // 폴짝의 높이(칸)와 세로 눌림(1이 그대로). 기뻐할 때는 0.1초 웅크렸다가 1.5칸 뛰어 착지에서 눌렸다 펴진다(0.68초).
@@ -4316,7 +4478,7 @@ final class PetSceneController {
         } else if key != "egg", mood != .held {
             // 숨쉬기와 웅크림(졸 때)은 stepRest가 기분에 맞춰 이어서 옮긴다.
             if mood == .snowy, snowHops.isEmpty {
-                // 눈: 처음에 신나서 두 번 폴짝 뛰고, 그 뒤로는 4에서 24초마다 한 번만 뛴다(stepSnow).
+                // 눈: 처음에 신나서 두 번 폴짝 뛰고, 그 뒤로는 3에서 5분마다 한 번만 뛴다(stepSnow).
                 // 3초마다 계속 뛰면 하루 종일 움직여 거슬렸다(2026-11-22 사용자 결정). 걷고 앉을 때마다 다시 두 번 뛰지는 않는다.
                 let now = CACurrentMediaTime()
                 snowHops = [now + 0.6, now + 1.17]
@@ -4666,6 +4828,7 @@ final class PetSceneController {
     // 혀 날름은 혀를 깔짝대는 것처럼 보여 뺐다(EOLLA-351).
     // 하품과 기지개는 쉬는 박자(초당 30장)에서 하면 뚝뚝 끊겨 보여 하는 동안만 boost로 올린다(EOLLA-207).
     private func playMoment(_ step: Int) {
+        guard shakeAt == nil else { return }
         let quirky = Self.model(key)?.quirk != nil
         switch quirky ? [0, 3, 2, 3][step % 4] : [0, 2][step % 2] {
         case 0:
@@ -5159,7 +5322,6 @@ final class PetSceneController {
         let height = seatRest.height + (seat?.height ?? 0) * seatGrow.value
         guard turn.position.y != height else { return }
         turn.position.y = height
-        effects.raiseWeather(height)
     }
 
     // 연출 없이 바로 앉히거나 바닥에 내린다(움직임 줄이기, 아이템을 갈아입어 다시 맞출 때).

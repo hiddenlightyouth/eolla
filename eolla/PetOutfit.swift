@@ -348,6 +348,12 @@ enum PetOutfits {
         return made.map { ($0.node.sceneCopy(), $0.joints, $0.flops) }
     }
 
+    // 치장 블록의 윗면 가운데(부위 좌표). 비와 눈이 모자를 뚫지 않고 위에서 튀게 한다(EOLLA-407).
+    static func tops(_ outfit: PetOutfit, base: VoxelModel, scale: Float) -> [SIMD3<Float>] {
+        guard let (shape, origin) = layout(outfit, base: base, scale: scale) else { return [] }
+        return shape.blocks.map { $0.center - origin + SIMD3(0, $0.size.y / 2, 0) }
+    }
+
     typealias Made = (node: SCNNode, joints: [PetSwayJoint], flops: [PetFlopPart])
     private static var templates: [String: Made?] = [:]
 

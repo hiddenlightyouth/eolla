@@ -1112,15 +1112,14 @@ struct PetStateChecks {
             precondition(["ginger", "cream", "apricot"].contains(PetCoats.coat(fantasy)), "예전 판타지 색은 실제 털색으로 센다")
         }
         print("Passed: coat browsing")
-        // EOLLA-275: 장면을 멈출 때 한 번 나온 효과(반짝임, 하트)는 지우고, 계속되는 상태(날씨, 알 둘레 깜빡임)는 남긴다.
+        // EOLLA-275: 장면을 멈출 때 한 번 나온 효과(반짝임, 하트)는 지우고, 계속되는 상태(알 둘레 깜빡임)는 남긴다.
         do {
             let effects = PetEffects()
-            effects.weather(.rain, centerX: 0, floor: 0, top: 10, halfWidth: 4, z: 1)
             effects.twinkle(around: SCNVector3(0, 3, 0), radius: 3)
             effects.burst(at: SCNVector3(0, 3, 0), count: 6)
             effects.heart(at: SCNVector3(0, 5, 0))
             effects.clearBursts()
-            precondition(Set(effects.root.childNodes.compactMap(\.name)) == ["weather", "twinkle"] && effects.root.childNodes.count == 2, "멈출 때 효과 정리")
+            precondition(Set(effects.root.childNodes.compactMap(\.name)) == ["twinkle"] && effects.root.childNodes.count == 1, "멈출 때 효과 정리")
         }
         print("Passed: paused effects")
         // EOLLA-342: 모델의 버릇 이름이 버릇 길이 목록에 없으면 시작하자마자 끝나 아무 동작도 하지 않았다(산호 정원 거북 fish).
