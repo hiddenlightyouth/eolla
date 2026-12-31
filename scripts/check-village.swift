@@ -3323,8 +3323,10 @@ struct VillageChecks {
             let stood = home.hero.at
             check("the village lives behind \(name)", home.view.open && home.view.isPlaying && home.host.shown)
             check("the village draws less often behind \(name)", home.view.preferredFramesPerSecond <= 30, "\(home.view.preferredFramesPerSecond)")
-            let went = simd_length(home.press(13, "w", 0.5))
-            check("keys do not reach the village behind \(name)", went < 0.5 && simd_distance(stood, home.hero.at) < 0.5 && !home.host.strolling, "\(went)")
+            // 물 위나 비탈에서는 가만히 있어도 위아래로 출렁이므로 옆으로 움직인 거리만 본다.
+            _ = home.press(13, "w", 0.5)
+            let shift = home.hero.at - stood, went = simd_length(SIMD2(shift.x, shift.z))
+            check("keys do not reach the village behind \(name)", went < 0.5 && !home.host.strolling, "\(went)")
             // 제목 줄의 빈 데.
             click(700, 84)
             check("a press inside keeps \(name) open", store.homePage == page)
