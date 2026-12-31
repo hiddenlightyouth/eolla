@@ -4,6 +4,8 @@
 
 > 마지막 갱신 2026-12-31. 튜토리얼에 키보드에 반응하기 단계를 더하고, 인사를 빼고 배고픔과 간식을 합쳐 네 단계로 줄였다(EOLLA-408). 아무 키나 누르면 무대의 펫이 같이 치고, 켜 둘지 고른다. 이미 튜토리얼을 본 사람에게는 다시 뜨지 않는다. 저장 형식은 그대로다.
 
+> 이전 갱신 2026-12-31. 앱 버전을 1.2.2로 올렸다(`MARKETING_VERSION`). 1.2.1을 App Store에 올려 다음 업데이트를 준비한다. 앱 동작은 바뀌지 않았다.
+
 > 이전 갱신 2026-12-30. 추위(5도 이하)와 바깥 더위(30도 이상) 반응을 뺐다(EOLLA-393). `PetWeather`는 비와 눈만 나누고 `PetMood.cold`는 없다. `warm`은 Mac이 뜨거울 때만 나온다. 저장 형식과 리소스 JSON은 그대로다.
 
 > 이전 갱신 2026-12-29. 1.2.1을 `main`에 올린 뒤 찾은 버그를 고쳤다(EOLLA-400에서 EOLLA-406). 저장 형식과 리소스는 그대로다. 까닭과 확인한 것은 [pet-development.md](pet-development.md)의 "2026-12-29 1.2.1 출시 전 버그 점검"에 있다.
@@ -195,7 +197,7 @@
 | 스킴 | `eolla` |
 | 구성 | Debug, Release (기본값 Release) |
 | 번들 ID | `dev.hidly.eolla` |
-| 버전 | `MARKETING_VERSION 1.2.1`, `CURRENT_PROJECT_VERSION 1` |
+| 버전 | `MARKETING_VERSION 1.2.2`, `CURRENT_PROJECT_VERSION 1` |
 | 외부 의존성 | Firebase Analytics(`firebase-ios-sdk` 13.2.0의 `FirebaseAnalytics`, 사용자 결정 2026-11-17). Swift Package로 넣었다([analytics.md](analytics.md)) |
 | 엔트리 | `eolla/eollaApp.swift` (`@main struct eollaApp`) |
 
