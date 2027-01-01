@@ -84,6 +84,10 @@ import SceneKit
             steps += [("접음\(i)", 0.9, 0, { up($0, .idle, nil) }), ("다시 폄\(i)", cut, 0, { up($0) }), ("펴다 접음\(i)", 0.7, 0, { up($0, .idle, nil) }), ("또 폄\(i)", 0.9, 0, { up($0) })]
         }
         for (i, cut) in [0.06, 0.1].enumerated() { steps += [("잠깐 접음\(i)", cut, 0, { up($0, .idle, nil) }), ("바로 폄\(i)", 0.9, 0, { up($0) })] }
+        // 돌아서기 시작하고 조금 뒤에 잠든다. 꼬리를 넘기거나 다시 내미는 도중에 자세가 바뀌면 꼬리가 튀었다(EOLLA-410).
+        for (i, cut) in [0.1, 0.4].enumerated() {
+            steps += [("둘러봄", 1.2, 0, { up($0, .idle, nil) }), ("돌아섬\(i)", cut, 0, { up($0, .idle, nil) }), ("돌다 잠\(i)", 0.9, 0, { up($0, .asleep, nil) })]
+        }
         var clock = 0.0, sent = 0.0
         for (name, length, rate, act) in steps {
             // 도중에 바꿀 때 튀던 옛 코드에서 고양이, 거북, 도마뱀이 모두 걸리는 난수다.

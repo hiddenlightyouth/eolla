@@ -3470,6 +3470,8 @@ final class PetSceneController {
     }
 
     private var morphTracks: [MorphTrack] = []
+    // 이어 주는 새 꼬리에 들어 있는 넘긴 각도(stepMorph). 이어 주는 도중에 자세가 또 바뀌면 이만큼을 뺀다.
+    private var sweepTucked: Float = 0
     private var morphAt: CFTimeInterval = 0
     // 자세를 바꾸고 아직 한 프레임도 움직이지 않았는지. 첫 프레임(tick)에서 시작한 때(morphAt)를 다시 맞춘다.
     private var morphFresh = false
@@ -3504,6 +3506,8 @@ final class PetSceneController {
         let seen: [String: simd_float4x4]
         // 이어 주던 도중에 다시 바뀌면 아직 보이던 앞 부위들. 새 몸통 안으로 마저 접어 넣는다.
         let extras: [(node: SCNNode, seen: simd_float4x4)]
+        // 돌아서느라 꼬리를 넘기던 중이면 넘긴 정도와 보이는 꼬리에 들어 있는 넘긴 각도.
+        let tuck: (amount: Float, angle: Float)
     }
 
     private static let morphParts = ["body", "head", "tail", "armL", "armR", "legFL", "legFR", "legBL", "legBR"]
@@ -3538,7 +3542,8 @@ final class PetSceneController {
             seen[name] = inverse * node.presentation.simdWorldTransform
         }
         let extras = morphTracks.filter { $0.pivot == nil && $0.part == nil && !$0.node.isHidden }.map { ($0.node, inverse * $0.node.presentation.simdWorldTransform) }
-        return MorphSource(key: key, nodes: nodes, seen: seen, extras: extras)
+        let sweeping = morphTracks.contains { $0.pivot != nil && $0.sweep != nil }
+        return MorphSource(key: key, nodes: nodes, seen: seen, extras: extras, tuck: (Float(tuck), sweeping ? sweepTucked : Float(tuckApplied)))
     }
 
     private func finishMorph() {
@@ -3708,6 +3713,9 @@ final class PetSceneController {
                 adopt(old)
                 tracks.append(MorphTrack(node: old, pivot: nil, from: from, to: rest.fitted(Self.fit(oldBox, into: newCore ?? newBox, margin: hidden)), delay: bodyDelay))
             case "tail":
+                // 넘기던 꼬리는 넘긴 각도를 빼고 잇는다. stepMorph가 넘긴 정도만큼 다시 돌리므로, 그대로 두면 첫 프레임에 두 번 넘어가 4칸 넘게 튀었다(EOLLA-410).
+                var from = from
+                from.r = simd_quatf(angle: -source.tuck.angle, axis: SIMD3(0, 1, 0)) * from.r
                 let oldCenter = from.r.act(from.s * (oldBox.lo + oldBox.hi) / 2), newCenter = (newBox.lo + newBox.hi) / 2
                 // 둘 다 몸 가운데 줄에 있는 꼬리(등에 말아 올린 꼬리, 짧은 꼬리)는 돌리지 않고 크기만 바꾼다.
                 // 돌리면 뒤로 뻗은 꼬리와 등에 말린 꼬리 사이를 반 바퀴 휘돌았다(차우차우, 포메라니안, 비숑).
@@ -3715,7 +3723,7 @@ final class PetSceneController {
                 let sweep = atan2(sin(turned), cos(turned))
                 tracks.append(MorphTrack(node: joint, pivot: pivot, from: MorphPose(t: from.t), to: rest, delay: tailDelay, sweep: sweep, back: Float(tuckSpan)))
                 adopt(old)
-                tracks.append(MorphTrack(node: old, pivot: nil, from: from, to: MorphPose(t: pivot, r: from.r, s: from.s), delay: tailDelay, sweep: sweep, back: Self.tuckAngle(oldCenter)))
+                tracks.append(MorphTrack(node: old, pivot: nil, from: from, to: MorphPose(t: pivot, r: from.r, s: from.s), delay: tailDelay, sweep: sweep, back: source.tuck.amount > 0 ? source.tuck.angle / source.tuck.amount : Self.tuckAngle(oldCenter)))
             default:
                 // 머리와 앞발은 새 부위를 앞 부위 상자에 맞춘 모습에서 시작한다.
                 var track = MorphTrack(node: joint, pivot: pivot, from: from.fitted(Self.fit(newBox, into: oldBox)), to: rest, delay: 0)
@@ -3768,6 +3776,7 @@ final class PetSceneController {
                 // 돌아서느라 꼬리를 넘기는 중(tuck)이면 그만큼 몸 바로 뒤로 가는 각도(back)로 당긴다. 다 넘기면 두 꼬리 모두 몸 바로 뒤에 있어
                 // 거울상을 바꿔도 튀지 않는다. 새 꼬리에 넘긴 각도는 tuckTail이 더하므로 관절에서는 뺀다.
                 let angle = own + (track.back - own) * amount
+                if !old { sweepTucked = angle - own }
                 // 새 꼬리는 앞쪽 절반에서 자라고 앞 꼬리는 뒤쪽 절반에서 줄어든다. 가운데서 둘이 겹쳐 꼬리 하나처럼 이어진다.
                 let size = old ? 1 - Self.smooth(0.4, 0.92, u) : Self.smooth(0.08, 0.6, u)
                 pose = MorphPose(t: simd_mix(track.from.t, track.to.t, SIMD3(repeating: w)),
