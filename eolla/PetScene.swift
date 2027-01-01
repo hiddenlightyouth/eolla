@@ -684,12 +684,15 @@ final class PetSceneController {
     private var livePetting = false
     private var nextHeart: CFTimeInterval = 0
     // 배고프거나 목마를 때 떠올리는 음식(PetStore.craving)과 지금 생각 풍선에 담긴 음식.
-    // 풍선은 5초쯤 떠 있다가 사라지고 14에서 22초 뒤에 다시 뜬다. 둘 다 원하면 번갈아 보여 준다.
+    // 풍선은 5초쯤 떠 있다가 사라지고 14에서 22초 뒤에 다시 뜬다. 세 번 보여 준 뒤로는 일하는 데 거슬리지 않게 4에서 6분에 한 번만 뜬다(EOLLA-409).
+    // 둘 다 원하면 번갈아 보여 준다.
     private var craving: [String] = []
     private var shownThought: String?
     private var thoughtUntil: CFTimeInterval = 0
     private var nextThought: CFTimeInterval = 0
     private var thoughtTurn = 0
+    // 끝까지 떠 있던 풍선 수. 걷거나 잠들어 중간에 사라진 것은 세지 않고, 새로 원하는 것이 생기면 처음부터 센다.
+    private var thoughtsSeen = 0
     private var thoughtSize: CGFloat = 1
     // 풍선 자리는 몸 둘레를 재야 해서(부위마다 꼭짓점 여덟 개) 초당 10번만 다시 잰다. 그 사이에는 잰 자리로 미끄러지듯 따라간다.
     private var thoughtTarget: (x: CGFloat, mirrored: Bool)?
@@ -2140,8 +2143,9 @@ final class PetSceneController {
         let can = awake && !craving.isEmpty && key != "egg" && !livePetting
         if let shown = shownThought {
             if !can || now >= thoughtUntil || !craving.contains(shown) {
+                if now >= thoughtUntil { thoughtsSeen += 1 }
                 hideThought(animated: true)
-                nextThought = now + (briskThoughts ? 0.35 : .random(in: 14...22))
+                nextThought = now + (briskThoughts ? 0.35 : thoughtsSeen < 3 ? .random(in: 14...22) : .random(in: 240...360))
             } else {
                 if now >= nextThoughtSpot, let spot = thoughtSpot(size: thoughtSize) {
                     nextThoughtSpot = now + 0.1
@@ -2562,7 +2566,10 @@ final class PetSceneController {
         // 가만히 둔 펫(still)은 움직임 줄이기처럼 숨쉬기, 깜빡임, 하품 같은 스스로 하는 동작을 하지 않는다. 끌어 돌리기는 그대로 된다.
         let reduced = reduced || still
         paint = (color, rare)
-        if self.craving.isEmpty, !craving.isEmpty { nextThought = CACurrentMediaTime() + (briskThoughts ? 0.3 : 2) }
+        if craving.contains(where: { !self.craving.contains($0) }) {
+            thoughtsSeen = 0
+            nextThought = CACurrentMediaTime() + (briskThoughts ? 0.3 : 2)
+        }
         self.craving = craving
         // 갱신이 몸의 자리를 다시 정해도 다음 프레임 구동 전에 그리는 한 장에서 모자가 잘리지 않게 한다. 놓는 순간 한 장만 올라갔다(EOLLA-397).
         defer { if driving { keepHatInside() } else { stillThought() } }
