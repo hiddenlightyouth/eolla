@@ -391,7 +391,7 @@ final class DesktopPetController {
     func trackContextMenu(_ action: () -> Void) {
         isTrackingMenu = true
         defer { isTrackingMenu = false; refreshMouseRouting(force: true) }
-        action()
+        PetIntimacyMenu.track(percent: store.current?.intimacyPercent, action)
     }
 
     func greet() { store.greet() }

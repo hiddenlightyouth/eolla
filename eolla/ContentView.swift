@@ -227,7 +227,8 @@ struct ContentView: View {
                 .padding(.bottom, 8)
             }
             nameField
-            PetStatusTags(tags: store.statusTags).padding(.top, 12)
+            if let percent = store.current?.intimacyPercent { PetIntimacyLine(percent: percent).padding(.top, 14) }
+            PetStatusTags(tags: store.statusTags).padding(.top, store.current?.stage == .egg ? 12 : 16)
         }
         // 부화나 자람처럼 화면을 보지 않으면 놓치는 순간은 VoiceOver가 소리 내어 알린다.
         .onChange(of: store.growthMoment) { _, moment in
