@@ -1182,6 +1182,122 @@ struct PetStateChecks {
             precondition(loaded.raisingCount == 3 && loaded.habitat.waiting == nil && !loaded.habitat.ownedPets.contains { $0.id == legacy.waiting![0].id }, "옛 대기 칸 펫은 불러올 때 지움")
             slots.removePersistentDomain(forName: suite)
         }
+        // 친밀감(EOLLA-412)
+        do {
+            let suite = "eolla.checks.intimacy.\(UUID().uuidString)"
+            let saved = UserDefaults(suiteName: suite)!
+            defer { saved.removePersistentDomain(forName: suite) }
+            let now = Date(), day: TimeInterval = 86400
+            func pet(_ days: Double, seconds: Double = 40000, hatched: Bool? = true) -> PetRecord {
+                var pet = PetRecord(species: "gecko", activeSeconds: seconds, adoptedAt: now.addingTimeInterval(-days * day - 7200), hatched: hatched)
+                if hatched == true { pet.hatchedAt = now.addingTimeInterval(-days * day - 60) }
+                return pet
+            }
+            // 친밀감 필드가 없던 버전이 쓴 기록으로 만든다.
+            func old(_ habitat: SavedHabitat) throws -> Data {
+                func strip(_ value: Any) -> Any {
+                    if let map = value as? [String: Any] { return map.filter { $0.key != "intimacy" }.mapValues(strip) }
+                    return (value as? [Any])?.map(strip) ?? value
+                }
+                let data = try JSONSerialization.data(withJSONObject: strip(JSONSerialization.jsonObject(with: JSONEncoder().encode(habitat))))
+                precondition(!String(decoding: data, as: UTF8.self).contains("intimacy"), "예전 기록 만들기")
+                return data
+            }
+            // 예전 기록으로 열기: 함께한 날만큼 펫마다 따로, 한 번만 채운다.
+            var before = SavedHabitat()
+            before.current = pet(3); before.resting = [pet(0.9), pet(0, seconds: 100, hatched: false)]; before.collection = [pet(45, seconds: 100000)]
+            saved.set(try old(before), forKey: "eolla.habitat.v1")
+            let store = PetStore(defaults: saved, startTimer: false)
+            precondition(store.storageMessage == nil && store.current?.intimacyPercent == 30, "사흘 함께한 펫은 30%")
+            precondition(store.resting.first { $0.id == before.resting![0].id }?.intimacyPercent == 0, "하루가 안 된 펫은 0%")
+            let egg = store.resting.first { $0.id == before.resting![1].id }
+            precondition(egg?.intimacyPercent == nil && egg?.intimacy == PetIntimacy(start: 0), "알은 보이지 않고 0에서 시작")
+            precondition(store.habitat.collection.first?.intimacyPercent == 100, "열흘이 넘은 펫은 100%")
+            precondition(PetStore.togetherLabel(since: store.current!.togetherSince, now: now).contains("3"), "함께한 시간과 같은 날짜")
+            store.save()
+            let later = PetStore(defaults: saved, startTimer: false)
+            later.habitat.current?.hatchedAt = now.addingTimeInterval(-9 * day)
+            later.save()
+            precondition(PetStore(defaults: saved, startTimer: false).current?.intimacyPercent == 30, "두 번째로 켤 때는 다시 채우지 않음")
+
+            // 하루에 여러 번 챙겨도 한 칸, 놀면 한 칸 더. 날짜가 바뀌면 다시 오르고, 못 챙긴 날은 깎이지 않는다.
+            var calendar = Calendar(identifier: .gregorian); calendar.timeZone = .current
+            let midnight = calendar.startOfDay(for: now).addingTimeInterval(5 * day)
+            store.noteIntimacyCare(at: midnight.addingTimeInterval(-60)); store.noteIntimacyCare(at: midnight.addingTimeInterval(-1))
+            precondition(store.current?.intimacyPercent == 40, "하루에 여러 번 챙겨도 10%")
+            store.noteIntimacyPlay(at: midnight.addingTimeInterval(-1)); store.noteIntimacyPlay(at: midnight.addingTimeInterval(-1))
+            precondition(store.current?.intimacyPercent == 50, "놀면 그날 10% 더")
+            store.noteIntimacyCare(at: midnight)
+            precondition(store.current?.intimacyPercent == 60, "자정이 지나면 다시 오름")
+            store.noteIntimacyCare(at: midnight.addingTimeInterval(20 * day))
+            precondition(store.current?.intimacyPercent == 70, "빠진 날이 있어도 깎이지 않음")
+            for offset in 21..<40 { store.noteIntimacyCare(at: midnight.addingTimeInterval(Double(offset) * day)) }
+            precondition(store.current?.intimacyPercent == 100 && store.current?.intimacy?.careDays?.count == 6, "100%에서 멈추고 더 적지 않음")
+            precondition(store.resting.first { $0.id == before.resting![0].id }?.intimacyPercent == 0, "쉬는 펫은 오르지 않음")
+
+            // 실제로 챙기는 길: 간식, 물, 쓰다듬기, 음식 아이템. 알과 아기의 놀이는 오르지 않는다.
+            func fresh(seconds: Double = 40000, hatched: Bool = true) -> PetStore {
+                let defaults = UserDefaults(suiteName: suite)!
+                defaults.removePersistentDomain(forName: suite)
+                let store = PetStore(defaults: defaults, startTimer: false)
+                store.habitat.current = pet(0, seconds: seconds, hatched: hatched)
+                precondition(store.current?.intimacy == PetIntimacy(), "새 펫은 빈 기록")
+                return store
+            }
+            for kind in [PetFood.Kind.snack, .drink] {
+                let store = fresh()
+                store.feed(store.foods(kind)[0].id)
+                precondition(store.current?.intimacyPercent == 10, "간식이나 물을 주면 10%")
+                precondition(PetStore(defaults: UserDefaults(suiteName: suite)!, startTimer: false).current?.intimacyPercent == 10, "먹이를 주면 바로 저장")
+            }
+            func rub(_ store: PetStore) async throws {
+                for turn in 0..<8 { store.rub(x: turn % 2 == 0 ? 0 : 30); try await Task.sleep(for: .milliseconds(40)) }
+                precondition(store.petting, "문지르면 쓰다듬는 중")
+                try await Task.sleep(for: .seconds(1.8))
+                precondition(!store.petting, "문지르기를 멈추면 끝남")
+            }
+            let petted = fresh()
+            try await rub(petted)
+            precondition(petted.current?.intimacyPercent == 10, "쓰다듬으면 10%")
+            petted.feed(petted.foods(.drink)[0].id)
+            precondition(petted.current?.intimacyPercent == 10, "쓰다듬고 물까지 줘도 그날 10%")
+            let treated = fresh()
+            treated.debugGrantConsumable("superfood", count: 1)
+            precondition(treated.useConsumable("superfood") && treated.current?.intimacyPercent == 10, "음식 아이템도 간식과 같음")
+            let shell = fresh(seconds: 100, hatched: false)
+            try await rub(shell)
+            shell.noteIntimacyPlay()
+            precondition(shell.current?.intimacy == PetIntimacy() && shell.current?.intimacyPercent == nil, "알은 쓰다듬어도 오르지 않음")
+            let baby = fresh(seconds: 5000)
+            baby.noteIntimacyPlay()
+            precondition(baby.current?.intimacyPercent == 0, "놀이는 꼬마부터")
+
+            // 두 Mac 합치기: 같은 날은 한 번, 다른 날은 둘 다, 순서를 바꿔도 같고 줄지 않는다.
+            var mine = pet(0), theirs = mine
+            mine.intimacy = PetIntimacy(start: 2, careDays: ["2027-01-02", "2027-01-03"])
+            theirs.intimacy = PetIntimacy(start: 1, careDays: ["2027-01-03", "2027-01-04"], playDays: ["2027-01-04"])
+            for (a, b) in [(mine, theirs), (theirs, mine)] {
+                let joined = PetStore.mergedRecord(a, b, preferTheirs: true)
+                precondition(joined.intimacyPercent == 60 && PetStore.mergedRecord(joined, b, preferTheirs: false).intimacy == joined.intimacy, "챙긴 날을 모두 남기고 두 번 합쳐도 같음")
+            }
+            // 이전 버전 Mac을 거쳐 친밀감이 빠진 채 돌아와도 이 Mac의 기록을 지킨다. 함께한 날로 다시 채워 부풀리지도 않는다.
+            var here = SavedHabitat(); here.current = pet(6); here.current?.intimacy = PetIntimacy(start: 0, careDays: ["2027-01-02"]); here.updatedAt = now
+            var away = here; away.updatedAt = now.addingTimeInterval(60)
+            let cloud = FakeCloud()
+            saved.removePersistentDomain(forName: suite)
+            here.preferences.cloudSync = true
+            saved.set(try JSONEncoder().encode(here), forKey: "eolla.habitat.v1")
+            cloud.values["eolla.habitat.v1"] = try old(away)
+            let synced = PetStore(defaults: saved, cloud: cloud, startTimer: false)
+            precondition(synced.current?.intimacyPercent == 10, "이전 버전이 올린 기록이 친밀감을 지우거나 부풀리지 않음")
+            synced.save()
+            precondition(String(decoding: cloud.values["eolla.habitat.v1"]!, as: UTF8.self).contains("careDays"), "iCloud에도 친밀감을 올림")
+            // 이전 버전 Mac에서만 키우던 펫은 처음 내려올 때 채운다.
+            var other = SavedHabitat(); other.current = pet(4); other.updatedAt = now.addingTimeInterval(120)
+            let arrived = PetStore.merged(local: here, remote: try JSONDecoder().decode(SavedHabitat.self, from: old(other)), preferCloud: false)
+            precondition(arrived.current?.intimacyPercent == 40 && arrived.resting?.first?.intimacyPercent == 10, "처음 내려온 펫만 함께한 날로 채움")
+        }
+        print("Passed: intimacy")
         print("Passed: full slots")
         print("Passed: family data, deferred growth, feeding, weather, removed places data, growth boundaries, egg hatching, adoption guard, persistence, unique species, next egg, abandon, friends at home and door egg, friend swap state, cloud merge of friends, chosen adoption, cloud consent, corrupt data preservation, turtle release, pet switching")
     }

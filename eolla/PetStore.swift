@@ -25,6 +25,8 @@ struct PetRecord: Codable, Equatable, Identifiable {
     // 좋아하는 음식을 한 번이라도 먹었는지. 그 뒤로는 간식 메뉴에 작은 하트가 붙는다.
     var favoriteFound: Bool?
     var care: PetCareState?
+    // 친밀감(EOLLA-412). 새 펫은 빈 기록으로 시작한다. 이 필드가 없던 기록(nil)은 함께한 날만큼 한 번 채운다(PetIntimacy.fillMissing).
+    var intimacy: PetIntimacy? = PetIntimacy()
     // 마지막으로 바탕화면에 나온 때. 메뉴 막대 "펫 바꾸기"에 최근 순서로 보여 준다(docs/feature-friends.md 5절). 이전 데이터는 nil이다.
     var lastOutAt: Date?
     // 무료 알에서 낮은 확률로 나온 유료 품종(docs/eolla-rules.md 7절). 산 품종이 아니라 알에 금빛 별을 붙이지 않고 깰 때 놀라게 한다.
@@ -1349,6 +1351,7 @@ final class PetStore: ObservableObject {
             care.hunger.satisfy(1, interval: Double(snackReminderHours) * 3600)
             care.thirst.satisfy(1, interval: Double(waterReminderHours) * 3600)
             habitat.current?.care = care
+            noteIntimacyCare(at: now)
             refreshCraving()
             PetCareNotifications.shared.cancel()
             // 종족이 먹는 음식과 상관없이 카드 그림과 같은 모델을 먹는다. 전에는 모델 이름(food-fruit)을 음식 id(fruit) 목록에서 찾다가 못 찾아
@@ -1846,6 +1849,7 @@ final class PetStore: ObservableObject {
             PetCareNotifications.shared.cancel()
             if food.kind == .snack { recentSnacks.append(now) }
             habitat.current?.meals = (pet.meals ?? [:]).merging([food.id: 1], uniquingKeysWith: +)
+            noteIntimacyCare(at: now)
             save(toCloud: false)
         }
         serveMeal(food: food.id, reaction: reaction, side: side)
@@ -2023,6 +2027,7 @@ final class PetStore: ObservableObject {
         let quiet = restingRub || mood == .sleepy || mood == .asleep
         restingRub = false
         if !quiet { pettedAt = Date() }
+        noteIntimacyCare()
         track("pet_petted", ["stage": current?.stage.rawValue ?? "none"])
         noteGuide(.pet)
         guard react && !quiet else { return }
@@ -2388,6 +2393,8 @@ final class PetStore: ObservableObject {
         if theirs.favoriteFound == true || mine.favoriteFound == true { merged.favoriteFound = true }
         if theirs.meals != nil || mine.meals != nil { merged.meals = (theirs.meals ?? [:]).merging(mine.meals ?? [:], uniquingKeysWith: max) }
         if theirs.care != nil || mine.care != nil { merged.care = (mine.care ?? PetCareState()).merged(with: theirs.care ?? PetCareState()) }
+        // 이전 버전 앱을 거치면 친밀감이 빠진 채 돌아온다. 있는 쪽을 지키고, 둘 다 있으면 챙긴 날을 모두 남긴다.
+        merged.intimacy = mine.intimacy.map { own in theirs.intimacy.map(own.merged) ?? own } ?? theirs.intimacy
         let out = [mine.lastOutAt, theirs.lastOutAt].compactMap { $0 }.max()
         if let out { merged.lastOutAt = out }
         // 이전 버전 앱을 거치면 lucky가 빠진 채 돌아온다. 한쪽이라도 알고 있으면 지킨다.
@@ -2507,6 +2514,7 @@ final class PetStore: ObservableObject {
             result.removedPetIDs = removed.union(dropped).sorted { $0.uuidString < $1.uuidString }
             result.legacyResetAt = cutoff
         }
+        PetIntimacy.fillMissing(&result)
         return result
     }
 
