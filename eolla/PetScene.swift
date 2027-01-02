@@ -4282,6 +4282,7 @@ final class PetSceneController {
                 if pose.blink, now > shutUntil + 0.8 { shutUntil = now + 0.12; blinkAt = max(blinkAt, now + 2) }
             }
             desk?.stepLid(dt: dt)
+            desk?.stepEgg(now, dt: dt)
             deskActive = deskHold.value < 1 || deskMotion?.isActive(at: now) == true
             deskGazing = deskMotion?.isGazing(at: now) == true
             headRest = head?.eulerAngles ?? headRest
@@ -5362,7 +5363,9 @@ final class PetSceneController {
         if count != last, liveWork == .dozing { onDeskWake?() }
         // 쓰다듬는 동안은 손이 멈춰 있으므로 맥북도 멈춘다. 그사이 누른 키는 버려 손을 뗀 뒤에 몰아 치지 않는다(EOLLA-402).
         guard !livePetting else { deskKeys = PetDeskKeys(); return }
-        let ready = deskKeys.tick(Int(min(4, count &- last)), at: now)
+        let pressed = Int(min(4, count &- last))
+        if pressed > 0 { desk?.warm(pressed, at: now) }
+        let ready = deskKeys.tick(pressed, at: now)
         if deskKeys.held { deskMotion?.hold(at: now) }
         guard ready, deskMotion?.strike(at: now) == true else { return }
         deskKeys.pending -= 1

@@ -518,6 +518,10 @@ final class PetDesk {
     private var lines: [SCNNode] = []
     // 칠 때마다 떨리는 뚜껑
     private var shake = PetSpring()
+    // 뚜껑의 얼라 알에 겹쳐 둔 불빛과 그 밝기(0에서 1). 칠수록 은은하게 밝아지고 멈추면 옅어진다(EOLLA-416).
+    private let egg = SCNNode()
+    private var warmth: CGFloat = 0
+    private var warmedAt: CFTimeInterval = 0
     private static let lineLength: CGFloat = 5.6
 
     init(plan: PetDeskPlan) {
@@ -566,6 +570,18 @@ final class PetDesk {
         add(to: shell, color: 0xC9B48A, size: (0.24, 0.24, 0.05), at: (0.3, 2.0, 0.4))
         add(to: shell, color: 0xC9B48A, size: (0.17, 0.17, 0.05), at: (-0.25, 1.55, 0.4))
         lid.addChildNode(shell.flattenedClone())
+        for (row, width) in [0.55, 0.95, 1.15, 1.15, 0.95].enumerated() {
+            let piece = SCNNode(geometry: SCNBox(width: width * 1.2, height: 0.32, length: 0.06, chamferRadius: 0))
+            piece.geometry?.materials = [Self.lit]
+            piece.position = SCNVector3(0, 2.5 - CGFloat(row) * 0.32, 0.43)
+            egg.addChildNode(piece)
+        }
+        let halo = SCNNode(geometry: SCNPlane(width: 4.4, height: 3.5))
+        halo.geometry?.materials = [Self.halo]
+        halo.position = SCNVector3(0, 1.86, 0.4)
+        egg.addChildNode(halo)
+        egg.isHidden = true
+        lid.addChildNode(egg)
         let screen = Self.box(size: (w - 0.6, 3.2, 0.05), color: 0x1B2236, glow: 0x0E1426)
         screen.position = SCNVector3(0, 1.9, -0.02)
         lid.addChildNode(screen)
@@ -661,6 +677,20 @@ final class PetDesk {
         lid.eulerAngles.x = Self.open + shake.value
     }
 
+    // 누른 키 수만큼 알을 밝힌다. 다 밝아지면 더 밝아지지 않는다.
+    func warm(_ count: Int, at now: CFTimeInterval) {
+        for _ in 0..<count { warmth = min(1, warmth + 0.42 * (1.05 - warmth)) }
+        warmedAt = now
+    }
+
+    func stepEgg(_ now: CFTimeInterval, dt: CGFloat) {
+        guard warmth > 0 else { return }
+        warmth *= exp(-dt / (now - warmedAt < 0.5 ? 0.9 : 0.55))
+        if warmth < 0.01 { warmth = 0 }
+        egg.opacity = warmth
+        egg.isHidden = warmth == 0
+    }
+
     // 화면 불빛을 천천히 켜고 끈다. 졸면 꺼지고 깨면 켜진다.
     func shine(_ on: Bool, seconds: Double, after wait: Double = 0) {
         let from = light.light?.intensity ?? 0, to = on ? Self.glow : 0
@@ -674,6 +704,26 @@ final class PetDesk {
         node.position = SCNVector3(position.0, position.1, position.2)
         parent.addChildNode(node)
     }
+
+    private static let lit: SCNMaterial = {
+        let material = SCNMaterial()
+        material.lightingModel = .constant
+        material.diffuse.contents = rgb(0xFFF1CF)
+        return material
+    }()
+    // 알 둘레로 번지는 빛. 가장자리가 보이지 않게 끝으로 갈수록 천천히 옅어진다.
+    private static let halo: SCNMaterial = {
+        let material = SCNMaterial()
+        material.lightingModel = .constant
+        material.writesToDepthBuffer = false
+        material.diffuse.contents = NSImage(size: CGSize(width: 128, height: 128), flipped: false) { rect in
+            let color = rgb(0xFFE2A8)
+            NSGradient(colors: [0.6, 0.2, 0.04, 0].map { color.withAlphaComponent($0) }, atLocations: [0, 0.4, 0.75, 1], colorSpace: .sRGB)?
+                .draw(in: NSBezierPath(ovalIn: rect), relativeCenterPosition: .zero)
+            return true
+        }
+        return material
+    }()
 
     private static var materials: [String: SCNMaterial] = [:]
 
@@ -785,8 +835,8 @@ struct PetDeskKeys {
             lastAt = now
             recent.append(contentsOf: repeatElement(now, count: count))
         }
-        // 1초에 18번 넘게 들어와도 손으로 친 것이 아니다.
-        held = now - lastAt < max(0.12, interval + 0.08) && (chain >= 4 || recent.count >= 9)
+        // 1초에 28번 넘게 들어와도 손으로 친 것이 아니다.
+        held = now - lastAt < max(0.12, interval + 0.08) && (chain >= 4 || recent.count >= 14)
         pending = held ? 0 : min(3, pending + count)
         return pending > 0
     }
@@ -860,7 +910,8 @@ struct PetDeskMotion {
 
     // 키 하나에 손 하나가 움직인다. 두 타 사이는 60장 화면에서 네 장(1초 15타)까지 좁아지고, 그 절반은 누르고 절반은 뗀다.
     // 0.11초로 묶으면 1초 11타로 칠 때 넷 중 하나가 보이지 않는다(2026-12-23 측정).
-    static let strikeGap: CFTimeInterval = 0.064
+    // 누르는 순간을 받게 되면서 0.064초에서 줄였다. 빠르게 친 키가 밀리지 않는다(EOLLA-416).
+    static let strikeGap: CFTimeInterval = 0.03
     // 누르고 있는 시간. 자판에 놓여 있던 손은 이미 닿아 있으므로 더 빨리 뗀다.
     // 누른 순간 바로 내려친다. 먼저 들었다 치면 한 타는 잘 보이지만 0.13초 늦게 닿아 느리게 느껴진다(사용자 의견, 2026-12-24).
     static let pressFor: CFTimeInterval = 0.07
@@ -869,7 +920,8 @@ struct PetDeskMotion {
     static let waitFor: CFTimeInterval = 0.3
     // 치고 나서 이만큼은 두 손을 자판 바로 위에 띄워 두고, 더 쉬면 천천히 내려놓는다. 높이는 다 들었을 때(hover)를 1로 본 것이다.
     // 바로 내려놓으면 다음 키에 내려칠 곳이 없어 손이 먼저 올라간다(2026-12-26 측정).
-    static let hoverFor: CFTimeInterval = 8
+    // 8초 만에 내려놓던 때는 쉬었다 친 첫 타가 0.15초쯤 늦었다. 3분이면 졸기 시작하므로 깨어 있는 동안은 늘 띄워 둔다(EOLLA-416).
+    static let hoverFor: CFTimeInterval = 200
     static let hoverHeight: Float = 0.45
     // 손을 띄우고 몸이 제자리로 오기까지의 시간. 이 뒤로는 그리는 장 수를 줄인다.
     static let settleFor: CFTimeInterval = 1.2

@@ -2073,6 +2073,7 @@ final class PetStore: ObservableObject {
             save(toCloud: false)
         }
         desktop?.sync()
+        if habitat.preferences.workDesk == true { TypingCounter.requestAccess() }
     }
 
     // 단계 하나를 마쳤을 때. by는 실제로 해 봤는지(action), 다음 버튼으로 넘겼는지(button)다.
@@ -2625,6 +2626,14 @@ final class PetStore: ObservableObject {
         updatePreferences { $0.workDesk = on }
         track("work_together", ["on": on, "source": source])
         updateWork()
+        // 튜토리얼에서는 시스템 창이 끼어들지 않게 끝난 뒤에 묻는다(endGuide).
+        if on, guide == nil { TypingCounter.requestAccess() }
+    }
+
+    // 설정의 입력 모니터링 안내 버튼. 아직 묻지 않았으면 시스템 창을 띄우고, 거절했거나 이미 물었으면 시스템 설정을 연다.
+    func requestTyping() {
+        guard !TypingCounter.requestAccess() else { return }
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)
     }
 
     // 책상을 펴고 접는다. 1초마다, 그리고 켜고 끌 때와 자리로 다 뛰어왔을 때 부른다.
@@ -2637,6 +2646,7 @@ final class PetStore: ObservableObject {
             next = debugWork ?? (mood == .sleepy ? .dozing : .desk)
         }
         if work != next { work = next }
+        TypingCounter.listen(work != nil)
     }
 
     // 책상 앞에서 졸다가 키를 누르면 다음 틱(1초)을 기다리지 않고 바로 깬다.
