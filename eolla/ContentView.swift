@@ -1,5 +1,6 @@
 import SwiftUI
 import WeatherKit
+import IOKit.hid
 
 struct HabitatStyle {
     static let ink = Color(red: 0.93, green: 0.93, blue: 0.92)
@@ -733,6 +734,9 @@ struct PetSettingsView: View {
     @State private var restoreResult: LocalizedStringKey?
     @State private var language = AppLanguage.chosen
     @State private var confirmingRelaunch = false
+    // 입력 모니터링을 허용했는지, 시스템 창으로 물을 수 있는지. 시스템 설정에서 바꾸고 돌아오면 다시 본다.
+    @State private var typingAllowed = true
+    @State private var typingAskable = false
     @State private var weatherMark: URL?
     @State private var weatherLegal = URL(string: "https://weatherkit.apple.com/legal-attribution.html")!
     // 처리방침과 약관도 앱 언어의 페이지를 연다. 번역본에는 영어 원문이 우선한다는 머리말이 있다(eolla-intro).
@@ -771,6 +775,32 @@ struct PetSettingsView: View {
     }
 
     private var line: some View { Rectangle().fill(.white.opacity(0.06)).frame(height: 1).padding(.leading, 22) }
+
+    private func refreshTyping() {
+        typingAllowed = TypingCounter.access == kIOHIDAccessTypeGranted
+        typingAskable = TypingCounter.canAsk
+    }
+
+    // 입력 모니터링 안내(EOLLA-416). 키보드에 반응하기를 켰는데 허용하지 않았을 때만 보인다. 허용하지 않아도 펫은 함께 친다.
+    // 위치 안내와 같이 허용을 권하지 않는 말로 둔다(App Store 심사 5.1.1(iv)).
+    private var typingNotice: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "keyboard").font(.system(size: 14, weight: .medium)).foregroundStyle(HabitatStyle.secondary)
+                .frame(width: 36, height: 36)
+                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("입력 모니터링이 꺼져 있습니다").petFont(13.5, .medium).foregroundStyle(HabitatStyle.ink)
+                Text("키를 누르는 순간에 맞춰 함께 치는 데 사용합니다. 꺼져 있어도 펫이 조금 늦게 함께 칩니다. 시스템 설정의 개인정보 보호 및 보안, 입력 모니터링에서 바꿀 수 있습니다.")
+                    .petFont(12).foregroundStyle(HabitatStyle.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            PetPrimaryButton(title: typingAskable ? "계속" : "입력 모니터링 열기", height: 32, padding: 16) { store.requestTyping(); refreshTyping() }
+                .frame(minWidth: 128).fixedSize()
+        }
+        .padding(12)
+        .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 22).padding(.top, -6).padding(.bottom, 20)
+    }
 
     // 위치 권한 안내. 왜 위치를 쓰는지 알려 주고, 버튼 하나로 시스템 창이나 시스템 설정으로 데려다준다.
     // 거절한 상태면 시스템 설정의 위치 서비스를 열고, 아직 답하지 않았으면 시스템 창을 다시 띄운다(PetStore.requestLocation).
@@ -919,8 +949,9 @@ struct PetSettingsView: View {
                 line
                 // 키 입력 횟수를 센다는 것을 켜기 전에 알 수 있게 설명과 "개인 정보 보호에 관하여"를 둔다(App Store 심사 지침 2.5.14, EOLLA-38).
                 row("키보드에 반응하기", detail: "켜면 펫이 책상을 펴고, 키를 누를 때마다 함께 타이핑합니다.", privacy: "키를 누른 횟수만 세며, 어떤 키를 눌렀는지는 읽지도 보내지도 않습니다.") {
-                    toggle("키보드에 반응하기", Binding(get: { store.habitat.preferences.workDesk == true }, set: { store.setWorkDesk($0, from: "settings") }))
+                    toggle("키보드에 반응하기", Binding(get: { store.habitat.preferences.workDesk == true }, set: { store.setWorkDesk($0, from: "settings"); refreshTyping() }))
                 }
+                if store.habitat.preferences.workDesk == true, !typingAllowed { typingNotice }
                 line
                 languageRow
             }
@@ -1065,10 +1096,11 @@ struct PetSettingsView: View {
             }
         }
         }
-        .onAppear { launchAtLogin.refresh() }
+        .onAppear { launchAtLogin.refresh(); refreshTyping() }
         .task { await careNotifications.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             launchAtLogin.refresh()
+            refreshTyping()
             Task { await careNotifications.refresh() }
         }
         .sheet(isPresented: $confirmingAbandon) {

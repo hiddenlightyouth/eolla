@@ -160,19 +160,19 @@ struct DeskCheck {
 
     static func motion() {
         var adult = PetDeskMotion(plan: PetDeskPlan(model: PetSceneController.model("cat-grown-cheese")!))
-        // 손으로 친 것은 1초에 15번까지 친다.
+        // 손으로 친 것은 프레임 두 장에 한 번, 1초에 30번까지 친다(EOLLA-416).
         var hits = 0
         for frame in 0..<60 where adult.strike(at: 101 + Double(frame) / 60) { hits += 1 }
-        precondition((14...16).contains(hits), "빨리 치기 한도 \(hits)")
+        precondition((29...31).contains(hits), "빨리 치기 한도 \(hits)")
         precondition(adult.isActive(at: 102.5) && !adult.isActive(at: 104), "멈추면 덜 그림")
-        precondition(!adult.isGazing(at: 109) && adult.isGazing(at: 110.5) && !adult.isGazing(at: 112), "손을 내려놓는 동안만 다시 그림")
+        precondition(!adult.isGazing(at: 301) && adult.isGazing(at: 302.5) && !adult.isGazing(at: 304), "손을 내려놓는 동안만 다시 그림")
         // 손의 높이. 자판에 닿으면 0, 다 들면 1이다.
         func high(_ motion: PetDeskMotion, _ hand: Int) -> Float { [motion.plan.left, motion.plan.right][hand].map { (motion.hands[hand].y - $0.press.y) / ($0.hover.y - $0.press.y) } ?? 0 }
-        // 멈추면 두 손을 자판 바로 위에 띄워 두었다가, 8초 넘게 쉬면 제자리에 내려놓는다(2026-12-26).
+        // 멈추면 두 손을 자판 바로 위에 띄워 두었다가, 200초 넘게 쉬면 제자리에 내려놓는다(EOLLA-416).
         for frame in 0..<300 { _ = adult.step(104 + Double(frame) / 60, dt: 1.0 / 60, dozing: false, calm: false) }
         precondition([0, 1].allSatisfy { abs(high(adult, $0) - PetDeskMotion.hoverHeight) < 0.02 }, "띄워 둔 손 \(high(adult, 0)) \(high(adult, 1))")
-        for frame in 300..<600 { _ = adult.step(104 + Double(frame) / 60, dt: 1.0 / 60, dozing: false, calm: false) }
-        let rest = adult.step(114, dt: 1.0 / 60, dozing: false, calm: false), still = PetDeskMotion.still(adult.plan)
+        for frame in 0..<300 { _ = adult.step(303 + Double(frame) / 60, dt: 1.0 / 60, dozing: false, calm: false) }
+        let rest = adult.step(308, dt: 1.0 / 60, dozing: false, calm: false), still = PetDeskMotion.still(adult.plan)
         precondition(simd_distance(rest.left.scale, still.left.scale) < 0.01 && abs(simd_dot(rest.left.turn, still.left.turn)) > 0.9999, "멈춘 손")
         // 아무리 빨리 쳐도 두 손이 번갈아 크게 오르내린다. 누르는 시간이 치는 간격보다 길어 손이 내내 눌려 있던 적이 있다(2026-12-23).
         for id in ["cat-grown-cheese", "grown-gecko", "seal-grown-spotted", "turtle-grown-hawksbill", "cat-baby-cheese"] {

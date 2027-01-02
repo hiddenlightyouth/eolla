@@ -10933,6 +10933,62 @@
         }
       }
     },
+    "입력 모니터링 열기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Input Monitoring"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入力監視を開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력 모니터링 열기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开输入监控"
+          }
+        }
+      }
+    },
+    "입력 모니터링이 꺼져 있습니다" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Input Monitoring is off"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入力監視がオフです"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력 모니터링이 꺼져 있습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入监控已关闭"
+          }
+        }
+      }
+    },
     "자동 실행 설정을 바꾸지 못했습니다. 다시 시도하거나 로그인 항목을 확인해 주세요." : {
       "localizations" : {
         "en" : {
@@ -13002,6 +13058,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已复制到剪贴板"
+          }
+        }
+      }
+    },
+    "키를 누르는 순간에 맞춰 함께 치는 데 사용합니다. 꺼져 있어도 펫이 조금 늦게 함께 칩니다. 시스템 설정의 개인정보 보호 및 보안, 입력 모니터링에서 바꿀 수 있습니다." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eolla uses it so your pet types at the moment you press a key. When it's off, your pet still types along, a little later. You can change this in System Settings, under Privacy & Security, Input Monitoring."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーを押した瞬間に合わせて一緒にタイピングするために使います。オフのままでも、ペットは少し遅れて一緒にタイピングします。システム設定の「プライバシーとセキュリティ」、「入力監視」で変更できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키를 누르는 순간에 맞춰 함께 치는 데 사용합니다. 꺼져 있어도 펫이 조금 늦게 함께 칩니다. 시스템 설정의 개인정보 보호 및 보안, 입력 모니터링에서 바꿀 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于让宠物在你按键的瞬间一起打字。关闭时，宠物仍会一起打字，只是稍慢一些。你可以在系统设置的“隐私与安全性”、“输入监控”中更改。"
           }
         }
       }
